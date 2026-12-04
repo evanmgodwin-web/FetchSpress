@@ -116,6 +116,8 @@ values (current_setting('tap.ws_a')::uuid, 'order_document',
 insert into storage.objects (bucket_id, name) values
   ('workspace-files', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-0000-4000-8000-000000000001/invoice.pdf'),
   ('workspace-files', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/orphan-without-files-row.pdf');
+insert into public.order_freight_charges (workspace_id, order_id, method, amount)
+values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_order')::uuid, 'express', 40);
 
 -- ------------------------------------------------------------------ 1. cross-workspace isolation (user of workspace B)
 \echo '== isolation: signed in as owner of Acme Test Co (workspace B), attacking BitLounger (workspace A)'
@@ -125,7 +127,7 @@ do $$
 declare t text; n bigint;
 begin
   foreach t in array array['suppliers','brands','systems','products','supplier_products','orders','order_lines',
-                           'payments','files','audit_events','workspace_members'] loop
+                           'payments','files','audit_events','workspace_members','order_freight_charges'] loop
     execute format('select count(*) from public.%I where workspace_id = %L', t, current_setting('tap.ws_a')) into n;
     if n <> 0 then raise exception 'FAIL: B can read % rows of workspace A in %', n, t; end if;
   end loop;
@@ -144,6 +146,10 @@ select tap.affects($q$update public.payments set void_reason = 'pwned' where id 
 select tap.affects($q$update public.supplier_products set current_unit_cost = 0 where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot change A''s supplier prices');
 select tap.affects($q$delete from public.products where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot delete A products');
 select tap.affects($q$delete from public.order_lines where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot delete A order lines');
+select tap.affects($q$update public.order_freight_charges set amount = 0 where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot change A''s freight charges');
+select tap.affects($q$delete from public.order_freight_charges where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot delete A''s freight charges');
+select tap.throws($q$insert into public.order_freight_charges (workspace_id, order_id, method, amount, created_by) values (current_setting('tap.ws_b')::uuid, current_setting('tap.a_order')::uuid, 'express', 1, '33333333-3333-4333-8333-333333333333')$q$, '23503', 'B''s freight charge cannot reference A''s order (composite FK)');
+select tap.throws($q$insert into public.order_freight_charges (workspace_id, order_id, amount) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_order')::uuid, 1)$q$, '42501', 'B cannot add a freight charge to workspace A (RLS)');
 select tap.affects($q$update public.workspaces set name = 'pwned' where id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot rename workspace A');
 select tap.affects($q$update public.workspace_members set role = 'owner' where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot change A memberships');
 select tap.affects($q$delete from public.workspace_members where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot remove A members');
@@ -308,10 +314,30 @@ select tap.ok((select count(*) = 0 from public.audit_events where record_id = cu
 select tap.affects($q$update public.supplier_products set current_unit_cost = 8.1 where id = current_setting('tap.a_sp_gen')::uuid$q$, 1, 'supplier cost updated');
 select tap.ok((select count(*) = 1 and bool_and((previous_values->>'current_unit_cost')::numeric = 8.4 and (new_values->>'current_unit_cost')::numeric = 8.1)
                  from public.audit_events where record_id = current_setting('tap.a_sp_gen')::uuid and action = 'supplier_cost_update'), 'supplier cost update is audited');
-select tap.affects($q$update public.orders set quoted_shipping_charge = 120 where id = current_setting('tap.a_order')::uuid$q$, 1, 'quoted freight set');
-select tap.affects($q$update public.orders set quoted_shipping_charge = 0 where id = current_setting('tap.a_order')::uuid$q$, 1, 'explicit zero freight accepted');
-select tap.ok((select quoted_shipping_charge is not null and quoted_shipping_charge = 0 from public.orders where id = current_setting('tap.a_order')::uuid), 'zero quoted freight is distinguishable from "not entered" (NULL)');
-select tap.ok((select count(*) = 2 from public.audit_events where record_id = current_setting('tap.a_order')::uuid and action = 'freight_adjustment'), 'each freight adjustment is audited');
+\echo '== freight charges and cycle time'
+select tap.affects($q$insert into public.order_freight_charges (workspace_id, order_id, method, amount) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_order')::uuid, 'ocean_freight', 80)$q$, 1, 'a second freight charge (Ocean Freight) can be added to the same order');
+select tap.ok((select count(*) = 2 and sum(amount) = 120 and count(distinct method) = 2 from public.order_freight_charges where order_id = current_setting('tap.a_order')::uuid), 'an order carries several freight charges, one per method, and they sum to the shipping charge');
+select tap.affects($q$update public.order_freight_charges set amount = 45 where order_id = current_setting('tap.a_order')::uuid and method = 'express'$q$, 1, 'a freight charge can be adjusted');
+select tap.throws($q$insert into public.order_freight_charges (workspace_id, order_id, method, amount) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_order')::uuid, 'express', -1)$q$, '23514', 'a freight charge cannot be negative');
+select tap.throws($q$insert into public.order_freight_charges (workspace_id, order_id, method, amount) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_order')::uuid, 'express', 10.005)$q$, '23514', 'freight charges allow two decimals only (no silent rounding)');
+select tap.throws($q$insert into public.order_freight_charges (workspace_id, order_id, method, amount) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_order')::uuid, 'sea', 1)$q$, '22P02', 'only Express or Ocean Freight are accepted as methods');
+select tap.affects($q$insert into public.order_freight_charges (workspace_id, order_id, amount) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_order')::uuid, 0)$q$, 1, 'an explicit zero freight charge with no method is accepted');
+select tap.affects($q$delete from public.order_freight_charges where order_id = current_setting('tap.a_order')::uuid and amount = 0$q$, 1, 'a freight charge can be removed');
+select tap.ok((select count(*) = 3 from public.audit_events where record_id = current_setting('tap.a_order')::uuid and action = 'freight_charge_added'), 'every added freight charge is audited');
+select tap.ok((select count(*) = 1 and bool_and((previous_values->>'amount')::numeric = 40 and (new_values->>'amount')::numeric = 45) from public.audit_events where record_id = current_setting('tap.a_order')::uuid and action = 'freight_adjustment'), 'a freight adjustment is audited with previous and new values');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.a_order')::uuid and action = 'freight_charge_removed'), 'a removed freight charge is audited');
+select tap.throws($q$insert into public.order_freight_charges (workspace_id, order_id, amount) values (current_setting('tap.ws_b')::uuid, current_setting('tap.a_order')::uuid, 5)$q$, '23503', 'a freight charge cannot point at another workspace''s order');
+select tap.ok(not exists (select 1 from information_schema.columns where table_name = 'orders' and column_name in ('quoted_shipping_charge', 'freight_method')), 'the single-charge columns on orders are gone');
+
+select tap.ok((select delivered_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.a_order')::uuid), 'cycle time is blank before delivery');
+select tap.affects($q$update public.orders set status = 'delivered' where id = current_setting('tap.a_order')::uuid$q$, 1, 'order marked Delivered');
+select tap.ok((select delivered_on = (now() at time zone 'America/Chicago')::date and cycle_time_days = delivered_on - order_date and order_date = date '2026-11-12' from public.orders where id = current_setting('tap.a_order')::uuid), 'delivery date is set in the workspace time zone and cycle time is delivery date minus order date');
+select tap.affects($q$update public.orders set delivered_on = date '2020-01-01' where id = current_setting('tap.a_order')::uuid$q$, 1, 'a client tries to write the delivery date');
+select tap.ok((select delivered_on = (now() at time zone 'America/Chicago')::date from public.orders where id = current_setting('tap.a_order')::uuid), 'clients cannot change the delivery date');
+select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.a_order')::uuid$q$, 1, 'order moved out of Delivered');
+select tap.ok((select delivered_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.a_order')::uuid), 'leaving Delivered clears the delivery date and cycle time');
+select tap.affects($q$update public.orders set status = 'delivered', order_date = (now() at time zone 'America/Chicago')::date where id = current_setting('tap.a_order')::uuid$q$, 1, 'order delivered on its order date');
+select tap.ok((select cycle_time_days = 0 from public.orders where id = current_setting('tap.a_order')::uuid), 'same-day delivery has a cycle time of 0 days');
 select tap.throws($q$update public.audit_events set action = 'edited'$q$, '23001', 'audit events cannot be edited');
 select tap.throws($q$delete from public.audit_events$q$, '23001', 'audit events cannot be deleted');
 

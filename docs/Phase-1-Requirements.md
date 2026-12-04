@@ -25,7 +25,7 @@ Use UUID primary keys. Include workspace ID on business records and enforce same
 | Brands and systems | Workspace-managed lookup values with no duplicate names within their scope. A system belongs to a brand and a selected system must match that brand. Seed Nintendo, Sega and Sony as editable examples. |
 | Products | Name and SKU required. Primary image, brand, system, dimensions, GTIN, MSRP, notes and attachments. Enforce case-insensitive SKU uniqueness per workspace. Store GTIN as text to retain leading zeroes and validate its format and check digit when supplied. If dimensions are supplied, require all three positive values, support mm/cm/in with mm default, preserve entry unit and normalize to mm for comparisons. Document the orientation as length × width × height. |
 | Supplier products | Unique product/supplier pair with required nonnegative current unit cost. Store all costs in workspace currency for Phase 1. Allow archive/reactivation. |
-| Orders | Internal immutable order number unique per workspace, optional supplier invoice number, required order date, supplier, status, optional documents, and optional quoted shipping charge and freight method. Status defaults to In Production. Allowed statuses are Pending, In Production, Shipped, Delivered and Canceled. |
+| Orders | Internal immutable order number unique per workspace, optional supplier invoice number, required order date, supplier, status, optional documents, and zero or more freight charges (each with an amount and an optional Express or Ocean Freight method). The system records the date the order's status became Delivered and derives cycle time from it. Status defaults to In Production. Allowed statuses are Pending, In Production, Shipped, Delivered and Canceled. |
 | Order lines | Order, product, required positive integer quantity, required nonnegative unit cost snapshot. Unique order/product. Keep the product name and SKU as snapshots so historic orders remain readable after catalogue edits. |
 | Payments | Order, type (Deposit, Balance or Shipping), positive amount, date and optional confirmation number. Shipping requires Express or Ocean Freight. Store creator and timestamps and retain voided records with reason. |
 | Files | Private storage object, original name, content type, size, uploader and parent record. Support product images, supplier contact photos, product attachments and order documents. |
@@ -45,7 +45,7 @@ Product detail shows all fields, attachments, supplier prices and linked order h
 
 ### Purchase orders
 
-The Orders list defaults to All orders and provides status tabs/filters, search by internal order or invoice number, supplier and date filters, and links to order details. Show order date, status, supplier, product subtotal, grand total, outstanding balance and documents. Use compact cards on phones.
+The Orders list defaults to All orders and provides status tabs/filters, search by internal order or invoice number, supplier and date filters, and links to order details. Show order date, order number, cycle time, status, supplier, product subtotal, grand total, outstanding balance and documents. Cycle time is the number of days between the order date and the date the status changed to Delivered, and is blank until the order is delivered. Use compact cards on phones.
 
 1. **Order details.** Select supplier, date and status and optionally enter invoice number and upload documents. Require at least one line on save. Supplier can change before the first save, with explicit acknowledgement that changing supplier clears line costs and any pending price updates. Keep supplier fixed after creation.
 2. **Products.** Use a searchable catalogue selector. Prioritize products already linked to the supplier. Default to the supplier-specific cost. If no relationship exists, allow manual cost entry. Disable already-selected products and reject duplicates server-side. Support multiple lines without a product-count cap in the UI. Require cost and quantity per line. When a default price changes, ask “Update this supplier’s catalogue cost for this product?” Default to order-only. For unlinked products, offer to save the entered cost and create the supplier relationship. Commit all opted-in price updates in the same transaction as the successful order save. Historical order snapshots stay fixed when catalogue prices change.
@@ -57,12 +57,12 @@ Use one configured currency per workspace in Phase 1, default USD for the pilot.
 
 - Product subtotal = sum of extended line costs.
 - Active shipping payments = sum of Shipping payments excluding voids.
-- Shipping charge = explicit quoted/invoiced freight total when entered. Otherwise infer the freight charge from active shipping payments, which matches the requested Airtable-style entry workflow. Label the inferred amount as such. Once the invoiced freight amount is entered it replaces the inferred charge, and existing payments still count once.
+- Shipping charge = sum of the freight charges entered on the order. An order can carry several, for example part shipped Express and the rest by Ocean Freight. When no freight charge is entered, infer the freight charge from active shipping payments, which matches the requested Airtable-style entry workflow. Label the inferred amount as such. Once any freight charge is entered, the entered charges replace the inferred amount, and existing payments still count once.
 - Grand total = product subtotal + shipping charge.
 - Total paid = sum of all active payment types.
-- Net balance = grand total − total paid. Show a credit explicitly when net balance is negative. When freight has neither a charge nor a payment, flag freight as unrecorded unless the user explicitly records a zero charge.
+- Net balance = grand total − total paid. Show a credit explicitly when net balance is negative. When freight has neither a charge nor a payment, flag freight as unrecorded unless the user explicitly records a zero freight charge.
 - With $1,000 merchandise, a $300 deposit and $120 freight already charged, remaining is $820. A $120 Shipping payment brings it to $700. If no freight charge was entered first, recording the same $120 shipping payment increases both total and paid by $120, so outstanding remains $700. This distinguishes recording new freight from paying an existing charge.
-- If actual payments exceed the quoted amount, show the discrepancy and allow an audited freight adjustment. Voiding a payment immediately recalculates balances and any inferred freight.
+- If actual shipping payments exceed the entered freight charges, show the discrepancy (in total and by freight method) and allow audited freight charge changes. Voiding a payment immediately recalculates balances and any inferred freight.
 
 ## Application and data guarantees
 
@@ -123,3 +123,23 @@ Decisions where the spec was ambiguous or conflicting:
     `where id = ? and row_version = ?`.
 12. **Not included in milestone 1:** trigram/full-text search indexes, derived totals and balances, margin, API
     routes, UI.
+
+### 2026-12-03 (evening) — Multiple freight charges and cycle time
+
+Requested changes: an order can carry more than one freight charge, and the Orders list shows a calculated cycle time.
+This replaces decision 5 above for the order-level freight fields.
+
+13. **Freight charges are a child table.** `public.order_freight_charges` (id, workspace_id, order_id, optional method,
+    amount >= 0, timestamps) replaces `orders.quoted_shipping_charge` and `orders.freight_method`, which are dropped
+    after existing values are copied into charge rows. Shipping charge on an order = the sum of its charges. With no
+    charge rows, it is inferred from active shipping payments as before. A single charge of 0 is the explicit
+    "no freight charge" record. Adding, changing and removing a charge is audited (`freight_charge_added`,
+    `freight_adjustment`, `freight_charge_removed`, recorded against the order). Charges are editable at any time,
+    including after payments, because they do not change order lines.
+14. **Discrepancy by method.** The order screen compares charged and paid shipping per method, so an Express
+    overpayment is visible even if the Ocean Freight charge is still unpaid. The balance rules are unchanged.
+15. **Cycle time.** `orders.delivered_on` (date) is set by a trigger when status changes to Delivered, using the
+    workspace time zone, and cleared if the status moves away from Delivered. Clients cannot write it. A generated
+    column `orders.cycle_time_days = delivered_on - order_date` supplies the number, which is NULL until delivered.
+    Moving a delivered order out of Delivered and back sets a new date. Orders delivered before this change have no
+    delivery date until their status is changed again.

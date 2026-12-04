@@ -82,8 +82,8 @@ begin
     (ws, p_hdmi, s_pixel,  1.8500, v_owner);
 
   -- One realistic multi-product order with a deposit. Product subtotal = 4,200 + 1,575 + 1,240 = 7,015.00.
-  insert into public.orders (workspace_id, order_date, supplier_id, supplier_invoice_number, status, freight_method, created_by)
-  values (ws, date '2026-11-12', s_bright, 'BW-2026-1187', 'in_production', 'ocean_freight', v_owner)
+  insert into public.orders (workspace_id, order_date, supplier_id, supplier_invoice_number, status, created_by)
+  values (ws, date '2026-11-12', s_bright, 'BW-2026-1187', 'in_production', v_owner)
   returning id into v_order;
   insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values
     (ws, v_order, p_gen,  500, 8.4000),

@@ -1,0 +1,791 @@
+<title>Catalogue and Orders</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Jost:wght@400;500;700;800&display=swap">
+<style>
+/* Bauhaus: primary red, blue and yellow on off-white paper, black rules, square corners, circles for counts and avatars,
+   hard offset shadows, Futura-style geometric sans, uppercase headings. Layout: a header band with a three-shape mark, block tabs, then the work area. */
+:root{
+  --bg:#efece4; --surface:#fffdf8; --surface2:#e3ded1; --ink:#141414; --muted:#4f4c45; --line:#141414; --shadow:#141414;
+  --red:#d9301f; --blue:#1d4f9f; --yellow:#f4b81c; --green:#1d7a49; --link:#1d4f9f;
+  --accent:#d9301f; --accent-ink:#ffffff; --accent-soft:#f4b81c;
+  --warn-bg:#f4b81c; --warn:#141414; --bad-bg:#d9301f; --bad:#c4251a; --good-bg:#1d7a49; --good:#1d7a49;
+  --info-bg:#1d4f9f; --info:#ffffff; --violet-bg:#141414; --violet:#efece4;
+  --font:"Jost","Futura","Century Gothic","Avenir Next",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121212; --surface:#1d1c1a; --surface2:#2b2926; --ink:#f2efe6; --muted:#b8b3a6; --line:#f2efe6; --shadow:#44413b;
+  --red:#ef5240; --blue:#3f7be0; --yellow:#f6c231; --green:#35a86a; --link:#7aa7ff;
+  --accent:#ef5240; --accent-ink:#ffffff; --accent-soft:#f6c231;
+  --warn-bg:#f6c231; --warn:#141414; --bad-bg:#ef5240; --bad:#ff7a6b; --good-bg:#2f9a62; --good:#5fd08e;
+  --info-bg:#2f63c0; --info:#ffffff; --violet-bg:#f2efe6; --violet:#121212; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121212; --surface:#1d1c1a; --surface2:#2b2926; --ink:#f2efe6; --muted:#b8b3a6; --line:#f2efe6; --shadow:#44413b;
+  --red:#ef5240; --blue:#3f7be0; --yellow:#f6c231; --green:#35a86a; --link:#7aa7ff;
+  --accent:#ef5240; --accent-ink:#ffffff; --accent-soft:#f6c231;
+  --warn-bg:#f6c231; --warn:#141414; --bad-bg:#ef5240; --bad:#ff7a6b; --good-bg:#2f9a62; --good:#5fd08e;
+  --info-bg:#2f63c0; --info:#ffffff; --violet-bg:#f2efe6; --violet:#121212; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 56px}
+.wrap{max-width:1180px;margin:0 auto}
+a{color:var(--link);font-weight:500} button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;text-wrap:balance}
+h1{font-size:clamp(24px,4.2vw,34px);font-weight:800;text-transform:uppercase;letter-spacing:.02em;line-height:1.05}
+h2{font-size:18px;font-weight:800;text-transform:uppercase}
+h3{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--ink);display:flex;align-items:center;gap:8px}
+h3::before{content:"";width:11px;height:11px;background:var(--blue);flex:none}
+.card:nth-of-type(3n+2)>header h3::before{border-radius:50%;background:var(--red)}
+.card:nth-of-type(3n)>header h3::before{background:var(--yellow);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.pagehead h1::before{content:"";display:inline-block;width:.5em;height:.5em;border-radius:50%;background:var(--red);margin-right:.32em;vertical-align:.05em}
+.mono{font-family:var(--mono);font-size:12.5px} .num{font-variant-numeric:tabular-nums;text-align:right} .muted{color:var(--muted)} .small{font-size:12.5px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+/* header band */
+.top{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;padding:16px 0 14px;border-bottom:5px solid var(--line)}
+.mark{display:flex;gap:5px;align-items:flex-end;margin-right:12px}
+.mark i{display:block;width:26px;height:26px}.mark .c{background:var(--red);border-radius:50%}.mark .s{background:var(--blue)}.mark .t{background:var(--yellow);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.brandrow{display:flex;align-items:center;min-width:0}
+.brand{display:flex;flex-direction:column;min-width:0}.brand b{font-size:22px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;line-height:1}.brand span{font-size:12.5px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.who label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em}
+nav.tabs{display:flex;overflow-x:auto;margin:16px 0 18px;padding:0 4px 6px 0}
+nav.tabs a{padding:9px 16px;text-decoration:none;color:var(--ink);border:3px solid var(--line);margin-left:-3px;white-space:nowrap;font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:13px;cursor:pointer;background:var(--surface)}
+nav.tabs a:first-child{margin-left:0}
+nav.tabs a:hover{background:var(--surface2)}
+nav.tabs a[aria-current="page"]{background:var(--yellow);color:#141414;box-shadow:4px 4px 0 var(--shadow);position:relative}
+.banner{background:var(--yellow);color:#141414;border:3px solid var(--line);padding:9px 14px;font-size:13.5px;font-weight:500;margin:0 0 16px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+/* controls */
+input,select,textarea{background:var(--surface);border:2px solid var(--line);border-radius:0;padding:8px 10px;min-width:0;max-width:100%}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue);flex:none}
+textarea{width:100%;min-height:64px}
+input:disabled,select:disabled{opacity:.55;cursor:not-allowed;background:var(--surface2)}
+button{cursor:pointer;border:3px solid var(--line);background:var(--surface);border-radius:0;padding:7px 14px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:12.5px;box-shadow:3px 3px 0 var(--shadow);transition:transform .08s,box-shadow .08s}
+button:hover{background:var(--yellow);color:#141414} button:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--shadow)}
+button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+button.primary{background:var(--red);color:#fff} button.primary:hover{background:var(--blue);color:#fff}
+button.danger{color:var(--bad)} button.danger:hover{background:var(--red);color:#fff}
+button.link{border:0;background:none;box-shadow:none;color:var(--link);padding:2px 4px;text-decoration:underline;text-transform:none;letter-spacing:0;font-weight:500;font-size:13px}
+button.link:hover{background:none;color:var(--red)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row.end{justify-content:flex-end}.grow{flex:1 1 220px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}.field>span{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:22px;min-width:0}
+.card{background:var(--surface);border:3px solid var(--line);box-shadow:7px 7px 0 var(--shadow);padding:16px;min-width:0}
+.card .card{box-shadow:3px 3px 0 var(--shadow);border-width:2px}
+.card>header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;padding-bottom:10px;border-bottom:3px solid var(--line)}
+.pagehead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.errs{background:var(--bad-bg);color:#fff;padding:9px 14px;margin:10px 0;font-size:14px;font-weight:500;border:3px solid var(--line)}.errs:empty{display:none}.errs ul{margin:0;padding-left:18px}
+.note{background:var(--yellow);color:#141414;border:3px solid var(--line);padding:9px 14px;font-size:14px;margin:10px 0;font-weight:500}
+.ok{background:var(--green);color:#fff;border:3px solid var(--line);padding:9px 14px;font-size:14px;margin:10px 0;font-weight:500}
+/* status pills */
+.pill{display:inline-block;border:2px solid var(--line);padding:1px 9px;font-size:11px;font-weight:800;white-space:nowrap;text-transform:uppercase;letter-spacing:.1em}
+.s-pending{background:var(--yellow);color:#141414}.s-in_production{background:var(--blue);color:#fff}
+.s-shipped{background:var(--ink);color:var(--bg)}.s-delivered{background:var(--green);color:#fff}
+.s-canceled{background:var(--red);color:#fff}.s-archived,.s-voided{background:var(--surface2);color:var(--ink);border-style:dashed}
+.chips{display:flex;gap:10px;flex-wrap:wrap}
+.chip{border:3px solid var(--line);background:var(--surface);padding:6px 12px;font-size:12.5px;display:inline-flex;align-items:center;gap:8px}
+.chip[aria-pressed="true"]{background:var(--blue);color:#fff}
+.chip small{background:var(--yellow);color:#141414;border:2px solid var(--line);border-radius:50%;min-width:24px;height:24px;display:grid;place-items:center;font-size:11px;font-weight:800;letter-spacing:0;padding:0 4px}
+/* tables */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.12em;text-align:left;font-weight:800;padding:9px 10px;background:var(--ink);color:var(--bg);white-space:nowrap}
+th.num{text-align:right}
+td{padding:10px;border-bottom:2px solid var(--line);vertical-align:top}
+tbody tr[data-go]{cursor:pointer} tbody tr[data-go]:hover{background:var(--yellow);color:#141414} tbody tr[data-go]:hover a{color:#141414}
+tr.void td{color:var(--muted);text-decoration:line-through} tr.void td.keep{text-decoration:none}
+@media(max-width:700px){
+  table.stackable,table.stackable tbody,table.stackable tr,table.stackable td{display:block;width:100%}
+  table.stackable thead{display:none}
+  table.stackable tr{border:3px solid var(--line);margin-bottom:14px;padding:6px 4px;background:var(--surface);box-shadow:4px 4px 0 var(--shadow)}
+  table.stackable td{border:0;padding:4px 10px;display:flex;justify-content:space-between;gap:12px;text-align:right}
+  table.stackable td::before{content:attr(data-l);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;text-align:left;flex:none}
+  table.stackable td.num{text-align:right}
+}
+/* money summary */
+dl.sum{margin:0;display:grid;grid-template-columns:1fr auto;gap:7px 12px}
+dl.sum dt{font-weight:500}dl.sum dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+dl.sum .big{font-size:24px;font-weight:800;color:var(--ink)}
+dl.sum .rule{grid-column:1/-1;border-top:3px solid var(--line);margin:2px 0}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:7px 18px}.kv dt{font-weight:700;text-transform:uppercase;font-size:11.5px;letter-spacing:.09em;padding-top:2px}.kv dd{margin:0;overflow-wrap:anywhere}
+.thumb{width:38px;height:38px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800;flex:none;border:2px solid var(--line)}
+.picklist{max-height:230px;overflow:auto;border:2px solid var(--line);margin-top:8px}
+.pick{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;border-bottom:2px solid var(--line);text-align:left;background:var(--surface);box-shadow:none;text-transform:none;letter-spacing:0;font-weight:500;font-size:14px}
+.pick:last-child{border-bottom:0}.pick[disabled]{opacity:.45}.pick:active{transform:none}
+.audit li{margin-bottom:8px}.audit{padding-left:20px;margin:0}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--yellow);color:#141414;border:3px solid var(--line);padding:10px 18px;font-size:14px;font-weight:700;max-width:min(92vw,520px);z-index:20;box-shadow:5px 5px 0 var(--shadow)}
+.pass{color:var(--good);font-weight:800}.fail{color:var(--bad);font-weight:800}
+hr{border:0;border-top:3px solid var(--line)}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div class="brandrow"><div class="mark" aria-hidden="true"><i class="c"></i><i class="s"></i><i class="t"></i></div><div class="brand"><b id="wsName">Workspace</b><span id="wsMeta"></span></div></div>
+    <div class="who">
+      <label for="userSel">Signed in as</label>
+      <select id="userSel" aria-label="Signed in as"></select>
+      <button id="resetBtn" title="Restore the sample data">Reset sample data</button>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="banner"><span>Prototype. Data lives in this page and resets on reload. It follows the milestone 1 schema and business rules, but it does not talk to Supabase.</span></div>
+  <main id="view"></main>
+</div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+"use strict";
+/* ================= helpers ================= */
+const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rid=p=>p+Math.random().toString(36).slice(2,9);
+const nowIso=()=>new Date().toISOString();
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const USD=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
+const fmt=c=>(c<0?"-":"")+USD.format(Math.abs(c)/100);
+const fmtCost=e4=>"$"+(e4/10000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4});
+const fmtDate=d=>{const[y,m,dd]=d.split("-");return new Date(Date.UTC(+y,+m-1,+dd)).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"})};
+const fmtTime=iso=>new Date(iso).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+const STATUS={pending:"Pending",in_production:"In Production",shipped:"Shipped",delivered:"Delivered",canceled:"Canceled"};
+const pill=s=>`<span class="pill s-${s}">${STATUS[s]||s}</span>`;
+const FMETHOD={express:"Express",ocean_freight:"Ocean Freight"}, PTYPE={deposit:"Deposit",balance:"Balance",shipping:"Shipping"};
+
+/* ======== pure business rules (also exercised by the Rule checks tab) ======== */
+function parseDec(str,dp){
+  const s=String(str??"").trim(); if(!s) return {err:"Required"};
+  if(!/^\d+(\.\d+)?$/.test(s)) return {err:"Enter a non-negative number"};
+  const [i,f=""]=s.split("."); if(f.length>dp) return {err:`At most ${dp} decimal places (not rounded silently)`};
+  return {v:Number(i)*10**dp+Number(f.padEnd(dp,"0")||0)};
+}
+const lineCents=(qty,costE4)=>Math.round(qty*costE4/100);           // round per line to the minor unit, then sum
+function totals(order,lines,pays){
+  const sub=lines.reduce((s,l)=>s+lineCents(l.qty,l.costE4),0);
+  const act=pays.filter(p=>!p.voidedAt);
+  const shipPaid=act.filter(p=>p.type==="shipping").reduce((s,p)=>s+p.amt,0);
+  const paid=act.reduce((s,p)=>s+p.amt,0);
+  const fr=order.freight||[], entered=fr.reduce((s,c)=>s+c.amt,0);
+  let charge,basis;                                   // entered charges replace the inferred amount
+  if(fr.length){charge=entered;basis="entered"} else if(shipPaid>0){charge=shipPaid;basis="inferred"} else {charge=0;basis="unrecorded"}
+  const grand=sub+charge;
+  return {sub,shipPaid,paid,count:fr.length,charge,basis,grand,net:grand-paid,discrepancy:fr.length&&shipPaid>entered?shipPaid-entered:0};
+}
+function gtinValid(g){
+  if(!/^\d+$/.test(g)||![8,12,13,14].includes(g.length)) return false;
+  let t=0; for(let i=1;i<g.length;i++) t+=Number(g[g.length-1-i])*(i%2?3:1);
+  return (10-t%10)%10===Number(g[g.length-1]);
+}
+const MM={mm:1,cm:10,in:25.4};
+const toMm=(v,u)=>Math.round(v*MM[u]*1e4)/1e4;
+const daysBetween=(a,b)=>Math.round((Date.UTC(...b.split("-").map((x,i)=>i===1?+x-1:+x))-Date.UTC(...a.split("-").map((x,i)=>i===1?+x-1:+x)))/864e5);
+const cycleDays=o=>o.deliveredOn?daysBetween(o.date,o.deliveredOn):null;     // blank until the order is delivered
+const cycleLabel=o=>{const n=cycleDays(o);return n===null?"—":n+(n===1?" day":" days")};
+const todayIn=tz=>new Date().toLocaleDateString("en-CA",{timeZone:tz});
+const marginPct=(msrpCents,costE4)=>(!msrpCents||msrpCents<=0)?null:((msrpCents*100-costE4)/(msrpCents*100))*100;
+
+/* ================= seed data (mirrors supabase/seed.sql) ================= */
+const USERS=[
+  {id:"u1",email:"owner@bitlounger.test",ws:"A",role:"owner"},
+  {id:"u2",email:"member@bitlounger.test",ws:"A",role:"member"},
+  {id:"u3",email:"owner@acme.test",ws:"B",role:"owner"}];
+function seed(){
+  const t0=Date.parse("2026-11-10T15:00:00Z"); let k=0; const ts=()=>new Date(t0+(++k)*60000).toISOString();
+  const D={workspaces:[{id:"A",name:"BitLounger",currency:"USD",timezone:"America/Chicago"},{id:"B",name:"Acme Test Co",currency:"USD",timezone:"America/New_York"}],
+    suppliers:[],brands:[],systems:[],products:[],sp:[],orders:[],lines:[],payments:[],files:[],audit:[],counter:{A:0,B:0}};
+  const LOOK={Nintendo:["NES","Super Nintendo","Nintendo 64","GameCube","Game Boy"],Sega:["Master System","Genesis / Mega Drive","Saturn","Dreamcast"],Sony:["PlayStation","PlayStation 2","PSP"]};
+  for(const ws of ["A","B"]) for(const [b,sys] of Object.entries(LOOK)){
+    const bid=rid("b"); D.brands.push({id:bid,ws,name:b});
+    sys.forEach(s=>D.systems.push({id:rid("y"),ws,brandId:bid,name:s}));}
+  const brand=(ws,n)=>D.brands.find(b=>b.ws===ws&&b.name===n), sys=(ws,n)=>D.systems.find(s=>s.ws===ws&&s.name===n);
+  const sup=(ws,o)=>{const s={id:rid("s"),ws,archived:false,address:"",contact:"",phone:"",whatsapp:"",email:"",notes:"",...o};D.suppliers.push(s);return s};
+  const prod=(ws,o)=>{const p={id:rid("p"),ws,brandId:null,systemId:null,L:null,W:null,H:null,unit:"mm",gtin:"",msrp:null,notes:"",created:ts(),...o};D.products.push(p);return p};
+  const link=(ws,p,s,costE4)=>{const r={id:rid("c"),ws,productId:p.id,supplierId:s.id,costE4,archived:false};D.sp.push(r);return r};
+  const order=(ws,o,lines)=>{const n=++D.counter[ws];const od={id:rid("o"),ws,number:"PO-"+String(n).padStart(5,"0"),invoice:"",status:"in_production",freight:[],deliveredOn:null,created:ts(),idem:null,...o};D.orders.push(od);
+    lines.forEach(([p,qty,costE4])=>D.lines.push({id:rid("l"),ws,orderId:od.id,productId:p.id,name:p.name,sku:p.sku,qty,costE4}));return od};
+  // BitLounger
+  const A="A";
+  const bright=sup(A,{name:"Shenzhen Brightwave Electronics Co.",address:"Bldg 7, Longhua Industrial Park, Shenzhen, Guangdong, China",contact:"Lily Chen",phone:"+86 755 0123 4567",whatsapp:"+86 138 0013 8000",email:"lily@brightwave.example",notes:"Sample supplier for local development."});
+  const pixel=sup(A,{name:"Dongguan Pixelcraft Manufacturing",contact:"Marcus Wu",phone:"0769 8800 1122",whatsapp:"+86 139 0000 1234",email:"marcus@pixelcraft.example"});
+  const gen=prod(A,{name:"Wireless 6-Button Controller (Genesis / Mega Drive)",sku:"BL-GEN-6B-BK",brandId:brand(A,"Sega").id,systemId:sys(A,"Genesis / Mega Drive").id,L:15,W:10,H:5,unit:"cm",gtin:"812345000016",msrp:2499});
+  const snes=prod(A,{name:"USB Controller Adapter (Super Nintendo)",sku:"BL-SNES-USB",brandId:brand(A,"Nintendo").id,systemId:sys(A,"Super Nintendo").id,gtin:"001234567895",msrp:1999});
+  const ps2=prod(A,{name:"8 MB Memory Card (PlayStation 2)",sku:"BL-PS2-MC8",brandId:brand(A,"Sony").id,systemId:sys(A,"PlayStation 2").id,gtin:"0036000291452",msrp:1499});
+  const hdmi=prod(A,{name:"HDMI Cable 1.8 m (universal)",sku:"BL-HDMI-180",gtin:"614141007349",msrp:1200,notes:"No brand or system."});
+  link(A,gen,bright,84000);link(A,gen,pixel,79500);link(A,snes,bright,52500);link(A,ps2,bright,31000);link(A,hdmi,pixel,18500);
+  const o1=order(A,{date:"2026-11-12",supplierId:bright.id,invoice:"BW-2026-1187"},[[gen,500,84000],[snes,300,52500],[ps2,400,31000]]);
+  D.payments.push({id:rid("y"),ws:A,orderId:o1.id,type:"deposit",amt:210450,date:"2026-11-13",conf:"WIRE-88421",method:null,created:ts(),by:"owner@bitlounger.test",voidedAt:null,voidReason:"",idem:null});
+  D.files.push({id:rid("f"),ws:A,kind:"order",parent:o1.id,name:"BW-2026-1187-invoice.pdf",type:"application/pdf",size:182340,by:"owner@bitlounger.test",created:ts()});
+  // Acme (second tenant used to prove isolation)
+  const B="B", as=sup(B,{name:"Acme Widgets Ltd"});
+  const ap=prod(B,{name:"Isolation test product",sku:"BL-GEN-6B-BK",msrp:3000});
+  link(B,ap,as,100000);
+  const bo=order(B,{date:"2026-11-01",supplierId:as.id},[[ap,10,100000]]);
+  D.payments.push({id:rid("y"),ws:B,orderId:bo.id,type:"deposit",amt:5000,date:"2026-11-02",conf:"",method:null,created:ts(),by:"owner@acme.test",voidedAt:null,voidReason:"",idem:null});
+  D.files.push({id:rid("f"),ws:B,kind:"order",parent:bo.id,name:"acme-quote.pdf",type:"application/pdf",size:90210,by:"owner@acme.test",created:ts()});
+  return D;
+}
+
+/* ================= state, access layer ================= */
+let db=seed();
+const S={user:"u1",tab:"orders",of:{status:"all",q:"",supplier:"",from:"",to:""},cf:{q:"",brand:"",system:"",supplier:""},sf:{q:"",archived:false},draft:null,draftErr:[],pendingSupplier:null,payKey:rid("k"),voidFor:null};
+const U=()=>USERS.find(u=>u.id===S.user), WS=()=>U().ws, WSO=()=>db.workspaces.find(w=>w.id===WS());
+const isOwner=()=>U().role==="owner";
+/* The only door to data: every read is scoped to the signed-in user's workspace (what RLS does in Postgres). */
+const T=name=>db[name].filter(r=>r.ws===WS());
+const byId=(name,id)=>T(name).find(r=>r.id===id);
+const audit=(table,rec,action,prev,next)=>db.audit.push({id:rid("a"),ws:WS(),at:nowIso(),actor:U().email,table,rec,action,prev,next});
+const ordersSorted=()=>T("orders").slice().sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created)||b.id.localeCompare(a.id));
+const linesOf=o=>T("lines").filter(l=>l.orderId===o.id), paysOf=o=>T("payments").filter(p=>p.orderId===o.id);
+const otot=o=>totals(o,linesOf(o),paysOf(o));
+const supName=id=>byId("suppliers",id)?.name??"(unknown)";
+const brandName=id=>byId("brands",id)?.name??"", sysName=id=>byId("systems",id)?.name??"";
+function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3800)}
+const errBox=(form,list)=>{const e=$(".errs",form);e.innerHTML=list.length?`<ul>${list.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";if(list.length)e.scrollIntoView({block:"nearest"})};
+
+/* ================= router ================= */
+const NAV=[["orders","Orders"],["catalogue","Catalogue"],["suppliers","Suppliers"],["workspace","Workspace"],["checks","Rule checks"]];
+function route(){const h=location.hash.slice(1)||"orders";return h}
+function go(r){if(location.hash.slice(1)===r)render();else location.hash=r}
+function render(){
+  const r=route(), u=U(), w=WSO();
+  $("#wsName").textContent=w.name; $("#wsMeta").textContent=`${u.email} · ${u.role==="owner"?"Owner":"Member"} · ${w.currency} · ${w.timezone}`;
+  const sec=r.split("-")[0];
+  const active=({order:"orders",orders:"orders",product:"catalogue",edit:"catalogue",catalogue:"catalogue",supplier:"suppliers",suppliers:"suppliers",supplieredit:"suppliers",workspace:"workspace",checks:"checks"})[sec]||"orders";
+  $("#tabs").innerHTML=NAV.map(([k,l])=>`<a data-go="${k}" tabindex="0" ${k===active?'aria-current="page"':""}>${l}</a>`).join("");
+  const v=$("#view");
+  let id=r.includes("-")?r.slice(r.indexOf("-")+1):"";
+  if(r==="orders")v.innerHTML=vOrders();
+  else if(r==="ordernew"||r==="order-new")v.innerHTML=vOrderNew();
+  else if(sec==="order")v.innerHTML=vOrder(id);
+  else if(r==="catalogue")v.innerHTML=vCatalogue();
+  else if(r==="productnew")v.innerHTML=vProductForm(null);
+  else if(sec==="edit")v.innerHTML=vProductForm(id);
+  else if(sec==="product")v.innerHTML=vProduct(id);
+  else if(r==="suppliers")v.innerHTML=vSuppliers();
+  else if(r==="suppliernew")v.innerHTML=vSupplierForm(null);
+  else if(sec==="supplieredit")v.innerHTML=vSupplierForm(id);
+  else if(sec==="supplier")v.innerHTML=vSupplier(id);
+  else if(r==="workspace")v.innerHTML=vWorkspace();
+  else if(r==="checks")v.innerHTML=vChecks();
+  else v.innerHTML=vOrders();
+  if(r==="ordernew"||r==="order-new")refreshDraftAll();
+}
+window.addEventListener("hashchange",()=>{window.scrollTo(0,0);render()});
+
+/* ================= ORDERS ================= */
+function filteredOrders(){
+  const f=S.of,q=f.q.trim().toLowerCase();
+  return ordersSorted().filter(o=>(f.status==="all"||o.status===f.status)&&(!f.supplier||o.supplierId===f.supplier)&&(!f.from||o.date>=f.from)&&(!f.to||o.date<=f.to)&&(!q||o.number.toLowerCase().includes(q)||(o.invoice||"").toLowerCase().includes(q)));
+}
+function orderRowsHtml(list){
+  if(!list.length) return `<div class="muted" style="padding:18px 4px">No orders match these filters.</div>`;
+  return `<div class="tw"><table class="stackable"><thead><tr><th>Date</th><th>Order</th><th class="num">Cycle time</th><th>Status</th><th>Supplier</th><th class="num">Subtotal</th><th class="num">Grand total</th><th class="num">Balance</th><th>Docs</th></tr></thead><tbody>${list.map(o=>{
+    const t=otot(o),docs=T("files").filter(f=>f.kind==="order"&&f.parent===o.id).length;
+    const bal=t.net<0?`<span class="pass">Credit ${fmt(-t.net)}</span>`:fmt(t.net);
+    return `<tr data-go="order-${o.id}"><td data-l="Date">${fmtDate(o.date)}</td><td data-l="Order"><a href="#order-${o.id}" class="mono">${esc(o.number)}</a>${o.invoice?`<div class="small muted">${esc(o.invoice)}</div>`:""}</td><td class="num" data-l="Cycle time">${cycleLabel(o)}</td><td data-l="Status">${pill(o.status)}</td><td data-l="Supplier">${esc(supName(o.supplierId))}</td><td class="num" data-l="Subtotal">${fmt(t.sub)}</td><td class="num" data-l="Grand total">${fmt(t.grand)}</td><td class="num" data-l="Balance">${bal}${t.basis==="unrecorded"&&o.status!=="canceled"?`<div class="small" style="color:var(--warn)">Freight unrecorded</div>`:""}</td><td data-l="Docs">${docs||"—"}</td></tr>`}).join("")}</tbody></table></div>`;
+}
+function vOrders(){
+  const all=ordersSorted(), f=S.of, cnt=s=>s==="all"?all.length:all.filter(o=>o.status===s).length;
+  return `<div class="pagehead"><div><h1>Orders</h1><div class="muted">Purchase orders for ${esc(WSO().name)}</div></div><button class="primary" data-act="newOrder">New order</button></div>
+  <div class="stack"><div class="chips" role="group" aria-label="Status">${["all",...Object.keys(STATUS)].map(s=>`<button class="chip" data-act="ostatus" data-v="${s}" aria-pressed="${f.status===s}">${s==="all"?"All orders":STATUS[s]}<small>${cnt(s)}</small></button>`).join("")}</div>
+  <div class="card"><div class="row" style="margin-bottom:10px">
+    <label class="field grow"><span>Search order or invoice number</span><input id="oq" data-in="oq" value="${esc(f.q)}" placeholder="PO-00001 or BW-2026-1187"></label>
+    <label class="field"><span>Supplier</span><select data-ch="osup"><option value="">All suppliers</option>${T("suppliers").map(s=>`<option value="${s.id}" ${f.supplier===s.id?"selected":""}>${esc(s.name)}${s.archived?" (archived)":""}</option>`).join("")}</select></label>
+    <label class="field"><span>From</span><input type="date" data-ch="ofrom" value="${f.from}"></label>
+    <label class="field"><span>To</span><input type="date" data-ch="oto" value="${f.to}"></label></div>
+    <div id="ores">${orderRowsHtml(filteredOrders())}</div></div></div>`;
+}
+
+/* ----- order detail ----- */
+function vOrder(id){
+  const o=byId("orders",id);
+  if(!o) return `<div class="card"><h2>Order not found</h2><p class="muted">No order with this ID exists in your workspace.</p><button data-go="orders">Back to orders</button></div>`;
+  const lines=linesOf(o),pays=paysOf(o).slice().sort((a,b)=>a.created.localeCompare(b.created)),t=otot(o),sp=byId("suppliers",o.supplierId);
+  const locked=pays.some(p=>!p.voidedAt);
+  const basisTxt={entered:`Entered charges (${t.count})`,inferred:"Inferred from shipping payments",unrecorded:"Not recorded"}[t.basis];
+  const evs=db.audit.filter(e=>e.ws===WS()&&(e.rec===o.id||lines.some(l=>l.id===e.rec)||pays.some(p=>p.id===e.rec))).sort((a,b)=>b.at.localeCompare(a.at));
+  return `<div class="pagehead"><div><div class="row"><h1 class="mono" style="font-size:20px">${esc(o.number)}</h1>${pill(o.status)}</div>
+    <div class="muted">${fmtDate(o.date)} · <a href="#supplier-${sp.id}">${esc(sp.name)}</a>${sp.archived?' <span class="pill s-archived">Archived</span>':""}${o.invoice?` · Invoice ${esc(o.invoice)}`:""}${o.deliveredOn?` · Delivered ${fmtDate(o.deliveredOn)} (${cycleLabel(o)} after the order date)`:""}</div></div>
+    <div class="row"><label class="field"><span>Status</span><select data-ch="ostat" data-id="${o.id}">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${o.status===k?"selected":""}>${v}</option>`).join("")}</select></label><button data-go="orders">Back to orders</button></div></div>
+  <div class="cols"><div class="stack">
+    <section class="card"><header><h3>Lines</h3>${locked?'<span class="pill s-archived">Locked: active payment exists</span>':'<span class="muted small">Editable until the first active payment</span>'}</header>
+      <div class="tw"><table><thead><tr><th>SKU</th><th>Product (snapshot)</th><th class="num">Qty</th><th class="num">Unit cost</th><th class="num">Line total</th>${locked?"":"<th></th>"}</tr></thead><tbody>${lines.map(l=>`<tr><td class="mono">${esc(l.sku)}</td><td>${esc(l.name)}</td>
+        <td class="num">${locked?l.qty:`<input style="width:74px" id="q-${l.id}" value="${l.qty}" inputmode="numeric">`}</td>
+        <td class="num">${locked?fmtCost(l.costE4):`<input style="width:92px" id="c-${l.id}" value="${(l.costE4/10000).toFixed(4).replace(/0+$/,"").replace(/\.$/,"")}" inputmode="decimal">`}</td>
+        <td class="num">${fmt(lineCents(l.qty,l.costE4))}</td>${locked?"":`<td><button data-act="saveLine" data-id="${l.id}">Save</button></td>`}</tr>`).join("")}</tbody></table></div>
+      <div class="errs" id="lineErr"></div></section>
+    <section class="card"><header><h3>Payments</h3></header>
+      ${pays.length?`<div class="tw"><table class="stackable"><thead><tr><th>Date</th><th>Type</th><th class="num">Amount</th><th>Confirmation</th><th>Recorded by</th><th></th></tr></thead><tbody>${pays.map(p=>`<tr class="${p.voidedAt?"void":""}"><td data-l="Date">${fmtDate(p.date)}</td><td data-l="Type">${PTYPE[p.type]}${p.method?` · ${FMETHOD[p.method]}`:""}</td><td class="num" data-l="Amount">${fmt(p.amt)}</td><td data-l="Confirmation">${esc(p.conf||"—")}</td><td data-l="By" class="keep">${esc(p.by)}${p.voidedAt?`<div class="small">Voided: ${esc(p.voidReason)}</div>`:""}</td>
+        <td data-l="" class="keep">${p.voidedAt?'<span class="pill s-voided">Voided</span>':S.voidFor===p.id?"":`<button class="danger" data-act="voidAsk" data-id="${p.id}">Void</button>`}</td></tr>
+        ${S.voidFor===p.id?`<tr><td colspan="6"><form data-form="void" data-id="${p.id}" class="row"><label class="field grow"><span>Reason for voiding (required)</span><input name="reason" autofocus></label><button class="danger">Confirm void</button><button type="button" data-act="voidCancel">Cancel</button><div class="errs" style="flex-basis:100%"></div></form></td></tr>`:""}`).join("")}</tbody></table></div>`:'<div class="muted">No payments recorded yet.</div>'}
+      <hr style="margin:16px 0">
+      <form data-form="payment" data-id="${o.id}"><h3 style="margin-bottom:8px">Record a payment</h3><div class="grid3">
+        <label class="field"><span>Type</span><select name="type" data-ch="paytype">${Object.entries(PTYPE).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>
+        <label class="field"><span>Amount</span><input name="amount" inputmode="decimal" placeholder="0.00"></label>
+        <label class="field"><span>Date</span><input name="date" type="date" value="${today()}"></label>
+        <label class="field"><span>Confirmation number</span><input name="conf"></label>
+        <label class="field" id="methodField" hidden><span>Freight method</span><select name="method"><option value="">Choose…</option>${Object.entries(FMETHOD).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label></div>
+        <div class="errs"></div><div class="row"><button class="primary">Record payment</button><span class="muted small">Retrying the same submission never creates a second record.</span></div></form></section>
+    <section class="card"><header><h3>History</h3></header>${evs.length?`<ul class="audit">${evs.map(auditLi).join("")}</ul>`:'<div class="muted">No audited changes yet. Line edits, freight adjustments and voids appear here.</div>'}</section>
+  </div><div class="stack">
+    <section class="card"><header><h3>Balance</h3></header><dl class="sum">
+      <dt>Product subtotal</dt><dd>${fmt(t.sub)}</dd>
+      <dt>Shipping charge<div class="small">${basisTxt}</div></dt><dd>${fmt(t.charge)}</dd>
+      <div class="rule"></div><dt>Grand total</dt><dd class="big">${fmt(t.grand)}</dd>
+      <dt>Paid to date</dt><dd>${fmt(t.paid)}</dd><div class="rule"></div>
+      <dt>${t.net<0?"Credit":"Remaining balance"}</dt><dd class="big ${t.net<0?"pass":""}">${fmt(Math.abs(t.net))}</dd></dl>
+      ${t.basis==="unrecorded"?`<div class="note">Freight is unrecorded. Add a freight charge, record a shipping payment, or record a $0 charge.</div>`:""}
+      ${t.discrepancy?`<div class="note">Shipping payments exceed the entered freight charges by ${fmt(t.discrepancy)}. Adjust a charge below or add the missing one.</div>`:""}
+      ${o.status==="canceled"?`<div class="note">Canceled. The order and its payment history are kept.</div>`:""}</section>
+    ${freightCard(o,pays)}
+    <section class="card"><header><h3>Documents</h3></header>${filesCard("order",o.id)}</section>
+  </div></div>`;
+}
+const auditLabel={freight_charge_added:"Freight charge added",freight_charge_removed:"Freight charge removed",order_line_changed:"Line changed",freight_adjustment:"Freight adjusted",payment_void:"Payment voided",supplier_cost_update:"Supplier cost updated",order_line_added:"Line added"};
+function auditLi(e){
+  const keys=Object.keys(e.next||{});
+  const body=keys.map(k=>`${k}: ${e.prev&&k in e.prev?`${e.prev[k]} → `:""}${e.next[k]}`).join(", ");
+  return `<li><b>${auditLabel[e.action]||e.action}</b> <span class="muted small">${fmtTime(e.at)} · ${esc(e.actor)}</span><div class="small">${esc(body)}</div></li>`;
+}
+
+/* ----- freight charges: one row per charge, so an order can mix Express and Ocean Freight ----- */
+function freightCard(o,pays){
+  const fr=o.freight,act=pays.filter(p=>!p.voidedAt&&p.type==="shipping");
+  const methods=[...new Set([...fr.map(c=>c.method||""),...act.map(p=>p.method)])];
+  const mname=m=>m?FMETHOD[m]:"Not specified";
+  const opts=sel=>`<option value="">Not specified</option>`+Object.entries(FMETHOD).map(([k,v])=>`<option value="${k}" ${sel===k?"selected":""}>${v}</option>`).join("");
+  return `<section class="card"><header><h3>Freight charges</h3></header>
+    ${fr.length?fr.map(c=>`<div class="row" style="margin-bottom:8px;align-items:flex-end"><label class="field"><span>Method</span><select id="fm-${c.id}">${opts(c.method)}</select></label><label class="field"><span>Amount</span><input id="fa-${c.id}" style="width:104px" inputmode="decimal" value="${(c.amt/100).toFixed(2)}"></label><button data-act="saveCharge" data-id="${c.id}">Save</button><button class="danger" data-act="rmCharge" data-id="${c.id}">Remove</button></div>`).join(""):'<div class="muted" style="margin-bottom:8px">No freight charge entered. The amount is inferred from shipping payments.</div>'}
+    <div class="errs" id="frErr"></div>
+    <form data-form="freightadd" data-id="${o.id}"><h3 style="margin:10px 0 6px">Add a freight charge</h3><div class="grid2"><label class="field"><span>Method</span><select name="method">${opts("")}</select></label><label class="field"><span>Amount</span><input name="amount" inputmode="decimal" placeholder="0.00"></label></div>
+      <div class="errs"></div><div class="row"><button class="primary">Add charge</button>${fr.length?"":`<button type="button" data-act="zeroFreight" data-id="${o.id}">No freight charge ($0)</button>`}</div></form>
+    ${methods.length?`<div class="tw" style="margin-top:12px"><table><thead><tr><th>Method</th><th class="num">Charged</th><th class="num">Paid</th></tr></thead><tbody>${methods.map(m=>{const ch=fr.filter(c=>(c.method||"")===m).reduce((x,c)=>x+c.amt,0),pd=act.filter(p=>(p.method||"")===m).reduce((x,p)=>x+p.amt,0),over=fr.length&&pd>ch;return `<tr><td>${mname(m)}</td><td class="num">${fr.length?fmt(ch):"—"}</td><td class="num ${over?"fail":""}">${fmt(pd)}</td></tr>`}).join("")}</tbody></table></div>`:""}
+    <p class="muted small" style="margin-bottom:0">Add one charge per freight method, for example some items by Express and the rest by Ocean Freight. Once any charge is entered, the charges replace the amount inferred from shipping payments. Changes are audited.</p></section>`;
+}
+/* ----- files (metadata only; validation mirrors the server rules) ----- */
+const OK_TYPES=["image/jpeg","image/png","image/webp","image/heic","application/pdf","text/csv","text/plain","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+function filesCard(kind,parent){
+  const fs=T("files").filter(f=>f.kind===kind&&f.parent===parent);
+  return `${fs.length?`<ul style="list-style:none;padding:0;margin:0 0 10px">${fs.map(f=>`<li class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span style="min-width:0;overflow-wrap:anywhere">${esc(f.name)}<div class="small muted">${(f.size/1024).toFixed(0)} KB · ${esc(f.by)}</div></span><button data-act="download" data-id="${f.id}">Download</button></li>`).join("")}</ul>`:'<div class="muted" style="margin-bottom:10px">No files yet.</div>'}
+    <label class="field"><span>Add a file (PDF, image, spreadsheet, up to 25 MB)</span><input type="file" data-ch="upload" data-kind="${kind}" data-parent="${parent}" id="up-${parent}"></label><div class="errs" id="upErr-${parent}"></div>`;
+}
+
+/* ----- new order ----- */
+function newDraft(){const first=T("suppliers").find(s=>!s.archived);return {supplierId:first?.id||"",date:today(),invoice:"",status:"in_production",lines:[],key:rid("idem")}}
+function vOrderNew(){
+  if(!S.draft)S.draft=newDraft();
+  const d=S.draft;
+  return `<div class="pagehead"><div><h1>New order</h1><div class="muted">Supplier costs fill in from the catalogue. Edited costs stay on this order unless you opt in.</div></div><button data-act="cancelDraft">Cancel</button></div>
+  <div class="cols"><div class="stack">
+    <section class="card"><header><h3>Order details</h3></header><div class="grid2">
+      <label class="field"><span>Supplier</span><select id="d-sup" data-ch="dsup">${T("suppliers").filter(s=>!s.archived).map(s=>`<option value="${s.id}" ${d.supplierId===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
+      <label class="field"><span>Order date</span><input id="d-date" type="date" value="${d.date}" data-in="ddate"></label>
+      <label class="field"><span>Supplier invoice number (optional)</span><input id="d-inv" value="${esc(d.invoice)}" data-in="dinv"></label>
+      <label class="field"><span>Status</span><select id="d-stat" data-ch="dstat">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${d.status===k?"selected":""}>${v}</option>`).join("")}</select></label></div>
+      <div id="supWarn"></div></section>
+    <section class="card"><header><h3>Products</h3></header>
+      <label class="field"><span>Search the catalogue by name, SKU or GTIN</span><input id="pickq" data-in="pickq" placeholder="Start typing…"></label>
+      <div class="picklist" id="picklist"></div>
+      <div id="dlines" style="margin-top:14px"></div></section>
+  </div><div class="stack"><section class="card"><header><h3>Summary</h3></header>
+    <dl class="sum"><dt>Lines</dt><dd id="d-count">0</dd><dt>Product subtotal</dt><dd class="big" id="d-sub">$0.00</dd></dl>
+    <div class="errs" id="d-errs"></div>
+    <div class="row" style="margin-top:12px"><button class="primary" data-act="saveOrder">Save order</button></div>
+    <div class="row" style="margin-top:10px"><button data-act="saveOrderTwice" class="link">Test: submit twice (retry)</button></div>
+    <p class="muted small">Needs at least one line. Freight and payments are entered after saving.</p></section></div></div>`;
+}
+function draftLineView(l,i){
+  const p=byId("products",l.productId);
+  return `<div class="card" style="margin-bottom:10px;padding:10px"><div class="row" style="justify-content:space-between"><div style="min-width:0"><b>${esc(p.name)}</b><div class="mono muted">${esc(p.sku)}</div></div><button data-act="rmLine" data-i="${i}" class="danger">Remove</button></div>
+    <div class="grid3" style="margin-top:8px"><label class="field"><span>Quantity</span><input data-in="lqty" data-i="${i}" value="${esc(l.qty)}" inputmode="numeric"></label>
+    <label class="field"><span>Unit cost${l.def!==null?` <span class="muted">(default ${fmtCost(l.def)})</span>`:' <span class="muted">(not linked: enter manually)</span>'}</span><input data-in="lcost" data-i="${i}" value="${esc(l.cost)}" inputmode="decimal"></label>
+    <div class="field"><span>Line total</span><div class="num" style="text-align:left;padding:7px 0" id="lt-${i}">—</div></div></div>
+    <label class="note" id="lp-${i}" hidden style="display:block"><span id="lpq-${i}"></span><br><input type="checkbox" data-ch="lupd" data-i="${i}" id="lu-${i}"> <span id="lpl-${i}"></span></label></div>`;
+}
+function pickRows(){
+  const d=S.draft,q=($("#pickq")?.value||"").trim().toLowerCase(),sid=d.supplierId;
+  const linked=new Set(T("sp").filter(r=>r.supplierId===sid&&!r.archived).map(r=>r.productId));
+  const taken=new Set(d.lines.map(l=>l.productId));
+  const list=T("products").filter(p=>!q||p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q)||(p.gtin||"").includes(q))
+    .sort((a,b)=>(linked.has(b.id)-linked.has(a.id))||a.name.localeCompare(b.name));
+  return list.length?list.map(p=>{const r=T("sp").find(x=>x.productId===p.id&&x.supplierId===sid&&!x.archived);
+    return `<button class="pick" data-act="addLine" data-id="${p.id}" ${taken.has(p.id)?"disabled":""}><span style="min-width:0"><b>${esc(p.name)}</b> <span class="mono muted">${esc(p.sku)}</span></span><span class="small ${r?"pass":"muted"}" style="white-space:nowrap">${taken.has(p.id)?"Already added":r?`Linked · ${fmtCost(r.costE4)}`:"Not linked"}</span></button>`}).join(""):'<div class="muted" style="padding:10px">No products match.</div>';
+}
+function refreshDraftAll(){
+  const d=S.draft;if(!d)return;
+  $("#picklist").innerHTML=pickRows();
+  $("#dlines").innerHTML=d.lines.length?d.lines.map(draftLineView).join(""):'<div class="muted">No lines yet. Pick products above.</div>';
+  d.lines.forEach((_,i)=>refreshDraftLine(i));
+  refreshDraftTotals();
+  const w=$("#supWarn");
+  w.innerHTML=S.pendingSupplier?`<div class="note">Changing supplier clears line costs and any pending price updates. <div class="row" style="margin-top:6px"><button data-act="confirmSup">Change supplier</button><button data-act="cancelSup">Keep current supplier</button></div></div>`:"";
+}
+function refreshDraftLine(i){
+  const l=S.draft.lines[i];if(!l)return;
+  const q=/^[1-9]\d*$/.test(String(l.qty).trim())?Number(l.qty):null, c=parseDec(l.cost,4);
+  $("#lt-"+i).textContent=(q!==null&&c.v!==undefined)?fmt(lineCents(q,c.v)):"—";
+  const box=$("#lp-"+i),linked=l.def!==null;
+  let show=false;
+  if(c.v!==undefined){ if(linked&&c.v!==l.def){show=true;$("#lpq-"+i).textContent="Update this supplier's catalogue cost for this product?";$("#lpl-"+i).textContent=`Yes, change the default from ${fmtCost(l.def)} to ${fmtCost(c.v)}. Otherwise this applies to this order only.`}
+    else if(!linked){show=true;$("#lpq-"+i).textContent="Save this cost for future orders?";$("#lpl-"+i).textContent=`Yes, link this product to the supplier at ${fmtCost(c.v)}. Otherwise this applies to this order only.`}}
+  if(!show)l.upd=false;
+  box.hidden=!show; $("#lu-"+i).checked=!!l.upd;
+}
+function refreshDraftTotals(){
+  const d=S.draft;let sub=0;
+  d.lines.forEach(l=>{const q=/^[1-9]\d*$/.test(String(l.qty).trim())?Number(l.qty):null,c=parseDec(l.cost,4);if(q!==null&&c.v!==undefined)sub+=lineCents(q,c.v)});
+  $("#d-count").textContent=d.lines.length;$("#d-sub").textContent=fmt(sub);
+}
+function commitOrder(d){
+  const errs=[];
+  const sup=byId("suppliers",d.supplierId);
+  if(!sup)errs.push("Choose a supplier."); else if(sup.archived)errs.push("This supplier is archived.");
+  if(!d.date)errs.push("Order date is required.");
+  if(!d.lines.length)errs.push("Add at least one product line.");
+  const seen=new Set(),parsed=[];
+  d.lines.forEach((l,i)=>{
+    const n=byId("products",l.productId)?.sku||"line "+(i+1);
+    if(seen.has(l.productId))errs.push(`${n}: duplicate product on this order.`);seen.add(l.productId);
+    if(!/^[1-9]\d*$/.test(String(l.qty).trim()))errs.push(`${n}: quantity must be a whole number above zero.`);
+    const c=parseDec(l.cost,4); if(c.err)errs.push(`${n}: unit cost. ${c.err}.`);
+    parsed.push({l,q:Number(l.qty),c:c.v});
+  });
+  if(errs.length)return {errs};
+  const dup=db.orders.find(o=>o.ws===WS()&&o.idem===d.key);
+  if(dup)return {order:dup,duplicate:true};
+  // all checks passed: apply order and opted-in price updates together
+  const n=++db.counter[WS()];
+  const o={id:rid("o"),ws:WS(),number:"PO-"+String(n).padStart(5,"0"),invoice:d.invoice.trim(),date:d.date,supplierId:d.supplierId,status:d.status,freight:[],deliveredOn:d.status==="delivered"?todayIn(WSO().timezone):null,created:nowIso(),idem:d.key};
+  db.orders.push(o);
+  parsed.forEach(({l,q,c})=>{
+    const p=byId("products",l.productId);
+    db.lines.push({id:rid("l"),ws:WS(),orderId:o.id,productId:p.id,name:p.name,sku:p.sku,qty:q,costE4:c});
+    if(l.upd){
+      const r=T("sp").find(x=>x.productId===p.id&&x.supplierId===d.supplierId);
+      if(r){audit("supplier_products",r.id,"supplier_cost_update",{cost:fmtCost(r.costE4)},{cost:fmtCost(c)});r.costE4=c;r.archived=false}
+      else db.sp.push({id:rid("c"),ws:WS(),productId:p.id,supplierId:d.supplierId,costE4:c,archived:false});
+    }});
+  return {order:o};
+}
+
+/* ================= CATALOGUE ================= */
+function filteredProducts(){
+  const f=S.cf,q=f.q.trim().toLowerCase();
+  return T("products").filter(p=>(!f.brand||p.brandId===f.brand)&&(!f.system||p.systemId===f.system)&&(!f.supplier||T("sp").some(r=>r.productId===p.id&&r.supplierId===f.supplier))
+    &&(!q||p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q)||(p.gtin||"").toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function productRowsHtml(list){
+  if(!list.length)return '<div class="muted" style="padding:18px 4px">No products match these filters.</div>';
+  return `<div class="tw"><table class="stackable"><thead><tr><th></th><th>Product</th><th>Brand / system</th><th class="num">MSRP</th><th>Suppliers</th></tr></thead><tbody>${list.map(p=>{
+    const sp=T("sp").filter(r=>r.productId===p.id&&!r.archived);
+    return `<tr data-go="product-${p.id}"><td class="mono" data-l=""><div class="thumb">${esc(p.name[0])}</div></td><td data-l="Product"><a href="#product-${p.id}">${esc(p.name)}</a><div class="mono muted">${esc(p.sku)}${p.gtin?` · ${esc(p.gtin)}`:""}</div></td><td data-l="Brand / system">${esc(brandName(p.brandId)||"—")}${p.systemId?` / ${esc(sysName(p.systemId))}`:""}</td><td class="num" data-l="MSRP">${p.msrp?fmt(p.msrp):"—"}</td><td data-l="Suppliers">${sp.length?sp.map(r=>`${esc(supName(r.supplierId))} <span class="mono">${fmtCost(r.costE4)}</span>`).join("<br>"):'<span class="muted">None linked</span>'}</td></tr>`}).join("")}</tbody></table></div>`;
+}
+function vCatalogue(){
+  const f=S.cf;
+  return `<div class="pagehead"><div><h1>Catalogue</h1><div class="muted">Products and what each supplier charges for them</div></div><button class="primary" data-go="productnew">New product</button></div>
+  <div class="card"><div class="row" style="margin-bottom:10px"><label class="field grow"><span>Search name, SKU or GTIN</span><input id="cq" data-in="cq" value="${esc(f.q)}" placeholder="Try 036000291452"></label>
+    <label class="field"><span>Brand</span><select data-ch="cbrand"><option value="">All brands</option>${T("brands").map(b=>`<option value="${b.id}" ${f.brand===b.id?"selected":""}>${esc(b.name)}</option>`).join("")}</select></label>
+    <label class="field"><span>System</span><select data-ch="csys"><option value="">All systems</option>${T("systems").filter(s=>!f.brand||s.brandId===f.brand).map(s=>`<option value="${s.id}" ${f.system===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
+    <label class="field"><span>Supplier</span><select data-ch="csup"><option value="">All suppliers</option>${T("suppliers").map(s=>`<option value="${s.id}" ${f.supplier===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label></div>
+    <div id="cres">${productRowsHtml(filteredProducts())}</div></div>`;
+}
+function latestRows(pid){
+  const rows=[];T("lines").forEach(l=>{if(l.productId===pid){const o=byId("orders",l.orderId);if(o)rows.push({o,l})}});
+  rows.sort((a,b)=>b.o.date.localeCompare(a.o.date)||b.o.created.localeCompare(a.o.created)||b.o.id.localeCompare(a.o.id));
+  return rows;
+}
+function vProduct(id){
+  const p=byId("products",id);
+  if(!p)return `<div class="card"><h2>Product not found</h2><p class="muted">No product with this ID exists in your workspace.</p><button data-go="catalogue">Back to catalogue</button></div>`;
+  const sp=T("sp").filter(r=>r.productId===p.id),hist=latestRows(p.id),qual=hist.filter(h=>h.o.status!=="canceled"),latest=qual[0];
+  const m=latest?marginPct(p.msrp,latest.l.costE4):null;
+  const free=T("suppliers").filter(s=>!s.archived&&!sp.some(r=>r.supplierId===s.id));
+  const dim=p.L?`${p.L} × ${p.W} × ${p.H} ${p.unit}${p.unit!=="mm"?` (${toMm(p.L,p.unit)} × ${toMm(p.W,p.unit)} × ${toMm(p.H,p.unit)} mm)`:""}`:"Not entered";
+  return `<div class="pagehead"><div><h1>${esc(p.name)}</h1><div class="mono muted">${esc(p.sku)}</div></div><div class="row"><button data-go="edit-${p.id}">Edit</button><button data-go="catalogue">Back to catalogue</button></div></div>
+  <div class="cols"><div class="stack">
+    <section class="card"><header><h3>Supplier prices</h3></header>${sp.length?`<div class="tw"><table class="stackable"><thead><tr><th>Supplier</th><th class="num">Current cost</th><th></th></tr></thead><tbody>${sp.map(r=>`<tr><td data-l="Supplier"><a href="#supplier-${r.supplierId}">${esc(supName(r.supplierId))}</a> ${r.archived?'<span class="pill s-archived">Archived</span>':""}</td>
+      <td class="num" data-l="Cost"><input style="width:100px" id="sc-${r.id}" value="${(r.costE4/10000).toFixed(4).replace(/0+$/,"").replace(/\.$/,"")}" inputmode="decimal"></td><td data-l=""><div class="row end"><button data-act="saveSp" data-id="${r.id}">Save cost</button><button data-act="toggleSp" data-id="${r.id}">${r.archived?"Reactivate":"Archive"}</button></div></td></tr>`).join("")}</tbody></table></div>`:'<div class="muted">No supplier linked yet.</div>'}
+      <div class="errs" id="spErr"></div>
+      <form data-form="addsp" data-id="${p.id}" style="margin-top:12px"><h3 style="margin-bottom:8px">Add a supplier price</h3><div class="grid3">
+        <label class="field"><span>Supplier</span><select name="supplier" data-ch="spnew"><option value="">Choose…</option>${free.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}<option value="__new">+ New supplier…</option></select></label>
+        <label class="field" hidden data-newsup><span>New supplier name</span><input name="newname"></label>
+        <label class="field"><span>Unit cost</span><input name="cost" inputmode="decimal" placeholder="0.0000"></label></div><div class="errs"></div><button>Save price</button></form></section>
+    <section class="card"><header><h3>Order history</h3></header>${hist.length?`<div class="tw"><table class="stackable"><thead><tr><th>Date</th><th>Order</th><th>Supplier</th><th class="num">Qty</th><th class="num">Unit cost</th><th>Status</th></tr></thead><tbody>${hist.map(h=>`<tr><td data-l="Date">${fmtDate(h.o.date)}${latest&&h===latest?' <span class="pill s-delivered">Latest</span>':""}</td><td data-l="Order"><a class="mono" href="#order-${h.o.id}">${esc(h.o.number)}</a></td><td data-l="Supplier">${esc(supName(h.o.supplierId))}</td><td class="num" data-l="Qty">${h.l.qty}</td><td class="num" data-l="Cost">${fmtCost(h.l.costE4)}</td><td data-l="Status">${pill(h.o.status)}${h.o.status==="canceled"?'<div class="small muted">Excluded</div>':""}</td></tr>`).join("")}</tbody></table></div>`:'<div class="muted">This product has not been ordered.</div>'}</section>
+  </div><div class="stack">
+    <section class="card"><header><h3>Margin</h3></header>${m===null?`<div class="big muted" style="font-size:20px">Unavailable</div><div class="small muted">${!p.msrp?"MSRP is blank or zero.":"No qualifying order yet."}</div>`:`<div style="font-size:28px;font-weight:600">${m.toFixed(1)}%</div><div class="small muted">(${fmt(p.msrp)} − ${fmtCost(latest.l.costE4)}) ÷ ${fmt(p.msrp)} · from ${esc(latest.o.number)} · freight excluded</div>`}</section>
+    <section class="card"><header><h3>Details</h3></header><dl class="kv"><dt>Brand</dt><dd>${esc(brandName(p.brandId)||"—")}</dd><dt>System</dt><dd>${esc(sysName(p.systemId)||"—")}</dd><dt>GTIN</dt><dd class="mono">${esc(p.gtin||"—")}</dd><dt>MSRP</dt><dd>${p.msrp?fmt(p.msrp):"—"}</dd><dt>L × W × H</dt><dd>${esc(dim)}</dd><dt>Notes</dt><dd>${esc(p.notes||"—")}</dd></dl></section>
+    <section class="card"><header><h3>Attachments</h3></header>${filesCard("product",p.id)}</section></div></div>`;
+}
+function vProductForm(id){
+  const p=id?byId("products",id):null;
+  if(id&&!p)return `<div class="card"><h2>Product not found</h2><button data-go="catalogue">Back to catalogue</button></div>`;
+  const v=p||{name:"",sku:"",brandId:"",systemId:"",L:"",W:"",H:"",unit:"mm",gtin:"",msrp:null,notes:""};
+  const sups=T("suppliers").filter(s=>!s.archived);
+  return `<div class="pagehead"><h1>${p?"Edit product":"New product"}</h1><button data-go="${p?"product-"+p.id:"catalogue"}">Cancel</button></div>
+  <form class="card" data-form="product" data-id="${p?p.id:""}">
+    <div class="grid2"><label class="field"><span>Name *</span><input name="name" value="${esc(v.name)}"></label><label class="field"><span>SKU * (unique, ignores case)</span><input name="sku" value="${esc(v.sku)}"></label>
+    <label class="field"><span>Brand</span><select name="brand" data-ch="pbrand"><option value="">None</option>${T("brands").map(b=>`<option value="${b.id}" ${v.brandId===b.id?"selected":""}>${esc(b.name)}</option>`).join("")}</select></label>
+    <label class="field"><span>System</span><select name="system" id="sysSel"><option value="">None</option>${T("systems").filter(s=>s.brandId===v.brandId).map(s=>`<option value="${s.id}" ${v.systemId===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
+    <label class="field"><span>GTIN (text, check digit validated)</span><input name="gtin" value="${esc(v.gtin)}" inputmode="numeric" placeholder="e.g. 036000291452"></label>
+    <label class="field"><span>MSRP</span><input name="msrp" value="${v.msrp?(v.msrp/100).toFixed(2):""}" inputmode="decimal"></label></div>
+    <h3 style="margin:16px 0 8px">Dimensions (length × width × height)</h3><div class="grid3"><label class="field"><span>Length</span><input name="L" value="${esc(v.L??"")}" inputmode="decimal"></label><label class="field"><span>Width</span><input name="W" value="${esc(v.W??"")}" inputmode="decimal"></label><label class="field"><span>Height</span><input name="H" value="${esc(v.H??"")}" inputmode="decimal"></label>
+    <label class="field"><span>Unit</span><select name="unit">${["mm","cm","in"].map(u=>`<option ${v.unit===u?"selected":""}>${u}</option>`).join("")}</select></label></div>
+    <label class="field" style="margin-top:12px"><span>Notes</span><textarea name="notes">${esc(v.notes)}</textarea></label>
+    ${p?"":`<h3 style="margin:16px 0 8px">Supplier and cost</h3><div class="grid3"><label class="field"><span>Supplier</span><select name="supplier" data-ch="spnew"><option value="">Decide later</option>${sups.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}<option value="__new">+ New supplier…</option></select></label>
+    <label class="field" hidden data-newsup><span>New supplier name</span><input name="newname"></label><label class="field"><span>Unit cost</span><input name="cost" inputmode="decimal" placeholder="0.0000"></label></div>`}
+    <div class="errs"></div><div class="row" style="margin-top:12px"><button class="primary">${p?"Save changes":"Create product"}</button></div></form>`;
+}
+
+/* ================= SUPPLIERS ================= */
+function vSuppliers(){
+  const f=S.sf,q=f.q.trim().toLowerCase();
+  const list=T("suppliers").filter(s=>(f.archived||!s.archived)&&(!q||s.name.toLowerCase().includes(q)||(s.contact||"").toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+  return `<div class="pagehead"><div><h1>Suppliers</h1><div class="muted">Contacts, price lists and order history</div></div><button class="primary" data-go="suppliernew">New supplier</button></div>
+  <div class="card"><div class="row" style="margin-bottom:10px"><label class="field grow"><span>Search</span><input data-in="sq" id="sq" value="${esc(f.q)}"></label><label class="row"><input type="checkbox" data-ch="sarch" ${f.archived?"checked":""}> Show archived</label></div>
+  <div id="sres">${supplierRows(list)}</div></div>`;
+}
+function supplierRows(list){
+  return list.length?`<div class="tw"><table class="stackable"><thead><tr><th>Supplier</th><th>Contact</th><th>Phone / WhatsApp</th><th class="num">Orders</th></tr></thead><tbody>${list.map(s=>`<tr data-go="supplier-${s.id}"><td data-l="Supplier"><a href="#supplier-${s.id}">${esc(s.name)}</a> ${s.archived?'<span class="pill s-archived">Archived</span>':""}</td><td data-l="Contact">${esc(s.contact||"—")}</td><td data-l="Phone" class="mono">${esc(s.phone||"—")}${s.whatsapp?`<div class="muted">WA ${esc(s.whatsapp)}</div>`:""}</td><td class="num" data-l="Orders">${T("orders").filter(o=>o.supplierId===s.id).length}</td></tr>`).join("")}</tbody></table></div>`:'<div class="muted" style="padding:18px 4px">No suppliers match.</div>';
+}
+function vSupplier(id){
+  const s=byId("suppliers",id);
+  if(!s)return `<div class="card"><h2>Supplier not found</h2><p class="muted">No supplier with this ID exists in your workspace.</p><button data-go="suppliers">Back to suppliers</button></div>`;
+  const orders=ordersSorted().filter(o=>o.supplierId===s.id),prices=T("sp").filter(r=>r.supplierId===s.id);
+  return `<div class="pagehead"><div><div class="row"><h1>${esc(s.name)}</h1>${s.archived?'<span class="pill s-archived">Archived</span>':""}</div></div><div class="row"><button data-go="supplieredit-${s.id}">Edit</button><button data-act="archiveSup" data-id="${s.id}">${s.archived?"Restore":"Archive"}</button><button data-go="suppliers">Back</button></div></div>
+  <div class="cols"><div class="stack">
+    <section class="card"><header><h3>Order history</h3></header>${orders.length?`<div class="tw"><table class="stackable"><thead><tr><th>Date</th><th>Order</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>${orders.map(o=>`<tr data-go="order-${o.id}"><td data-l="Date">${fmtDate(o.date)}</td><td data-l="Order"><a class="mono" href="#order-${o.id}">${esc(o.number)}</a></td><td data-l="Status">${pill(o.status)}</td><td class="num" data-l="Total">${fmt(otot(o).grand)}</td></tr>`).join("")}</tbody></table></div>`:'<div class="muted">No orders yet.</div>'}</section>
+    <section class="card"><header><h3>Price list</h3></header>${prices.length?`<div class="tw"><table class="stackable"><thead><tr><th>SKU</th><th>Product</th><th class="num">Current cost</th></tr></thead><tbody>${prices.map(r=>{const p=byId("products",r.productId);return `<tr><td class="mono" data-l="SKU">${esc(p.sku)}</td><td data-l="Product"><a href="#product-${p.id}">${esc(p.name)}</a>${r.archived?' <span class="pill s-archived">Archived</span>':""}</td><td class="num" data-l="Cost">${fmtCost(r.costE4)}</td></tr>`}).join("")}</tbody></table></div>`:'<div class="muted">No products linked.</div>'}</section></div>
+  <section class="card"><header><h3>Contact</h3></header><dl class="kv"><dt>Contact</dt><dd>${esc(s.contact||"—")}</dd><dt>Phone</dt><dd class="mono">${esc(s.phone||"—")}</dd><dt>WhatsApp</dt><dd class="mono">${esc(s.whatsapp||"—")}</dd><dt>Email</dt><dd>${esc(s.email||"—")}</dd><dt>Address</dt><dd>${esc(s.address||"—")}</dd><dt>Notes</dt><dd>${esc(s.notes||"—")}</dd></dl></section></div>`;
+}
+function vSupplierForm(id){
+  const s=id?byId("suppliers",id):null;
+  if(id&&!s)return `<div class="card"><h2>Supplier not found</h2><button data-go="suppliers">Back</button></div>`;
+  const v=s||{name:"",address:"",contact:"",phone:"",whatsapp:"",email:"",notes:""};
+  return `<div class="pagehead"><h1>${s?"Edit supplier":"New supplier"}</h1><button data-go="${s?"supplier-"+s.id:"suppliers"}">Cancel</button></div>
+  <form class="card" data-form="supplier" data-id="${s?s.id:""}"><div class="grid2">
+    <label class="field"><span>Company name *</span><input name="name" value="${esc(v.name)}"></label><label class="field"><span>Primary contact</span><input name="contact" value="${esc(v.contact)}"></label>
+    <label class="field"><span>Phone (kept as text)</span><input name="phone" value="${esc(v.phone)}"></label><label class="field"><span>WhatsApp (kept as text)</span><input name="whatsapp" value="${esc(v.whatsapp)}"></label>
+    <label class="field"><span>Email</span><input name="email" value="${esc(v.email)}"></label><label class="field"><span>Address</span><input name="address" value="${esc(v.address)}"></label></div>
+    <label class="field" style="margin-top:12px"><span>Notes</span><textarea name="notes">${esc(v.notes)}</textarea></label><div class="errs"></div><div class="row" style="margin-top:12px"><button class="primary">${s?"Save changes":"Create supplier"}</button></div></form>`;
+}
+
+/* ================= WORKSPACE (+ isolation probes) ================= */
+function vWorkspace(){
+  const w=WSO(),members=USERS.filter(u=>u.ws===w.id);
+  const others=[["orders","order"],["suppliers","supplier"],["products","product"],["payments","payment"],["files","file"]].map(([t,label])=>{
+    const row=db[t].find(r=>r.ws!==WS()); if(!row)return null;
+    const read=T(t).filter(r=>r.id===row.id).length;       // what this user can actually read
+    return {label,table:t,id:row.id,read};}).filter(Boolean);
+  const evs=db.audit.filter(e=>e.ws===WS()).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,12);
+  return `<div class="pagehead"><div><h1>Workspace</h1><div class="muted">${esc(w.name)}</div></div></div>
+  <div class="cols"><div class="stack">
+    <section class="card"><header><h3>Settings</h3></header><form data-form="workspace"><div class="grid3">
+      <label class="field"><span>Name</span><input name="name" value="${esc(w.name)}" ${isOwner()?"":"disabled"}></label>
+      <label class="field"><span>Time zone</span><input name="tz" value="${esc(w.timezone)}" ${isOwner()?"":"disabled"}></label>
+      <label class="field"><span>Currency</span><input value="${esc(w.currency)}" disabled></label></div>
+      <div class="errs"></div>${isOwner()?'<button class="primary">Save settings</button>':'<div class="note">Only Owners can change workspace settings. You are a Member.</div>'}
+      <p class="muted small">Currency is locked after creation in Phase 1.</p></form></section>
+    <section class="card"><header><h3>Members</h3></header><div class="tw"><table><thead><tr><th>Email</th><th>Role</th></tr></thead><tbody>${members.map(m=>`<tr><td>${esc(m.email)}</td><td>${m.role==="owner"?"Owner":"Member"}</td></tr>`).join("")}</tbody></table></div></section>
+    <section class="card"><header><h3>Recent audit events</h3></header>${evs.length?`<ul class="audit">${evs.map(auditLi).join("")}</ul>`:'<div class="muted">Nothing yet. Void a payment or change a freight charge to see events.</div>'}</section>
+  </div><section class="card"><header><h3>Isolation check</h3></header>
+    <p class="muted" style="margin-top:0">You are signed in to <b>${esc(w.name)}</b>. These are records that belong to the other workspace. Reading them by exact ID, changing them, or opening their files must return nothing.</p>
+    ${others.length?`<div class="tw"><table><thead><tr><th>Record</th><th class="num">Rows you can read</th></tr></thead><tbody>${others.map(o=>`<tr><td>Other workspace's ${o.label}<div class="mono muted small">${o.id}</div></td><td class="num ${o.read===0?"pass":"fail"}">${o.read===0?"0 · blocked":o.read+" · LEAK"}</td></tr>`).join("")}</tbody></table></div>`:""}
+    <div class="row" style="margin-top:10px"><button data-act="probeUrl">Open another workspace's order by URL</button></div><div id="probeOut"></div>
+    <p class="muted small">Switch the signed-in user at the top to see the same result from the other side. This prototype applies the same rule as the database policies; the real checks are in supabase/tests/milestone1.sql.</p></section></div>`;
+}
+
+/* ================= RULE CHECKS ================= */
+function runChecks(){
+  const C=[];const ck=(name,ok,detail="")=>C.push({name,ok:!!ok,detail});
+  const L=(q,c)=>({qty:q,costE4:c}),P=(type,amt,v)=>({type,amt,voidedAt:v?"x":null});
+  const M=[L(1,10000000)];  // $1,000.00 merchandise
+  const F=(...a)=>({freight:a.map(x=>({amt:x}))});
+  let t=totals(F(12000),M,[P("deposit",30000)]);ck("Freight charged first: remaining is $820",t.net===82000,fmt(t.net));
+  t=totals(F(12000),M,[P("deposit",30000),P("shipping",12000)]);ck("…then a $120 shipping payment brings it to $700",t.net===70000,fmt(t.net));
+  t=totals(F(),M,[P("deposit",30000),P("shipping",12000)]);ck("No charge entered: shipping payment raises total and paid, outstanding stays $700",t.grand===112000&&t.paid===42000&&t.net===70000&&t.basis==="inferred",`total ${fmt(t.grand)}, paid ${fmt(t.paid)}, outstanding ${fmt(t.net)}`);
+  t=totals(F(),M,[P("deposit",10000),P("deposit",20000)]);ck("Split payments of the same type add up",t.paid===30000,fmt(t.paid));
+  t=totals(F(),M,[P("deposit",30000),P("shipping",12000,true)]);ck("Voiding a shipping payment removes the inferred freight",t.grand===100000&&t.basis==="unrecorded"&&t.net===70000,`total ${fmt(t.grand)}, ${t.basis}`);
+  t=totals(F(0),M,[]);ck("An explicit $0 freight charge is recorded, not 'unrecorded'",t.basis==="entered"&&t.charge===0);
+  t=totals(F(5000,7000),M,[P("deposit",30000)]);ck("Two freight charges (Express $50 + Ocean $70) add up to $120 and remaining is $820",t.charge===12000&&t.net===82000&&t.count===2,`shipping ${fmt(t.charge)}, remaining ${fmt(t.net)}`);
+  t=totals(F(5000,7000),M,[P("deposit",30000),P("shipping",5000),P("shipping",7000)]);ck("Paying both charges brings the balance to $700 and flags nothing",t.net===70000&&t.discrepancy===0,fmt(t.net));
+  t=totals(F(0),M,[P("deposit",110000)]);ck("Overpayment shows as a credit",t.net===-10000,fmt(t.net));
+  t=totals(F(10000),M,[P("shipping",12000)]);ck("Shipping payments above the entered charges are flagged",t.discrepancy===2000,fmt(t.discrepancy));
+  ck("Cycle time: ordered Oct 2, delivered Nov 6 is 35 days",cycleDays({date:"2026-10-02",deliveredOn:"2026-11-06"})===35);
+  ck("Cycle time: delivered on the order date is 0 days; undelivered is blank",cycleDays({date:"2026-11-06",deliveredOn:"2026-11-06"})===0&&cycleDays({date:"2026-11-06",deliveredOn:null})===null);
+  ck("Cycle time counts across a month and a year end (Dec 20 to Jan 5 is 16 days)",cycleDays({date:"2026-12-20",deliveredOn:"2027-01-05"})===16);
+  ck("Line totals round per line, then sum (3 × 0.3333 + 7 × 0.1234 = $1.86)",lineCents(3,3333)+lineCents(7,1234)===186,fmt(lineCents(3,3333)+lineCents(7,1234)));
+  ck("Costs reject a fifth decimal place",parseDec("1.00001",4).err&&parseDec("1.0001",4).v===10001);
+  ck("Payment amounts reject a third decimal place",parseDec("10.005",2).err&&parseDec("10.05",2).v===1005);
+  ck("GTIN keeps leading zeros and passes its check digit",gtinValid("036000291452")&&gtinValid("0036000291452")&&gtinValid("4006381333931"));
+  ck("GTIN with a wrong check digit, wrong length or letters is rejected",!gtinValid("4006381333932")&&!gtinValid("12345")&&!gtinValid("40063813339A1"));
+  ck("Inches normalise to mm (10 × 5 × 2 in = 254 × 127 × 50.8 mm)",toMm(10,"in")===254&&toMm(5,"in")===127&&toMm(2,"in")===50.8);
+  ck("Margin: MSRP $20, cost $8 gives 60%",Math.abs(marginPct(2000,80000)-60)<1e-9);
+  ck("Margin is unavailable when MSRP is blank or zero",marginPct(null,80000)===null&&marginPct(0,80000)===null);
+  const own=db.orders.filter(o=>o.ws==="A").length, vis=T("orders").length;
+  ck(`Signed in as ${U().email}: you see ${vis} order(s), all from ${WSO().name}`,T("orders").every(o=>o.ws===WS()),`${db.orders.length} orders exist across both workspaces`);
+  ck("The same SKU can exist in two workspaces",db.products.filter(p=>p.sku==="BL-GEN-6B-BK").length===2);
+  return C;
+}
+function vChecks(){
+  const C=runChecks(),bad=C.filter(c=>!c.ok).length;
+  return `<div class="pagehead"><div><h1>Rule checks</h1><div class="muted">The money, GTIN, dimension and margin rules from the requirements, run against this prototype's code</div></div><span class="pill ${bad?"s-canceled":"s-delivered"}">${bad?bad+" failing":"All "+C.length+" passing"}</span></div>
+  <div class="card"><div class="tw"><table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>${C.map(c=>`<tr><td>${esc(c.name)}</td><td class="${c.ok?"pass":"fail"}">${c.ok?"Pass":"Fail"}</td><td class="muted mono">${esc(c.detail)}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
+
+/* ================= events ================= */
+const ACT={
+  newOrder(){S.draft=newDraft();S.pendingSupplier=null;go("ordernew")},
+  cancelDraft(){S.draft=null;S.pendingSupplier=null;go("orders")},
+  ostatus(el){S.of.status=el.dataset.v;render()},
+  addLine(el){const d=S.draft,p=byId("products",el.dataset.id);if(!p||d.lines.some(l=>l.productId===p.id))return;
+    const r=T("sp").find(x=>x.productId===p.id&&x.supplierId===d.supplierId&&!x.archived);
+    d.lines.push({productId:p.id,qty:"1",cost:r?(r.costE4/10000).toFixed(4).replace(/0+$/,"").replace(/\.$/,""):"",def:r?r.costE4:null,upd:false});refreshDraftAll()},
+  rmLine(el){S.draft.lines.splice(+el.dataset.i,1);refreshDraftAll()},
+  confirmSup(){const d=S.draft;d.supplierId=S.pendingSupplier;S.pendingSupplier=null;
+    d.lines.forEach(l=>{const r=T("sp").find(x=>x.productId===l.productId&&x.supplierId===d.supplierId&&!x.archived);l.def=r?r.costE4:null;l.cost=r?(r.costE4/10000).toFixed(4).replace(/0+$/,"").replace(/\.$/,""):"";l.upd=false});
+    $("#d-sup").value=d.supplierId;refreshDraftAll()},
+  cancelSup(){S.pendingSupplier=null;$("#d-sup").value=S.draft.supplierId;refreshDraftAll()},
+  saveOrder(){const r=commitOrder(S.draft);
+    if(r.errs){$("#d-errs").innerHTML=`<ul>${r.errs.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`;return}
+    S.draft=null;toast(r.duplicate?"Already saved. Duplicate submission ignored.":`Saved ${r.order.number}`);go("order-"+r.order.id)},
+  saveOrderTwice(){const snap=structuredClone(S.draft);const a=commitOrder(snap);
+    if(a.errs){$("#d-errs").innerHTML=`<ul>${a.errs.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`;return}
+    const b=commitOrder(snap);S.draft=null;toast(b.duplicate&&b.order.id===a.order.id?`Submitted twice, one order created: ${a.order.number}`:"Unexpected: two orders created");go("order-"+a.order.id)},
+  saveLine(el){const l=byId("lines",el.dataset.id),o=byId("orders",l.orderId);const eb=$("#lineErr");
+    if(paysOf(o).some(p=>!p.voidedAt)){eb.textContent="Lines are locked: this order has an active payment.";return render()}
+    const qs=$("#q-"+l.id).value.trim(),c=parseDec($("#c-"+l.id).value,4);
+    if(!/^[1-9]\d*$/.test(qs)){eb.textContent="Quantity must be a whole number above zero.";return}
+    if(c.err){eb.textContent="Unit cost: "+c.err+".";return}
+    if(Number(qs)===l.qty&&c.v===l.costE4){eb.textContent="";return toast("No change")}
+    audit("order_lines",l.id,"order_line_changed",{sku:l.sku,quantity:l.qty,unit_cost:fmtCost(l.costE4)},{sku:l.sku,quantity:Number(qs),unit_cost:fmtCost(c.v)});
+    l.qty=Number(qs);l.costE4=c.v;toast("Line saved and audited");render()},
+  voidAsk(el){S.voidFor=el.dataset.id;render()}, voidCancel(){S.voidFor=null;render()},
+  zeroFreight(el){addCharge(byId("orders",el.dataset.id),0,"")},
+  saveCharge(el){const o=T("orders").find(x=>x.freight.some(c=>c.id===el.dataset.id)),c=o.freight.find(x=>x.id===el.dataset.id);
+    const a=parseDec($("#fa-"+c.id).value,2),m=$("#fm-"+c.id).value||null;
+    if(a.err){$("#frErr").textContent="Freight amount. "+a.err+".";return}
+    if(a.v===c.amt&&m===c.method){$("#frErr").textContent="";return toast("No change")}
+    audit("orders",o.id,"freight_adjustment",{method:mlabel(c.method),amount:fmt(c.amt)},{method:mlabel(m),amount:fmt(a.v)});
+    c.amt=a.v;c.method=m;toast("Freight charge saved and audited");render()},
+  rmCharge(el){const o=T("orders").find(x=>x.freight.some(c=>c.id===el.dataset.id)),c=o.freight.find(x=>x.id===el.dataset.id);
+    o.freight=o.freight.filter(x=>x!==c);audit("orders",o.id,"freight_charge_removed",{method:mlabel(c.method),amount:fmt(c.amt)},null);toast("Freight charge removed");render()},
+  download(el){const f=byId("files",el.dataset.id);if(f)toast(`Signed link issued for ${f.name} (expires in 60 seconds)`)},
+  saveSp(el){const r=byId("sp",el.dataset.id),c=parseDec($("#sc-"+r.id).value,4);
+    if(c.err){$("#spErr").textContent="Unit cost: "+c.err+".";return}$("#spErr").textContent="";
+    if(c.v!==r.costE4){audit("supplier_products",r.id,"supplier_cost_update",{cost:fmtCost(r.costE4)},{cost:fmtCost(c.v)});r.costE4=c.v;toast("Cost saved. The supplier page shows the same price.")}render()},
+  toggleSp(el){const r=byId("sp",el.dataset.id);r.archived=!r.archived;render()},
+  archiveSup(el){const s=byId("suppliers",el.dataset.id);s.archived=!s.archived;toast(s.archived?"Supplier archived. Past orders still link to it.":"Supplier restored");render()},
+  probeUrl(){const o=db.orders.find(x=>x.ws!==WS());const hit=byId("orders",o.id);
+    $("#probeOut").innerHTML=hit?'<div class="errs">LEAK: order opened</div>':`<div class="ok">Opening #order-${o.id} returned “Order not found”. Nothing from the other workspace is exposed.</div>`;
+    if(!hit){location.hash="order-"+o.id}}
+};
+const mlabel=m=>m?FMETHOD[m]:"not specified";
+function addCharge(o,amt,method){
+  o.freight.push({id:rid("fc"),method:method||null,amt});
+  audit("orders",o.id,"freight_charge_added",null,{method:mlabel(method||null),amount:fmt(amt)});
+  toast("Freight charge added");render();
+}
+document.addEventListener("click",e=>{
+  const a=e.target.closest("[data-act]");if(a&&ACT[a.dataset.act]){e.preventDefault();return ACT[a.dataset.act](a)}
+  const g=e.target.closest("[data-go]");if(g&&!e.target.closest("a[href],button,input,select")){go(g.dataset.go);return}
+  if(g&&g.tagName==="BUTTON")go(g.dataset.go);
+  if(g&&g.tagName==="A"){e.preventDefault();go(g.dataset.go)}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("tr[data-go],nav a[data-go]"))go(e.target.dataset.go)});
+document.addEventListener("input",e=>{
+  const t=e.target,k=t.dataset.in;if(!k)return;
+  if(k==="oq"){S.of.q=t.value;$("#ores").innerHTML=orderRowsHtml(filteredOrders())}
+  else if(k==="cq"){S.cf.q=t.value;$("#cres").innerHTML=productRowsHtml(filteredProducts())}
+  else if(k==="sq"){S.sf.q=t.value;render();const i=$("#sq");i.focus();i.setSelectionRange(i.value.length,i.value.length)}
+  else if(k==="ddate")S.draft.date=t.value; else if(k==="dinv")S.draft.invoice=t.value;
+  else if(k==="pickq")$("#picklist").innerHTML=pickRows();
+  else if(k==="lqty"||k==="lcost"){const i=+t.dataset.i;S.draft.lines[i][k==="lqty"?"qty":"cost"]=t.value;refreshDraftLine(i);refreshDraftTotals()}
+});
+document.addEventListener("change",e=>{
+  const t=e.target,k=t.dataset.ch;if(!k)return;
+  if(k==="osup"){S.of.supplier=t.value;render()} else if(k==="ofrom"){S.of.from=t.value;render()} else if(k==="oto"){S.of.to=t.value;render()}
+  else if(k==="ostat"){const o=byId("orders",t.dataset.id),was=o.status;o.status=t.value;
+    if(o.status==="delivered"&&was!=="delivered")o.deliveredOn=todayIn(WSO().timezone);else if(o.status!=="delivered")o.deliveredOn=null;
+    toast("Status set to "+STATUS[o.status]);render()}
+  else if(k==="dstat")S.draft.status=t.value;
+  else if(k==="dsup"){const d=S.draft;if(d.lines.length&&t.value!==d.supplierId){S.pendingSupplier=t.value;refreshDraftAll()}else{d.supplierId=t.value;refreshDraftAll()}}
+  else if(k==="lupd"){S.draft.lines[+t.dataset.i].upd=t.checked}
+  else if(k==="cbrand"){S.cf.brand=t.value;S.cf.system="";render()} else if(k==="csys"){S.cf.system=t.value;render()} else if(k==="csup"){S.cf.supplier=t.value;render()}
+  else if(k==="sarch"){S.sf.archived=t.checked;render()}
+  else if(k==="paytype"){$("#methodField").hidden=t.value!=="shipping"}
+  else if(k==="pbrand"){const sel=$("#sysSel");sel.innerHTML='<option value="">None</option>'+T("systems").filter(s=>s.brandId===t.value).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}
+  else if(k==="spnew"){const f=t.closest("form");$("[data-newsup]",f).hidden=t.value!=="__new"}
+  else if(k==="upload"){
+    const f=t.files[0];if(!f)return;const eb=$("#upErr-"+t.dataset.parent);
+    if(!OK_TYPES.includes(f.type)){eb.textContent=`${f.name}: this file type is not allowed.`;t.value="";return}
+    if(f.size>26214400){eb.textContent=`${f.name}: files can be at most 25 MB.`;t.value="";return}
+    db.files.push({id:rid("f"),ws:WS(),kind:t.dataset.kind,parent:t.dataset.parent,name:f.name,type:f.type,size:f.size,by:U().email,created:nowIso()});toast("File added");render();}
+});
+document.addEventListener("submit",e=>{
+  const f=e.target.closest("form[data-form]");if(!f)return;e.preventDefault();
+  const fd=Object.fromEntries(new FormData(f)),kind=f.dataset.form,errs=[];
+  if(kind==="payment"){
+    const o=byId("orders",f.dataset.id),a=parseDec(fd.amount,2);
+    if(a.err)errs.push("Amount. "+a.err+"."); else if(a.v<=0)errs.push("Amount must be above zero.");
+    if(!fd.date)errs.push("Date is required.");
+    if(fd.type==="shipping"&&!fd.method)errs.push("Choose Express or Ocean Freight for a shipping payment.");
+    if(errs.length)return errBox(f,errs);
+    if(db.payments.some(p=>p.ws===WS()&&p.idem===S.payKey)){toast("Already recorded. Duplicate submission ignored.");return}
+    db.payments.push({id:rid("y"),ws:WS(),orderId:o.id,type:fd.type,amt:a.v,date:fd.date,conf:(fd.conf||"").trim(),method:fd.type==="shipping"?fd.method:null,created:nowIso(),by:U().email,voidedAt:null,voidReason:"",idem:S.payKey});
+    S.payKey=rid("k");toast("Payment recorded");render();
+  } else if(kind==="void"){
+    const p=byId("payments",f.dataset.id);if(!fd.reason.trim())return errBox(f,["Enter a reason for voiding."]);
+    p.voidedAt=nowIso();p.voidReason=fd.reason.trim();
+    audit("payments",p.id,"payment_void",{type:PTYPE[p.type],amount:fmt(p.amt),date:p.date},{reason:p.voidReason});
+    S.voidFor=null;toast("Payment voided. Balances recalculated.");render();
+  } else if(kind==="freightadd"){
+    const o=byId("orders",f.dataset.id);if(fd.amount.trim()==="")return errBox(f,["Enter an amount."]);
+    const a=parseDec(fd.amount,2);if(a.err)return errBox(f,["Freight amount. "+a.err+"."]);
+    addCharge(o,a.v,fd.method);
+  } else if(kind==="workspace"){
+    if(!isOwner())return; if(!fd.name.trim())return errBox(f,["Name is required."]);
+    try{new Intl.DateTimeFormat("en-US",{timeZone:fd.tz})}catch{return errBox(f,["That is not a valid time zone name."])}
+    WSO().name=fd.name.trim();WSO().timezone=fd.tz;toast("Settings saved");render();
+  } else if(kind==="supplier"){
+    if(!fd.name.trim())return errBox(f,["Company name is required."]);
+    const id=f.dataset.id;let s=id?byId("suppliers",id):null;
+    const vals={name:fd.name.trim(),contact:fd.contact.trim(),phone:fd.phone.trim(),whatsapp:fd.whatsapp.trim(),email:fd.email.trim(),address:fd.address.trim(),notes:fd.notes.trim()};
+    if(s)Object.assign(s,vals);else{s={id:rid("s"),ws:WS(),archived:false,...vals};db.suppliers.push(s)}
+    toast("Supplier saved");go("supplier-"+s.id);
+  } else if(kind==="product"||kind==="addsp"){
+    const id=f.dataset.id;
+    let supplierId=fd.supplier||"",costE4=null;
+    if(kind==="product"){
+      const name=fd.name.trim(),sku=fd.sku.trim(),gtin=(fd.gtin||"").trim();
+      if(!name)errs.push("Name is required.");if(!sku)errs.push("SKU is required.");
+      else if(db.products.some(p=>p.ws===WS()&&p.sku.toLowerCase()===sku.toLowerCase()&&p.id!==id))errs.push("That SKU already exists in this workspace (SKUs ignore case).");
+      if(gtin&&!gtinValid(gtin))errs.push("GTIN is not valid. Use 8, 12, 13 or 14 digits with a correct check digit.");
+      let msrp=null;if(fd.msrp.trim()){const m=parseDec(fd.msrp,2);if(m.err)errs.push("MSRP. "+m.err+".");else msrp=m.v}
+      const dims=[fd.L,fd.W,fd.H].map(x=>String(x).trim());let L=null,W=null,H=null;
+      if(dims.some(Boolean)){const n=dims.map(x=>Number(x));if(dims.some(x=>!x)||n.some(x=>!(x>0)))errs.push("Dimensions need all three values, each above zero.");else[L,W,H]=n}
+      if(fd.system&&!fd.brand)errs.push("Choose a brand before a system.");
+      else if(fd.system&&byId("systems",fd.system)?.brandId!==fd.brand)errs.push("That system does not belong to the selected brand.");
+      if(!id&&supplierId){const c=parseDec(fd.cost,4);if(c.err)errs.push("Unit cost. "+c.err+".");else costE4=c.v;if(supplierId==="__new"&&!fd.newname.trim())errs.push("Enter the new supplier's name.")}
+      if(errs.length)return errBox(f,errs);
+      let p=id?byId("products",id):null;
+      const vals={name,sku,brandId:fd.brand||null,systemId:fd.system||null,L,W,H,unit:fd.unit,gtin,msrp,notes:fd.notes.trim()};
+      if(p)Object.assign(p,vals);else{p={id:rid("p"),ws:WS(),created:nowIso(),...vals};db.products.push(p)}
+      if(!id&&supplierId){if(supplierId==="__new"){const s={id:rid("s"),ws:WS(),archived:false,name:fd.newname.trim(),address:"",contact:"",phone:"",whatsapp:"",email:"",notes:""};db.suppliers.push(s);supplierId=s.id}
+        db.sp.push({id:rid("c"),ws:WS(),productId:p.id,supplierId,costE4,archived:false})}
+      toast("Product saved");go("product-"+p.id);
+    } else {
+      const c=parseDec(fd.cost,4);if(!supplierId)errs.push("Choose a supplier.");if(c.err)errs.push("Unit cost. "+c.err+".");
+      if(supplierId==="__new"&&!fd.newname.trim())errs.push("Enter the new supplier's name.");
+      if(errs.length)return errBox(f,errs);
+      if(supplierId==="__new"){const s={id:rid("s"),ws:WS(),archived:false,name:fd.newname.trim(),address:"",contact:"",phone:"",whatsapp:"",email:"",notes:""};db.suppliers.push(s);supplierId=s.id}
+      db.sp.push({id:rid("c"),ws:WS(),productId:id,supplierId,costE4:c.v,archived:false});toast("Supplier price saved");render();
+    }
+  }
+});
+/* user switch + reset */
+const us=$("#userSel");us.innerHTML=USERS.map(u=>`<option value="${u.id}">${u.email}</option>`).join("");
+us.addEventListener("change",()=>{S.user=us.value;S.draft=null;S.pendingSupplier=null;S.voidFor=null;S.of={status:"all",q:"",supplier:"",from:"",to:""};S.cf={q:"",brand:"",system:"",supplier:""};S.sf={q:"",archived:false};
+  toast("Signed in as "+U().email+" in "+WSO().name);if(route().includes("-")||route()==="ordernew"||route()==="productnew")location.hash="orders";else render()});
+$("#resetBtn").addEventListener("click",()=>{db=seed();S.draft=null;S.voidFor=null;toast("Sample data restored");location.hash="orders";render()});
+render();
+</script>
