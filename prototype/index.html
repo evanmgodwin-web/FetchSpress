@@ -4,28 +4,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Nunito:wght@400;600;700;800;900&display=swap">
 <style>
 /* Friendly consumer-app skin. Mobile first: app bar on top, bottom tab bar, big rounded cards, pill buttons.
-   Light, airy palette (soft periwinkle ground, white cards, one confident blue) with tinted pastel states. Wide screens get a centered column and a top pill nav. */
+   Light, airy palette (soft periwinkle ground, white cards, one confident blue) with tinted pastel states. Light only, by choice: it ignores the system dark setting. */
 :root{
   --bg:#f4f6fc; --surface:#ffffff; --surface2:#eef1fa; --ink:#1c2236; --muted:#667089; --line:#e3e7f3;
   --shadow:0 1px 2px rgba(35,45,95,.06),0 10px 28px rgba(35,45,95,.08);
   --accent:#3b6df0; --accent-ink:#ffffff; --accent-soft:#e5ecff;
   --warn-bg:#fff1cf; --warn:#8a5700; --bad-bg:#ffe3e1; --bad:#c0322b; --good-bg:#d9f5e5; --good:#17784a;
   --info-bg:#e3ebff; --info:#2447b8; --violet-bg:#eee6ff; --violet:#5a35b4;
-  --av-bg:75% 90%; --av-fg:50% 30%;
+  --av-bg:75% 90%; --av-fg:50% 30%; color-scheme:light;
   --font:"Nunito","Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#12151f; --surface:#1b1f2c; --surface2:#262b3b; --ink:#eef1fb; --muted:#a2abc4; --line:#2c3245;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.28);
-  --accent:#7b9bff; --accent-ink:#0f1630; --accent-soft:#25304f;
-  --warn-bg:#3d3216; --warn:#f3cd75; --bad-bg:#432324; --bad:#ff9a92; --good-bg:#17382a; --good:#7fdcaa;
-  --info-bg:#222f55; --info:#a8c0ff; --violet-bg:#2f2650; --violet:#c5b2fa; --av-bg:35% 26%; --av-fg:80% 84%; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#12151f; --surface:#1b1f2c; --surface2:#262b3b; --ink:#eef1fb; --muted:#a2abc4; --line:#2c3245;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.28);
-  --accent:#7b9bff; --accent-ink:#0f1630; --accent-soft:#25304f;
-  --warn-bg:#3d3216; --warn:#f3cd75; --bad-bg:#432324; --bad:#ff9a92; --good-bg:#17382a; --good:#7fdcaa;
-  --info-bg:#222f55; --info:#a8c0ff; --violet-bg:#2f2650; --violet:#c5b2fa; --av-bg:35% 26%; --av-fg:80% 84%; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15.5px;line-height:1.45;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 120px}
