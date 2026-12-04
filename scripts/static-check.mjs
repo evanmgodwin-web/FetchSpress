@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// Static checks for the SQL migrations. This does NOT execute SQL; it catches structural mistakes
+// (missing RLS, missing policies, unbalanced quoting/parentheses, bad ordering) without a database.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dir = join(root, 'supabase', 'migrations');
+const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+const failures = [];
+const passes = [];
+const check = (ok, msg) => (ok ? passes : failures).push(msg);
+
+// 1. file naming / ordering
+const stamps = files.map((f) => f.split('_')[0]);
+check(files.length > 0 && stamps.every((s) => /^\d{14}$/.test(s)), 'migration files have 14-digit timestamps');
+check(new Set(stamps).size === stamps.length, 'migration timestamps are unique');
+
+// 2. lexical sanity per file: strip comments/strings/dollar bodies, then balance parentheses
+function strip(sql) {
+  let out = '', i = 0;
+  while (i < sql.length) {
+    const two = sql.slice(i, i + 2);
+    if (two === '--') { while (i < sql.length && sql[i] !== '\n') i++; continue; }
+    if (two === '/*') { const e = sql.indexOf('*/', i + 2); if (e < 0) return { err: 'unterminated /* comment' }; i = e + 2; continue; }
+    if (sql[i] === "'") {
+      i++;
+      for (;;) {
+        if (i >= sql.length) return { err: 'unterminated string' };
+        if (sql[i] === "'" && sql[i + 1] === "'") { i += 2; continue; }
+        if (sql[i] === "'") { i++; break; }
+        i++;
+      }
+      out += "''"; continue;
+    }
+    const m = /^\$([A-Za-z_]*)\$/.exec(sql.slice(i));
+    if (m) {
+      const tag = m[0];
+      const e = sql.indexOf(tag, i + tag.length);
+      if (e < 0) return { err: `unterminated dollar quote ${tag}` };
+      out += '$$'; i = e + tag.length; continue;
+    }
+    out += sql[i++];
+  }
+  return { text: out };
+}
+const stripped = {};
+for (const f of files) {
+  const raw = readFileSync(join(dir, f), 'utf8');
+  const r = strip(raw);
+  if (r.err) { check(false, `${f}: ${r.err}`); continue; }
+  let depth = 0, bad = false;
+  for (const c of r.text) { if (c === '(') depth++; if (c === ')') { depth--; if (depth < 0) bad = true; } }
+  check(!bad && depth === 0, `${f}: parentheses balanced`);
+  check(/;\s*$/.test(r.text.trim()), `${f}: ends with a statement terminator`);
+  stripped[f] = r.text;
+}
+const all = Object.values(stripped).join('\n');
+const allRaw = files.map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
+
+// 3. every public table: RLS enabled
+const tables = [...all.matchAll(/create table public\.(\w+)/g)].map((m) => m[1]);
+check(tables.length >= 13, `found ${tables.length} public tables`);
+for (const t of tables) check(new RegExp(`alter table public\\.${t}\\s+enable row level security`).test(all), `RLS enabled on public.${t}`);
+
+// 4. business tables: workspace_id, (workspace_id,id) uniqueness, policies scoped to membership
+const body = (t) => { const m = new RegExp(`create table public\\.${t}\\s*\\(([\\s\\S]*?)\\n\\);`).exec(allRaw); return m ? m[1] : ''; };
+const noPolicyOk = new Set(['order_counters']);
+for (const t of tables) {
+  if (t === 'workspaces') continue;
+  const b = body(t);
+  check(/workspace_id\s+uuid\s+(not null|primary key)/.test(b), `public.${t} has workspace_id uuid not null (or as primary key)`);
+  if (['workspace_members', 'order_counters'].includes(t)) continue;
+  check(/unique \(workspace_id, id\)/.test(b), `public.${t} has UNIQUE (workspace_id, id) for composite FKs`);
+}
+for (const t of tables) {
+  const policies = [...allRaw.matchAll(new RegExp(`create policy \\w+ on public\\.${t}\\b([\\s\\S]*?);`, 'g'))].map((m) => m[1]);
+  if (noPolicyOk.has(t)) { check(policies.length === 0, `public.${t} has no client policies (server-only)`); continue; }
+  check(policies.length > 0, `public.${t} has at least one policy`);
+  for (const p of policies) {
+    const scoped = /member_workspace_ids\(\)|owner_workspace_ids\(\)/.test(p);
+    check(scoped, `public.${t}: every policy is scoped to member/owner workspace ids`);
+  }
+  check(!policies.some((p) => /\bto\s+(public|anon)\b/i.test(p)), `public.${t}: no policy grants access to anon/public`);
+}
+
+// 5. storage policy is membership + files-row based; helper functions are locked down
+check(/create policy "[^"]+" on storage\.objects[\s\S]*?public\.files[\s\S]*?member_workspace_ids/.test(allRaw), 'storage.objects read policy requires a files row in a member workspace');
+check(!/create policy[^;]*on storage\.objects[^;]*for\s+(insert|update|delete|all)/i.test(allRaw), 'no client write policies on storage.objects');
+check(/insert into storage\.buckets[\s\S]*?false/.test(allRaw), 'storage bucket is created private');
+for (const fn of ['member_workspace_ids', 'owner_workspace_ids']) {
+  const re = new RegExp(`create function private\\.${fn}\\(\\)[\\s\\S]*?security definer set search_path = ''`);
+  check(re.test(allRaw), `private.${fn} is SECURITY DEFINER with an empty search_path`);
+}
+const definers = [...allRaw.matchAll(/create function (private\.\w+)\([^)]*\)[\s\S]*?(?=\n\$\$;|\nend \$\$;|\$\$;)/g)];
+const definerNoPath = definers.filter((m) => /security definer/.test(m[0]) && !/set search_path = ''/.test(m[0])).map((m) => m[1]);
+check(definerNoPath.length === 0, `all SECURITY DEFINER functions pin search_path${definerNoPath.length ? ' (missing: ' + definerNoPath.join(', ') + ')' : ''}`);
+check(/revoke all on all tables in schema public from anon, authenticated/.test(all), 'privileges are revoked from anon/authenticated before explicit grants');
+check(!/grant[^;]*\bto\b[^;]*\banon\b/i.test(all), 'nothing is granted to anon');
+check(/provision_workspace[\s\S]*?grant execute on function private\.provision_workspace[^;]*to service_role/.test(allRaw), 'workspace provisioning is service-role only');
+
+// 6. tests reference tables that exist
+const tests = readFileSync(join(root, 'supabase', 'tests', 'milestone1.sql'), 'utf8');
+const types = new Set([...all.matchAll(/create (?:type|domain) public\.(\w+)/g)].map((m) => m[1]));
+const referenced = new Set([...tests.matchAll(/public\.(\w+)/g)].map((m) => m[1]).filter((n) => !types.has(n)));
+for (const r of referenced) check(tables.includes(r), `test script references an existing table public.${r}`);
+
+if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
+for (const f of failures) console.log('FAIL', f);
+console.log(`\n${passes.length} passed, ${failures.length} failed`);
+process.exit(failures.length ? 1 : 0);

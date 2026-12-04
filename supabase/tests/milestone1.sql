@@ -1,0 +1,332 @@
+-- Milestone 1 acceptance checks. Run against a database built by `supabase db reset` (migrations + seed.sql):
+--   scripts/run-db-tests.sh
+-- Everything runs in one transaction that is rolled back at the end. Any failure raises an exception and
+-- aborts the script (ON_ERROR_STOP). Each passing check prints a line starting with "ok -".
+
+\set ON_ERROR_STOP on
+begin;
+
+-- ------------------------------------------------------------------ tiny assertion toolkit
+create schema tap;
+
+create function tap.ok(p_ok boolean, p_desc text) returns void language plpgsql as $$
+begin
+  if p_ok is not true then raise exception 'FAIL: %', p_desc; end if;
+  raise notice 'ok - %', p_desc;
+end $$;
+
+create function tap.count_is(p_sql text, p_expected bigint, p_desc text) returns void language plpgsql as $$
+declare n bigint;
+begin
+  execute 'select count(*) from (' || p_sql || ') q' into n;
+  if n is distinct from p_expected then
+    raise exception 'FAIL: % (expected % rows, got %)', p_desc, p_expected, n;
+  end if;
+  raise notice 'ok - %', p_desc;
+end $$;
+
+create function tap.affects(p_sql text, p_expected bigint, p_desc text) returns void language plpgsql as $$
+declare n bigint;
+begin
+  execute p_sql;
+  get diagnostics n = row_count;
+  if n <> p_expected then
+    raise exception 'FAIL: % (expected % rows affected, got %)', p_desc, p_expected, n;
+  end if;
+  raise notice 'ok - %', p_desc;
+end $$;
+
+create function tap.throws(p_sql text, p_state text, p_desc text) returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    if sqlstate = p_state then
+      raise notice 'ok - %', p_desc;
+      return;
+    end if;
+    raise exception 'FAIL: % (expected sqlstate %, got % : %)', p_desc, p_state, sqlstate, sqlerrm;
+  end;
+  raise exception 'FAIL: % (expected sqlstate %, but no error was raised)', p_desc, p_state;
+end $$;
+
+create function tap.login(p_user uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', p_user::text, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', p_user::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+
+create function tap.login_anon() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('role', 'anon', true);
+end $$;
+
+create function tap.logout() returns void language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+end $$;
+
+grant usage on schema tap to authenticated, anon;
+grant execute on all functions in schema tap to authenticated, anon;
+
+-- ------------------------------------------------------------------ fixtures (looked up as the table owner)
+select set_config('tap.ws_a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', false);
+select set_config('tap.ws_b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', false);
+select set_config('tap.a_supplier',  (select id::text from public.suppliers where workspace_id = current_setting('tap.ws_a')::uuid and name like 'Shenzhen%'), false);
+select set_config('tap.a_supplier2', (select id::text from public.suppliers where workspace_id = current_setting('tap.ws_a')::uuid and name like 'Dongguan%'), false);
+select set_config('tap.a_p_gen',  (select id::text from public.products where workspace_id = current_setting('tap.ws_a')::uuid and sku = 'BL-GEN-6B-BK'), false);
+select set_config('tap.a_p_hdmi', (select id::text from public.products where workspace_id = current_setting('tap.ws_a')::uuid and sku = 'BL-HDMI-180'), false);
+select set_config('tap.a_order',  (select id::text from public.orders where workspace_id = current_setting('tap.ws_a')::uuid), false);
+select set_config('tap.a_pay',    (select id::text from public.payments where workspace_id = current_setting('tap.ws_a')::uuid), false);
+select set_config('tap.a_sp_gen', (select id::text from public.supplier_products where workspace_id = current_setting('tap.ws_a')::uuid and product_id = current_setting('tap.a_p_gen')::uuid and supplier_id = current_setting('tap.a_supplier')::uuid), false);
+select set_config('tap.a_sega',   (select id::text from public.brands where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Sega'), false);
+select set_config('tap.a_nes',    (select id::text from public.systems where workspace_id = current_setting('tap.ws_a')::uuid and name = 'NES'), false);
+select set_config('tap.b_p',      (select id::text from public.products where workspace_id = current_setting('tap.ws_b')::uuid), false);
+select set_config('tap.b_supplier', (select id::text from public.suppliers where workspace_id = current_setting('tap.ws_b')::uuid), false);
+
+\echo '== structure'
+select tap.ok(not exists (
+  select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity),
+  'row level security is enabled on every public table');
+select tap.ok(not exists (
+  select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'workspaces'
+     and not exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'workspace_id' and not a.attisdropped)),
+  'every public table except workspaces carries workspace_id');
+select tap.ok(not exists (select 1 from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public'),
+  'anon holds no privileges on public tables');
+select tap.ok((select not public from storage.buckets where id = 'workspace-files'), 'workspace-files bucket exists and is private');
+select tap.ok((select count(*) from public.workspaces) = 2 and (select count(*) from public.orders where order_number = 'PO-00001') = 2,
+  'seed: two workspaces, each with its own PO-00001');
+select tap.ok((select count(*) from public.brands where workspace_id = current_setting('tap.ws_a')::uuid) = 3
+          and (select count(*) from public.systems where workspace_id = current_setting('tap.ws_a')::uuid) = 12,
+  'seed: Nintendo, Sega, Sony and their example systems exist as editable rows');
+
+-- extra rows used by the isolation checks: a file + storage object in workspace A, plus an orphan object
+insert into public.files (workspace_id, purpose, storage_path, original_name, content_type, size_bytes, order_id, uploaded_by)
+values (current_setting('tap.ws_a')::uuid, 'order_document',
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-0000-4000-8000-000000000001/invoice.pdf',
+        'invoice.pdf', 'application/pdf', 1234, current_setting('tap.a_order')::uuid, '11111111-1111-4111-8111-111111111111');
+insert into storage.objects (bucket_id, name) values
+  ('workspace-files', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-0000-4000-8000-000000000001/invoice.pdf'),
+  ('workspace-files', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/orphan-without-files-row.pdf');
+
+-- ------------------------------------------------------------------ 1. cross-workspace isolation (user of workspace B)
+\echo '== isolation: signed in as owner of Acme Test Co (workspace B), attacking BitLounger (workspace A)'
+select tap.login('33333333-3333-4333-8333-333333333333');
+
+do $$
+declare t text; n bigint;
+begin
+  foreach t in array array['suppliers','brands','systems','products','supplier_products','orders','order_lines',
+                           'payments','files','audit_events','workspace_members'] loop
+    execute format('select count(*) from public.%I where workspace_id = %L', t, current_setting('tap.ws_a')) into n;
+    if n <> 0 then raise exception 'FAIL: B can read % rows of workspace A in %', n, t; end if;
+  end loop;
+  raise notice 'ok - B reads zero rows of workspace A in every business table';
+end $$;
+
+select tap.count_is($q$select 1 from public.workspaces where id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot see workspace A itself');
+select tap.count_is($q$select 1 from public.workspaces$q$, 1, 'B sees exactly its own workspace');
+select tap.count_is($q$select 1 from public.orders where id = current_setting('tap.a_order')::uuid$q$, 0, 'B cannot read A''s order even by exact id');
+select tap.count_is($q$select 1 from public.suppliers where id = current_setting('tap.a_supplier')::uuid$q$, 0, 'B cannot read A''s supplier even by exact id');
+select tap.throws($q$select 1 from public.order_counters$q$, '42501', 'order_counters is not accessible to clients');
+
+select tap.affects($q$update public.suppliers set name = 'pwned' where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot update A suppliers');
+select tap.affects($q$update public.orders set status = 'canceled' where id = current_setting('tap.a_order')::uuid$q$, 0, 'B cannot update A''s order');
+select tap.affects($q$update public.payments set void_reason = 'pwned' where id = current_setting('tap.a_pay')::uuid$q$, 0, 'B cannot void A''s payment');
+select tap.affects($q$update public.supplier_products set current_unit_cost = 0 where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot change A''s supplier prices');
+select tap.affects($q$delete from public.products where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot delete A products');
+select tap.affects($q$delete from public.order_lines where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot delete A order lines');
+select tap.affects($q$update public.workspaces set name = 'pwned' where id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot rename workspace A');
+select tap.affects($q$update public.workspace_members set role = 'owner' where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot change A memberships');
+select tap.affects($q$delete from public.workspace_members where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot remove A members');
+
+select tap.throws($q$insert into public.suppliers (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'x')$q$, '42501', 'B cannot insert a supplier into workspace A (RLS)');
+select tap.throws($q$insert into public.products (workspace_id, name, sku) values (current_setting('tap.ws_a')::uuid, 'x', 'x')$q$, '42501', 'B cannot insert a product into workspace A (RLS)');
+select tap.throws($q$insert into public.workspace_members (workspace_id, user_id, role) values (current_setting('tap.ws_a')::uuid, '33333333-3333-4333-8333-333333333333', 'owner')$q$, '42501', 'B cannot add itself to workspace A');
+select tap.throws($q$insert into public.workspaces (name) values ('self-service workspace')$q$, '42501', 'clients cannot create workspaces directly');
+
+select tap.throws($q$insert into public.orders (workspace_id, order_date, supplier_id) values (current_setting('tap.ws_b')::uuid, current_date, current_setting('tap.a_supplier')::uuid)$q$, '23503', 'B''s order cannot reference A''s supplier (composite FK)');
+select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) values (current_setting('tap.ws_b')::uuid, current_setting('tap.a_p_gen')::uuid, current_setting('tap.b_supplier')::uuid, 1)$q$, '23503', 'B''s supplier price cannot reference A''s product');
+select tap.throws($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (current_setting('tap.ws_b')::uuid, current_setting('tap.a_order')::uuid, 'deposit', 1, current_date)$q$, '23503', 'B''s payment cannot reference A''s order');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, brand_id) values (current_setting('tap.ws_b')::uuid, 'x', 'x-brand', current_setting('tap.a_sega')::uuid)$q$, '23503', 'B''s product cannot use A''s brand');
+select tap.throws($q$insert into public.files (workspace_id, purpose, storage_path, original_name, content_type, size_bytes, order_id) values (current_setting('tap.ws_b')::uuid, 'order_document', current_setting('tap.ws_b') || '/f/a.pdf', 'a.pdf', 'application/pdf', 10, current_setting('tap.a_order')::uuid)$q$, '23503', 'B cannot attach a file to A''s order');
+select tap.throws($q$insert into public.files (workspace_id, purpose, storage_path, original_name, content_type, size_bytes, product_id) values (current_setting('tap.ws_b')::uuid, 'product_attachment', current_setting('tap.ws_a') || '/hijack.pdf', 'a.pdf', 'application/pdf', 10, current_setting('tap.b_p')::uuid)$q$, '23514', 'B cannot register a file row pointing into A''s storage folder');
+
+-- files: the bytes
+select tap.count_is($q$select 1 from storage.objects where bucket_id = 'workspace-files'$q$, 0, 'B cannot list any workspace-files object (even by exact path)');
+select tap.count_is($q$select 1 from storage.objects where name like 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/%'$q$, 0, 'B cannot see A''s storage paths');
+select tap.throws($q$insert into storage.objects (bucket_id, name) values ('workspace-files', current_setting('tap.ws_b') || '/direct.pdf')$q$, '42501', 'clients cannot write storage objects directly');
+select tap.affects($q$delete from storage.objects where bucket_id = 'workspace-files'$q$, 0, 'B cannot delete A''s storage objects');
+select tap.affects($q$update storage.objects set name = name || 'x' where bucket_id = 'workspace-files'$q$, 0, 'B cannot rename A''s storage objects');
+select tap.logout();
+
+\echo '== isolation: members of workspace A can reach their own data (and only that)'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.count_is($q$select 1 from public.suppliers$q$, 2, 'A member sees A''s two suppliers and nothing from B');
+select tap.count_is($q$select 1 from public.workspaces$q$, 1, 'A member sees exactly one workspace');
+select tap.count_is($q$select 1 from storage.objects where bucket_id = 'workspace-files'$q$, 1, 'A member can read the file that has a files row, and not the orphan object');
+select tap.count_is($q$select 1 from public.suppliers where workspace_id = current_setting('tap.ws_b')::uuid$q$, 0, 'A member sees no B suppliers');
+select tap.logout();
+
+\echo '== anonymous access'
+select tap.login_anon();
+select tap.throws($q$select count(*) from public.suppliers$q$, '42501', 'anon cannot select from business tables');
+select tap.throws($q$select count(*) from public.workspaces$q$, '42501', 'anon cannot select from workspaces');
+select tap.count_is($q$select 1 from storage.objects where bucket_id = 'workspace-files'$q$, 0, 'anon cannot see private storage objects');
+select tap.logout();
+
+-- ------------------------------------------------------------------ 2. roles inside one workspace
+\echo '== roles: Member vs Owner'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.affects($q$insert into public.suppliers (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'Member-created supplier')$q$, 1, 'a Member can manage the catalogue (create supplier)');
+select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.a_order')::uuid$q$, 1, 'a Member can manage orders (status change)');
+select tap.throws($q$insert into public.workspace_members (workspace_id, user_id, role) values (current_setting('tap.ws_a')::uuid, '33333333-3333-4333-8333-333333333333', 'member')$q$, '42501', 'a Member cannot add members');
+select tap.affects($q$update public.workspaces set name = 'renamed by member' where id = current_setting('tap.ws_a')::uuid$q$, 0, 'a Member cannot change workspace settings');
+select tap.affects($q$update public.workspace_members set role = 'owner' where user_id = '22222222-2222-4222-8222-222222222222'$q$, 0, 'a Member cannot promote themselves');
+select tap.logout();
+
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.affects($q$update public.workspaces set name = 'BitLounger' where id = current_setting('tap.ws_a')::uuid$q$, 1, 'an Owner can change workspace settings');
+select tap.throws($q$update public.workspaces set currency = 'EUR' where id = current_setting('tap.ws_a')::uuid$q$, '42501', 'clients have no privilege to change workspace currency');
+select tap.count_is($q$select 1 from public.workspace_members$q$, 2, 'an Owner sees the roster');
+select tap.throws($q$update public.workspace_members set role = 'member' where user_id = '11111111-1111-4111-8111-111111111111'$q$, '23514', 'the only Owner cannot be demoted');
+select tap.throws($q$delete from public.workspace_members where user_id = '11111111-1111-4111-8111-111111111111'$q$, '23514', 'the only Owner cannot be removed');
+select tap.affects($q$update public.workspace_members set role = 'owner' where user_id = '22222222-2222-4222-8222-222222222222'$q$, 1, 'an Owner can promote a Member');
+select tap.affects($q$update public.workspace_members set role = 'member' where user_id = '22222222-2222-4222-8222-222222222222'$q$, 1, 'an Owner can demote another Owner');
+select tap.throws($q$insert into public.audit_events (workspace_id, table_name, record_id, action) values (current_setting('tap.ws_a')::uuid, 'x', gen_random_uuid(), 'forged')$q$, '42501', 'clients cannot forge audit events');
+select tap.logout();
+
+-- ------------------------------------------------------------------ 3. schema constraints (as the table owner)
+\echo '== catalogue constraints'
+select tap.throws($q$insert into public.products (workspace_id, name, sku) values (current_setting('tap.ws_a')::uuid, 'dup', 'bl-gen-6b-bk')$q$, '23505', 'SKU uniqueness is case-insensitive within a workspace');
+select tap.count_is($q$select 1 from public.products where lower(sku) = 'bl-gen-6b-bk'$q$, 2, 'the same SKU may exist in two different workspaces');
+select tap.throws($q$insert into public.products (workspace_id, name, sku) values (current_setting('tap.ws_a')::uuid, 'x', ' padded ')$q$, '23514', 'SKU must not carry leading/trailing spaces');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, gtin) values (current_setting('tap.ws_a')::uuid, 'x', 'g1', '812345000017')$q$, '23514', 'GTIN with a wrong check digit is rejected');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, gtin) values (current_setting('tap.ws_a')::uuid, 'x', 'g2', '12345')$q$, '23514', 'GTIN with an invalid length is rejected');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, gtin) values (current_setting('tap.ws_a')::uuid, 'x', 'g3', '81234500001A')$q$, '23514', 'GTIN with non-digits is rejected');
+select tap.ok((select gtin from public.products where workspace_id = current_setting('tap.ws_a')::uuid and sku = 'BL-PS2-MC8') = '0036000291452', 'GTIN round-trips as text with its leading zero');
+select tap.ok((select gtin from public.products where workspace_id = current_setting('tap.ws_a')::uuid and sku = 'BL-SNES-USB') = '001234567895', 'GTIN-12 with leading zeros round-trips');
+select tap.ok((select dimension_unit = 'cm' and length_value = 15 and length_mm = 150 and width_mm = 100 and height_mm = 50
+                 from public.products where workspace_id = current_setting('tap.ws_a')::uuid and sku = 'BL-GEN-6B-BK'),
+  'dimensions keep the entry unit (cm) and normalise to mm');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, length_value) values (current_setting('tap.ws_a')::uuid, 'x', 'd1', 10)$q$, '23514', 'dimensions require all three values');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, length_value, width_value, height_value) values (current_setting('tap.ws_a')::uuid, 'x', 'd2', 10, 0, 5)$q$, '23514', 'dimensions must be positive');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, length_value, width_value, height_value, dimension_unit) values (current_setting('tap.ws_a')::uuid, 'x', 'd3', 1, 1, 1, 'ft')$q$, '23514', 'only mm/cm/in are accepted');
+select tap.affects($q$insert into public.products (workspace_id, name, sku, length_value, width_value, height_value, dimension_unit) values (current_setting('tap.ws_a')::uuid, 'inch product', 'd-in', 10, 5, 2, 'in')$q$, 1, 'inch dimensions accepted');
+select tap.ok((select length_mm = 254 and width_mm = 127 and height_mm = 50.8 from public.products where sku = 'd-in'), 'inches normalise exactly (25.4 mm)');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, brand_id, system_id) values (current_setting('tap.ws_a')::uuid, 'x', 'bs1', current_setting('tap.a_sega')::uuid, current_setting('tap.a_nes')::uuid)$q$, '23503', 'a system must belong to the selected brand');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, system_id) values (current_setting('tap.ws_a')::uuid, 'x', 'bs2', current_setting('tap.a_nes')::uuid)$q$, '23514', 'a system requires a brand');
+select tap.throws($q$insert into public.brands (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'NINTENDO')$q$, '23505', 'brand names are unique per workspace, case-insensitively');
+select tap.throws($q$insert into public.systems (workspace_id, brand_id, name) select workspace_id, brand_id, 'nes' from public.systems where id = current_setting('tap.a_nes')::uuid$q$, '23505', 'system names are unique within a brand');
+select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_p_hdmi')::uuid, current_setting('tap.a_supplier')::uuid, -1)$q$, '23514', 'supplier cost cannot be negative');
+select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_p_hdmi')::uuid, current_setting('tap.a_supplier')::uuid, 1.00001)$q$, '23514', 'unit costs allow at most four decimals (no silent rounding)');
+select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_p_gen')::uuid, current_setting('tap.a_supplier')::uuid, 9)$q$, '23505', 'a product/supplier pair is unique');
+select tap.ok((select count(distinct current_unit_cost) = 2 from public.supplier_products where product_id = current_setting('tap.a_p_gen')::uuid), 'one SKU carries two different supplier prices');
+select tap.ok((select count(*) = 0 from public.suppliers where phone is not null and phone !~ '^[+0-9 ]+$'), 'phone numbers are stored as text (leading zeros and + survive)');
+select tap.ok((select phone = '0769 8800 1122' from public.suppliers where id = current_setting('tap.a_supplier2')::uuid), 'supplier phone keeps its leading zero');
+
+\echo '== concurrency token and workspace pinning'
+select tap.affects($q$update public.suppliers set name = name || '!', row_version = 999 where id = current_setting('tap.a_supplier')::uuid$q$, 1, 'supplier updated');
+select tap.ok((select row_version = 2 from public.suppliers where id = current_setting('tap.a_supplier')::uuid), 'row_version is server-controlled (old + 1), clients cannot set it');
+select tap.throws($q$update public.suppliers set workspace_id = current_setting('tap.ws_b')::uuid where id = current_setting('tap.a_supplier')::uuid$q$, '23514', 'a record cannot be moved to another workspace');
+
+\echo '== orders and lines'
+do $$
+declare ws uuid := current_setting('tap.ws_a')::uuid; o uuid; n text; st public.order_status;
+begin
+  insert into public.orders (workspace_id, order_date, supplier_id)
+  values (ws, date '2026-12-01', current_setting('tap.a_supplier')::uuid) returning id, order_number, status into o, n, st;
+  insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost)
+  values (ws, o, current_setting('tap.a_p_gen')::uuid, 10, 1.5);
+  if n <> 'PO-00002' then raise exception 'FAIL: expected PO-00002, got %', n; end if;
+  if st <> 'in_production' then raise exception 'FAIL: default status should be in_production, got %', st; end if;
+  perform set_config('tap.new_order', o::text, false);
+  raise notice 'ok - new order gets the next server-generated number and defaults to In Production';
+end $$;
+select tap.ok((select product_name_snapshot = 'Wireless 6-Button Controller (Genesis / Mega Drive)' and sku_snapshot = 'BL-GEN-6B-BK'
+                 from public.order_lines where order_id = current_setting('tap.new_order')::uuid), 'order line snapshots product name and SKU from the catalogue');
+select tap.affects($q$update public.products set name = 'Renamed', sku = 'RENAMED-1' where id = current_setting('tap.a_p_gen')::uuid$q$, 1, 'catalogue product renamed');
+select tap.ok((select sku_snapshot = 'BL-GEN-6B-BK' from public.order_lines where order_id = current_setting('tap.new_order')::uuid), 'historic line snapshots survive catalogue edits');
+select tap.ok((select unit_cost = 1.5 from public.order_lines where order_id = current_setting('tap.new_order')::uuid), 'line unit cost is a snapshot, independent of supplier_products');
+select tap.throws($q$insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, current_setting('tap.a_p_gen')::uuid, 1, 1)$q$, '23505', 'duplicate product on one order is rejected');
+select tap.throws($q$insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, current_setting('tap.a_p_hdmi')::uuid, 0, 1)$q$, '23514', 'line quantity must be positive');
+select tap.throws($q$insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, current_setting('tap.a_p_hdmi')::uuid, 1, -0.5)$q$, '23514', 'line unit cost cannot be negative');
+select tap.throws($q$insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, current_setting('tap.b_p')::uuid, 1, 1)$q$, '23503', 'a line cannot use a product from another workspace');
+select tap.throws($q$update public.orders set order_number = 'PO-99999' where id = current_setting('tap.new_order')::uuid$q$, '23514', 'order number is immutable');
+select tap.throws($q$update public.orders set supplier_id = current_setting('tap.a_supplier2')::uuid where id = current_setting('tap.new_order')::uuid$q$, '23514', 'order supplier is fixed after creation');
+select tap.throws($q$insert into public.orders (workspace_id, order_date, supplier_id, idempotency_key) values (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 'k1'), (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 'k1')$q$, '23505', 'order idempotency key cannot create a duplicate');
+do $$
+begin
+  begin
+    insert into public.orders (workspace_id, order_date, supplier_id)
+    values (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid);
+    set constraints all immediate;
+    raise exception 'FAIL: an order without lines was accepted';
+  exception when check_violation then
+    raise notice 'ok - an order must have at least one line';
+  end;
+end $$;
+
+\echo '== payments, locking, voiding, audit'
+select tap.throws($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, 'shipping', 120, current_date)$q$, '23514', 'a Shipping payment requires a freight method');
+select tap.throws($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, 'deposit', 120, current_date, 'express')$q$, '23514', 'only Shipping payments carry a freight method');
+select tap.throws($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, 'deposit', 0, current_date)$q$, '23514', 'payment amount must be positive');
+select tap.throws($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, 'deposit', 10.005, current_date)$q$, '23514', 'payment amounts allow two decimals only (no silent rounding)');
+select tap.throws($q$insert into public.payments (workspace_id, order_id, type, amount) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, 'deposit', 10)$q$, '23502', 'payment date is required');
+select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method, idempotency_key) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, 'shipping', 120, current_date, 'ocean_freight', 'pay-1')$q$, 1, 'a Shipping payment with Ocean Freight is accepted');
+select tap.throws($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method, idempotency_key) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, 'shipping', 120, current_date, 'ocean_freight', 'pay-1')$q$, '23505', 'retrying a payment with the same idempotency key creates no duplicate');
+select tap.throws($q$delete from public.payments$q$, '23001', 'payments cannot be deleted');
+select tap.throws($q$update public.payments set amount = 1 where id = current_setting('tap.a_pay')::uuid$q$, '23514', 'payment amounts are immutable (void and re-enter)');
+select tap.throws($q$update public.payments set voided_at = now() where id = current_setting('tap.a_pay')::uuid$q$, '23514', 'a void requires a reason');
+
+select tap.throws($q$insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_order')::uuid, current_setting('tap.a_p_hdmi')::uuid, 1, 1)$q$, '23514', 'lines cannot be added after the first active payment');
+select tap.throws($q$update public.order_lines set quantity = 1 where order_id = current_setting('tap.a_order')::uuid$q$, '23514', 'lines cannot be edited after the first active payment');
+select tap.throws($q$delete from public.order_lines where order_id = current_setting('tap.a_order')::uuid$q$, '23514', 'lines cannot be deleted after the first active payment');
+select tap.affects($q$update public.orders set status = 'canceled' where id = current_setting('tap.a_order')::uuid$q$, 1, 'status can still change after a payment (cancel)');
+select tap.ok((select count(*) = 1 from public.payments where order_id = current_setting('tap.a_order')::uuid), 'canceling preserves the order''s payment history');
+
+select set_config('app.actor_id', '11111111-1111-4111-8111-111111111111', true);
+select tap.affects($q$update public.payments set void_reason = 'Entered against the wrong order' where id = current_setting('tap.a_pay')::uuid$q$, 1, 'a payment can be voided with a reason');
+select tap.ok((select voided_at is not null and voided_by = '11111111-1111-4111-8111-111111111111' from public.payments where id = current_setting('tap.a_pay')::uuid), 'void time and actor are stamped by the server');
+select tap.ok((select count(*) = 1 and bool_and((previous_values->>'amount')::numeric = 2104.5 and actor_id = '11111111-1111-4111-8111-111111111111'
+                                                 and new_values->>'void_reason' = 'Entered against the wrong order')
+                 from public.audit_events where record_id = current_setting('tap.a_pay')::uuid and action = 'payment_void'), 'void wrote an audit event with previous values and actor');
+select tap.throws($q$update public.payments set void_reason = 'again' where id = current_setting('tap.a_pay')::uuid$q$, '23514', 'a voided payment cannot be changed again');
+select tap.affects($q$update public.order_lines set quantity = 501 where order_id = current_setting('tap.a_order')::uuid and product_id = current_setting('tap.a_p_gen')::uuid$q$, 1, 'after the only payment is voided the lines unlock');
+select tap.ok((select count(*) = 1 and bool_and((previous_values->>'quantity')::int = 500 and (new_values->>'quantity')::int = 501)
+                 from public.audit_events where table_name = 'order_lines' and action = 'order_line_changed'), 'quantity change on an existing order is audited');
+select tap.ok((select count(*) = 0 from public.audit_events where record_id = current_setting('tap.new_order')::uuid or table_name = 'order_lines' and action = 'order_line_added'), 'lines written in the order-creating transaction are not audited');
+
+select tap.affects($q$update public.supplier_products set current_unit_cost = 8.1 where id = current_setting('tap.a_sp_gen')::uuid$q$, 1, 'supplier cost updated');
+select tap.ok((select count(*) = 1 and bool_and((previous_values->>'current_unit_cost')::numeric = 8.4 and (new_values->>'current_unit_cost')::numeric = 8.1)
+                 from public.audit_events where record_id = current_setting('tap.a_sp_gen')::uuid and action = 'supplier_cost_update'), 'supplier cost update is audited');
+select tap.affects($q$update public.orders set quoted_shipping_charge = 120 where id = current_setting('tap.a_order')::uuid$q$, 1, 'quoted freight set');
+select tap.affects($q$update public.orders set quoted_shipping_charge = 0 where id = current_setting('tap.a_order')::uuid$q$, 1, 'explicit zero freight accepted');
+select tap.ok((select quoted_shipping_charge is not null and quoted_shipping_charge = 0 from public.orders where id = current_setting('tap.a_order')::uuid), 'zero quoted freight is distinguishable from "not entered" (NULL)');
+select tap.ok((select count(*) = 2 from public.audit_events where record_id = current_setting('tap.a_order')::uuid and action = 'freight_adjustment'), 'each freight adjustment is audited');
+select tap.throws($q$update public.audit_events set action = 'edited'$q$, '23001', 'audit events cannot be edited');
+select tap.throws($q$delete from public.audit_events$q$, '23001', 'audit events cannot be deleted');
+
+\echo '== audit visibility across workspaces'
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.audit_events where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'B cannot read A''s audit trail');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok((select count(*) > 0 from public.audit_events), 'A''s owner can read A''s audit trail');
+select tap.logout();
+
+\echo '== workspace settings'
+select tap.throws($q$update public.workspaces set currency = 'EUR' where id = current_setting('tap.ws_a')::uuid$q$, '23514', 'workspace currency is locked in Phase 1 (trigger, even for the service role)');
+select tap.throws($q$insert into public.workspaces (name, timezone) values ('Bad TZ', 'Mars/Phobos')$q$, '23514', 'invalid time zone is rejected');
+select tap.throws($q$insert into public.workspaces (name, currency) values ('Bad currency', 'usd')$q$, '23514', 'currency must be an upper-case ISO-style code');
+
+\echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
+rollback;

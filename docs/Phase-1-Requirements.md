@@ -1,0 +1,125 @@
+# Catalogue and purchase order management — Phase 1
+
+## Goal and scope
+
+Give a small product business one place to maintain its catalogue, compare supplier costs, track purchase orders, and record payments made outside the app. Pilot with BitLounger. Use the Airtable Orders – Overview as a workflow reference: All orders, Pending, In Production, Shipped and Delivered views, with order date, status, supplier, subtotal, balance and documents visible. Build an original interface. Add Canceled as a status filter. Airtable's Track Cycle Time column is deferred.
+
+Ship a responsive web app for the pilot. Design the backend for multiple business workspaces and future native clients. Defer app-store releases, subscription checkout, inventory on hand, partial receipts, Shopify and email integrations, purchase order sending, tax/duties, accounting sync and supplier payment processing.
+
+## Platform
+
+Use Claude Code to implement in a Git repository you control. Use TypeScript, Next.js for the web app and versioned server endpoints, Vercel for web deployment, and Supabase for Postgres, Auth and private Storage. Replit Agent is a viable faster-start alternative for authoring and preview. Give it the same schema and API requirements and keep a Git copy and SQL migrations. Avoid making Replit-specific services prerequisites for the data model or runtime if you intend to deploy elsewhere.
+
+For native iOS and Android, use Expo/React Native against the same authenticated API. Begin with order lookup, status changes, and camera/document upload. Keep full order entry on desktop and responsive web during the pilot. Add one subscription per workspace via Stripe Checkout and Customer Portal when paid web access launches. Store entitlement state server-side and update it using verified, idempotently processed Stripe events. Keep SaaS billing separate from purchase-order payment records. Verify Apple and Google rules for the intended distribution, storefronts and purchase flow before implementing native billing or purchase links.
+
+References: [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Supabase Storage access control](https://supabase.com/docs/guides/storage/security/access-control), [Replit mobile](https://replit.com/mobile-apps), [Expo submission](https://docs.expo.dev/submit/introduction/), [Stripe subscription events](https://docs.stripe.com/billing/subscriptions/webhooks), [Apple App Review](https://developer.apple.com/app-store/review/guidelines/), [Google Play payments policy](https://support.google.com/googleplay/android-developer/answer/10281818).
+
+## Data model
+
+Use UUID primary keys. Include workspace ID on business records and enforce same-workspace relations with composite foreign keys. Use database constraints as well as form validation.
+
+| Entity | Fields and rules |
+| --- | --- |
+| Workspaces and memberships | Workspace name, currency, timezone, user membership and role. Support Owner and Member. Owner manages members and settings. Both can manage catalogue and orders. Bootstrap the pilot with one workspace. |
+| Suppliers | Company name required. Address, primary contact name, phone, WhatsApp, email, contact photo and notes optional. Store phone and WhatsApp as strings. Archive suppliers with history. |
+| Brands and systems | Workspace-managed lookup values with no duplicate names within their scope. A system belongs to a brand and a selected system must match that brand. Seed Nintendo, Sega and Sony as editable examples. |
+| Products | Name and SKU required. Primary image, brand, system, dimensions, GTIN, MSRP, notes and attachments. Enforce case-insensitive SKU uniqueness per workspace. Store GTIN as text to retain leading zeroes and validate its format and check digit when supplied. If dimensions are supplied, require all three positive values, support mm/cm/in with mm default, preserve entry unit and normalize to mm for comparisons. Document the orientation as length × width × height. |
+| Supplier products | Unique product/supplier pair with required nonnegative current unit cost. Store all costs in workspace currency for Phase 1. Allow archive/reactivation. |
+| Orders | Internal immutable order number unique per workspace, optional supplier invoice number, required order date, supplier, status, optional documents, and optional quoted shipping charge and freight method. Status defaults to In Production. Allowed statuses are Pending, In Production, Shipped, Delivered and Canceled. |
+| Order lines | Order, product, required positive integer quantity, required nonnegative unit cost snapshot. Unique order/product. Keep the product name and SKU as snapshots so historic orders remain readable after catalogue edits. |
+| Payments | Order, type (Deposit, Balance or Shipping), positive amount, date and optional confirmation number. Shipping requires Express or Ocean Freight. Store creator and timestamps and retain voided records with reason. |
+| Files | Private storage object, original name, content type, size, uploader and parent record. Support product images, supplier contact photos, product attachments and order documents. |
+| Audit events | Actor, time, record, action and relevant previous/new values for submitted order price or quantity changes, freight adjustments, cost updates and payment voids. |
+
+## Screens and workflows
+
+### Suppliers
+
+List, search, create, edit and archive suppliers. On detail show contact info, supplier order history with date, order number, status and total, and a linked price list from supplier-product records showing SKU, product name and current cost. Preserve the ability to view an archived supplier from historical orders.
+
+### Catalogue
+
+List and search by item name, SKU and GTIN. Filter by brand, system and supplier. On create/edit, select an existing supplier or create one inline, then enter a unit cost before saving the relationship. Show every linked supplier with its own cost. Supplier and product views read the same price record.
+
+Product detail shows all fields, attachments, supplier prices and linked order history. Display latest qualifying order date, line quantity, supplier and linked internal order number. Define latest as greatest order date, then latest creation time, then ID. Exclude Canceled orders. Display gross product margin as (MSRP − latest order unit cost) ÷ MSRP × 100. Exclude freight and display unavailable when MSRP is blank or zero or there is no qualifying order. Example: MSRP $20 and latest unit cost $8 yields 60%.
+
+### Purchase orders
+
+The Orders list defaults to All orders and provides status tabs/filters, search by internal order or invoice number, supplier and date filters, and links to order details. Show order date, status, supplier, product subtotal, grand total, outstanding balance and documents. Use compact cards on phones.
+
+1. **Order details.** Select supplier, date and status and optionally enter invoice number and upload documents. Require at least one line on save. Supplier can change before the first save, with explicit acknowledgement that changing supplier clears line costs and any pending price updates. Keep supplier fixed after creation.
+2. **Products.** Use a searchable catalogue selector. Prioritize products already linked to the supplier. Default to the supplier-specific cost. If no relationship exists, allow manual cost entry. Disable already-selected products and reject duplicates server-side. Support multiple lines without a product-count cap in the UI. Require cost and quantity per line. When a default price changes, ask “Update this supplier’s catalogue cost for this product?” Default to order-only. For unlinked products, offer to save the entered cost and create the supplier relationship. Commit all opted-in price updates in the same transaction as the successful order save. Historical order snapshots stay fixed when catalogue prices change.
+3. **Payments.** Show subtotal, shipping, grand total, paid to date and remaining balance. Record deposits, balance payments and freight payments manually. Allow multiple payments of each type. Require amount and date. Require shipping method for Shipping only. Payment submissions and order creation must be safe to retry without duplicate records. Correct a mistaken payment by voiding it and entering a replacement, with an audit record. Prevent changes to order lines after the first active payment in Phase 1. Allow status updates and supporting document uploads afterward. Canceling preserves the order and its payment history.
+
+### Financial rules
+
+Use one configured currency per workspace in Phase 1, default USD for the pilot. Store monetary values as fixed-precision decimals. Allow up to four decimal places on merchandise unit costs, round quantity × unit cost to the currency's minor unit per line, then sum. Calculate financial totals server-side from their source records.
+
+- Product subtotal = sum of extended line costs.
+- Active shipping payments = sum of Shipping payments excluding voids.
+- Shipping charge = explicit quoted/invoiced freight total when entered. Otherwise infer the freight charge from active shipping payments, which matches the requested Airtable-style entry workflow. Label the inferred amount as such. Once the invoiced freight amount is entered it replaces the inferred charge, and existing payments still count once.
+- Grand total = product subtotal + shipping charge.
+- Total paid = sum of all active payment types.
+- Net balance = grand total − total paid. Show a credit explicitly when net balance is negative. When freight has neither a charge nor a payment, flag freight as unrecorded unless the user explicitly records a zero charge.
+- With $1,000 merchandise, a $300 deposit and $120 freight already charged, remaining is $820. A $120 Shipping payment brings it to $700. If no freight charge was entered first, recording the same $120 shipping payment increases both total and paid by $120, so outstanding remains $700. This distinguishes recording new freight from paying an existing charge.
+- If actual payments exceed the quoted amount, show the discrepancy and allow an audited freight adjustment. Voiding a payment immediately recalculates balances and any inferred freight.
+
+## Application and data guarantees
+
+- Authenticate all business endpoints. Derive membership from the signed-in user and enforce it on every operation, including order history queries, search, links, exports and file access. Use Supabase RLS and private buckets with short-lived authorized download links. Keep service secrets server-side.
+- Expose versioned API endpoints for catalogue, supplier prices, orders, payments and file upload/download. Keep business rules in shared backend logic. Generate totals and history on the server. Paginate lists.
+- Use atomic order mutations and concurrency checks to avoid overwriting another user's edit or an intervening supplier price update. Use request idempotency keys for creates and a unique constraint on order number. Generate numbers server-side. Record explicit dates as dates and audit times in UTC.
+- Validate uploaded type and size server-side. Authorize parent record before issuing an upload or download. Use separate development and production environments. Use SQL migrations, test seed data and a documented local setup. Keep production supplier files private.
+- Plan a pilot Airtable import only if exports are supplied. Map supplier/product IDs, supplier-product prices, order lines, historical unit costs, payments and attachments. Run a dry run, report duplicates and missing relationships, reconcile counts and totals, and preserve source IDs to make repeated imports safe. Flag missing historical costs for review instead of filling them with the current catalogue price.
+
+## Build sequence and acceptance tests
+
+1. Build workspace authentication, schema, migrations and authorization. Verify a user from one workspace cannot read or edit another workspace's records or open its files, even by URL.
+2. Build suppliers and catalogue. Verify one SKU can have two supplier prices, supplier-detail and product-detail values agree, and inline supplier creation behaves like selection. Verify dimensions and GTIN round-trip with their units and leading zeroes.
+3. Build orders. Verify the selected supplier's price populates, a manually edited cost is order-only by default, explicit opt-in updates future defaults, duplicate lines are rejected, and a failed save leaves catalogue prices untouched. Verify order history and margin use snapshot cost, and canceled orders do not become latest.
+4. Build payment entry and balances. Verify both freight scenarios above, split payments, payment voids, zero quoted freight, overpayment credits, and duplicate submission handling.
+5. Run the pilot on desktop and phone. Verify catalogue search, order entry, supplier contact access, invoice/document upload, status changes and payment entry. Seed one realistic order with multiple products. Provide deployment and migration instructions.
+6. After the pilot, implement web subscription entitlements and native mobile in separate releases. Validate the mobile app against the same API without introducing a second source of truth.
+
+## Implementation handoff
+
+Give this document to Claude Code or Replit Agent. Ask it to produce a schema and implementation plan first, then implement one acceptance-test milestone at a time. Start with the workspace model, SQL migrations, authorization and seed data. Use the facts in this document as the source of truth for the new app. Track schema, business rule and scope changes in this file before implementing them.
+
+
+## Change log (schema, business-rule and scope decisions)
+
+### 2026-12-03 — Milestone 1 (workspace model, schema, RLS, seed)
+
+Scope: database only (Supabase Auth integration, Postgres schema and migrations, RLS, private storage bucket and read
+policy, seed data, SQL acceptance script). No Next.js scaffold, API endpoints or UI yet.
+
+Decisions where the spec was ambiguous or conflicting:
+
+1. **Money precision.** Payments, quoted shipping and MSRP are `money_amt` (2 decimals); merchandise unit costs are
+   `unit_cost_amt` (4 decimals). Extra precision is rejected, not rounded. This assumes a 2-decimal currency, so
+   zero- and three-decimal currencies (e.g. JPY, KWD) are unsupported in Phase 1. The workspace currency is locked
+   after creation so existing amounts cannot be silently relabelled.
+2. **"Submitted" orders.** No draft status exists. Line price/quantity changes and removals are audited for any order
+   that existed before the current transaction; lines written in the order-creating transaction are not.
+3. **Line lock.** Lines are locked while the order has at least one active payment. Voiding every payment unlocks them.
+4. **Order numbers.** `PO-00001` style, per workspace, always generated by a trigger (clients cannot supply one) and
+   immutable. The Airtable import will need a separate source-ID column.
+5. **Freight.** `orders.quoted_shipping_charge` is nullable: NULL = not entered (infer from shipping payments),
+   0 = explicit zero. `payments.freight_method` is required for Shipping payments and forbidden otherwise.
+   `orders.freight_method` is the optional quoted method.
+6. **Files.** Exactly one parent per file (product, supplier or order) via composite FKs. A product's primary image
+   and a supplier's contact photo must be files belonging to that product/supplier. `storage_path` must start with the
+   workspace ID. Max 25 MiB. Clients cannot write to storage; uploads use server-issued signed URLs after the API has
+   authorised the parent record and inserted the `files` row. A storage object is readable only if a `files` row exists
+   in a workspace the user belongs to.
+7. **Deletes.** No client deletes on suppliers, supplier prices, orders, payments, files or audit events. Brands,
+   systems and products can be deleted by members when nothing references them.
+8. **Workspace creation** is service-role only (`private.provision_workspace`). Owners manage members by inserting
+   `workspace_members` rows for existing user IDs; an invitation flow is deferred. At least one Owner is always kept.
+9. **Audit actor.** `auth.uid()`, or the `app.actor_id` setting when the server uses the service role.
+10. **Idempotency.** `idempotency_key` columns with partial unique indexes on orders and payments; the API returns the
+    existing record on conflict. Order and payment creates are the only keyed endpoints in Phase 1.
+11. **Concurrency.** Mutable tables carry `row_version`, always `old + 1` after an update; the API should update
+    `where id = ? and row_version = ?`.
+12. **Not included in milestone 1:** trigram/full-text search indexes, derived totals and balances, margin, API
+    routes, UI.

@@ -1,0 +1,19 @@
+# Minimal Supabase CLI config for local development. Run `supabase init` once if your CLI version
+# asks for more keys; keep these values.
+project_id = "catalogue-po"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]   # 'private' is deliberately NOT exposed
+
+[db]
+port = 54322
+major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+enabled = true
+enable_signup = false   # pilot: users are created by an admin, then added to a workspace
