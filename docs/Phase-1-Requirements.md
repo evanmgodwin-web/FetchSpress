@@ -45,7 +45,7 @@ Product detail shows all fields, attachments, supplier prices and linked order h
 
 ### Purchase orders
 
-The Orders list defaults to All orders and provides status tabs/filters, search by internal order or invoice number, supplier and date filters, and links to order details. Show order date, order number, cycle time, status, supplier, product subtotal, grand total, outstanding balance and documents. Cycle time is the number of days between the order date and the date the status changed to Delivered, and is blank until the order is delivered. Use compact cards on phones.
+The Orders list defaults to All orders and provides status tabs/filters, search by internal order or invoice number, supplier and date filters, and links to order details. Show order date, order number, cycle time, status, supplier, product subtotal, grand total, outstanding balance and documents. Cycle time is the number of days between the order date and the date the status changed to Delivered, counts up daily (to today in the workspace time zone) while the order is open, freezes when the status becomes Delivered, and is blank for Canceled orders. Use compact cards on phones.
 
 1. **Order details.** Select supplier, date and status and optionally enter invoice number and upload documents. Require at least one line on save. Supplier can change before the first save, with explicit acknowledgement that changing supplier clears line costs and any pending price updates. Keep supplier fixed after creation.
 2. **Products.** Use a searchable catalogue selector. Prioritize products already linked to the supplier. Default to the supplier-specific cost. If no relationship exists, allow manual cost entry. Disable already-selected products and reject duplicates server-side. Support multiple lines without a product-count cap in the UI. Require cost and quantity per line. When a default price changes, ask “Update this supplier’s catalogue cost for this product?” Default to order-only. For unlinked products, offer to save the entered cost and create the supplier relationship. Commit all opted-in price updates in the same transaction as the successful order save. Historical order snapshots stay fixed when catalogue prices change.
@@ -143,3 +143,7 @@ This replaces decision 5 above for the order-level freight fields.
     column `orders.cycle_time_days = delivered_on - order_date` supplies the number, which is NULL until delivered.
     Moving a delivered order out of Delivered and back sets a new date. Orders delivered before this change have no
     delivery date until their status is changed again.
+16. **Running cycle time.** While an order is open (not Delivered, not Canceled) the displayed cycle time is
+    `today (workspace time zone) - order_date`, computed at read time and never stored, so it needs no daily job.
+    On Delivered it freezes at the stored `cycle_time_days`. Canceled orders show blank. Average cycle time counts
+    delivered orders only. The stored column stays NULL until delivery; the app computes the running value.
