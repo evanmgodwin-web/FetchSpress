@@ -150,12 +150,14 @@ hr{border:0;border-top:1px solid var(--line)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:11px 20px;border-radius:999px;font-size:14px;font-weight:700;max-width:min(92vw,520px);z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.25);text-align:center}
 @media(min-width:820px){#toast{bottom:112px}}
 .pass{color:var(--good);font-weight:800}.fail{color:var(--bad);font-weight:800}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}#confetti i{display:block}
+.logo{cursor:pointer;user-select:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
 <div class="wrap">
   <header class="appbar">
-    <div class="logo" aria-hidden="true"><span id="logoLetter">B</span></div>
+    <div class="logo" id="logo" role="button" tabindex="0" aria-label="Say hello"><span id="logoLetter">B</span></div>
     <div class="brand"><b id="wsName">Workspace</b><span id="wsMeta"></span></div>
     <label class="userpick"><span class="sr">Signed in as</span><select id="userSel" aria-label="Signed in as"></select></label>
   </header>
@@ -323,7 +325,7 @@ function filteredOrders(){
   return ordersSorted().filter(o=>(f.status==="all"||o.status===f.status)&&(!f.supplier||o.supplierId===f.supplier)&&(!f.from||o.date>=f.from)&&(!f.to||o.date<=f.to)&&(!q||o.number.toLowerCase().includes(q)||(o.invoice||"").toLowerCase().includes(q)));
 }
 function orderRowsHtml(list){
-  if(!list.length) return `<div class="empty">No orders match these filters.</div>`;
+  if(!list.length) return `<div class="empty">Nothing here. The shelves are quiet.</div>`;
   return `<div class="cardgrid">${list.map(o=>{
     const t=otot(o),docs=T("files").filter(f=>f.kind==="order"&&f.parent===o.id).length;
     return `<a class="ocard" href="#order-${o.id}" data-go="order-${o.id}">
@@ -335,7 +337,7 @@ function orderRowsHtml(list){
 }
 function vOrders(){
   const all=ordersSorted(),f=S.of,cnt=s=>s==="all"?all.length:all.filter(o=>o.status===s).length,more=!!(f.supplier||f.from||f.to);
-  return `<div class="pagehead"><div><h1>Orders</h1><div class="muted">Everything you have ordered from suppliers</div></div><button class="primary hide-m" data-act="newOrder">New order</button></div>
+  return `<div class="pagehead"><div><h1>Orders</h1><div class="muted">${greetLine()}</div></div><button class="primary hide-m" data-act="newOrder">New order</button></div>
   ${carousel("statcar","order summary",orderStats().map(([l,v,sub,tone])=>`<div class="stat t-${tone}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`))}
   <label class="field"><span class="sr">Search orders</span><input id="oq" data-in="oq" value="${esc(f.q)}" placeholder="Search order or invoice number" type="search"></label>
   <div class="chips scroll" role="group" aria-label="Status">${["all",...Object.keys(STATUS)].map(s=>`<button class="chip" data-act="ostatus" data-v="${s}" aria-pressed="${f.status===s}">${s==="all"?"All orders":STATUS[s]}<small>${cnt(s)}</small></button>`).join("")}</div>
@@ -378,7 +380,7 @@ function vOrder(id){
         <div class="errs"></div><div class="row"><button class="primary">Record payment</button><span class="muted small">Retrying the same submission never creates a second record.</span></div></form></section>
     <section class="card"><header><h3>History</h3></header>${evs.length?`<ul class="audit">${evs.map(auditLi).join("")}</ul>`:'<div class="muted">No audited changes yet. Line edits, freight adjustments and voids appear here.</div>'}</section>
   </div><div class="stack">
-    <section class="card"><header><h3>Balance</h3></header><div class="meterlabel"><span>Paid ${fmt(t.paid)}</span><span>${t.grand>0?Math.min(100,Math.round(t.paid/t.grand*100)):0}% of ${fmt(t.grand)}</span></div><div class="meter"><i style="width:${t.grand>0?Math.min(100,Math.round(t.paid/t.grand*100)):0}%"></i></div><dl class="sum">
+    <section class="card"><header><h3>Balance</h3></header><div class="meterlabel"><span>${t.grand>0&&t.net<=0?'<span class="pass">Paid in full &#10003;</span>':`Paid ${fmt(t.paid)}`}</span><span>${t.grand>0?Math.min(100,Math.round(t.paid/t.grand*100)):0}% of ${fmt(t.grand)}</span></div><div class="meter"><i style="width:${t.grand>0?Math.min(100,Math.round(t.paid/t.grand*100)):0}%"></i></div><dl class="sum">
       <dt>Product subtotal</dt><dd>${fmt(t.sub)}</dd>
       <dt>Shipping charge<div class="small">${basisTxt}</div></dt><dd>${fmt(t.charge)}</dd>
       <div class="rule"></div><dt>Grand total</dt><dd class="big">${fmt(t.grand)}</dd>
@@ -764,7 +766,8 @@ document.addEventListener("change",e=>{
   if(k==="osup"){S.of.supplier=t.value;render()} else if(k==="ofrom"){S.of.from=t.value;render()} else if(k==="oto"){S.of.to=t.value;render()}
   else if(k==="ostat"){const o=byId("orders",t.dataset.id),was=o.status;o.status=t.value;
     if(o.status==="delivered"&&was!=="delivered")o.deliveredOn=todayIn(WSO().timezone);else if(o.status!=="delivered")o.deliveredOn=null;
-    toast("Status set to "+STATUS[o.status]);render()}
+    if(o.status==="delivered"&&was!=="delivered"){const n=cycleDays(o);toast(n===0?"Delivered the same day it was ordered. Speedy!":`Delivered in ${n} ${n===1?"day":"days"}. Nice work!`);confetti(.5,.3,64)}
+    else toast("Status set to "+STATUS[o.status]);render()}
   else if(k==="dstat")S.draft.status=t.value;
   else if(k==="dsup"){const d=S.draft;if(d.lines.length&&t.value!==d.supplierId){S.pendingSupplier=t.value;refreshDraftAll()}else{d.supplierId=t.value;refreshDraftAll()}}
   else if(k==="lupd"){S.draft.lines[+t.dataset.i].upd=t.checked}
@@ -789,8 +792,9 @@ document.addEventListener("submit",e=>{
     if(fd.type==="shipping"&&!fd.method)errs.push("Choose Express or Ocean Freight for a shipping payment.");
     if(errs.length)return errBox(f,errs);
     if(db.payments.some(p=>p.ws===WS()&&p.idem===S.payKey)){toast("Already recorded. Duplicate submission ignored.");return}
-    db.payments.push({id:rid("y"),ws:WS(),orderId:o.id,type:fd.type,amt:a.v,date:fd.date,conf:(fd.conf||"").trim(),method:fd.type==="shipping"?fd.method:null,created:nowIso(),by:U().email,voidedAt:null,voidReason:"",idem:S.payKey});
-    S.payKey=rid("k");toast("Payment recorded");render();
+    const before=otot(o).net;db.payments.push({id:rid("y"),ws:WS(),orderId:o.id,type:fd.type,amt:a.v,date:fd.date,conf:(fd.conf||"").trim(),method:fd.type==="shipping"?fd.method:null,created:nowIso(),by:U().email,voidedAt:null,voidReason:"",idem:S.payKey});
+    S.payKey=rid("k");const after=otot(o);
+    if(before>0&&after.net===0&&after.grand>0){toast(`Paid in full. Nothing owed on ${o.number}.`);confetti(.5,.4,56)}else toast("Payment recorded");render();
   } else if(kind==="void"){
     const p=byId("payments",f.dataset.id);if(!fd.reason.trim())return errBox(f,["Enter a reason for voiding."]);
     p.voidedAt=nowIso();p.voidReason=fd.reason.trim();
@@ -847,5 +851,27 @@ const us=$("#userSel");us.innerHTML=USERS.map(u=>`<option value="${u.id}">${u.em
 us.addEventListener("change",()=>{S.user=us.value;S.draft=null;S.pendingSupplier=null;S.voidFor=null;S.of={status:"all",q:"",supplier:"",from:"",to:""};S.cf={q:"",brand:"",system:"",supplier:""};S.sf={q:"",archived:false};
   toast("Signed in as "+U().email+" in "+WSO().name);if(route().includes("-")||route()==="ordernew"||route()==="productnew")location.hash="orders";else render()});
 $("#resetBtn").addEventListener("click",()=>{db=seed();S.draft=null;S.voidFor=null;toast("Sample data restored");location.hash="orders";render()});
+/* ===== small delights ===== */
+function greetLine(){const h=new Date().getHours(),g=h<5?"Burning the midnight oil":h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+  const n=T("orders").filter(o=>["pending","in_production","shipped"].includes(o.status)).length;
+  return n?`${g}. ${n} order${n===1?" is":"s are"} still on the move.`:`${g}. Nothing in the pipeline. Enjoy the quiet.`}
+function confetti(ox=.5,oy=.35,n=44){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  let host=$("#confetti");if(!host){host=document.createElement("div");host.id="confetti";host.setAttribute("aria-hidden","true");document.body.appendChild(host)}
+  const colors=["#3b6df0","#f4b81c","#ef6b5b","#2fb67c","#8b6cf0","#35b8e0"],W=innerWidth,H=innerHeight;
+  for(let i=0;i<n;i++){
+    const el=document.createElement("i"),size=6+Math.random()*7,shape=Math.random();
+    el.style.cssText=`position:absolute;left:${ox*W}px;top:${oy*H}px;width:${size}px;height:${shape<.4?size*.5:size}px;background:${colors[i%colors.length]};border-radius:${shape>.7?"50%":"2px"}`;
+    host.appendChild(el);
+    const ang=-Math.PI/2+(Math.random()-.5)*Math.PI*1.1,v=220+Math.random()*340,dx=Math.cos(ang)*v,dy=Math.sin(ang)*v;
+    el.animate([{transform:"translate(0,0) rotate(0)",opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${Math.random()*360}deg)`,opacity:1,offset:.45},{transform:`translate(${dx*1.15}px,${dy+H*.7}px) rotate(${Math.random()*720}deg)`,opacity:0}],
+      {duration:1500+Math.random()*900,easing:"cubic-bezier(.2,.7,.4,1)"}).onfinish=()=>el.remove();
+  }
+}
+const HELLO=["Boxes in, boxes out.","Somewhere, a container ship is thinking of you.","Cycle time is just patience with a calendar.","Ocean freight: the scenic route.","Your SKUs say hi."];let helloI=0;
+function hello(){const l=$("#logo"),r=l.getBoundingClientRect();toast(HELLO[helloI++%HELLO.length]);confetti((r.left+r.width/2)/innerWidth,(r.top+r.height/2)/innerHeight,28);
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches)l.animate([{transform:"rotate(0) scale(1)"},{transform:"rotate(-14deg) scale(1.14)"},{transform:"rotate(12deg) scale(1.14)"},{transform:"rotate(0) scale(1)"}],{duration:520,easing:"ease-in-out"})}
+$("#logo").addEventListener("click",hello);
+$("#logo").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hello()}});
 render();
 </script>
