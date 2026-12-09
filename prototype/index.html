@@ -7,10 +7,10 @@
 /* Planner skin: neutral workspace, one teal accent, flat bordered surfaces, dense tables with tabular numbers.
    Desktop: left sidebar, KPI strip, orders as a table. Phone: bottom tab bar, stacked cards. Light only, by choice. */
 :root{
-  /* palette: #588061 green, #869F77 sage, #FDE9EA pale pink, #F9E0DB blush, #E7B5AC rose; neutrals are tints of them */
-  --bg:#fdf6f5; --surface:#ffffff; --surface2:#fbf1ef; --ink:#24302a; --muted:#66716a; --line:#f0dedb; --line2:#e4c9c4;
+  /* palette roles: primary green #588061 (with sage #869F77), secondary white and green-tinted neutrals, tertiary pink (#F9E0DB, #E7B5AC) used sparingly */
+  --bg:#f5f7f4; --surface:#ffffff; --surface2:#f3f6f2; --ink:#1f2a23; --muted:#637066; --line:#e3e9e2; --line2:#d2dcd1;
   --shadow:0 1px 0 rgba(36,48,42,.03);
-  --accent:#588061; --accent-dk:#4a6c52; --accent-ink:#ffffff; --accent-soft:#fde9ea; --sage:#869f77; --blush:#f9e0db; --rose:#e7b5ac;
+  --accent:#588061; --accent-dk:#4a6c52; --accent-ink:#ffffff; --accent-soft:#e8f0e9; --sage:#869f77; --blush:#f9e0db; --rose:#e7b5ac;
   --warn-bg:#f8ecc9; --warn:#76550d; --bad-bg:#f8d7d1; --bad:#a23a2c; --good-bg:#dcebdd; --good:#2f6a45;
   --info-bg:#e6eee0; --info:#46663c; --violet-bg:#f9e0db; --violet:#8c4a3e;
   color-scheme:light;
@@ -134,7 +134,7 @@ a.ocard:hover,a.pcard:hover,a.scard:hover{border-color:var(--accent);text-decora
 .ostats div,.pfoot div{display:flex;flex-direction:column;min-width:0}
 .ostats span,.pfoot span{font-size:12px;color:var(--muted);font-weight:600}.ostats b,.pfoot b{font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ptop{display:flex;gap:12px;align-items:center}.pname{display:flex;flex-direction:column;min-width:0}.pname b{font-size:15.5px;overflow-wrap:anywhere}
-.avatar{width:40px;height:40px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:16px;flex:none;background:var(--avbg,var(--blush));color:var(--avfg,var(--violet))}
+.avatar{width:40px;height:40px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:16px;flex:none;background:var(--avbg,var(--accent-soft));color:var(--avfg,var(--accent))}
 .avatar.round{border-radius:50%}
 .empty{text-align:center;color:var(--muted);padding:34px 10px;font-weight:500}
 .fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:14;padding:12px 18px;font-size:15px;box-shadow:0 6px 18px rgba(36,48,42,.25)}
@@ -245,6 +245,8 @@ button.primary:hover{background:var(--accent-dk)}
   .card{background:var(--surface)}
   .chip small{background:var(--surface2)}
 }
+/* tertiary pink: used for the one tile that asks for attention */
+.stat.t-violet{background:var(--blush)}.stat.t-violet span,.stat.t-violet small{color:#7a4339}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -372,7 +374,7 @@ const errBox=(form,list)=>{const e=$(".errs",form);e.innerHTML=list.length?`<ul>
 
 /* ================= shared UI helpers ================= */
 const hue=str=>{let h=0;for(const c of str)h=(h*31+c.charCodeAt(0))%360;return h};
-const AVP=[["#f9e0db","#8c4a3e"],["#dcebdd","#2f6a45"],["#fde9ea","#a15b50"],["#e6eee0","#46663c"],["#f3cfc8","#6b3329"]];
+const AVP=[["#e3ecdc","#46663c"],["#dcebdd","#2f6a45"],["#f9e0db","#8c4a3e"],["#e8f0e9","#588061"],["#d5e3d3","#3d5a3a"]];
 const avatar=(name,shape="")=>`<span class="avatar ${shape}" style="--avbg:${AVP[hue(name)%5][0]};--avfg:${AVP[hue(name)%5][1]}">${esc((name.match(/[A-Za-z0-9]/)||["?"])[0].toUpperCase())}</span>`;
 const carousel=(id,label,items,cls="")=>`<div class="carwrap"><div class="carbtns"><button data-car="-1" data-t="${id}" aria-label="Previous ${label}">&#8249;</button><button data-car="1" data-t="${id}" aria-label="Next ${label}">&#8250;</button></div><div class="snap ${cls}" id="${id}" tabindex="0" role="region" aria-label="${label}" data-snap>${items.join("")}</div></div>`;
 const ICON={orders:'<path d="M8 4h8l1 2h2v14H5V6h2z"/><path d="M9 11h6M9 15h4"/>',catalogue:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',suppliers:'<path d="M4 9l1.5-5h13L20 9"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',workspace:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.5-6 7-6s6.2 2 7 6"/>',checks:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'};
