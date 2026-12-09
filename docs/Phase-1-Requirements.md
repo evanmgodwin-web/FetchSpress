@@ -151,4 +151,9 @@ This replaces decision 5 above for the order-level freight fields.
     order's supplier price is flagged "Use for margin" automatically. With no qualifying order, a product's only
     active supplier is flagged by default; with several, the user ticks one, and margin shows unavailable until one is
     ticked. At most one active supplier price per product is flagged. Archiving a flagged price clears the flag.
-    Added in the prototype by the user; schema (`supplier_prices.use_for_margin`, partial unique index) not yet written.
+    Schema: `supplier_products.use_for_margin` (migration 20261208000100). A partial unique index allows one active
+    flagged price per product, a check forbids flagging an archived price, and a trigger flags a product's first
+    active price by default, swaps the flag atomically when another price is flagged, clears it on archive, and
+    audits changes as `margin_flag_change`. The rule that a qualifying order's snapshot cost overrides the flag is
+    applied when margin is read, not stored. The prototype stores that override by moving the flag; the database
+    does not, which is deliberate so order activity never rewrites catalogue data.

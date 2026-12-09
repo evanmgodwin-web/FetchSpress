@@ -354,5 +354,19 @@ select tap.throws($q$update public.workspaces set currency = 'EUR' where id = cu
 select tap.throws($q$insert into public.workspaces (name, timezone) values ('Bad TZ', 'Mars/Phobos')$q$, '23514', 'invalid time zone is rejected');
 select tap.throws($q$insert into public.workspaces (name, currency) values ('Bad currency', 'usd')$q$, '23514', 'currency must be an upper-case ISO-style code');
 
+\echo '== use for margin flag'
+select set_config('tap.a_sp_gen2', (select id::text from public.supplier_products where workspace_id = current_setting('tap.ws_a')::uuid and product_id = current_setting('tap.a_p_gen')::uuid and supplier_id = current_setting('tap.a_supplier2')::uuid), false);
+select tap.ok((select count(*) = 1 from public.supplier_products where product_id = current_setting('tap.a_p_hdmi')::uuid and use_for_margin), 'a product with one supplier price is flagged by default');
+select tap.ok((select count(*) = 1 and bool_and(id = current_setting('tap.a_sp_gen')::uuid) from public.supplier_products where product_id = current_setting('tap.a_p_gen')::uuid and use_for_margin), 'a product with two supplier prices has exactly one flag, on the first');
+select tap.affects($q$update public.supplier_products set use_for_margin = true where id = current_setting('tap.a_sp_gen2')::uuid$q$, 1, 'flag the second supplier price');
+select tap.ok((select count(*) = 1 and bool_and(id = current_setting('tap.a_sp_gen2')::uuid) from public.supplier_products where product_id = current_setting('tap.a_p_gen')::uuid and use_for_margin), 'flagging one price clears the other');
+select tap.ok((select count(*) >= 2 from public.audit_events where action = 'margin_flag_change'), 'flag changes are audited');
+select tap.affects($q$update public.supplier_products set archived_at = now() where id = current_setting('tap.a_sp_gen2')::uuid$q$, 1, 'archive the flagged price');
+select tap.ok((select not use_for_margin from public.supplier_products where id = current_setting('tap.a_sp_gen2')::uuid), 'archiving a price clears its flag');
+select tap.affects($q$update public.supplier_products set use_for_margin = true where id = current_setting('tap.a_sp_gen2')::uuid$q$, 1, 'try to flag an archived price');
+select tap.ok((select not use_for_margin from public.supplier_products where id = current_setting('tap.a_sp_gen2')::uuid), 'an archived price stays unflagged');
+select tap.affects($q$update public.supplier_products set use_for_margin = true where id = current_setting('tap.a_sp_gen')::uuid$q$, 1, 'flag the remaining active price');
+select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost, use_for_margin) select workspace_id, product_id, supplier_id, 1, true from public.supplier_products where id = current_setting('tap.a_sp_gen')::uuid$q$, '23505', 'duplicate supplier price is still rejected');
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
