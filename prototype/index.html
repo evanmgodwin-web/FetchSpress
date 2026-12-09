@@ -193,6 +193,58 @@ hr{border:0;border-top:1px solid var(--line)}
   .chip[aria-pressed="true"]{background:none;border-bottom-color:var(--accent);color:var(--accent)}
   .chip[aria-pressed="true"] small{background:var(--accent);color:#fff}
 }
+/* ---- Apollo-style pass: icon rail, white work panel, quiet tables, pill buttons, quick actions ---- */
+:root{--side:72px}
+h1{font-weight:500;letter-spacing:-.02em}
+h3{font-weight:600}
+button{border-radius:999px;border-color:transparent;background:var(--surface2)}
+button:hover{background:var(--accent-soft)}
+button.primary{border-radius:10px;background:var(--accent)}
+button.primary:hover{background:var(--accent-dk)}
+.pill{text-transform:uppercase;letter-spacing:.05em;font-size:11px;font-weight:700;border-radius:999px;padding:3px 10px}
+.pill::before{display:none}
+.tag.run{text-transform:uppercase;letter-spacing:.05em;font-size:10.5px;font-weight:700;border-radius:999px}
+.card{border-radius:14px}
+.card>header h3{font-size:17px;font-weight:600}
+.qa{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.qa button{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border-radius:12px;padding:10px 4px;font-size:12.5px;font-weight:600;color:var(--ink);min-height:0;text-align:center}
+.qa button:hover{background:var(--surface2)}
+.qi{width:44px;height:44px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;color:var(--ink)}
+.qi.main{background:var(--accent);color:#fff}
+.qi svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pagehead button.primary{position:relative;margin-bottom:6px}
+.pagehead button.primary::after{content:"";position:absolute;left:3px;right:3px;bottom:-5px;height:6px;border-radius:0 0 10px 10px;background:linear-gradient(90deg,#869f77,#f9e0db 45%,#e7b5ac 70%,#588061);z-index:-1;opacity:.9}
+@media(min-width:900px){
+  body{padding-left:calc(var(--side) + 20px);padding-right:20px;padding-top:16px}
+  .wrap{background:var(--surface);border-radius:18px;padding:0 32px 32px;box-shadow:0 1px 2px rgba(36,48,42,.05),0 16px 40px rgba(36,48,42,.07);min-height:calc(100vh - 32px);max-width:none}
+  h1{font-size:30px}
+  /* icon rail */
+  nav.tabs{width:var(--side);padding:76px 12px 16px;align-items:center;gap:4px;background:var(--bg);border-right:0}
+  nav.tabs::before{content:"";left:50%;top:22px;width:40px;height:40px;margin-left:-20px;border-radius:12px;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4.8 8l14.4 8M4.8 16l14.4-8'/%3E%3C/svg%3E") center/22px no-repeat;font-size:0}
+  nav.tabs a{position:relative;width:46px;height:46px;padding:0;justify-content:center;border-radius:12px}
+  nav.tabs a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  nav.tabs a svg{width:21px;height:21px}
+  nav.tabs a:hover{background:var(--accent-soft)}
+  nav.tabs a[aria-current="page"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(36,48,42,.14)}
+  nav.tabs a:nth-child(4),nav.tabs a:nth-child(5){margin-top:14px}
+  nav.tabs a:nth-child(4)::before,nav.tabs a:nth-child(5)::before{content:"";position:absolute;top:-9px;left:12px;right:12px;height:1px;background:var(--line2)}
+  #toast{left:calc(50% + var(--side)/2)}
+  /* quiet tables */
+  .otablewrap{border:0;border-radius:0;background:none;max-height:none;overflow:visible}
+  .otable th{position:static;background:none;text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--line);padding:10px}
+  .otable td{border-bottom:1px solid var(--line)}
+  .otable tbody tr:hover{background:var(--surface2)}
+  .otable tbody tr:last-child td{border-bottom:1px solid var(--line)}
+  .who .avatar{width:34px;height:34px}
+  .appbar{border-bottom:0}
+  .protonote{background:var(--surface2);border:0}
+  .stat{border:0;border-top:0;border-radius:12px;background:var(--surface2);padding:14px 16px}
+  .stat span{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500}
+  .stat b{font-weight:500}
+  .stat.t-info,.stat.t-warn,.stat.t-good,.stat.t-violet{border-top:0}
+  .card{background:var(--surface)}
+  .chip small{background:var(--surface2)}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -343,7 +395,7 @@ function render(){
   const sec=r.split("-")[0];
   const active=({order:"orders",orders:"orders",product:"catalogue",edit:"catalogue",catalogue:"catalogue",supplier:"suppliers",suppliers:"suppliers",supplieredit:"suppliers",workspace:"workspace",checks:"checks"})[sec]||"orders";
   const LBL={orders:"Orders",catalogue:"Catalogue",suppliers:"Suppliers",workspace:"Workspace",checks:"Checks"};
-  $("#tabs").innerHTML=NAV.map(([k])=>`<a data-go="${k}" tabindex="0" ${k===active?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${LBL[k]}</span></a>`).join("");
+  $("#tabs").innerHTML=NAV.map(([k])=>`<a data-go="${k}" tabindex="0" title="${LBL[k]}" aria-label="${LBL[k]}" ${k===active?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${LBL[k]}</span></a>`).join("");
   const v=$("#view");
   let id=r.includes("-")?r.slice(r.indexOf("-")+1):"";
   if(r==="orders")v.innerHTML=vOrders();
@@ -434,6 +486,10 @@ function vOrder(id){
         <div class="errs"></div><div class="row"><button class="primary">Record payment</button><span class="muted small">Retrying the same submission never creates a second record.</span></div></form></section>
     <section class="card"><header><h3>History</h3></header>${evs.length?`<ul class="audit">${evs.map(auditLi).join("")}</ul>`:'<div class="muted">No audited changes yet. Line edits, freight adjustments and voids appear here.</div>'}</section>
   </div><div class="stack">
+    <section class="card quick"><div class="qa">
+      <button data-act="jump" data-t='form[data-form="payment"]'><span class="qi main"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Record payment</button>
+      <button data-act="jump" data-t='form[data-form="freightadd"]'><span class="qi"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></span>Add freight</button>
+      <button data-act="jump" data-t='input[type=file]'><span class="qi"><svg viewBox="0 0 24 24"><path d="M20 11l-8 8a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg></span>Add document</button></div></section>
     <section class="card"><header><h3>Balance</h3></header><div class="meterlabel"><span>${t.grand>0&&t.net<=0?'<span class="pass">Paid in full &#10003;</span>':`Paid ${fmt(t.paid)}`}</span><span>${t.grand>0?Math.min(100,Math.round(t.paid/t.grand*100)):0}% of ${fmt(t.grand)}</span></div><div class="meter"><i style="width:${t.grand>0?Math.min(100,Math.round(t.paid/t.grand*100)):0}%"></i></div><dl class="sum">
       <dt>Product subtotal</dt><dd>${fmt(t.sub)}</dd>
       <dt>Shipping charge<div class="small">${basisTxt}</div></dt><dd>${fmt(t.charge)}</dd>
@@ -766,6 +822,7 @@ function vChecks(){
 const ACT={
   newOrder(){S.draft=newDraft();S.pendingSupplier=null;go("ordernew")},
   cancelDraft(){S.draft=null;S.pendingSupplier=null;go("orders")},
+  jump(el){const t=$(el.dataset.t);if(!t)return;t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});const f=t.matches("input,select")?t:$("input:not([type=hidden]),select",t);if(f)setTimeout(()=>f.focus({preventScroll:true}),350)},
   ostatus(el){S.of.status=el.dataset.v;$$("[data-act=ostatus]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===S.of.status)));$("#ores").innerHTML=orderRowsHtml(filteredOrders())},
   cbrandchip(el){S.cf.brand=el.dataset.v;S.cf.system="";const x=$("#brandchips").scrollLeft;render();$("#brandchips").scrollLeft=x},
   addLine(el){const d=S.draft,p=byId("products",el.dataset.id);if(!p||d.lines.some(l=>l.productId===p.id))return;
