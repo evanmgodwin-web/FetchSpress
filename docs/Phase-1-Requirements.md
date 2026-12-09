@@ -147,3 +147,8 @@ This replaces decision 5 above for the order-level freight fields.
     `today (workspace time zone) - order_date`, computed at read time and never stored, so it needs no daily job.
     On Delivered it freezes at the stored `cycle_time_days`. Canceled orders show blank. Average cycle time counts
     delivered orders only. The stored column stays NULL until delivery; the app computes the running value.
+17. **Use for margin (supplier price flag).** Margin cost comes from the latest non-canceled order's unit cost, and that
+    order's supplier price is flagged "Use for margin" automatically. With no qualifying order, a product's only
+    active supplier is flagged by default; with several, the user ticks one, and margin shows unavailable until one is
+    ticked. At most one active supplier price per product is flagged. Archiving a flagged price clears the flag.
+    Added in the prototype by the user; schema (`supplier_prices.use_for_margin`, partial unique index) not yet written.

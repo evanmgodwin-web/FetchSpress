@@ -586,26 +586,37 @@ function latestRows(pid){
   rows.sort((a,b)=>b.o.date.localeCompare(a.o.date)||b.o.created.localeCompare(a.o.created)||b.o.id.localeCompare(a.o.id));
   return rows;
 }
+/* Margin cost: the latest non-canceled order's cost (and its supplier gets Use for margin); otherwise the flagged supplier's current cost. A sole supplier is flagged by default. */
+function marginBasis(p,latest){
+  const sps=T("sp").filter(r=>r.productId===p.id&&!r.archived);let b;
+  if(latest){const r=sps.find(x=>x.supplierId===latest.o.supplierId);b={cost:latest.l.costE4,src:"order",flag:r?.id||null,locked:true}}
+  else if(sps.length===1)b={cost:sps[0].costE4,src:"sp",flag:sps[0].id,locked:true,sp:sps[0]};
+  else{const r=sps.find(x=>x.useMargin);b=r?{cost:r.costE4,src:"sp",flag:r.id,locked:false,sp:r}:{cost:null,src:"none",flag:null,locked:false}}
+  if(b.locked&&b.flag)sps.forEach(x=>x.useMargin=x.id===b.flag);
+  b.n=sps.length;return b;
+}
 function vProduct(id){
   const p=byId("products",id);
   if(!p)return `<div class="card"><h2>Product not found</h2><p class="muted">No product with this ID exists in your workspace.</p><button data-go="catalogue">Back to catalogue</button></div>`;
   const sp=T("sp").filter(r=>r.productId===p.id),hist=latestRows(p.id),qual=hist.filter(h=>h.o.status!=="canceled"),latest=qual[0];
-  const m=latest?marginPct(p.msrp,latest.l.costE4):null;
+  const b=marginBasis(p,latest),m=b.cost===null?null:marginPct(p.msrp,b.cost);
+  const mHint=r=>r.archived?"":b.src==="order"?(b.flag===r.id?`Set by ${latest.o.number}, the latest order`:"The latest order sets this"):b.n===1?"Only supplier, so used by default":"";
   const free=T("suppliers").filter(s=>!s.archived&&!sp.some(r=>r.supplierId===s.id));
   const dim=p.L?`${p.L} × ${p.W} × ${p.H} ${p.unit}${p.unit!=="mm"?` (${toMm(p.L,p.unit)} × ${toMm(p.W,p.unit)} × ${toMm(p.H,p.unit)} mm)`:""}`:"Not entered";
   return `<div class="pagehead"><div><h1>${esc(p.name)}</h1><div class="mono muted">${esc(p.sku)}</div></div><div class="row"><button data-go="edit-${p.id}">Edit</button><button data-go="catalogue">Back to catalogue</button></div></div>
   <div class="cols"><div class="stack">
     <section class="card"><header><h3>Supplier prices</h3></header>${sp.length?carousel("spcar","supplier prices",sp.map(r=>`<article class="spcard"><div class="small muted">Supplier</div><a href="#supplier-${r.supplierId}">${esc(supName(r.supplierId))}</a> ${r.archived?'<span class="pill s-archived">Archived</span>':""}
         <label class="field" style="margin-top:10px"><span>Current cost</span><input id="sc-${r.id}" value="${(r.costE4/10000).toFixed(4).replace(/0+$/,"").replace(/\\.$/,"")}" inputmode="decimal"></label>
+        <label class="row small" style="margin-top:10px;gap:8px"><input type="checkbox" data-ch="spmargin" data-id="${r.id}" ${b.flag===r.id?"checked":""} ${r.archived||b.locked?"disabled":""}> Use for margin</label>${mHint(r)?`<div class="small muted">${esc(mHint(r))}</div>`:""}
         <div class="row" style="margin-top:10px"><button class="primary" data-act="saveSp" data-id="${r.id}">Save</button><button data-act="toggleSp" data-id="${r.id}">${r.archived?"Reactivate":"Archive"}</button></div></article>`)):'<div class="muted">No supplier linked yet.</div>'}
       <div class="errs" id="spErr"></div>
       <form data-form="addsp" data-id="${p.id}" style="margin-top:12px"><h3 style="margin-bottom:8px">Add a supplier price</h3><div class="grid3">
         <label class="field"><span>Supplier</span><select name="supplier" data-ch="spnew"><option value="">Choose…</option>${free.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}<option value="__new">+ New supplier…</option></select></label>
         <label class="field" hidden data-newsup><span>New supplier name</span><input name="newname"></label>
-        <label class="field"><span>Unit cost</span><input name="cost" inputmode="decimal" placeholder="0.0000"></label></div><div class="errs"></div><button>Save price</button></form></section>
+        <label class="field"><span>Unit cost</span><input name="cost" inputmode="decimal" placeholder="0.0000"></label></div>${latest?"":b.n?`<label class="row small" style="margin-top:10px;gap:8px"><input type="checkbox" name="margin"> Use for margin</label>`:`<label class="row small" style="margin-top:10px;gap:8px"><input type="checkbox" checked disabled> Use for margin</label><div class="small muted">First supplier, so used by default</div>`}<div class="errs"></div><button>Save price</button></form></section>
     <section class="card"><header><h3>Order history</h3></header>${hist.length?`<div class="tw"><table class="stackable"><thead><tr><th>Date</th><th>Order</th><th>Supplier</th><th class="num">Qty</th><th class="num">Unit cost</th><th>Status</th></tr></thead><tbody>${hist.map(h=>`<tr><td data-l="Date">${fmtDate(h.o.date)}${latest&&h===latest?' <span class="pill s-delivered">Latest</span>':""}</td><td data-l="Order"><a class="mono" href="#order-${h.o.id}">${esc(h.o.number)}</a></td><td data-l="Supplier">${esc(supName(h.o.supplierId))}</td><td class="num" data-l="Qty">${h.l.qty}</td><td class="num" data-l="Cost">${fmtCost(h.l.costE4)}</td><td data-l="Status">${pill(h.o.status)}${h.o.status==="canceled"?'<div class="small muted">Excluded</div>':""}</td></tr>`).join("")}</tbody></table></div>`:'<div class="muted">This product has not been ordered.</div>'}</section>
   </div><div class="stack">
-    <section class="card"><header><h3>Margin</h3></header>${m===null?`<div class="big muted" style="font-size:20px">Unavailable</div><div class="small muted">${!p.msrp?"MSRP is blank or zero.":"No qualifying order yet."}</div>`:`<div style="font-size:28px;font-weight:600">${m.toFixed(1)}%</div><div class="small muted">(${fmt(p.msrp)} − ${fmtCost(latest.l.costE4)}) ÷ ${fmt(p.msrp)} · from ${esc(latest.o.number)} · freight excluded</div>`}</section>
+    <section class="card"><header><h3>Margin</h3></header>${m===null?`<div class="big muted" style="font-size:20px">Unavailable</div><div class="small muted">${!p.msrp?"MSRP is blank or zero.":b.n?"No order yet. Tick Use for margin on a supplier price.":"No order or supplier price yet."}</div>`:`<div style="font-size:28px;font-weight:600">${m.toFixed(1)}%</div><div class="small muted">(${fmt(p.msrp)} − ${fmtCost(b.cost)}) ÷ ${fmt(p.msrp)} · ${b.src==="order"?`latest order ${esc(latest.o.number)}`:`${esc(supName(b.sp.supplierId))} current cost`} · freight excluded</div>`}</section>
     <section class="card"><header><h3>Details</h3></header><dl class="kv"><dt>Brand</dt><dd>${esc(brandName(p.brandId)||"—")}</dd><dt>System</dt><dd>${esc(sysName(p.systemId)||"—")}</dd><dt>GTIN</dt><dd class="mono">${esc(p.gtin||"—")}</dd><dt>MSRP</dt><dd>${p.msrp?fmt(p.msrp):"—"}</dd><dt>L × W × H</dt><dd>${esc(dim)}</dd><dt>Notes</dt><dd>${esc(p.notes||"—")}</dd></dl></section>
     <section class="card"><header><h3>Attachments</h3></header>${filesCard("product",p.id)}</section></div></div>`;
 }
@@ -625,7 +636,7 @@ function vProductForm(id){
     <label class="field"><span>Unit</span><select name="unit">${["mm","cm","in"].map(u=>`<option ${v.unit===u?"selected":""}>${u}</option>`).join("")}</select></label></div>
     <label class="field" style="margin-top:12px"><span>Notes</span><textarea name="notes">${esc(v.notes)}</textarea></label>
     ${p?"":`<h3 style="margin:16px 0 8px">Supplier and cost</h3><div class="grid3"><label class="field"><span>Supplier</span><select name="supplier" data-ch="spnew"><option value="">Decide later</option>${sups.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}<option value="__new">+ New supplier…</option></select></label>
-    <label class="field" hidden data-newsup><span>New supplier name</span><input name="newname"></label><label class="field"><span>Unit cost</span><input name="cost" inputmode="decimal" placeholder="0.0000"></label></div>`}
+    <label class="field" hidden data-newsup><span>New supplier name</span><input name="newname"></label><label class="field"><span>Unit cost</span><input name="cost" inputmode="decimal" placeholder="0.0000"></label></div><label class="row small" style="margin-top:10px;gap:8px"><input type="checkbox" checked disabled> Use for margin</label><div class="small muted">First supplier, so used by default</div>`}
     <div class="errs"></div><div class="row" style="margin-top:12px"><button class="primary">${p?"Save changes":"Create product"}</button></div></form>`;
 }
 
@@ -769,7 +780,7 @@ const ACT={
   saveSp(el){const r=byId("sp",el.dataset.id),c=parseDec($("#sc-"+r.id).value,4);
     if(c.err){$("#spErr").textContent="Unit cost: "+c.err+".";return}$("#spErr").textContent="";
     if(c.v!==r.costE4){audit("supplier_products",r.id,"supplier_cost_update",{cost:fmtCost(r.costE4)},{cost:fmtCost(c.v)});r.costE4=c.v;toast("Cost saved. The supplier page shows the same price.")}render()},
-  toggleSp(el){const r=byId("sp",el.dataset.id);r.archived=!r.archived;render()},
+  toggleSp(el){const r=byId("sp",el.dataset.id);r.archived=!r.archived;if(r.archived)r.useMargin=false;render()},
   archiveSup(el){const s=byId("suppliers",el.dataset.id);s.archived=!s.archived;toast(s.archived?"Supplier archived. Past orders still link to it.":"Supplier restored");render()},
   probeUrl(){const o=db.orders.find(x=>x.ws!==WS());const hit=byId("orders",o.id);
     $("#probeOut").innerHTML=hit?'<div class="errs">LEAK: order opened</div>':`<div class="ok">Opening #order-${o.id} returned “Order not found”. Nothing from the other workspace is exposed.</div>`;
@@ -810,6 +821,10 @@ document.addEventListener("change",e=>{
   else if(k==="lupd"){S.draft.lines[+t.dataset.i].upd=t.checked}
   else if(k==="cbrand"){S.cf.brand=t.value;S.cf.system="";render()} else if(k==="csys"){S.cf.system=t.value;render()} else if(k==="csup"){S.cf.supplier=t.value;render()}
   else if(k==="sarch"){S.sf.archived=t.checked;render()}
+  else if(k==="spmargin"){const r=byId("sp",t.dataset.id),act=T("sp").filter(x=>x.productId===r.productId&&!x.archived);
+    if(t.checked){act.forEach(x=>x.useMargin=x===r);toast("Margin now uses "+supName(r.supplierId)+"'s current cost")}
+    else if(act.length>1){r.useMargin=false;toast("Use for margin turned off")}
+    render()}
   else if(k==="paytype"){$("#methodField").hidden=t.value!=="shipping"}
   else if(k==="pbrand"){const sel=$("#sysSel");sel.innerHTML='<option value="">None</option>'+T("systems").filter(s=>s.brandId===t.value).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}
   else if(k==="spnew"){const f=t.closest("form");$("[data-newsup]",f).hidden=t.value!=="__new"}
@@ -877,7 +892,9 @@ document.addEventListener("submit",e=>{
       if(supplierId==="__new"&&!fd.newname.trim())errs.push("Enter the new supplier's name.");
       if(errs.length)return errBox(f,errs);
       if(supplierId==="__new"){const s={id:rid("s"),ws:WS(),archived:false,name:fd.newname.trim(),address:"",contact:"",phone:"",whatsapp:"",email:"",notes:""};db.suppliers.push(s);supplierId=s.id}
-      db.sp.push({id:rid("c"),ws:WS(),productId:id,supplierId,costE4:c.v,archived:false});toast("Supplier price saved");render();
+      const nr={id:rid("c"),ws:WS(),productId:id,supplierId,costE4:c.v,archived:false,useMargin:false};
+      if(fd.margin){T("sp").forEach(x=>{if(x.productId===id)x.useMargin=false});nr.useMargin=true}
+      db.sp.push(nr);toast("Supplier price saved");render();
     }
   }
 });
@@ -912,3 +929,4 @@ $("#logo").addEventListener("click",hello);
 $("#logo").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hello()}});
 render();
 </script>
+
