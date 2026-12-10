@@ -319,6 +319,23 @@ body.portalmode{padding:0!important}
 .inboxpanel{width:min(380px,calc(100vw - 32px));max-height:min(60vh,520px);overflow:auto;background:var(--surface);border:1px solid var(--line2);border-radius:14px;padding:14px;box-shadow:0 20px 50px rgba(36,48,42,.25)}
 .mail{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:6px}.mail:first-of-type{border-top:0}.mail p{margin:0;font-size:14px;color:var(--muted)}.mail.new b::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:8px}
 .gback{position:fixed;inset:0;background:rgba(31,42,35,.4);display:grid;place-items:center;padding:16px;z-index:50}.gdlg{background:var(--surface);border-radius:14px;padding:20px;width:min(380px,100%);display:flex;flex-direction:column;gap:12px}
+/* ---- shopify import ---- */
+.isteps{list-style:none;display:flex;gap:8px;padding:0;margin:0 0 16px;flex-wrap:wrap}
+.isteps li{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:14px;font-weight:600}
+.isteps li span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--surface2);font-size:13px}
+.isteps li[aria-current=step]{color:var(--ink);border-color:var(--accent)}.isteps li[aria-current=step] span,.isteps li.past span{background:var(--accent);color:#fff}
+.istep{display:flex;flex-direction:column;gap:14px;max-width:920px}.istep h3{margin:0}.istep p{margin:0}
+.ihow{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.conn{display:flex;align-items:center;gap:8px;background:var(--surface2);border-radius:8px;padding:8px 12px}.conn .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.opts{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}.opts legend{font-weight:700;padding:0;margin-bottom:6px}
+.notes-i{background:var(--surface2);border-radius:8px;padding:10px 12px}
+.mapt select{min-width:160px}
+.istats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.istats>div{background:var(--surface2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column}.istats b{font-size:24px;font-variant-numeric:tabular-nums}.istats span{font-size:13px;color:var(--muted)}.istats .bad b{color:#a33a2f}
+.itag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.t-new{background:var(--accent);color:#fff}.t-upd{background:var(--rose);color:var(--ink)}.t-same{background:var(--surface2);color:var(--muted)}.t-err{background:#f3d5d1;color:#7d2a22}
+.impt .iss{margin:2px 0}.impt .iss.err{color:#a33a2f;font-weight:600}.impt .iss.warn{color:#8a5a14}.impt .iss.info{color:var(--muted)}.impt tr.rerr td{background:#fdf3f1}
+.impt td{vertical-align:top}.idone{align-items:flex-start}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -504,7 +521,7 @@ function render(){
   const r=r0, u=U(), w=WSO();
   $("#acct").textContent=u.email;$("#wsName").textContent=w.name; $("#wsMeta").textContent=`${u.role==="owner"?"Owner":"Member"} · ${w.currency}`; $("#logoLetter").textContent=w.name[0].toUpperCase();
   const sec=r.split("-")[0];
-  const active=({home:"home",order:"orders",orders:"orders",product:"catalogue",edit:"catalogue",catalogue:"catalogue",supplier:"suppliers",suppliers:"suppliers",supplieredit:"suppliers",finances:"finances",workspace:"workspace",checks:"checks"})[sec]||"orders";
+  const active=({home:"home",order:"orders",orders:"orders",product:"catalogue",edit:"catalogue",catalogue:"catalogue",import:"catalogue",supplier:"suppliers",suppliers:"suppliers",supplieredit:"suppliers",finances:"finances",workspace:"workspace",checks:"checks"})[sec]||"orders";
   const LBL={home:"Home",orders:"Orders",catalogue:"Catalogue",suppliers:"Suppliers",finances:"Finances",workspace:"Workspace",checks:"Checks"};
   $("#tabs").innerHTML=NAV.map(([k])=>`<a data-go="${k}" tabindex="0" title="${LBL[k]}" aria-label="${LBL[k]}" ${k===active?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${LBL[k]}</span></a>`).join("");
   const v=$("#view");
@@ -513,6 +530,7 @@ function render(){
   else if(r==="orders")v.innerHTML=vOrders();
   else if(r==="ordernew"||r==="order-new")v.innerHTML=vOrderNew();
   else if(sec==="order")v.innerHTML=vOrder(id);
+  else if(r==="import")v.innerHTML=vImport();
   else if(r==="catalogue")v.innerHTML=vCatalogue();
   else if(r==="productnew")v.innerHTML=vProductForm(null);
   else if(sec==="edit")v.innerHTML=vProductForm(id);
@@ -901,7 +919,7 @@ const mtip=()=>`<span class="tip" tabindex="0" role="note" aria-label="${esc(MTI
 const pMargin=p=>{const latest=latestRows(p.id).find(h=>h.o.status!=="canceled"),b=marginBasis(p,latest);return b.cost===null?null:marginPct(p.msrp,b.cost)};
 function vCatalogue(){
   const f=S.cf,more=!!(f.system||f.supplier);
-  return `<div class="pagehead"><div><h1>Catalogue</h1><div class="muted">Products and what each supplier charges</div></div><button class="primary hide-m" data-go="productnew">New product</button></div>
+  return `<div class="pagehead"><div><h1>Catalogue</h1><div class="muted">Products and what each supplier charges</div></div><div class="row" style="gap:8px"><button data-go="import">Import from Shopify</button><button class="primary hide-m" data-go="productnew">New product</button></div></div>
   <div class="chips scroll" id="brandchips" role="group" aria-label="Brand"><button class="chip" data-act="cbrandchip" data-v="" aria-pressed="${!f.brand}">All brands</button>${T("brands").map(b=>`<button class="chip" data-act="cbrandchip" data-v="${b.id}" aria-pressed="${f.brand===b.id}">${esc(b.name)}</button>`).join("")}</div>
   <div class="row" style="justify-content:space-between"><label class="field grow"><span class="sr">Search products</span><input id="cq" data-in="cq" value="${esc(f.q)}" placeholder="Search name, SKU or GTIN" type="search"></label><div class="seg hide-m" role="group" aria-label="View"><button data-act="cview" data-v="table" aria-pressed="${S.cview!=="cards"}">Table</button><button data-act="cview" data-v="cards" aria-pressed="${S.cview==="cards"}">Cards</button></div></div>
   <details class="more" ${more?"open":""}><summary>More filters</summary><div class="row">
@@ -1085,6 +1103,8 @@ function vWorkspace(){
 function runChecks(){
   const C=[];const ck=(name,ok,detail="")=>C.push({name,ok:!!ok,detail});
   const L=(q,c)=>({qty:q,costE4:c}),P=(type,amt,v)=>({type,amt,voidedAt:v?"x":null});
+  ck("Shopify import: mapping needs Name and SKU, and no field twice",impMapErr({title:"name",sku:"sku"}).length===0&&impMapErr({title:"name",sku:"skip"}).length>0&&impMapErr({title:"name",sku:"sku",barcode:"sku"}).length>0);
+  ck("Shopify import: rows with no SKU or a repeated SKU are skipped",(()=>{const o=S.imp;S.imp=IMP0();try{const rs=impRows();return rs.length>=9&&rs.some(x=>x.status==="err"&&x.issues.some(i=>/No SKU/.test(i.m)))&&rs.some(x=>x.status==="err"&&x.issues.some(i=>/Same SKU/.test(i.m)))}finally{S.imp=o}})());
   ck("Password rule: 7 characters rejected, 8 with letter and number accepted",!!pwErr("abc1234")&&!pwErr("abc12345")&&!!pwErr("abcdefgh")&&!!pwErr("12345678"));
   ck("Email rule: valid and invalid addresses",emailOk("a@b.co")&&!emailOk("a@b")&&!emailOk("a b@c.com"));
   const M=[L(1,10000000)];  // $1,000.00 merchandise
@@ -1336,6 +1356,143 @@ function hello(){const l=$("#logo"),r=l.getBoundingClientRect();toast(HELLO[hell
 $("#logo").addEventListener("click",hello);
 $("#logo").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hello()}});
 
+
+/* ================= SHOPIFY IMPORT (prototype) =================
+   Walks the real flow with a made-up store. Nothing here talks to Shopify: production runs this on the server with a read-only token. */
+const mkG=b=>{let t=0;for(let i=0;i<12;i++)t+=Number(b[11-i])*(i%2?1:3);return b+(10-t%10)%10};
+const SHOP_FEED=[
+ {id:"7001",title:"Wireless 6-Button Controller (Genesis / Mega Drive)",vendor:"Sega",type:"Genesis / Mega Drive",status:"active",v:[
+   {id:"91001",title:"Black",sku:"BL-GEN-6B-BK",barcode:mkG("850012345001"),price:"29.99",cost:"11.40"},
+   {id:"91002",title:"White",sku:"BL-GEN-6B-WH",barcode:mkG("850012345002"),price:"29.99",cost:"11.40"}]},
+ {id:"7002",title:"USB Controller Adapter (SNES)",vendor:"Nintendo",type:"Super Nintendo",status:"active",v:[{id:"91003",title:"Default Title",sku:"BL-SNES-USB",barcode:"001234567895",price:"19.99",cost:"6.20"}]},
+ {id:"7003",title:"HDMI Cable 1.8 m (universal)",vendor:"",type:"",status:"active",v:[{id:"91004",title:"Default Title",sku:"BL-HDMI-180",barcode:"614141007349",price:"12.00",cost:"3.10"}]},
+ {id:"7004",title:"Dock Stand",vendor:"Retro-Bit",type:"",status:"active",v:[{id:"91005",title:"Default Title",sku:"RB-DOCK-01",barcode:mkG("850012345003"),price:"24.95",cost:"9.10"}]},
+ {id:"7005",title:"Premium Controller Cable 3 m (PlayStation 2)",vendor:"Sony",type:"PlayStation 2",status:"active",v:[
+   {id:"91006",title:"Black",sku:"BL-PS2-CBL-3B",barcode:mkG("850012345004"),price:"9.99",cost:"2.80"},
+   {id:"91007",title:"White",sku:"BL-PS2-CBL-3W",barcode:"1234567890123",price:"9.99",cost:"2.80"}]},
+ {id:"7006",title:"Arcade Stick Mini",vendor:"Retro-Bit",type:"",status:"active",v:[{id:"91008",title:"Default Title",sku:"",barcode:"",price:"39.00",cost:""}]},
+ {id:"7007",title:"Joy-Con Grip Charger",vendor:"Nintendo",type:"Switch",status:"active",v:[
+   {id:"91009",title:"Default Title",sku:"bl-gen-6b-bk",barcode:"",price:"22.50",cost:"8.00"}]},
+ {id:"7008",title:"Lens Cleaning Kit",vendor:"",type:"",status:"active",v:[{id:"91010",title:"Default Title",sku:"BL-CLEAN-01",barcode:"",price:"7.00",cost:"1.15"}]},
+ {id:"7009",title:"Gift Card Placeholder",vendor:"",type:"",status:"draft",v:[{id:"91011",title:"Default Title",sku:"BL-GIFT",barcode:"",price:"25.00",cost:""}]}];
+const SRC=[["title","Product title"],["sku","Variant SKU"],["barcode","Variant barcode"],["price","Variant price"],["vendor","Vendor"],["type","Product type"]];
+const TGT=[["name","Name"],["sku","SKU"],["gtin","GTIN"],["msrp","MSRP"],["brand","Brand"],["system","System"],["notes","Notes"],["skip","Do not import"]];
+const IMP0=()=>({step:1,domain:"",cid:"",sec:"",connected:false,map:{title:"name",sku:"sku",barcode:"gtin",price:"msrp",vendor:"brand",type:"system"},variants:"each",drafts:false,create:true,update:true,exclude:{},filter:"all",done:null,err:""});
+S.imp=IMP0();
+function impMapErr(m){const e=[];const used=Object.values(m).filter(x=>x!=="skip");
+  if(!used.includes("name"))e.push("Map a Shopify field to Name.");if(!used.includes("sku"))e.push("Map a Shopify field to SKU.");
+  TGT.slice(0,-1).forEach(([k,l])=>{if(used.filter(x=>x===k).length>1)e.push(`${l} is mapped more than once.`)});return e}
+function impRows(){
+  const I=S.imp,m=I.map,rows=[],seen=new Set(),inv={};Object.entries(m).forEach(([sf,t])=>{if(t!=="skip")inv[t]=sf});
+  SHOP_FEED.forEach(pr=>{
+    if(pr.status!=="active"&&!I.drafts)return;
+    (I.variants==="parent"?pr.v.slice(0,1):pr.v).forEach(v=>{
+      const src={title:pr.title+(I.variants==="each"&&v.title!=="Default Title"?" – "+v.title:""),sku:v.sku,barcode:v.barcode,price:v.price,vendor:pr.vendor,type:pr.type};
+      const val={};Object.keys(inv).forEach(t=>{val[t]=String(src[inv[t]]??"").trim()});
+      const iss=[],row={key:v.id,pid:pr.id,src,val,cost:v.cost,issues:iss,status:"new",changes:[]};
+      let gtin=val.gtin||"",msrp=null;
+      if(!val.sku)iss.push({l:"err",m:"No SKU. Add one in Shopify and import again."});
+      else if(seen.has(val.sku.toLowerCase()))iss.push({l:"err",m:"Same SKU as a row above (SKUs ignore case)."});
+      seen.add((val.sku||"").toLowerCase());
+      if(!val.name)iss.push({l:"err",m:"No name."});
+      if(gtin&&!gtinValid(gtin)){iss.push({l:"warn",m:"Barcode is not a valid GTIN, so it is imported blank."});gtin=""}
+      if(val.msrp){const q=parseDec(val.msrp,2);if(q.err)iss.push({l:"warn",m:"Price could not be read, so MSRP is left blank."});else msrp=q.v}
+      let brandName=val.brand||"",sysName=val.system||"";
+      const br=brandName&&T("brands").find(b=>b.name.toLowerCase()===brandName.toLowerCase());
+      if(brandName&&!br){if(I.create)iss.push({l:"info",m:`New brand "${brandName}" will be created.`});else{iss.push({l:"warn",m:`Brand "${brandName}" does not exist, so it is left blank.`});brandName=""}}
+      if(sysName&&!brandName){iss.push({l:"warn",m:`System "${sysName}" needs a brand, so it is left blank.`});sysName=""}
+      else if(sysName){const sy=br&&T("systems").find(x=>x.brandId===br.id&&x.name.toLowerCase()===sysName.toLowerCase());
+        if(!sy){if(I.create)iss.push({l:"info",m:`New system "${sysName}" under ${brandName} will be created.`});else{iss.push({l:"warn",m:`System "${sysName}" does not exist, so it is left blank.`});sysName=""}}}
+      Object.assign(row,{name:val.name,sku:val.sku,gtin,msrp,brandName,sysName,notes:val.notes||""});
+      const ex=T("products").find(p=>p.shopifyVariantId===v.id)||T("products").find(p=>p.sku.toLowerCase()===(val.sku||"").toLowerCase());
+      if(ex&&!iss.some(i=>i.l==="err")){
+        row.ex=ex;const exB=ex.brandId?byId("brands",ex.brandId)?.name||"":"",exS=ex.systemId?byId("systems",ex.systemId)?.name||"":"";
+        const ch=[];if(val.name&&val.name!==ex.name)ch.push("Name");if(gtin&&gtin!==ex.gtin)ch.push("GTIN");if(msrp!==null&&msrp!==ex.msrp)ch.push("MSRP");
+        if(brandName&&brandName.toLowerCase()!==exB.toLowerCase())ch.push("Brand");if(sysName&&sysName.toLowerCase()!==exS.toLowerCase())ch.push("System");
+        row.changes=ch;row.status=!I.update?"skip":ch.length?"update":"same";
+        if(!I.update)iss.push({l:"info",m:"Already in the catalogue. Updating is turned off."});
+      }
+      if(iss.some(i=>i.l==="err"))row.status="err";
+      rows.push(row);
+    });
+  });
+  return rows;
+}
+const impOn=r=>!S.imp.exclude[r.key]&&(r.status==="new"||r.status==="update");
+function impSteps(n){return `<ol class="isteps" aria-label="Import steps">${["Connect","Map fields","Review","Done"].map((t,i)=>`<li ${i+1===n?'aria-current="step"':""} class="${i+1<n?"past":""}"><span>${i+1<n?"✓":i+1}</span>${t}</li>`).join("")}</ol>`}
+function vImport(){
+  const I=S.imp,o=isOwner();let body="";
+  if(I.step===1)body=`<section class="card istep"><h3>Connect your Shopify store</h3>
+    <p class="muted">The app reads your products with read-only access. It cannot change anything in Shopify.</p>
+    ${o?"":`<div class="note">Only Owners can connect a store. You are a Member.</div>`}
+    <ol class="small muted ihow"><li>In Shopify, open the Dev Dashboard and create an app named for this tool.</li><li>Give it the <b>read_products</b> permission only, then install it on your store.</li><li>Copy the Client ID and Client secret from the app's settings and paste them here.</li></ol>
+    <form data-sform="connect" novalidate class="pform"><label class="field"><span>Store address</span><input name="domain" value="${esc(I.domain)}" placeholder="yourstore.myshopify.com" autocomplete="off" ${o?"":"disabled"}></label>
+    <label class="field"><span>Client ID</span><input name="cid" value="${esc(I.cid)}" autocomplete="off" ${o?"":"disabled"}></label>
+    <label class="field"><span>Client secret</span><input name="sec" type="password" value="${esc(I.sec)}" autocomplete="off" ${o?"":"disabled"}></label>
+    <div class="errs" role="alert">${esc(I.err)}</div><button class="primary" ${o?"":"disabled"}>${I.connected?"Reconnect":"Connect store"}</button></form>
+    <p class="small muted">Prototype: any values work and nothing is sent. In production the secret is stored encrypted on the server and never shown again.</p></section>`;
+  else if(I.step===2){const errs=impMapErr(I.map);
+    body=`<section class="card istep"><div class="conn small"><span class="dot"></span>Connected to <b>${esc(I.domain)}</b> · read-only · ${SHOP_FEED.length} products found</div>
+    <h3>Map fields</h3><p class="muted">Choose where each Shopify field goes. The defaults suit most stores.</p>
+    <div class="tw"><table class="mapt"><thead><tr><th>Shopify field</th><th>Example</th><th>Our field</th></tr></thead><tbody>${SRC.map(([k,l])=>`<tr><td><b>${l}</b></td><td class="mono small muted">${esc(String(({title:SHOP_FEED[0].title,sku:SHOP_FEED[0].v[0].sku,barcode:SHOP_FEED[0].v[0].barcode,price:SHOP_FEED[0].v[0].price,vendor:SHOP_FEED[0].vendor,type:SHOP_FEED[0].type})[k]))}</td>
+      <td><select data-sch="map" data-k="${k}" aria-label="Our field for ${l}">${TGT.map(([t,tl])=>`<option value="${t}" ${I.map[k]===t?"selected":""}>${tl}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table></div>
+    <div class="errs" role="alert">${errs.map(esc).join(" ")}</div>
+    <fieldset class="opts"><legend>Variants</legend>
+      <label class="row" style="gap:8px"><input type="radio" name="vm" data-sch="vm" value="each" ${I.variants==="each"?"checked":""}><span>Import every variant as its own product <span class="muted small">(recommended: each SKU is tracked separately)</span></span></label>
+      <label class="row" style="gap:8px"><input type="radio" name="vm" data-sch="vm" value="parent" ${I.variants==="parent"?"checked":""}><span>Import only the first variant of each product</span></label></fieldset>
+    <label class="row" style="gap:8px"><input type="checkbox" data-sch="create" ${I.create?"checked":""}><span>Create missing brands and systems</span></label>
+    <label class="row" style="gap:8px"><input type="checkbox" data-sch="update" ${I.update?"checked":""}><span>Update products already in the catalogue <span class="muted small">(never blanks out a value you already have)</span></span></label>
+    <label class="row" style="gap:8px"><input type="checkbox" data-sch="drafts" ${I.drafts?"checked":""}><span>Include draft and archived Shopify products</span></label>
+    <div class="small muted notes-i"><b>Not imported automatically:</b> dimensions (Shopify has no standard size field), cost per item (it appears in the review as a suggestion, since a cost belongs to a supplier), and images (the real import downloads each into private storage).</div>
+    <div class="row" style="justify-content:space-between"><button data-sact="back">Back</button><button class="primary" data-sact="review" ${errs.length?"disabled":""}>Review import</button></div></section>`}
+  else if(I.step===3){const rows=impRows(),n=k=>rows.filter(x=>x.status===k).length,on=rows.filter(impOn),att=rows.filter(x=>x.status==="err"||x.issues.some(i=>i.l==="warn")).length;
+    const fl=I.filter,show=rows.filter(x=>fl==="all"||(fl==="new"&&x.status==="new")||(fl==="update"&&x.status==="update")||(fl==="att"&&(x.status==="err"||x.issues.some(i=>i.l==="warn"))));
+    body=`<section class="card istep"><h3>Review before importing</h3><p class="muted">Nothing is saved until you press Import. Rows with errors are skipped.</p>
+    <div class="istats"><div><b>${n("new")}</b><span>New</span></div><div><b>${n("update")}</b><span>Updated</span></div><div><b>${n("same")}</b><span>Unchanged</span></div><div class="${n("err")?"bad":""}"><b>${n("err")}</b><span>Skipped (errors)</span></div></div>
+    <div class="chips scroll" role="group" aria-label="Show">${[["all","All"+` ${rows.length}`],["new","New"],["update","Updated"],["att",`Needs attention ${att}`]].map(([k,l])=>`<button class="chip" data-sact="filter" data-v="${k}" aria-pressed="${fl===k}">${l}</button>`).join("")}</div>
+    <div class="tw"><table class="impt"><thead><tr><th><span class="sr">Include</span></th><th>Product</th><th>SKU</th><th>Result</th><th class="num">MSRP</th><th class="num">Suggested cost</th><th>Notes</th></tr></thead><tbody>${show.map(x=>{const canI=x.status==="new"||x.status==="update";
+      const tag=({new:["New","t-new"],update:["Update","t-upd"],same:["Unchanged","t-same"],err:["Skipped","t-err"],skip:["Skipped","t-same"]})[x.status];
+      return `<tr class="${x.status==="err"?"rerr":""}"><td>${canI?`<input type="checkbox" data-sch="inc" data-k="${x.key}" ${I.exclude[x.key]?"":"checked"} aria-label="Include ${esc(x.sku||x.name)}">`:""}</td>
+      <td><b>${esc(x.name||"(no name)")}</b>${x.brandName?`<span class="muted small"> ${esc(x.brandName)}${x.sysName?" · "+esc(x.sysName):""}</span>`:""}</td><td class="mono small">${esc(x.sku||"—")}</td>
+      <td><span class="itag ${tag[1]}">${tag[0]}</span>${x.status==="update"?`<span class="small muted"> ${x.changes.join(", ")}</span>`:""}</td>
+      <td class="num">${x.msrp!==null&&x.msrp!==undefined?fmt(x.msrp):"—"}</td><td class="num muted">${x.cost?"$"+esc(x.cost):"—"}</td>
+      <td class="small">${x.issues.map(i=>`<div class="iss ${i.l}">${esc(i.m)}</div>`).join("")}</td></tr>`}).join("")||`<tr><td colspan="7" class="muted">Nothing in this view.</td></tr>`}</tbody></table></div>
+    <div class="row" style="justify-content:space-between"><button data-sact="tomap">Back</button><button class="primary" data-sact="run" ${on.length?"":"disabled"}>Import ${on.length} product${on.length===1?"":"s"}</button></div></section>`}
+  else{const d=I.done;body=`<section class="card istep idone"><div class="bigicon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h3>Import complete</h3>
+    <p class="muted">${d.created} created, ${d.updated} updated, ${d.same} unchanged, ${d.skipped} skipped${d.brands?`. Also created ${d.brands} brand${d.brands===1?"":"s"} and ${d.systems} system${d.systems===1?"":"s"}`:""}.</p>
+    <p class="small muted">Run it again any time. Products are matched by their Shopify ID, then by SKU, so nothing is duplicated.</p>
+    <div class="row"><button class="primary" data-go="catalogue">View catalogue</button><button data-sact="again">Import again</button></div></section>`}
+  return `<div class="pagehead"><div><h1>Import from Shopify</h1><div class="muted">Bring your product list into the catalogue</div></div><button data-go="catalogue">Cancel</button></div>${impSteps(I.step)}${body}`;
+}
+const SACT={
+  back(){S.imp.step=1;render()}, tomap(){S.imp.step=2;render()}, review(){S.imp.exclude={};S.imp.filter="all";S.imp.step=3;render()},
+  filter(el){S.imp.filter=el.dataset.v;render()},
+  again(){const c=S.imp;S.imp={...IMP0(),domain:c.domain,cid:c.cid,sec:c.sec,connected:true,step:2,map:c.map};render()},
+  run(){const I=S.imp,all=impRows(),rows=all.filter(impOn);let created=0,updated=0,bN=0,sN=0;
+    const brandId=n=>{if(!n)return null;let b=T("brands").find(x=>x.name.toLowerCase()===n.toLowerCase());if(!b){b={id:rid("b"),ws:WS(),name:n};db.brands.push(b);bN++}return b.id};
+    const sysId=(n,bid)=>{if(!n||!bid)return null;let y=T("systems").find(x=>x.brandId===bid&&x.name.toLowerCase()===n.toLowerCase());if(!y){y={id:rid("y"),ws:WS(),brandId:bid,name:n};db.systems.push(y);sN++}return y.id};
+    rows.forEach(x=>{const bid=brandId(x.brandName),yid=bid?sysId(x.sysName,bid):null;
+      if(x.status==="new"){const pr={id:rid("p"),ws:WS(),created:nowIso(),name:x.name,sku:x.sku,brandId:bid,systemId:yid,L:null,W:null,H:null,unit:"mm",gtin:x.gtin,msrp:x.msrp,notes:"",img:null,shopifyVariantId:x.key,shopifyProductId:x.pid};
+        db.products.push(pr);audit("products",pr.id,"create",null,{name:pr.name,sku:pr.sku,source:"shopify"});created++}
+      else{const e=x.ex,prev={name:e.name,gtin:e.gtin,msrp:e.msrp,brandId:e.brandId,systemId:e.systemId};
+        if(x.changes.includes("Name"))e.name=x.name;if(x.changes.includes("GTIN"))e.gtin=x.gtin;if(x.changes.includes("MSRP"))e.msrp=x.msrp;
+        if(x.changes.includes("Brand")){e.brandId=bid;if(!x.changes.includes("System")&&e.systemId&&byId("systems",e.systemId)?.brandId!==bid)e.systemId=null}
+        if(x.changes.includes("System"))e.systemId=yid;
+        e.shopifyVariantId=x.key;e.shopifyProductId=x.pid;audit("products",e.id,"update",prev,{name:e.name,gtin:e.gtin,msrp:e.msrp,source:"shopify"});updated++}});
+    S.imp.done={created,updated,same:all.filter(x=>x.status==="same").length,skipped:all.length-rows.length-all.filter(x=>x.status==="same").length,brands:bN,systems:sN};
+    S.imp.step=4;toast(`Imported ${created+updated} product${created+updated===1?"":"s"}`);confetti(.5,.3,50);render()}
+};
+document.addEventListener("click",e=>{const el=e.target.closest("[data-sact]");if(!el)return;SACT[el.dataset.sact]?.(el)});
+document.addEventListener("change",e=>{const t=e.target,k=t.dataset.sch;if(!k)return;const I=S.imp;
+  if(k==="map")I.map[t.dataset.k]=t.value;else if(k==="vm")I.variants=t.value;else if(k==="create")I.create=t.checked;else if(k==="update")I.update=t.checked;else if(k==="drafts")I.drafts=t.checked;
+  else if(k==="inc"){if(t.checked)delete I.exclude[t.dataset.k];else I.exclude[t.dataset.k]=1;}
+  render()});
+document.addEventListener("submit",e=>{const f=e.target.closest("form[data-sform]");if(!f)return;e.preventDefault();const I=S.imp,fd=Object.fromEntries(new FormData(f));
+  const dom=String(fd.domain||"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"");
+  I.domain=dom;I.cid=String(fd.cid||"").trim();I.sec=String(fd.sec||"");
+  if(!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(dom)){I.err="Enter your store address, for example yourstore.myshopify.com.";render();return}
+  if(!I.cid||!I.sec){I.err="Enter both the Client ID and the Client secret.";render();return}
+  I.err="";I.connected=true;I.step=2;toast("Connected to "+dom);render()});
 /* ================= AUTH PORTAL (prototype) =================
    Simulates Supabase Auth: email + password with confirmation, Google, forgot/reset, and a first-run workspace step.
    No real email is sent: messages land in the demo inbox. Passwords are held in memory here only; production uses Supabase Auth. */
@@ -1357,7 +1514,7 @@ function sendReset(email,u){
 }
 function lockLeft(email){const t=AUTH.lock[email];return t&&t>Date.now()?Math.ceil((t-Date.now())/1000):0}
 const authErr=(id,msg)=>{const el=$("#"+id);if(el)el.textContent=msg};
-function startSession(authu,remember){
+function startSession(authu,remember){S.imp=IMP0();
   const mem=USERS.find(x=>x.id===authu.id)||(USERS.push({id:authu.id,email:authu.email,ws:null,role:null}),USERS[USERS.length-1]);
   S.user=mem.id;S.draft=null;S.pendingSupplier=null;S.voidFor=null;S.ins=null;fillUsers();
   try{if(remember)sessionStorage.setItem("po_sess",authu.email);else sessionStorage.removeItem("po_sess")}catch(_){}
@@ -1421,7 +1578,7 @@ const PACT={
     if(!t||t.used||t.exp<Date.now()){AUTH.flash="That link has expired or was already used. Request a new one.";location.hash=t&&t.kind==="reset"?"forgot":"login";render();return}
     if(t.kind==="verify"){const u=authUser(t.email);u.verified=true;t.used=true;AUTH.flash="Email confirmed. Log in to continue.";location.hash="login";render()}
     else{AUTH.resetTok=m.action.tok;location.hash="reset";render()}},
-  signout(){S.user=null;S.draft=null;try{sessionStorage.removeItem("po_sess")}catch(_){}toast("Signed out");location.hash="login";render()}
+  signout(){S.imp=IMP0();S.user=null;S.draft=null;try{sessionStorage.removeItem("po_sess")}catch(_){}toast("Signed out");location.hash="login";render()}
 };
 function showPortal(r){
   document.body.classList.add("portalmode");$(".wrap").hidden=true;$("#tabs").hidden=true;const el=$("#portal");el.hidden=false;
