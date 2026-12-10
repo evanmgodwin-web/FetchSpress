@@ -157,3 +157,16 @@ This replaces decision 5 above for the order-level freight fields.
     audits changes as `margin_flag_change`. The rule that a qualifying order's snapshot cost overrides the flag is
     applied when margin is read, not stored. The prototype stores that override by moving the flag; the database
     does not, which is deliberate so order activity never rewrites catalogue data.
+18. **Home dashboard (prototype addition, not yet in the schema).** A Home page opens the app: summary tiles and a
+    "Daily summary" of order insights (largest balance, longest-open order, unrecorded freight, supplier share,
+    delivered average). The prototype writes these with fixed rules and refreshes them once per workspace day. A live
+    AI summary would need the backend and is out of Phase 1 unless added to scope.
+19. **Product images (prototype addition, not yet in the schema).** A product can have one image (JPEG, PNG, WebP or
+    GIF, up to 10 MB), shown in the Catalogue list, as a card grid option and on the product page. Production needs a
+    private storage object plus `products.image_file_id`, served by signed URL like other files. The prototype holds
+    the image inline.
+20. **Product cost chart (prototype addition).** The product page charts unit cost from non-canceled orders over a
+    selectable range. It reads existing order lines, so it needs no new table.
+21. **Documents at order creation (prototype addition).** Files can be attached while creating an order and are saved
+    under its Documents. In production the order must be created first, then files uploaded through signed upload
+    URLs, so the new-order form needs a pending-file step.

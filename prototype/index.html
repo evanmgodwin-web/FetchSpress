@@ -136,6 +136,34 @@ a.ocard:hover,a.pcard:hover,a.scard:hover{border-color:var(--accent);text-decora
 .ptop{display:flex;gap:12px;align-items:center}.pname{display:flex;flex-direction:column;min-width:0}.pname b{font-size:15.5px;overflow-wrap:anywhere}
 .avatar{width:40px;height:40px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:16px;flex:none;background:var(--avbg,var(--accent-soft));color:var(--avfg,var(--accent))}
 .avatar.round{border-radius:50%}
+.thumb{width:40px;height:40px;border-radius:9px;object-fit:cover;flex:none;background:var(--surface2);border:1px solid var(--line);display:block}
+.who .thumb{width:34px;height:34px}
+a.pcard{padding:0;gap:0;overflow:hidden}
+.pimg{aspect-ratio:4/3;display:grid;place-items:center;border-bottom:1px solid var(--line);overflow:hidden}
+.pimg img{width:100%;height:100%;object-fit:cover;display:block}
+.pimg .ph{font-size:48px;font-weight:800;opacity:.55}
+a.pcard .pname b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.pbody{display:flex;flex-direction:column;gap:10px;padding:14px;min-width:0}
+.cardgrid.pgrid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+#cres.cardsview .otablewrap{display:none}
+@media(min-width:900px){#cres.cardsview .ocards{display:grid}}
+.seg{display:inline-flex;gap:2px;background:var(--surface2);border-radius:999px;padding:3px;flex:none}
+.seg button{min-height:34px;padding:6px 16px;background:none;color:var(--muted)}
+.seg.scrollx{max-width:100%;overflow-x:auto;scrollbar-width:none}.seg.scrollx::-webkit-scrollbar{display:none}.seg button{white-space:nowrap}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.ch-grid{stroke:var(--line)}.ch-lbl{fill:var(--muted);font-size:11px;font-family:var(--font)}.ch-val{fill:var(--ink);font-size:11px;font-weight:600;font-family:var(--font);font-variant-numeric:tabular-nums}
+.ch-bar{fill:var(--accent)}.ch-bar:hover{fill:var(--accent-dk)}.ch-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}.ch-dot{fill:var(--surface);stroke:var(--accent);stroke-width:2.5}
+@media(max-width:600px){.chart .seg button{padding:6px 11px;font-size:13px}}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(36,48,42,.14)}
+.phero{padding:0;overflow:hidden;margin-bottom:16px}
+.phero img{display:block;width:100%;height:clamp(240px,40vw,440px);object-fit:contain;background:var(--surface2)}
+.phero .noimg{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;min-height:120px;padding:16px;background:var(--surface2);color:var(--muted);font-weight:500}
+.cols.rev>.stack:last-child{order:-1}
+@media(min-width:861px){.cols.rev{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}}
+.stack>.phero{margin-bottom:0}.stack>.phero img{height:auto;aspect-ratio:4/3}
+.pimgfield{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:16px}
+.pimgprev{width:120px;height:120px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;color:var(--muted);font-size:13px;flex:none}
+.pimgprev img{width:100%;height:100%;object-fit:cover;display:block}
 .empty{text-align:center;color:var(--muted);padding:34px 10px;font-weight:500}
 .fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:14;padding:12px 18px;font-size:15px;box-shadow:0 6px 18px rgba(36,48,42,.25)}
 /* orders table (desktop) */
@@ -177,8 +205,10 @@ dl.sum .rule{grid-column:1/-1;border-top:1px solid var(--line);margin:2px 0}
 .meterlabel{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:6px}
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px}.kv dt{color:var(--muted);font-weight:600}.kv dd{margin:0;overflow-wrap:anywhere}
 .picklist{max-height:240px;overflow:auto;border-radius:8px;margin-top:8px;background:var(--surface2)}
+.picklist:empty{display:none}
 .pick{display:flex;justify-content:space-between;gap:10px;width:100%;border-radius:0;border:0;text-align:left;background:none;font-weight:500;font-size:14px;border-bottom:1px solid var(--line)}
 .pick:last-child{border-bottom:0}.pick[disabled]{opacity:.45}.pick:active{transform:none}
+.insights{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px}.insights a.mono{font-size:inherit}
 .audit li{margin-bottom:8px}.audit{padding-left:20px;margin:0}
 hr{border:0;border-top:1px solid var(--line)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;font-weight:600;max-width:min(92vw,520px);z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.25);text-align:center}
@@ -226,8 +256,8 @@ button.primary:hover{background:var(--accent-dk)}
   nav.tabs a svg{width:21px;height:21px}
   nav.tabs a:hover{background:var(--accent-soft)}
   nav.tabs a[aria-current="page"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(36,48,42,.14)}
-  nav.tabs a:nth-child(4),nav.tabs a:nth-child(5){margin-top:14px}
-  nav.tabs a:nth-child(4)::before,nav.tabs a:nth-child(5)::before{content:"";position:absolute;top:-9px;left:12px;right:12px;height:1px;background:var(--line2)}
+  nav.tabs a:nth-child(5),nav.tabs a:nth-child(6){margin-top:14px}
+  nav.tabs a:nth-child(5)::before,nav.tabs a:nth-child(6)::before{content:"";position:absolute;top:-9px;left:12px;right:12px;height:1px;background:var(--line2)}
   #toast{left:calc(50% + var(--side)/2)}
   /* quiet tables */
   .otablewrap{border:0;border-radius:0;background:none;max-height:none;overflow:visible}
@@ -247,6 +277,12 @@ button.primary:hover{background:var(--accent-dk)}
 }
 /* tertiary pink: used for the one tile that asks for attention */
 .stat.t-violet{background:var(--blush)}.stat.t-violet span,.stat.t-violet small{color:#7a4339}
+dialog.modal{border:0;border-radius:14px;padding:20px;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(36,48,42,.25)}
+.tip{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;font-style:italic;font-family:Georgia,serif;cursor:help;flex:none;line-height:1}
+.tip::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(260px,70vw);background:var(--ink);color:#fff;padding:8px 10px;border-radius:8px;font:500 12.5px/1.4 var(--font);text-align:left;white-space:normal;opacity:0;visibility:hidden;pointer-events:none;z-index:6;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.tip:hover::after,.tip:focus::after{opacity:1;visibility:visible}
+.tip:hover,.tip:focus{color:var(--accent);border-color:var(--accent)}
+dialog.modal::backdrop{background:rgba(31,42,35,.4)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -357,7 +393,7 @@ function seed(){
 
 /* ================= state, access layer ================= */
 let db=seed();
-const S={user:"u1",tab:"orders",of:{status:"all",q:"",supplier:"",from:"",to:""},cf:{q:"",brand:"",system:"",supplier:""},sf:{q:"",archived:false},draft:null,draftErr:[],pendingSupplier:null,payKey:rid("k"),voidFor:null};
+const S={user:"u1",tab:"orders",of:{status:"all",q:"",supplier:"",from:"",to:""},cf:{q:"",brand:"",system:"",supplier:""},sf:{q:"",archived:false},cview:"table",draft:null,draftErr:[],pendingSupplier:null,payKey:rid("k"),voidFor:null};
 const U=()=>USERS.find(u=>u.id===S.user), WS=()=>U().ws, WSO=()=>db.workspaces.find(w=>w.id===WS());
 const isOwner=()=>U().role==="owner";
 /* The only door to data: every read is scoped to the signed-in user's workspace (what RLS does in Postgres). */
@@ -376,8 +412,10 @@ const errBox=(form,list)=>{const e=$(".errs",form);e.innerHTML=list.length?`<ul>
 const hue=str=>{let h=0;for(const c of str)h=(h*31+c.charCodeAt(0))%360;return h};
 const AVP=[["#e3ecdc","#46663c"],["#dcebdd","#2f6a45"],["#f9e0db","#8c4a3e"],["#e8f0e9","#588061"],["#d5e3d3","#3d5a3a"]];
 const avatar=(name,shape="")=>`<span class="avatar ${shape}" style="--avbg:${AVP[hue(name)%5][0]};--avfg:${AVP[hue(name)%5][1]}">${esc((name.match(/[A-Za-z0-9]/)||["?"])[0].toUpperCase())}</span>`;
+const pthumb=p=>p.img?`<img class="thumb" src="${esc(p.img)}" alt="" loading="lazy">`:avatar(p.name);
+const pimgBlock=p=>{const c=AVP[hue(p.name)%5];return p.img?`<div class="pimg" style="background:var(--surface2)"><img src="${esc(p.img)}" alt="" loading="lazy"></div>`:`<div class="pimg" style="background:${c[0]};color:${c[1]}"><span class="ph">${esc((p.name.match(/[A-Za-z0-9]/)||["?"])[0].toUpperCase())}</span></div>`};
 const carousel=(id,label,items,cls="")=>`<div class="carwrap"><div class="carbtns"><button data-car="-1" data-t="${id}" aria-label="Previous ${label}">&#8249;</button><button data-car="1" data-t="${id}" aria-label="Next ${label}">&#8250;</button></div><div class="snap ${cls}" id="${id}" tabindex="0" role="region" aria-label="${label}" data-snap>${items.join("")}</div></div>`;
-const ICON={orders:'<path d="M8 4h8l1 2h2v14H5V6h2z"/><path d="M9 11h6M9 15h4"/>',catalogue:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',suppliers:'<path d="M4 9l1.5-5h13L20 9"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',workspace:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.5-6 7-6s6.2 2 7 6"/>',checks:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'};
+const ICON={home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',orders:'<path d="M8 4h8l1 2h2v14H5V6h2z"/><path d="M9 11h6M9 15h4"/>',catalogue:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',suppliers:'<path d="M4 9l1.5-5h13L20 9"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',workspace:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.5-6 7-6s6.2 2 7 6"/>',checks:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'};
 function orderStats(){
   const os=T("orders"),open=os.filter(o=>["pending","in_production","shipped"].includes(o.status));
   const owed=os.filter(o=>o.status!=="canceled").reduce((x,o)=>x+Math.max(0,otot(o).net),0);
@@ -388,19 +426,20 @@ function orderStats(){
 }
 
 /* ================= router ================= */
-const NAV=[["orders","Orders"],["catalogue","Catalogue"],["suppliers","Suppliers"],["workspace","Workspace"],["checks","Rule checks"]];
-function route(){const h=location.hash.slice(1)||"orders";return h}
+const NAV=[["home","Home"],["orders","Orders"],["catalogue","Catalogue"],["suppliers","Suppliers"],["workspace","Workspace"],["checks","Rule checks"]];
+function route(){const h=location.hash.slice(1)||"home";return h}
 function go(r){if(location.hash.slice(1)===r)render();else location.hash=r}
 function render(){
   const r=route(), u=U(), w=WSO();
   $("#wsName").textContent=w.name; $("#wsMeta").textContent=`${u.role==="owner"?"Owner":"Member"} · ${w.currency}`; $("#logoLetter").textContent=w.name[0].toUpperCase();
   const sec=r.split("-")[0];
-  const active=({order:"orders",orders:"orders",product:"catalogue",edit:"catalogue",catalogue:"catalogue",supplier:"suppliers",suppliers:"suppliers",supplieredit:"suppliers",workspace:"workspace",checks:"checks"})[sec]||"orders";
-  const LBL={orders:"Orders",catalogue:"Catalogue",suppliers:"Suppliers",workspace:"Workspace",checks:"Checks"};
+  const active=({home:"home",order:"orders",orders:"orders",product:"catalogue",edit:"catalogue",catalogue:"catalogue",supplier:"suppliers",suppliers:"suppliers",supplieredit:"suppliers",workspace:"workspace",checks:"checks"})[sec]||"orders";
+  const LBL={home:"Home",orders:"Orders",catalogue:"Catalogue",suppliers:"Suppliers",workspace:"Workspace",checks:"Checks"};
   $("#tabs").innerHTML=NAV.map(([k])=>`<a data-go="${k}" tabindex="0" title="${LBL[k]}" aria-label="${LBL[k]}" ${k===active?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${LBL[k]}</span></a>`).join("");
   const v=$("#view");
   let id=r.includes("-")?r.slice(r.indexOf("-")+1):"";
-  if(r==="orders")v.innerHTML=vOrders();
+  if(r==="home")v.innerHTML=vHome();
+  else if(r==="orders")v.innerHTML=vOrders();
   else if(r==="ordernew"||r==="order-new")v.innerHTML=vOrderNew();
   else if(sec==="order")v.innerHTML=vOrder(id);
   else if(r==="catalogue")v.innerHTML=vCatalogue();
@@ -415,8 +454,41 @@ function render(){
   else if(r==="checks")v.innerHTML=vChecks();
   else v.innerHTML=vOrders();
   if(r==="ordernew"||r==="order-new")refreshDraftAll();
+  updateCars();
 }
+function updateCars(){$$("[data-snap]").forEach(sc=>{const on=sc.scrollWidth>sc.clientWidth+2;$$(`[data-car][data-t="${sc.id}"]`).forEach(b=>b.disabled=!on)})}
+window.addEventListener("resize",updateCars);
 window.addEventListener("hashchange",()=>{window.scrollTo(0,0);render()});
+
+/* ================= HOME (dashboard) ================= */
+function orderInsights(){
+  const all=T("orders");if(!all.length)return ["No orders yet. Insights appear once you record one."];
+  const os=all.filter(o=>o.status!=="canceled"),open=os.filter(o=>["pending","in_production","shipped"].includes(o.status)),out=[];
+  const link=o=>`<a class="mono" href="#order-${o.id}" data-go="order-${o.id}">${esc(o.number)}</a>`,list=a=>a.map(link).join(", ");
+  const bt=os.map(o=>({o,t:otot(o)})),owing=bt.filter(x=>x.t.net>0).sort((a,b)=>b.t.net-a.t.net);
+  if(owing.length){const sum=owing.reduce((s,x)=>s+x.t.net,0),top=owing[0];out.push(`${fmt(sum)} is still owed across ${owing.length} order${owing.length===1?"":"s"}. The largest balance is ${link(top.o)} with ${esc(supName(top.o.supplierId))}, at ${fmt(top.t.net)}.`)}
+  else if(os.length)out.push("Every active order is paid in full.");
+  if(open.length){const o=open.slice().sort((a,b)=>(cycleN(b)??0)-(cycleN(a)??0))[0];out.push(`${link(o)} has been open ${cycleLabel(o)}, the longest of your ${open.length} open order${open.length===1?"":"s"}. It is ${STATUS[o.status]}.`)}
+  const nofr=bt.filter(x=>x.t.basis==="unrecorded").map(x=>x.o);
+  if(nofr.length)out.push(`Freight is not recorded on ${list(nofr)}, so ${nofr.length===1?"its total":"their totals"} may be understated.`);
+  const disc=bt.filter(x=>x.t.discrepancy);if(disc.length)out.push(`Shipping payments exceed the entered freight on ${list(disc.map(x=>x.o))}.`);
+  const cred=bt.filter(x=>x.t.net<0);if(cred.length)out.push(`You hold a credit on ${list(cred.map(x=>x.o))}, totalling ${fmt(-cred.reduce((s,x)=>s+x.t.net,0))}.`);
+  const sp={};bt.forEach(x=>sp[x.o.supplierId]=(sp[x.o.supplierId]||0)+x.t.grand);const ranked=Object.entries(sp).sort((a,b)=>b[1]-a[1]),tot=ranked.reduce((s,[,v])=>s+v,0);
+  if(ranked.length===1)out.push(`All active orders are with ${esc(supName(ranked[0][0]))}, worth ${fmt(tot)} in total.`);
+  else if(ranked.length>1&&tot>0)out.push(`${esc(supName(ranked[0][0]))} is your largest supplier, with ${fmt(ranked[0][1])} (${Math.round(ranked[0][1]/tot*100)}%) of ${fmt(tot)} on active orders.`);
+  const dl=all.filter(o=>o.deliveredOn);out.push(dl.length?`${dl.length} order${dl.length===1?" has":"s have"} been delivered, averaging ${Math.round(dl.reduce((s,o)=>s+cycleDays(o),0)/dl.length)} days from order to delivery.`:"No orders have been delivered yet, so there is no average cycle time.");
+  return out;
+}
+function dailyInsights(){const day=todayIn(WSO().timezone),key=WS()+"|"+day;if(!S.ins||S.ins.key!==key)S.ins={key,day,items:orderInsights()};return S.ins}
+function vHome(){
+  const ins=dailyInsights();
+  return `<div class="pagehead"><div><h1>Home</h1><div class="muted">${greetLine()}</div></div><button class="primary hide-m" data-act="newOrder">New order</button></div>
+  ${carousel("statcar","order summary",orderStats().map(([l,v,sub,tone])=>`<div class="stat t-${tone}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`))}
+  <section class="card" style="margin-top:16px"><header><h3>Daily summary</h3><span class="muted small">Updated ${fmtDate(ins.day)} · refreshes daily</span></header>
+    <ul class="insights">${ins.items.map(x=>`<li>${x}</li>`).join("")}</ul>
+    <p class="muted small" style="margin-bottom:0">Insights from your orders. In this prototype they are written by fixed rules; a live AI summary needs the backend.</p></section>
+  <button class="fab primary" data-act="newOrder">+ New order</button>`;
+}
 
 /* ================= ORDERS ================= */
 function filteredOrders(){
@@ -446,7 +518,6 @@ function orderRowsHtml(list){
 function vOrders(){
   const all=ordersSorted(),f=S.of,cnt=s=>s==="all"?all.length:all.filter(o=>o.status===s).length,more=!!(f.supplier||f.from||f.to);
   return `<div class="pagehead"><div><h1>Orders</h1><div class="muted">${greetLine()}</div></div><button class="primary hide-m" data-act="newOrder">New order</button></div>
-  ${carousel("statcar","order summary",orderStats().map(([l,v,sub,tone])=>`<div class="stat t-${tone}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`))}
   <div class="chips scroll" role="group" aria-label="Status">${["all",...Object.keys(STATUS)].map(s=>`<button class="chip" data-act="ostatus" data-v="${s}" aria-pressed="${f.status===s}">${s==="all"?"All orders":STATUS[s]}<small>${cnt(s)}</small></button>`).join("")}</div>
   <label class="field"><span class="sr">Search orders</span><input id="oq" data-in="oq" value="${esc(f.q)}" placeholder="Search order or invoice number" type="search"></label>
   <details class="more" ${more?"open":""}><summary>More filters</summary><div class="row">
@@ -535,10 +606,10 @@ function filesCard(kind,parent){
 }
 
 /* ----- new order ----- */
-function newDraft(){const first=T("suppliers").find(s=>!s.archived);return {supplierId:first?.id||"",date:today(),invoice:"",status:"in_production",lines:[],key:rid("idem")}}
+function newDraft(){const first=T("suppliers").find(s=>!s.archived);return {supplierId:first?.id||"",date:today(),invoice:"",status:"pending",lines:[],files:[],key:rid("idem")}}
 function vOrderNew(){
   if(!S.draft)S.draft=newDraft();
-  const d=S.draft;
+  const d=S.draft;if(!d.files)d.files=[];
   return `<div class="pagehead"><div><h1>New order</h1><div class="muted">Supplier costs fill in from the catalogue. Edited costs stay on this order unless you opt in.</div></div><button data-act="cancelDraft">Cancel</button></div>
   <div class="cols"><div class="stack">
     <section class="card"><header><h3>Order details</h3></header><div class="grid2">
@@ -556,7 +627,10 @@ function vOrderNew(){
     <div class="errs" id="d-errs"></div>
     <div class="row" style="margin-top:12px"><button class="primary" data-act="saveOrder">Save order</button></div>
     <div class="row" style="margin-top:10px"><button data-act="saveOrderTwice" class="link">Test: submit twice (retry)</button></div>
-    <p class="muted small">Needs at least one line. Freight and payments are entered after saving.</p></section></div></div>`;
+    <p class="muted small">Needs at least one line. Freight and payments are entered after saving.</p></section>
+    <section class="card"><header><h3>Documents</h3></header><div id="d-files"></div>
+      <label class="field"><span>Add a file (PDF, image, spreadsheet, up to 25 MB)</span><input type="file" data-ch="upload" data-kind="draft" data-parent="draft" id="up-draft"></label><div class="errs" id="upErr-draft"></div>
+      <p class="muted small" style="margin-bottom:0">Saved with the order and listed under its Documents.</p></section></div></div>`;
 }
 function draftLineView(l,i){
   const p=byId("products",l.productId);
@@ -568,6 +642,7 @@ function draftLineView(l,i){
 }
 function pickRows(){
   const d=S.draft,q=($("#pickq")?.value||"").trim().toLowerCase(),sid=d.supplierId;
+  if(!q)return "";
   const linked=new Set(T("sp").filter(r=>r.supplierId===sid&&!r.archived).map(r=>r.productId));
   const taken=new Set(d.lines.map(l=>l.productId));
   const list=T("products").filter(p=>!q||p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q)||(p.gtin||"").includes(q))
@@ -578,11 +653,16 @@ function pickRows(){
 function refreshDraftAll(){
   const d=S.draft;if(!d)return;
   $("#picklist").innerHTML=pickRows();
-  $("#dlines").innerHTML=d.lines.length?d.lines.map(draftLineView).join(""):'<div class="muted">No lines yet. Pick products above.</div>';
+  $("#dlines").innerHTML=d.lines.length?d.lines.map(draftLineView).join(""):'<div class="muted">No products added yet. Search above to add one.</div>';
+  refreshDraftFiles();
   d.lines.forEach((_,i)=>refreshDraftLine(i));
   refreshDraftTotals();
   const w=$("#supWarn");
   w.innerHTML=S.pendingSupplier?`<div class="note">Changing supplier clears line costs and any pending price updates. <div class="row" style="margin-top:6px"><button data-act="confirmSup">Change supplier</button><button data-act="cancelSup">Keep current supplier</button></div></div>`:"";
+}
+function refreshDraftFiles(){
+  const el=$("#d-files"),fs=S.draft?.files||[];if(!el)return;
+  el.innerHTML=fs.length?`<ul style="list-style:none;padding:0;margin:0 0 10px">${fs.map((f,i)=>`<li class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span style="min-width:0;overflow-wrap:anywhere">${esc(f.name)}<div class="small muted">${(f.size/1024).toFixed(0)} KB</div></span><button class="danger" data-act="rmDraftFile" data-i="${i}">Remove</button></li>`).join("")}</ul>`:'<div class="muted" style="margin-bottom:10px">No files yet.</div>';
 }
 function refreshDraftLine(i){
   const l=S.draft.lines[i];if(!l)return;
@@ -629,6 +709,7 @@ function commitOrder(d){
       if(r){audit("supplier_products",r.id,"supplier_cost_update",{cost:fmtCost(r.costE4)},{cost:fmtCost(c)});r.costE4=c;r.archived=false}
       else db.sp.push({id:rid("c"),ws:WS(),productId:p.id,supplierId:d.supplierId,costE4:c,archived:false});
     }});
+  (d.files||[]).forEach(f=>db.files.push({id:rid("f"),ws:WS(),kind:"order",parent:o.id,name:f.name,type:f.type,size:f.size,by:U().email,created:nowIso()}));
   return {order:o};
 }
 
@@ -642,23 +723,26 @@ function productRowsHtml(list){
   if(!list.length)return '<div class="empty">No products match these filters.</div>';
   const trs=list.map(p=>{
     const sp=T("sp").filter(r=>r.productId===p.id&&!r.archived),low=sp.length?Math.min(...sp.map(r=>r.costE4)):null;
-    return `<tr data-go="product-${p.id}"><td><div class="who">${avatar(p.name)}<div><b>${esc(p.name)}</b><span class="mono muted small">${esc(p.sku)}${p.gtin?` · ${esc(p.gtin)}`:""}</span></div></div></td><td>${p.brandId?esc(brandName(p.brandId)):'<span class="muted">No brand</span>'}</td><td>${p.systemId?esc(sysName(p.systemId)):"—"}</td><td class="num">${p.msrp?fmt(p.msrp):"—"}</td><td class="num">${sp.length||"—"}</td><td class="num">${low!==null?fmtCost(low):"None linked"}</td></tr>`}).join("");
+    return `<tr data-go="product-${p.id}"><td><div class="who">${pthumb(p)}<div><b>${esc(p.name)}</b><span class="mono muted small">${esc(p.sku)}${p.gtin?` · ${esc(p.gtin)}`:""}</span></div></div></td><td>${p.brandId?esc(brandName(p.brandId)):'<span class="muted">No brand</span>'}</td><td>${p.systemId?esc(sysName(p.systemId)):"—"}</td><td class="num">${p.msrp?fmt(p.msrp):"—"}</td><td class="num">${sp.length||"—"}</td><td class="num">${low!==null?fmtCost(low):"None linked"}</td></tr>`}).join("");
   const tbl=`<div class="otablewrap"><table class="otable"><thead><tr><th>Product</th><th>Brand</th><th>System</th><th class="num">MSRP</th><th class="num">Suppliers</th><th class="num">Lowest cost</th></tr></thead><tbody>${trs}</tbody></table></div><div class="tfoot">Showing ${list.length} of ${T("products").length} products</div>`;
-  return tbl+`<div class="cardgrid ocards">${list.map(p=>{
+  return tbl+`<div class="cardgrid ocards pgrid">${list.map(p=>{
     const sp=T("sp").filter(r=>r.productId===p.id&&!r.archived),low=sp.length?Math.min(...sp.map(r=>r.costE4)):null;
-    return `<a class="pcard" href="#product-${p.id}" data-go="product-${p.id}"><div class="ptop">${avatar(p.name)}<div class="pname"><b>${esc(p.name)}</b><span class="mono muted">${esc(p.sku)}${p.gtin?` · ${esc(p.gtin)}`:""}</span></div></div>
+    return `<a class="pcard" href="#product-${p.id}" data-go="product-${p.id}">${pimgBlock(p)}<div class="pbody"><div class="pname"><b title="${esc(p.name)}">${esc(p.name)}</b><span class="mono muted small">${esc(p.sku)}${p.gtin?` · ${esc(p.gtin)}`:""}</span></div>
       <div class="tags">${p.brandId?`<span class="tag">${esc(brandName(p.brandId))}</span>`:""}${p.systemId?`<span class="tag">${esc(sysName(p.systemId))}</span>`:""}${!p.brandId?'<span class="tag">No brand</span>':""}</div>
-      <div class="pfoot"><div><span>MSRP</span><b>${p.msrp?fmt(p.msrp):"—"}</b></div><div><span>${sp.length>1?`${sp.length} suppliers, from`:sp.length?"Supplier cost":"Suppliers"}</span><b>${low!==null?fmtCost(low):"None linked"}</b></div></div></a>`}).join("")}</div>`;
+      <div class="pfoot"><div><span>MSRP</span><b>${p.msrp?fmt(p.msrp):"—"}</b></div><div><span>Margin</span><b>${(m=>m===null?"—":m.toFixed(1)+"%")(pMargin(p))}</b></div></div></div></a>`}).join("")}</div>`;
 }
+const MTIP="Margin uses the unit cost from this product's latest order (canceled orders are left out), and that order's supplier is ticked. With two or more suppliers you can tick a different one; your choice holds until the next order, then the tick moves to that order's supplier. With no orders yet, the ticked supplier's current cost is used. A sole supplier is ticked by default. Freight is excluded.";
+const mtip=()=>`<span class="tip" tabindex="0" role="note" aria-label="${esc(MTIP)}" data-tip="${esc(MTIP)}">i</span>`;
+const pMargin=p=>{const latest=latestRows(p.id).find(h=>h.o.status!=="canceled"),b=marginBasis(p,latest);return b.cost===null?null:marginPct(p.msrp,b.cost)};
 function vCatalogue(){
   const f=S.cf,more=!!(f.system||f.supplier);
   return `<div class="pagehead"><div><h1>Catalogue</h1><div class="muted">Products and what each supplier charges</div></div><button class="primary hide-m" data-go="productnew">New product</button></div>
   <div class="chips scroll" id="brandchips" role="group" aria-label="Brand"><button class="chip" data-act="cbrandchip" data-v="" aria-pressed="${!f.brand}">All brands</button>${T("brands").map(b=>`<button class="chip" data-act="cbrandchip" data-v="${b.id}" aria-pressed="${f.brand===b.id}">${esc(b.name)}</button>`).join("")}</div>
-  <label class="field"><span class="sr">Search products</span><input id="cq" data-in="cq" value="${esc(f.q)}" placeholder="Search name, SKU or GTIN" type="search"></label>
+  <div class="row" style="justify-content:space-between"><label class="field grow"><span class="sr">Search products</span><input id="cq" data-in="cq" value="${esc(f.q)}" placeholder="Search name, SKU or GTIN" type="search"></label><div class="seg hide-m" role="group" aria-label="View"><button data-act="cview" data-v="table" aria-pressed="${S.cview!=="cards"}">Table</button><button data-act="cview" data-v="cards" aria-pressed="${S.cview==="cards"}">Cards</button></div></div>
   <details class="more" ${more?"open":""}><summary>More filters</summary><div class="row">
     <label class="field"><span>System</span><select data-ch="csys"><option value="">All systems</option>${T("systems").filter(s=>!f.brand||s.brandId===f.brand).map(s=>`<option value="${s.id}" ${f.system===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
     <label class="field"><span>Supplier</span><select data-ch="csup"><option value="">All suppliers</option>${T("suppliers").map(s=>`<option value="${s.id}" ${f.supplier===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label></div></details>
-  <div id="cres">${productRowsHtml(filteredProducts())}</div>
+  <div id="cres" class="${S.cview==="cards"?"cardsview":""}">${productRowsHtml(filteredProducts())}</div>
   <button class="fab primary" data-go="productnew">+ New product</button>`;
 }
 function latestRows(pid){
@@ -669,10 +753,12 @@ function latestRows(pid){
 /* Margin cost: the latest non-canceled order's cost (and its supplier gets Use for margin); otherwise the flagged supplier's current cost. A sole supplier is flagged by default. */
 function marginBasis(p,latest){
   const sps=T("sp").filter(r=>r.productId===p.id&&!r.archived);let b;
-  if(latest){const r=sps.find(x=>x.supplierId===latest.o.supplierId);b={cost:latest.l.costE4,src:"order",flag:r?.id||null,locked:true}}
+  const pick=latest&&sps.length>1&&p.marginPick&&p.marginPick.order===latest.o.id?sps.find(x=>x.id===p.marginPick.sp):null;
+  if(pick)b=pick.supplierId===latest.o.supplierId?{cost:latest.l.costE4,src:"order",flag:pick.id,locked:false,picked:true}:{cost:pick.costE4,src:"sp",flag:pick.id,locked:false,sp:pick,picked:true};
+  else if(latest){const r=sps.find(x=>x.supplierId===latest.o.supplierId);b={cost:latest.l.costE4,src:"order",flag:r?.id||null,locked:sps.length<2}}
   else if(sps.length===1)b={cost:sps[0].costE4,src:"sp",flag:sps[0].id,locked:true,sp:sps[0]};
   else{const r=sps.find(x=>x.useMargin);b=r?{cost:r.costE4,src:"sp",flag:r.id,locked:false,sp:r}:{cost:null,src:"none",flag:null,locked:false}}
-  if(b.locked&&b.flag)sps.forEach(x=>x.useMargin=x.id===b.flag);
+  if(b.flag)sps.forEach(x=>x.useMargin=x.id===b.flag);
   b.n=sps.length;return b;
 }
 function vProduct(id){
@@ -680,33 +766,82 @@ function vProduct(id){
   if(!p)return `<div class="card"><h2>Product not found</h2><p class="muted">No product with this ID exists in your workspace.</p><button data-go="catalogue">Back to catalogue</button></div>`;
   const sp=T("sp").filter(r=>r.productId===p.id),hist=latestRows(p.id),qual=hist.filter(h=>h.o.status!=="canceled"),latest=qual[0];
   const b=marginBasis(p,latest),m=b.cost===null?null:marginPct(p.msrp,b.cost);
-  const mHint=r=>r.archived?"":b.src==="order"?(b.flag===r.id?`Set by ${latest.o.number}, the latest order`:"The latest order sets this"):b.n===1?"Only supplier, so used by default":"";
+  const mHint=r=>r.archived?"":latest?(b.flag===r.id?(b.picked?"":`Set by ${latest.o.number}, the latest order`):b.n>1?"":"The latest order sets this"):b.n===1?"Only supplier, so used by default":"";
   const free=T("suppliers").filter(s=>!s.archived&&!sp.some(r=>r.supplierId===s.id));
   const dim=p.L?`${p.L} × ${p.W} × ${p.H} ${p.unit}${p.unit!=="mm"?` (${toMm(p.L,p.unit)} × ${toMm(p.W,p.unit)} × ${toMm(p.H,p.unit)} mm)`:""}`:"Not entered";
   return `<div class="pagehead"><div><h1>${esc(p.name)}</h1><div class="mono muted">${esc(p.sku)}</div></div><div class="row"><button data-go="edit-${p.id}">Edit</button><button data-go="catalogue">Back to catalogue</button></div></div>
-  <div class="cols"><div class="stack">
-    <section class="card"><header><h3>Supplier prices</h3></header>${sp.length?carousel("spcar","supplier prices",sp.map(r=>`<article class="spcard"><div class="small muted">Supplier</div><a href="#supplier-${r.supplierId}">${esc(supName(r.supplierId))}</a> ${r.archived?'<span class="pill s-archived">Archived</span>':""}
+  <div class="cols rev"><div class="stack">
+    <section class="card"><header><h3>Supplier prices</h3><button data-act="openAddSp">Add supplier</button></header>${sp.length?carousel("spcar","supplier prices",sp.map(r=>`<article class="spcard"><div class="small muted">Supplier</div><a href="#supplier-${r.supplierId}">${esc(supName(r.supplierId))}</a> ${r.archived?'<span class="pill s-archived">Archived</span>':""}
         <label class="field" style="margin-top:10px"><span>Current cost</span><input id="sc-${r.id}" value="${(r.costE4/10000).toFixed(4).replace(/0+$/,"").replace(/\\.$/,"")}" inputmode="decimal"></label>
-        <label class="row small" style="margin-top:10px;gap:8px"><input type="checkbox" data-ch="spmargin" data-id="${r.id}" ${b.flag===r.id?"checked":""} ${r.archived||b.locked?"disabled":""}> Use for margin</label>${mHint(r)?`<div class="small muted">${esc(mHint(r))}</div>`:""}
+        <div class="row small" style="margin-top:10px;gap:6px"><label class="row" style="gap:8px"><input type="checkbox" data-ch="spmargin" data-id="${r.id}" ${b.flag===r.id?"checked":""} ${r.archived||b.locked?"disabled":""}> Use for margin</label>${mtip()}</div>${mHint(r)?`<div class="small muted">${esc(mHint(r))}</div>`:""}
         <div class="row" style="margin-top:10px"><button class="primary" data-act="saveSp" data-id="${r.id}">Save</button><button data-act="toggleSp" data-id="${r.id}">${r.archived?"Reactivate":"Archive"}</button></div></article>`)):'<div class="muted">No supplier linked yet.</div>'}
       <div class="errs" id="spErr"></div>
-      <form data-form="addsp" data-id="${p.id}" style="margin-top:12px"><h3 style="margin-bottom:8px">Add a supplier price</h3><div class="grid3">
+      <dialog class="modal" id="addspDlg" aria-labelledby="addspTitle"><form data-form="addsp" data-id="${p.id}"><h3 id="addspTitle" style="margin-bottom:12px">Add a supplier price</h3><div class="grid2">
         <label class="field"><span>Supplier</span><select name="supplier" data-ch="spnew"><option value="">Choose…</option>${free.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}<option value="__new">+ New supplier…</option></select></label>
         <label class="field" hidden data-newsup><span>New supplier name</span><input name="newname"></label>
-        <label class="field"><span>Unit cost</span><input name="cost" inputmode="decimal" placeholder="0.0000"></label></div>${latest?"":b.n?`<label class="row small" style="margin-top:10px;gap:8px"><input type="checkbox" name="margin"> Use for margin</label>`:`<label class="row small" style="margin-top:10px;gap:8px"><input type="checkbox" checked disabled> Use for margin</label><div class="small muted">First supplier, so used by default</div>`}<div class="errs"></div><button>Save price</button></form></section>
+        <label class="field"><span>Unit cost</span><input name="cost" inputmode="decimal" placeholder="0.0000"></label></div>${b.n?`<div class="row small" style="margin-top:10px;gap:6px"><label class="row" style="gap:8px"><input type="checkbox" name="margin"> Use for margin</label>${mtip()}</div>`:latest?"":`<div class="row small" style="margin-top:10px;gap:6px"><label class="row" style="gap:8px"><input type="checkbox" checked disabled> Use for margin</label>${mtip()}</div><div class="small muted">First supplier, so used by default</div>`}<div class="errs"></div><div class="row end" style="margin-top:16px"><button type="button" data-act="closeModal">Cancel</button><button class="primary">Save</button></div></form></dialog></section>
     <section class="card"><header><h3>Order history</h3></header>${hist.length?`<div class="tw"><table class="stackable"><thead><tr><th>Date</th><th>Order</th><th>Supplier</th><th class="num">Qty</th><th class="num">Unit cost</th><th>Status</th></tr></thead><tbody>${hist.map(h=>`<tr><td data-l="Date">${fmtDate(h.o.date)}${latest&&h===latest?' <span class="pill s-delivered">Latest</span>':""}</td><td data-l="Order"><a class="mono" href="#order-${h.o.id}">${esc(h.o.number)}</a></td><td data-l="Supplier">${esc(supName(h.o.supplierId))}</td><td class="num" data-l="Qty">${h.l.qty}</td><td class="num" data-l="Cost">${fmtCost(h.l.costE4)}</td><td data-l="Status">${pill(h.o.status)}${h.o.status==="canceled"?'<div class="small muted">Excluded</div>':""}</td></tr>`).join("")}</tbody></table></div>`:'<div class="muted">This product has not been ordered.</div>'}</section>
   </div><div class="stack">
+    <section class="card phero">${p.img?`<img src="${esc(p.img)}" alt="${esc(p.name)}">`:`<div class="noimg">${avatar(p.name)}<span>No product image yet</span><button data-go="edit-${p.id}">Add image</button></div>`}</section>
     <section class="card"><header><h3>Margin</h3></header>${m===null?`<div class="big muted" style="font-size:20px">Unavailable</div><div class="small muted">${!p.msrp?"MSRP is blank or zero.":b.n?"No order yet. Tick Use for margin on a supplier price.":"No order or supplier price yet."}</div>`:`<div style="font-size:28px;font-weight:600">${m.toFixed(1)}%</div><div class="small muted">(${fmt(p.msrp)} − ${fmtCost(b.cost)}) ÷ ${fmt(p.msrp)} · ${b.src==="order"?`latest order ${esc(latest.o.number)}`:`${esc(supName(b.sp.supplierId))} current cost`} · freight excluded</div>`}</section>
-    <section class="card"><header><h3>Details</h3></header><dl class="kv"><dt>Brand</dt><dd>${esc(brandName(p.brandId)||"—")}</dd><dt>System</dt><dd>${esc(sysName(p.systemId)||"—")}</dd><dt>GTIN</dt><dd class="mono">${esc(p.gtin||"—")}</dd><dt>MSRP</dt><dd>${p.msrp?fmt(p.msrp):"—"}</dd><dt>L × W × H</dt><dd>${esc(dim)}</dd><dt>Notes</dt><dd>${esc(p.notes||"—")}</dd></dl></section>
-    <section class="card"><header><h3>Attachments</h3></header>${filesCard("product",p.id)}</section></div></div>`;
+    <section class="card"><header><h3>Details</h3></header><dl class="kv"><dt>MSRP</dt><dd>${p.msrp?fmt(p.msrp):"—"}</dd><dt>Margin</dt><dd>${m===null?"—":m.toFixed(1)+"%"}</dd><dt>Brand</dt><dd>${esc(brandName(p.brandId)||"—")}</dd><dt>System</dt><dd>${esc(sysName(p.systemId)||"—")}</dd><dt>GTIN</dt><dd class="mono">${esc(p.gtin||"—")}</dd><dt>L × W × H</dt><dd>${esc(dim)}</dd><dt>Notes</dt><dd>${esc(p.notes||"—")}</dd></dl></section>
+    <section class="card"><header><h3>Attachments</h3></header>${filesCard("product",p.id)}</section></div></div>
+  ${productChart(p)}`;
 }
+/* ----- product chart: units purchased and unit price over time; canceled orders are left out ----- */
+S.pc={metric:"units",range:"12m",freight:false};
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const dms=d=>Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)),fmtShort=ms=>{const d=new Date(ms);return MON[d.getUTCMonth()]+" "+d.getUTCDate()};
+const niceMax=v=>{if(!(v>0))return 1;const p=10**Math.floor(Math.log10(v)),n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p};
+const RANGES=[["30d","Last 30 days"],["90d","Last 90 days"],["12m","Last 12 months"],["ytd","YTD"],["all","All time"]];
+function productChart(p){
+  const c=S.pc,day=864e5,T0=dms(todayIn(WSO().timezone));
+  const all=latestRows(p.id).filter(h=>h.o.status!=="canceled");
+  let s;
+  if(c.range==="30d")s=T0-29*day;else if(c.range==="90d")s=T0-89*day;
+  else if(c.range==="12m"){const d=new Date(T0);s=Date.UTC(d.getUTCFullYear()-1,d.getUTCMonth(),d.getUTCDate())+day}
+  else if(c.range==="ytd")s=Date.UTC(new Date(T0).getUTCFullYear(),0,1);
+  else s=all.length?Math.min(T0,...all.map(h=>dms(h.o.date))):T0-29*day;
+  const e=Math.max(T0,...all.map(h=>dms(h.o.date)).filter(x=>x>=s));
+  const rows=all.filter(h=>{const t=dms(h.o.date);return t>=s&&t<=e});
+  const W=innerWidth<700?420:760,H=innerWidth<700?260:250,L=56,R=14,Tp=22,Bt=30,pw=W-L-R,ph=H-Tp-Bt,yv=i=>Tp+ph*(1-i/4);
+  const grid=(max,lab)=>[0,1,2,3,4].map(i=>`<line class="ch-grid" x1="${L}" x2="${W-R}" y1="${yv(i)}" y2="${yv(i)}"/><text class="ch-lbl" x="${L-8}" y="${yv(i)+4}" text-anchor="end">${lab(max*i/4)}</text>`).join("");
+  const cx=x=>Math.min(W-R-22,Math.max(L+22,x));
+  let svg="",foot="";
+  if(rows.length&&c.metric==="units"){
+    const span=(e-s)/day+1,bk=[];
+    if(span<=31)for(let t=s;t<=e;t+=day)bk.push({a:t,b:t+day,l:fmtShort(t)});
+    else if(span<=120)for(let t=s;t<=e;t+=7*day)bk.push({a:t,b:Math.min(t+7*day,e+day),l:fmtShort(t)});
+    else{const d=new Date(s);let y=d.getUTCFullYear(),m=d.getUTCMonth();while(Date.UTC(y,m,1)<=e){bk.push({a:Math.max(Date.UTC(y,m,1),s),b:Date.UTC(y,m+1,1),l:MON[m]+(m===0||!bk.length?" "+y:"")});if(++m>11){m=0;y++}}}
+    bk.forEach(k=>k.v=rows.filter(h=>{const t=dms(h.o.date);return t>=k.a&&t<k.b}).reduce((x,h)=>x+h.l.qty,0));
+    const max=niceMax(Math.max(4,...bk.map(k=>k.v))*1.05),bw=pw/bk.length,every=Math.ceil(bk.length/(W<500?5:8));
+    svg=grid(max,v=>Math.round(v).toLocaleString("en-US"))+bk.map((k,i)=>{const h=ph*k.v/max,x=L+i*bw;
+      return `${k.v?`<rect class="ch-bar" x="${x+bw*.18}" y="${Tp+ph-h}" width="${bw*.64}" height="${h}" rx="3"><title>${k.l}: ${k.v.toLocaleString("en-US")} units</title></rect>${bk.length<=16?`<text class="ch-val" x="${x+bw/2}" y="${Tp+ph-h-6}" text-anchor="middle">${k.v.toLocaleString("en-US")}</text>`:""}`:""}${i%every===0?`<text class="ch-lbl" x="${x+bw/2}" y="${H-10}" text-anchor="middle">${k.l}</text>`:""}`}).join("");
+    const tot=rows.reduce((x,h)=>x+h.l.qty,0);
+    foot=`${tot.toLocaleString("en-US")} units across ${rows.length} order${rows.length===1?"":"s"}`;
+  } else if(rows.length){
+    const pts=rows.map(h=>{const t=otot(h.o),units=linesOf(h.o).reduce((x,l)=>x+l.qty,0),fpu=units?t.charge*100/units:0;return {h,t:dms(h.o.date),base:h.l.costE4,fpu,basis:t.basis,y:h.l.costE4+(c.freight?fpu:0)}}).sort((a,b)=>a.t-b.t||a.h.o.created.localeCompare(b.h.o.created));
+    const max=niceMax(Math.max(...pts.map(q=>q.y))*1.15),X=t=>L+(e>s?(t-s)/(e-s):.5)*pw,Y=v=>Tp+ph*(1-v/max),long=(e-s)/day>120;
+    svg=grid(max,v=>"$"+(v/10000).toFixed(2))+[0,1,2,3,4].map(i=>{const t=s+(e-s)*i/4,d=new Date(t);return `<text class="ch-lbl" x="${X(t)}" y="${H-10}" text-anchor="${i===0?"start":i===4?"end":"middle"}">${long?MON[d.getUTCMonth()]+" "+d.getUTCFullYear():fmtShort(t)}</text>`}).join("")
+      +(pts.length>1?`<polyline class="ch-line" points="${pts.map(q=>X(q.t)+","+Y(q.y)).join(" ")}"/>`:"")
+      +pts.map(q=>`<circle class="ch-dot" cx="${X(q.t)}" cy="${Y(q.y)}" r="5"><title>${esc(q.h.o.number)} · ${fmtDate(q.h.o.date)} · ${fmtCost(Math.round(q.y))}${c.freight?` (${fmtCost(q.base)} + ${fmtCost(Math.round(q.fpu))} freight per unit)`:""}</title></circle>${pts.length<=12?`<text class="ch-val" x="${cx(X(q.t))}" y="${Y(q.y)-11}" text-anchor="middle">${fmtCost(Math.round(q.y))}</text>`:""}`).join("");
+    const ys=pts.map(q=>q.y),nf=pts.filter(q=>q.basis==="unrecorded").length;
+    foot=`Latest ${fmtCost(Math.round(ys[ys.length-1]))} · Low ${fmtCost(Math.round(Math.min(...ys)))} · High ${fmtCost(Math.round(Math.max(...ys)))} · ${pts.length} order${pts.length===1?"":"s"}`+(c.freight&&nf?`. ${nf} order${nf===1?" has":"s have"} no freight recorded, so ${nf===1?"it adds":"they add"} $0 freight.`:"");
+  }
+  return `<section class="card chart" id="pchart" data-pid="${p.id}" style="margin-top:16px"><header><h3>Purchase trends</h3><div class="seg" role="group" aria-label="Chart"><button data-act="pcm" data-v="units" aria-pressed="${c.metric==="units"}">Units purchased</button><button data-act="pcm" data-v="price" aria-pressed="${c.metric==="price"}">Unit price</button></div></header>
+    <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="seg scrollx" role="group" aria-label="Period">${RANGES.map(([k,v])=>`<button data-act="pcr" data-v="${k}" aria-pressed="${c.range===k}">${v}</button>`).join("")}</div>${c.metric==="price"?`<div class="seg" role="group" aria-label="Freight"><button data-act="pcf" data-v="0" aria-pressed="${!c.freight}">Without freight</button><button data-act="pcf" data-v="1" aria-pressed="${c.freight}">With freight</button></div>`:""}</div>
+    ${rows.length?`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${c.metric==="units"?"Units purchased":"Unit price"} over time">${svg}</svg><div class="small muted" style="margin-top:8px">${foot}</div>`:`<div class="empty">No orders of this product ${c.range==="all"?"yet":"in this period"}.</div>`}
+    <p class="muted small" style="margin-bottom:0">Canceled orders are left out.${c.metric==="price"?" Each marker is one order at its unit cost.":""}${c.metric==="price"&&c.freight?" Freight per unit is the order's total freight, Express and Ocean together, divided by all units on that order.":""}</p></section>`;
+}
+const rePc=()=>{const el=$("#pchart");if(el)el.outerHTML=productChart(byId("products",el.dataset.pid))};
 function vProductForm(id){
   const p=id?byId("products",id):null;
   if(id&&!p)return `<div class="card"><h2>Product not found</h2><button data-go="catalogue">Back to catalogue</button></div>`;
-  const v=p||{name:"",sku:"",brandId:"",systemId:"",L:"",W:"",H:"",unit:"mm",gtin:"",msrp:null,notes:""};
+  const v=p||{name:"",sku:"",brandId:"",systemId:"",L:"",W:"",H:"",unit:"mm",gtin:"",msrp:null,notes:"",img:""};
   const sups=T("suppliers").filter(s=>!s.archived);
   return `<div class="pagehead"><h1>${p?"Edit product":"New product"}</h1><button data-go="${p?"product-"+p.id:"catalogue"}">Cancel</button></div>
   <form class="card" data-form="product" data-id="${p?p.id:""}">
+    <div class="pimgfield"><div class="pimgprev" id="pimgPrev">${v.img?`<img src="${esc(v.img)}" alt="">`:"No image"}</div><div class="field grow"><span>Product image (JPEG, PNG, WebP or GIF, up to 10 MB)</span><input type="file" id="pimgFile" accept="image/jpeg,image/png,image/webp,image/gif" data-ch="pimg"><input type="hidden" name="img" id="pimgVal" value="${esc(v.img||"")}"><div class="row"><button type="button" class="danger" data-act="rmPimg" id="pimgRm" ${v.img?"":"hidden"}>Remove image</button></div><div class="errs" id="pimgErr"></div></div></div>
     <div class="grid2"><label class="field"><span>Name *</span><input name="name" value="${esc(v.name)}"></label><label class="field"><span>SKU * (unique, ignores case)</span><input name="sku" value="${esc(v.sku)}"></label>
     <label class="field"><span>Brand</span><select name="brand" data-ch="pbrand"><option value="">None</option>${T("brands").map(b=>`<option value="${b.id}" ${v.brandId===b.id?"selected":""}>${esc(b.name)}</option>`).join("")}</select></label>
     <label class="field"><span>System</span><select name="system" id="sysSel"><option value="">None</option>${T("systems").filter(s=>s.brandId===v.brandId).map(s=>`<option value="${s.id}" ${v.systemId===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
@@ -716,7 +851,7 @@ function vProductForm(id){
     <label class="field"><span>Unit</span><select name="unit">${["mm","cm","in"].map(u=>`<option ${v.unit===u?"selected":""}>${u}</option>`).join("")}</select></label></div>
     <label class="field" style="margin-top:12px"><span>Notes</span><textarea name="notes">${esc(v.notes)}</textarea></label>
     ${p?"":`<h3 style="margin:16px 0 8px">Supplier and cost</h3><div class="grid3"><label class="field"><span>Supplier</span><select name="supplier" data-ch="spnew"><option value="">Decide later</option>${sups.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}<option value="__new">+ New supplier…</option></select></label>
-    <label class="field" hidden data-newsup><span>New supplier name</span><input name="newname"></label><label class="field"><span>Unit cost</span><input name="cost" inputmode="decimal" placeholder="0.0000"></label></div><label class="row small" style="margin-top:10px;gap:8px"><input type="checkbox" checked disabled> Use for margin</label><div class="small muted">First supplier, so used by default</div>`}
+    <label class="field" hidden data-newsup><span>New supplier name</span><input name="newname"></label><label class="field"><span>Unit cost</span><input name="cost" inputmode="decimal" placeholder="0.0000"></label></div><div class="row small" style="margin-top:10px;gap:6px"><label class="row" style="gap:8px"><input type="checkbox" checked disabled> Use for margin</label>${mtip()}</div><div class="small muted">First supplier, so used by default</div>`}
     <div class="errs"></div><div class="row" style="margin-top:12px"><button class="primary">${p?"Save changes":"Create product"}</button></div></form>`;
 }
 
@@ -826,10 +961,16 @@ const ACT={
   cancelDraft(){S.draft=null;S.pendingSupplier=null;go("orders")},
   jump(el){const t=$(el.dataset.t);if(!t)return;t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});const f=t.matches("input,select")?t:$("input:not([type=hidden]),select",t);if(f)setTimeout(()=>f.focus({preventScroll:true}),350)},
   ostatus(el){S.of.status=el.dataset.v;$$("[data-act=ostatus]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===S.of.status)));$("#ores").innerHTML=orderRowsHtml(filteredOrders())},
+  cview(el){S.cview=el.dataset.v;render()},
+  pcm(el){S.pc.metric=el.dataset.v;rePc()}, pcr(el){S.pc.range=el.dataset.v;rePc()}, pcf(el){S.pc.freight=el.dataset.v==="1";rePc()},
+  openAddSp(){const d=$("#addspDlg");if(!d)return;const f=$("form",d);f.reset();$(".errs",f).innerHTML="";$("[data-newsup]",f).hidden=true;d.showModal();$("select",f).focus()},
+  closeModal(el){el.closest("dialog").close()},
+  rmPimg(){$("#pimgVal").value="";$("#pimgFile").value="";$("#pimgPrev").textContent="No image";$("#pimgRm").hidden=true},
   cbrandchip(el){S.cf.brand=el.dataset.v;S.cf.system="";const x=$("#brandchips").scrollLeft;render();$("#brandchips").scrollLeft=x},
   addLine(el){const d=S.draft,p=byId("products",el.dataset.id);if(!p||d.lines.some(l=>l.productId===p.id))return;
     const r=T("sp").find(x=>x.productId===p.id&&x.supplierId===d.supplierId&&!x.archived);
-    d.lines.push({productId:p.id,qty:"1",cost:r?(r.costE4/10000).toFixed(4).replace(/0+$/,"").replace(/\.$/,""):"",def:r?r.costE4:null,upd:false});refreshDraftAll()},
+    d.lines.push({productId:p.id,qty:"1",cost:r?(r.costE4/10000).toFixed(4).replace(/0+$/,"").replace(/\.$/,""):"",def:r?r.costE4:null,upd:false});const pq=$("#pickq");if(pq)pq.value="";refreshDraftAll()},
+  rmDraftFile(el){S.draft.files.splice(+el.dataset.i,1);refreshDraftFiles()},
   rmLine(el){S.draft.lines.splice(+el.dataset.i,1);refreshDraftAll()},
   confirmSup(){const d=S.draft;d.supplierId=S.pendingSupplier;S.pendingSupplier=null;
     d.lines.forEach(l=>{const r=T("sp").find(x=>x.productId===l.productId&&x.supplierId===d.supplierId&&!x.archived);l.def=r?r.costE4:null;l.cost=r?(r.costE4/10000).toFixed(4).replace(/0+$/,"").replace(/\.$/,""):"";l.upd=false});
@@ -876,6 +1017,7 @@ function addCharge(o,amt,method){
   toast("Freight charge added");render();
 }
 document.addEventListener("click",e=>{
+  if(e.target.matches&&e.target.matches("dialog.modal")){e.target.close();return}
   const cb=e.target.closest("[data-car]");if(cb){const sc=document.getElementById(cb.dataset.t);sc.scrollBy({left:+cb.dataset.car*Math.max(240,sc.clientWidth*.8),behavior:"smooth"});return}
   const a=e.target.closest("[data-act]");if(a&&ACT[a.dataset.act]){e.preventDefault();return ACT[a.dataset.act](a)}
   const g=e.target.closest("[data-go]");if(g&&!e.target.closest("a[href],button,input,select")){go(g.dataset.go);return}
@@ -905,16 +1047,22 @@ document.addEventListener("change",e=>{
   else if(k==="cbrand"){S.cf.brand=t.value;S.cf.system="";render()} else if(k==="csys"){S.cf.system=t.value;render()} else if(k==="csup"){S.cf.supplier=t.value;render()}
   else if(k==="sarch"){S.sf.archived=t.checked;render()}
   else if(k==="spmargin"){const r=byId("sp",t.dataset.id),act=T("sp").filter(x=>x.productId===r.productId&&!x.archived);
-    if(t.checked){act.forEach(x=>x.useMargin=x===r);toast("Margin now uses "+supName(r.supplierId)+"'s current cost")}
-    else if(act.length>1){r.useMargin=false;toast("Use for margin turned off")}
+    const mp=byId("products",r.productId),lt=latestRows(mp.id).find(h=>h.o.status!=="canceled");
+    if(t.checked){act.forEach(x=>x.useMargin=x===r);if(lt)mp.marginPick={sp:r.id,order:lt.o.id};toast("Margin now uses "+supName(r.supplierId)+(lt&&lt.o.supplierId===r.supplierId?"'s latest order cost":"'s current cost"))}
+    else if(act.length>1){r.useMargin=false;if(lt){mp.marginPick=null;toast("Margin back to the latest order's supplier")}else toast("Use for margin turned off")}
     render()}
   else if(k==="paytype"){$("#methodField").hidden=t.value!=="shipping"}
+  else if(k==="pimg"){const f=t.files[0];if(!f)return;const eb=$("#pimgErr");
+    if(!/^image\/(jpeg|png|webp|gif)$/.test(f.type)){eb.textContent=`${f.name}: use a JPEG, PNG, WebP or GIF image.`;t.value="";return}
+    if(f.size>10485760){eb.textContent=`${f.name}: images can be at most 10 MB.`;t.value="";return}
+    eb.textContent="";const rd=new FileReader();rd.onload=()=>{$("#pimgVal").value=rd.result;$("#pimgPrev").innerHTML=`<img src="${rd.result}" alt="">`;$("#pimgRm").hidden=false};rd.readAsDataURL(f)}
   else if(k==="pbrand"){const sel=$("#sysSel");sel.innerHTML='<option value="">None</option>'+T("systems").filter(s=>s.brandId===t.value).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}
   else if(k==="spnew"){const f=t.closest("form");$("[data-newsup]",f).hidden=t.value!=="__new"}
   else if(k==="upload"){
     const f=t.files[0];if(!f)return;const eb=$("#upErr-"+t.dataset.parent);
     if(!OK_TYPES.includes(f.type)){eb.textContent=`${f.name}: this file type is not allowed.`;t.value="";return}
     if(f.size>26214400){eb.textContent=`${f.name}: files can be at most 25 MB.`;t.value="";return}
+    if(t.dataset.kind==="draft"){S.draft.files.push({name:f.name,type:f.type,size:f.size});t.value="";eb.textContent="";refreshDraftFiles();toast("File attached. It is saved with the order.");return}
     db.files.push({id:rid("f"),ws:WS(),kind:t.dataset.kind,parent:t.dataset.parent,name:f.name,type:f.type,size:f.size,by:U().email,created:nowIso()});toast("File added");render();}
 });
 document.addEventListener("submit",e=>{
@@ -965,7 +1113,7 @@ document.addEventListener("submit",e=>{
       if(!id&&supplierId){const c=parseDec(fd.cost,4);if(c.err)errs.push("Unit cost. "+c.err+".");else costE4=c.v;if(supplierId==="__new"&&!fd.newname.trim())errs.push("Enter the new supplier's name.")}
       if(errs.length)return errBox(f,errs);
       let p=id?byId("products",id):null;
-      const vals={name,sku,brandId:fd.brand||null,systemId:fd.system||null,L,W,H,unit:fd.unit,gtin,msrp,notes:fd.notes.trim()};
+      const vals={name,sku,brandId:fd.brand||null,systemId:fd.system||null,L,W,H,unit:fd.unit,gtin,msrp,notes:fd.notes.trim(),img:fd.img||null};
       if(p)Object.assign(p,vals);else{p={id:rid("p"),ws:WS(),created:nowIso(),...vals};db.products.push(p)}
       if(!id&&supplierId){if(supplierId==="__new"){const s={id:rid("s"),ws:WS(),archived:false,name:fd.newname.trim(),address:"",contact:"",phone:"",whatsapp:"",email:"",notes:""};db.suppliers.push(s);supplierId=s.id}
         db.sp.push({id:rid("c"),ws:WS(),productId:p.id,supplierId,costE4,archived:false})}
@@ -976,7 +1124,7 @@ document.addEventListener("submit",e=>{
       if(errs.length)return errBox(f,errs);
       if(supplierId==="__new"){const s={id:rid("s"),ws:WS(),archived:false,name:fd.newname.trim(),address:"",contact:"",phone:"",whatsapp:"",email:"",notes:""};db.suppliers.push(s);supplierId=s.id}
       const nr={id:rid("c"),ws:WS(),productId:id,supplierId,costE4:c.v,archived:false,useMargin:false};
-      if(fd.margin){T("sp").forEach(x=>{if(x.productId===id)x.useMargin=false});nr.useMargin=true}
+      if(fd.margin){T("sp").forEach(x=>{if(x.productId===id)x.useMargin=false});nr.useMargin=true;const lt=latestRows(id).find(h=>h.o.status!=="canceled");if(lt)byId("products",id).marginPick={sp:nr.id,order:lt.o.id}}
       db.sp.push(nr);toast("Supplier price saved");render();
     }
   }
@@ -987,7 +1135,7 @@ document.addEventListener("keydown",e=>{const sc=e.target.matches&&e.target.matc
 const us=$("#userSel");us.innerHTML=USERS.map(u=>`<option value="${u.id}">${u.email}</option>`).join("");
 us.addEventListener("change",()=>{S.user=us.value;S.draft=null;S.pendingSupplier=null;S.voidFor=null;S.of={status:"all",q:"",supplier:"",from:"",to:""};S.cf={q:"",brand:"",system:"",supplier:""};S.sf={q:"",archived:false};
   toast("Signed in as "+U().email+" in "+WSO().name);if(route().includes("-")||route()==="ordernew"||route()==="productnew")location.hash="orders";else render()});
-$("#resetBtn").addEventListener("click",()=>{db=seed();S.draft=null;S.voidFor=null;toast("Sample data restored");location.hash="orders";render()});
+$("#resetBtn").addEventListener("click",()=>{db=seed();S.draft=null;S.voidFor=null;S.ins=null;toast("Sample data restored");location.hash="home";render()});
 /* ===== small delights ===== */
 function greetLine(){const h=new Date().getHours(),g=h<5?"Burning the midnight oil":h<12?"Good morning":h<18?"Good afternoon":"Good evening";
   const n=T("orders").filter(o=>["pending","in_production","shipped"].includes(o.status)).length;
@@ -1012,4 +1160,5 @@ $("#logo").addEventListener("click",hello);
 $("#logo").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hello()}});
 render();
 </script>
+
 
