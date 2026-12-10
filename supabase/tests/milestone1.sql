@@ -159,7 +159,7 @@ select tap.throws($q$insert into public.products (workspace_id, name, sku) value
 select tap.throws($q$insert into public.workspace_members (workspace_id, user_id, role) values (current_setting('tap.ws_a')::uuid, '33333333-3333-4333-8333-333333333333', 'owner')$q$, '42501', 'B cannot add itself to workspace A');
 select tap.throws($q$insert into public.workspaces (name) values ('self-service workspace')$q$, '42501', 'clients cannot create workspaces directly');
 
-select tap.throws($q$insert into public.orders (workspace_id, order_date, supplier_id) values (current_setting('tap.ws_b')::uuid, current_date, current_setting('tap.a_supplier')::uuid)$q$, '23503', 'B''s order cannot reference A''s supplier (composite FK)');
+select tap.throws($q$insert into public.orders (workspace_id, order_date, supplier_id, production_days) values (current_setting('tap.ws_b')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 10)$q$, '23503', 'B''s order cannot reference A''s supplier (composite FK)');
 select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) values (current_setting('tap.ws_b')::uuid, current_setting('tap.a_p_gen')::uuid, current_setting('tap.b_supplier')::uuid, 1)$q$, '23503', 'B''s supplier price cannot reference A''s product');
 select tap.throws($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (current_setting('tap.ws_b')::uuid, current_setting('tap.a_order')::uuid, 'deposit', 1, current_date)$q$, '23503', 'B''s payment cannot reference A''s order');
 select tap.throws($q$insert into public.products (workspace_id, name, sku, brand_id) values (current_setting('tap.ws_b')::uuid, 'x', 'x-brand', current_setting('tap.a_sega')::uuid)$q$, '23503', 'B''s product cannot use A''s brand');
@@ -248,8 +248,8 @@ select tap.throws($q$update public.suppliers set workspace_id = current_setting(
 do $$
 declare ws uuid := current_setting('tap.ws_a')::uuid; o uuid; n text; st public.order_status;
 begin
-  insert into public.orders (workspace_id, order_date, supplier_id)
-  values (ws, date '2026-12-01', current_setting('tap.a_supplier')::uuid) returning id, order_number, status into o, n, st;
+  insert into public.orders (workspace_id, order_date, supplier_id, production_days)
+  values (ws, date '2026-12-01', current_setting('tap.a_supplier')::uuid, 10) returning id, order_number, status into o, n, st;
   insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost)
   values (ws, o, current_setting('tap.a_p_gen')::uuid, 10, 1.5);
   if n <> 'PO-00002' then raise exception 'FAIL: expected PO-00002, got %', n; end if;
@@ -268,12 +268,12 @@ select tap.throws($q$insert into public.order_lines (workspace_id, order_id, pro
 select tap.throws($q$insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.new_order')::uuid, current_setting('tap.b_p')::uuid, 1, 1)$q$, '23503', 'a line cannot use a product from another workspace');
 select tap.throws($q$update public.orders set order_number = 'PO-99999' where id = current_setting('tap.new_order')::uuid$q$, '23514', 'order number is immutable');
 select tap.throws($q$update public.orders set supplier_id = current_setting('tap.a_supplier2')::uuid where id = current_setting('tap.new_order')::uuid$q$, '23514', 'order supplier is fixed after creation');
-select tap.throws($q$insert into public.orders (workspace_id, order_date, supplier_id, idempotency_key) values (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 'k1'), (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 'k1')$q$, '23505', 'order idempotency key cannot create a duplicate');
+select tap.throws($q$insert into public.orders (workspace_id, order_date, supplier_id, production_days, idempotency_key) values (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 10, 'k1'), (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 10, 'k1')$q$, '23505', 'order idempotency key cannot create a duplicate');
 do $$
 begin
   begin
-    insert into public.orders (workspace_id, order_date, supplier_id)
-    values (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid);
+    insert into public.orders (workspace_id, order_date, supplier_id, production_days)
+    values (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 10);
     set constraints all immediate;
     raise exception 'FAIL: an order without lines was accepted';
   exception when check_violation then
@@ -367,6 +367,41 @@ select tap.affects($q$update public.supplier_products set use_for_margin = true 
 select tap.ok((select not use_for_margin from public.supplier_products where id = current_setting('tap.a_sp_gen2')::uuid), 'an archived price stays unflagged');
 select tap.affects($q$update public.supplier_products set use_for_margin = true where id = current_setting('tap.a_sp_gen')::uuid$q$, 1, 'flag the remaining active price');
 select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost, use_for_margin) select workspace_id, product_id, supplier_id, 1, true from public.supplier_products where id = current_setting('tap.a_sp_gen')::uuid$q$, '23505', 'duplicate supplier price is still rejected');
+
+\echo '== production days and projected payments'
+select tap.ok(public.add_business_days(date '2026-11-12', 20) = date '2026-12-10', 'Thu Nov 12 + 20 business days = Thu Dec 10');
+select tap.ok(public.add_business_days(date '2026-12-04', 1) = date '2026-12-07', 'Friday + 1 business day = Monday');
+select tap.ok(public.add_business_days(date '2026-12-05', 1) = date '2026-12-07', 'Saturday + 1 business day = Monday');
+select tap.ok(public.add_business_days(date '2026-12-07', 0) = date '2026-12-07', '0 business days = same day');
+select tap.throws($q$select public.add_business_days(date '2026-12-07', -1)$q$, '22023', 'negative business days are rejected');
+select tap.throws($q$insert into public.orders (workspace_id, order_date, supplier_id) values (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid)$q$, '23502', 'production days are required');
+select tap.throws($q$insert into public.orders (workspace_id, order_date, supplier_id, production_days) values (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 0)$q$, '23514', 'production days must be at least 1');
+select tap.throws($q$insert into public.orders (workspace_id, order_date, supplier_id, production_days) values (current_setting('tap.ws_a')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 366)$q$, '23514', 'production days are capped at 365');
+do $$
+declare ws uuid := current_setting('tap.ws_a')::uuid; o uuid;
+begin
+  insert into public.orders (workspace_id, order_date, supplier_id, production_days)
+  values (ws, date '2026-11-12', current_setting('tap.a_supplier')::uuid, 20) returning id into o;
+  insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost)
+  values (ws, o, current_setting('tap.a_p_hdmi')::uuid, 100, 10.0000);                       -- subtotal 1,000.00
+  insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (ws, o, 'deposit', 250.00, date '2026-11-13');
+  insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (ws, o, 'shipping', 40.00, date '2026-11-14', 'express');
+  perform set_config('tap.proj_order', o::text, false);
+end $$;
+select tap.ok((select production_ends_on = date '2026-12-10' from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date is derived from order date and production days');
+select tap.ok((select balance_due = 750.00 and due_on = date '2026-12-10' and product_subtotal = 1000.00 and product_paid = 250.00 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projection: product subtotal minus deposit, shipping payment excluded, due at production end');
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.affects($q$update public.orders set production_days = 25 where id = current_setting('tap.proj_order')::uuid$q$, 1, 'owner can change production days');
+select tap.ok((select production_ends_on = public.add_business_days(order_date, 25) from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date follows the new production days');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'production_days_change'), 'production day change is audited');
+select tap.ok((select due_on = public.add_business_days(order_date, 25) from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projected due date moves with it');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid$q$, 0, 'workspace B cannot see workspace A''s projected payments');
+select tap.ok((select bool_and(workspace_id = current_setting('tap.ws_b')::uuid) from public.projected_payments), 'every projected payment visible to B belongs to B');
+select tap.logout();
+select tap.affects($q$update public.orders set status = 'canceled' where id = current_setting('tap.proj_order')::uuid$q$, 1, 'cancel the projection order');
+select tap.count_is($q$select 1 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid$q$, 0, 'canceled orders drop out of the projection');
 
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

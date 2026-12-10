@@ -256,8 +256,8 @@ button.primary:hover{background:var(--accent-dk)}
   nav.tabs a svg{width:21px;height:21px}
   nav.tabs a:hover{background:var(--accent-soft)}
   nav.tabs a[aria-current="page"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(36,48,42,.14)}
-  nav.tabs a:nth-child(5),nav.tabs a:nth-child(6){margin-top:14px}
-  nav.tabs a:nth-child(5)::before,nav.tabs a:nth-child(6)::before{content:"";position:absolute;top:-9px;left:12px;right:12px;height:1px;background:var(--line2)}
+  nav.tabs a:nth-child(6),nav.tabs a:nth-child(7){margin-top:14px}
+  nav.tabs a:nth-child(6)::before,nav.tabs a:nth-child(7)::before{content:"";position:absolute;top:-9px;left:12px;right:12px;height:1px;background:var(--line2)}
   #toast{left:calc(50% + var(--side)/2)}
   /* quiet tables */
   .otablewrap{border:0;border-radius:0;background:none;max-height:none;overflow:visible}
@@ -283,6 +283,11 @@ dialog.modal{border:0;border-radius:14px;padding:20px;width:min(520px,calc(100vw
 .tip:hover::after,.tip:focus::after{opacity:1;visibility:visible}
 .tip:hover,.tip:focus{color:var(--accent);border-color:var(--accent)}
 dialog.modal::backdrop{background:rgba(31,42,35,.4)}
+.tag.late{background:var(--bad-bg);color:var(--bad)}
+.tag{white-space:nowrap}table a.mono{white-space:nowrap}
+.fbars{display:flex;flex-direction:column;gap:10px}.fbar{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13.5px}
+.fbar .trk{background:var(--surface2);border-radius:5px;height:10px;overflow:hidden}.fbar .trk i{display:block;height:100%;background:var(--accent);border-radius:5px;min-width:2px}
+.fbar.past .trk i{background:var(--bad)}.fbar b{font-variant-numeric:tabular-nums;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -342,6 +347,33 @@ function gtinValid(g){
 const MM={mm:1,cm:10,in:25.4};
 const toMm=(v,u)=>Math.round(v*MM[u]*1e4)/1e4;
 const daysBetween=(a,b)=>Math.round((Date.UTC(...b.split("-").map((x,i)=>i===1?+x-1:+x))-Date.UTC(...a.split("-").map((x,i)=>i===1?+x-1:+x)))/864e5);
+/* Business-day math. Weekends are skipped; holidays are not modeled (requirements decision 24). Day 1 is the first business day after the start date. */
+const isoAdd=(iso,n)=>new Date(Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10)+n)).toISOString().slice(0,10);
+const isoDow=iso=>{const d=new Date(iso+"T00:00:00Z").getUTCDay();return d===0?7:d};
+const addBizDays=(iso,n)=>{let x=iso,i=0;while(i<n){x=isoAdd(x,1);if(isoDow(x)<6)i++}return x};
+const bizDaysUntil=(from,to)=>{let x=from,i=0;while(x<to){x=isoAdd(x,1);if(isoDow(x)<6)i++}return i};
+const PROD_STATES=["pending","in_production"],SOON_DAYS=5;
+const prodEnd=o=>o.prodDays?addBizDays(o.date,o.prodDays):null;
+function readyInfo(o,today){
+  if(!o.prodDays)return null;const end=prodEnd(o);
+  if(!PROD_STATES.includes(o.status))return {end,state:"done"};
+  if(end<today)return {end,state:"overdue",left:0,late:bizDaysUntil(end,today)};
+  const left=bizDaysUntil(today,end);return {end,state:left<=SOON_DAYS?"soon":"ok",left};
+}
+/* Outstanding product balance (subtotal minus deposits and balance payments; freight excluded) and the date it is projected to come due. */
+function projected(o,today){
+  if(o.status==="canceled"||!o.prodDays)return null;
+  const t=otot(o),prodPaid=paysOf(o).filter(p=>!p.voidedAt&&p.type!=="shipping").reduce((x,p)=>x+p.amt,0),due=Math.max(0,t.sub-prodPaid);
+  if(due<=0)return null;const end=prodEnd(o);return {o,due,end,days:daysBetween(today,end)};
+}
+function finRollup(today){
+  const list=T("orders").map(o=>projected(o,today)).filter(Boolean).sort((a,b)=>a.end.localeCompare(b.end)||a.o.number.localeCompare(b.o.number));
+  const past=list.filter(x=>x.end<today),n30=list.filter(x=>x.end>=today&&x.days<=30),later=list.filter(x=>x.days>30),sum=a=>a.reduce((x,y)=>x+y.due,0);
+  return {list,past,n30,later,sumPast:sum(past),sum30:sum(n30),sumLater:sum(later)};
+}
+const soonOrders=today=>T("orders").map(o=>({o,r:readyInfo(o,today)})).filter(x=>x.r&&(x.r.state==="soon"||x.r.state==="overdue")).sort((a,b)=>a.r.end.localeCompare(b.r.end));
+const leftTxt=r=>r.state==="overdue"?`Past estimated ready date by ${r.late} business day${r.late===1?"":"s"}`:r.left===0?"Ready today":`Ready in ${r.left} business day${r.left===1?"":"s"}`;
+const readyTag=o=>{const r=readyInfo(o,todayIn(WSO().timezone));return r&&r.state==="soon"?`<span class="tag warn">${leftTxt(r)}</span>`:r&&r.state==="overdue"?'<span class="tag late">Past ready date</span>':""};
 const todayIn=tz=>new Date().toLocaleDateString("en-CA",{timeZone:tz});
 // Frozen once delivered; counts up daily (to today in the workspace time zone) while the order is open; blank if canceled.
 const cycleDays=(o,today)=>o.deliveredOn?daysBetween(o.date,o.deliveredOn):(o.status==="canceled"||!today?null:Math.max(0,daysBetween(o.date,today)));
@@ -367,7 +399,7 @@ function seed(){
   const sup=(ws,o)=>{const s={id:rid("s"),ws,archived:false,address:"",contact:"",phone:"",whatsapp:"",email:"",notes:"",...o};D.suppliers.push(s);return s};
   const prod=(ws,o)=>{const p={id:rid("p"),ws,brandId:null,systemId:null,L:null,W:null,H:null,unit:"mm",gtin:"",msrp:null,notes:"",created:ts(),...o};D.products.push(p);return p};
   const link=(ws,p,s,costE4)=>{const r={id:rid("c"),ws,productId:p.id,supplierId:s.id,costE4,archived:false};D.sp.push(r);return r};
-  const order=(ws,o,lines)=>{const n=++D.counter[ws];const od={id:rid("o"),ws,number:"PO-"+String(n).padStart(5,"0"),invoice:"",status:"in_production",freight:[],deliveredOn:null,created:ts(),idem:null,...o};D.orders.push(od);
+  const order=(ws,o,lines)=>{const n=++D.counter[ws];const od={id:rid("o"),ws,number:"PO-"+String(n).padStart(5,"0"),invoice:"",status:"in_production",prodDays:30,freight:[],deliveredOn:null,created:ts(),idem:null,...o};D.orders.push(od);
     lines.forEach(([p,qty,costE4])=>D.lines.push({id:rid("l"),ws,orderId:od.id,productId:p.id,name:p.name,sku:p.sku,qty,costE4}));return od};
   // BitLounger
   const A="A";
@@ -378,7 +410,7 @@ function seed(){
   const ps2=prod(A,{name:"8 MB Memory Card (PlayStation 2)",sku:"BL-PS2-MC8",brandId:brand(A,"Sony").id,systemId:sys(A,"PlayStation 2").id,gtin:"0036000291452",msrp:1499});
   const hdmi=prod(A,{name:"HDMI Cable 1.8 m (universal)",sku:"BL-HDMI-180",gtin:"614141007349",msrp:1200,notes:"No brand or system."});
   link(A,gen,bright,84000);link(A,gen,pixel,79500);link(A,snes,bright,52500);link(A,ps2,bright,31000);link(A,hdmi,pixel,18500);
-  const o1=order(A,{date:"2026-11-12",supplierId:bright.id,invoice:"BW-2026-1187"},[[gen,500,84000],[snes,300,52500],[ps2,400,31000]]);
+  const o1=order(A,{date:"2026-11-12",supplierId:bright.id,invoice:"BW-2026-1187",prodDays:20},[[gen,500,84000],[snes,300,52500],[ps2,400,31000]]);
   D.payments.push({id:rid("y"),ws:A,orderId:o1.id,type:"deposit",amt:210450,date:"2026-11-13",conf:"WIRE-88421",method:null,created:ts(),by:"owner@bitlounger.test",voidedAt:null,voidReason:"",idem:null});
   D.files.push({id:rid("f"),ws:A,kind:"order",parent:o1.id,name:"BW-2026-1187-invoice.pdf",type:"application/pdf",size:182340,by:"owner@bitlounger.test",created:ts()});
   // Acme (second tenant used to prove isolation)
@@ -393,7 +425,7 @@ function seed(){
 
 /* ================= state, access layer ================= */
 let db=seed();
-const S={user:"u1",tab:"orders",of:{status:"all",q:"",supplier:"",from:"",to:""},cf:{q:"",brand:"",system:"",supplier:""},sf:{q:"",archived:false},cview:"table",draft:null,draftErr:[],pendingSupplier:null,payKey:rid("k"),voidFor:null};
+const S={user:"u1",tab:"orders",of:{status:"all",q:"",supplier:"",from:"",to:""},cf:{q:"",brand:"",system:"",supplier:""},sf:{q:"",archived:false},cview:"table",fv:"next",draft:null,draftErr:[],pendingSupplier:null,payKey:rid("k"),voidFor:null};
 const U=()=>USERS.find(u=>u.id===S.user), WS=()=>U().ws, WSO=()=>db.workspaces.find(w=>w.id===WS());
 const isOwner=()=>U().role==="owner";
 /* The only door to data: every read is scoped to the signed-in user's workspace (what RLS does in Postgres). */
@@ -415,26 +447,27 @@ const avatar=(name,shape="")=>`<span class="avatar ${shape}" style="--avbg:${AVP
 const pthumb=p=>p.img?`<img class="thumb" src="${esc(p.img)}" alt="" loading="lazy">`:avatar(p.name);
 const pimgBlock=p=>{const c=AVP[hue(p.name)%5];return p.img?`<div class="pimg" style="background:var(--surface2)"><img src="${esc(p.img)}" alt="" loading="lazy"></div>`:`<div class="pimg" style="background:${c[0]};color:${c[1]}"><span class="ph">${esc((p.name.match(/[A-Za-z0-9]/)||["?"])[0].toUpperCase())}</span></div>`};
 const carousel=(id,label,items,cls="")=>`<div class="carwrap"><div class="carbtns"><button data-car="-1" data-t="${id}" aria-label="Previous ${label}">&#8249;</button><button data-car="1" data-t="${id}" aria-label="Next ${label}">&#8250;</button></div><div class="snap ${cls}" id="${id}" tabindex="0" role="region" aria-label="${label}" data-snap>${items.join("")}</div></div>`;
-const ICON={home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',orders:'<path d="M8 4h8l1 2h2v14H5V6h2z"/><path d="M9 11h6M9 15h4"/>',catalogue:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',suppliers:'<path d="M4 9l1.5-5h13L20 9"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',workspace:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.5-6 7-6s6.2 2 7 6"/>',checks:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'};
+const ICON={finances:'<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l4-4 3 3 5-6"/>',home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',orders:'<path d="M8 4h8l1 2h2v14H5V6h2z"/><path d="M9 11h6M9 15h4"/>',catalogue:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',suppliers:'<path d="M4 9l1.5-5h13L20 9"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',workspace:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.5-6 7-6s6.2 2 7 6"/>',checks:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'};
 function orderStats(){
   const os=T("orders"),open=os.filter(o=>["pending","in_production","shipped"].includes(o.status));
   const owed=os.filter(o=>o.status!=="canceled").reduce((x,o)=>x+Math.max(0,otot(o).net),0);
   const dl=os.filter(o=>o.deliveredOn).map(o=>cycleDays(o)),avg=dl.length?Math.round(dl.reduce((a,b)=>a+b,0)/dl.length):null;
   const nofr=os.filter(o=>o.status!=="canceled"&&otot(o).basis==="unrecorded").length;
   return [["Open orders",open.length,"pending, in production or shipped","info"],["Still owed",fmt(owed),"across active orders","warn"],
-    ["Average cycle time",avg===null?"—":avg+(avg===1?" day":" days"),dl.length?`${dl.length} delivered (running orders excluded)`:"no deliveries yet","good"],["Freight to record",nofr,"active orders without freight","violet"]];
+    ["Average cycle time",avg===null?"—":avg+(avg===1?" day":" days"),dl.length?`${dl.length} delivered (running orders excluded)`:"no deliveries yet","good"],["Freight to record",nofr,"active orders without freight","violet"],
+    ["Finishing soon",soonOrders(todayIn(WSO().timezone)).length,`within ${SOON_DAYS} business days of the ready date`,"warn"],["Due in 30 days",fmt(finRollup(todayIn(WSO().timezone)).sum30),"projected product balances","info"]];
 }
 
 /* ================= router ================= */
-const NAV=[["home","Home"],["orders","Orders"],["catalogue","Catalogue"],["suppliers","Suppliers"],["workspace","Workspace"],["checks","Rule checks"]];
+const NAV=[["home","Home"],["orders","Orders"],["catalogue","Catalogue"],["suppliers","Suppliers"],["finances","Finances"],["workspace","Workspace"],["checks","Rule checks"]];
 function route(){const h=location.hash.slice(1)||"home";return h}
 function go(r){if(location.hash.slice(1)===r)render();else location.hash=r}
 function render(){
   const r=route(), u=U(), w=WSO();
   $("#wsName").textContent=w.name; $("#wsMeta").textContent=`${u.role==="owner"?"Owner":"Member"} · ${w.currency}`; $("#logoLetter").textContent=w.name[0].toUpperCase();
   const sec=r.split("-")[0];
-  const active=({home:"home",order:"orders",orders:"orders",product:"catalogue",edit:"catalogue",catalogue:"catalogue",supplier:"suppliers",suppliers:"suppliers",supplieredit:"suppliers",workspace:"workspace",checks:"checks"})[sec]||"orders";
-  const LBL={home:"Home",orders:"Orders",catalogue:"Catalogue",suppliers:"Suppliers",workspace:"Workspace",checks:"Checks"};
+  const active=({home:"home",order:"orders",orders:"orders",product:"catalogue",edit:"catalogue",catalogue:"catalogue",supplier:"suppliers",suppliers:"suppliers",supplieredit:"suppliers",finances:"finances",workspace:"workspace",checks:"checks"})[sec]||"orders";
+  const LBL={home:"Home",orders:"Orders",catalogue:"Catalogue",suppliers:"Suppliers",finances:"Finances",workspace:"Workspace",checks:"Checks"};
   $("#tabs").innerHTML=NAV.map(([k])=>`<a data-go="${k}" tabindex="0" title="${LBL[k]}" aria-label="${LBL[k]}" ${k===active?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${LBL[k]}</span></a>`).join("");
   const v=$("#view");
   let id=r.includes("-")?r.slice(r.indexOf("-")+1):"";
@@ -450,6 +483,7 @@ function render(){
   else if(r==="suppliernew")v.innerHTML=vSupplierForm(null);
   else if(sec==="supplieredit")v.innerHTML=vSupplierForm(id);
   else if(sec==="supplier")v.innerHTML=vSupplier(id);
+  else if(sec==="finances")v.innerHTML=vFinances(r);
   else if(r==="workspace")v.innerHTML=vWorkspace();
   else if(r==="checks")v.innerHTML=vChecks();
   else v.innerHTML=vOrders();
@@ -459,6 +493,47 @@ function render(){
 function updateCars(){$$("[data-snap]").forEach(sc=>{const on=sc.scrollWidth>sc.clientWidth+2;$$(`[data-car][data-t="${sc.id}"]`).forEach(b=>b.disabled=!on)})}
 window.addEventListener("resize",updateCars);
 window.addEventListener("hashchange",()=>{window.scrollTo(0,0);render()});
+
+/* ================= FINANCES ================= */
+function dueTxt(x,today){return x.end<today?`Past due by ${-x.days} day${x.days===-1?"":"s"}`:x.days===0?"Due today":`Due in ${x.days} day${x.days===1?"":"s"}`}
+function vFinances(r){
+  const tab=r==="finances-payments"?"payments":"projection",today=todayIn(WSO().timezone);
+  return `<div class="pagehead"><div><h1>Finances</h1><div class="muted">Forecast what you owe and when it is due</div></div></div>
+  <div class="chips scroll" role="group" aria-label="Finances view"><button class="chip" data-go="finances" aria-pressed="${tab==="projection"}">Projection</button><button class="chip" data-go="finances-payments" aria-pressed="${tab==="payments"}">Payments</button></div>`+(tab==="projection"?finProjection(today):finPayments(today));
+}
+function finProjection(today){
+  const R=finRollup(today),soon=soonOrders(today),f=S.fv,end30=isoAdd(today,30);
+  const tiles=[["Due in next 30 days",fmt(R.sum30),`${R.n30.length} order${R.n30.length===1?"":"s"}, through ${fmtDate(end30)}`,"info"],
+    ["Past due",fmt(R.sumPast),R.past.length?`${R.past.length} order${R.past.length===1?"":"s"} past the estimated ready date`:"nothing past due","warn"],
+    ["Completing soon",soon.length,`ready within ${SOON_DAYS} business days`,"violet"],["Due after 30 days",fmt(R.sumLater),`${R.later.length} order${R.later.length===1?"":"s"}`,"good"]];
+  const bk=[["Past due",R.past],["Next 7 days",R.n30.filter(x=>x.days<=7)],["Days 8–14",R.n30.filter(x=>x.days>=8&&x.days<=14)],["Days 15–21",R.n30.filter(x=>x.days>=15&&x.days<=21)],["Days 22–30",R.n30.filter(x=>x.days>=22)],["After 30 days",R.later]]
+    .map(([l,a])=>[l,a.reduce((x,y)=>x+y.due,0),a.length]);const mx=Math.max(1,...bk.map(b=>b[1]));
+  const rows=({next:R.n30,past:R.past,later:R.later,all:R.list})[f]||R.n30,tot=rows.reduce((x,y)=>x+y.due,0);
+  const chip=(v,l,n)=>`<button class="chip" data-act="ffilter" data-v="${v}" aria-pressed="${f===v}">${l}<small>${n}</small></button>`;
+  return `${carousel("statcar","finance summary",tiles.map(([l,v,sub,tone])=>`<div class="stat t-${tone}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`))}
+  <div class="cols" style="margin-top:16px"><div class="stack">
+    <section class="card"><header><h3>Upcoming payments</h3><span class="muted small">Projected balance due at the end of production</span></header>
+      <div class="chips scroll" role="group" aria-label="Range">${chip("next","Next 30 days",R.n30.length)}${chip("past","Past due",R.past.length)}${chip("later","After 30 days",R.later.length)}${chip("all","All",R.list.length)}</div>
+      ${rows.length?`<div class="tw" style="margin-top:12px"><table class="stackable"><thead><tr><th>Due</th><th>Order</th><th>Supplier</th><th>Production</th><th>When</th><th class="num">Balance</th></tr></thead><tbody>
+        ${rows.map(x=>`<tr data-go="order-${x.o.id}"><td data-l="Due">${fmtDate(x.end)}</td><td data-l="Order"><a class="mono" href="#order-${x.o.id}">${esc(x.o.number)}</a></td><td data-l="Supplier">${esc(supName(x.o.supplierId))}</td>
+          <td data-l="Production">${x.o.prodDays} business days from ${fmtDate(x.o.date)}</td><td data-l="When">${x.end<today?`<span class="tag late">${dueTxt(x,today)}</span>`:x.days<=7?`<span class="tag warn">${dueTxt(x,today)}</span>`:dueTxt(x,today)}</td><td data-l="Balance" class="num"><b>${fmt(x.due)}</b></td></tr>`).join("")}
+        <tr><td colspan="5" class="num muted">Total</td><td class="num"><b>${fmt(tot)}</b></td></tr></tbody></table></div>`:`<div class="empty">${R.list.length?"Nothing in this range.":"No outstanding product balances, so there is nothing to forecast."}</div>`}
+      <p class="muted small" style="margin-bottom:0">Balance is the product subtotal minus deposits and balance payments. Freight is excluded. Due date is the order date plus production business days (weekends skipped, holidays not modeled).</p></section>
+  </div><div class="stack">
+    <section class="card"><header><h3>Coming due</h3></header><div class="fbars">${bk.map(([l,v,n],i)=>`<div class="fbar ${i===0?"past":""}"><span>${l}</span><span class="trk"><i style="width:${Math.round(v/mx*100)}%"></i></span><b class="num">${fmt(v)}</b></div>`).join("")}</div></section>
+    <section class="card"><header><h3>Completing soon</h3><span class="muted small">Within ${SOON_DAYS} business days</span></header>
+      ${soon.length?`<ul class="insights">${soon.map(x=>`<li><a class="mono" href="#order-${x.o.id}" data-go="order-${x.o.id}">${esc(x.o.number)}</a> · ${esc(supName(x.o.supplierId))}<br><span class="muted small">${fmtDate(x.r.end)} · ${leftTxt(x.r)}</span></li>`).join("")}</ul>`:'<div class="muted">No orders are due to finish production in the next 5 business days.</div>'}</section>
+  </div></div>`;
+}
+function finPayments(today){
+  const ps=T("payments").slice().sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created)),from=isoAdd(today,-30);
+  const act=ps.filter(p=>!p.voidedAt),last30=act.filter(p=>p.date>=from).reduce((x,p)=>x+p.amt,0),total=act.reduce((x,p)=>x+p.amt,0);
+  return `${carousel("statcar","payment summary",[["Paid in last 30 days",fmt(last30),`since ${fmtDate(from)}`,"good"],["Paid to date",fmt(total),`${act.length} active payment${act.length===1?"":"s"}`,"info"],["Voided",ps.length-act.length,"kept for the audit trail","warn"]].map(([l,v,sub,tone])=>`<div class="stat t-${tone}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`))}
+  <section class="card" style="margin-top:16px"><header><h3>Recorded payments</h3><span class="muted small">All orders, newest first</span></header>
+    ${ps.length?`<div class="tw"><table class="stackable"><thead><tr><th>Date</th><th>Order</th><th>Supplier</th><th>Type</th><th>Confirmation</th><th class="num">Amount</th></tr></thead><tbody>
+      ${ps.map(p=>{const o=byId("orders",p.orderId);return `<tr class="${p.voidedAt?"void":""}" data-go="order-${p.orderId}"><td data-l="Date">${fmtDate(p.date)}</td><td data-l="Order" class="keep"><a class="mono" href="#order-${p.orderId}">${esc(o?.number||"")}</a></td><td data-l="Supplier">${esc(o?supName(o.supplierId):"")}</td>
+        <td data-l="Type">${PTYPE[p.type]}${p.method?` · ${FMETHOD[p.method]}`:""}${p.voidedAt?' <span class="pill s-voided">Voided</span>':""}</td><td data-l="Confirmation">${esc(p.conf||"—")}</td><td data-l="Amount" class="num">${fmt(p.amt)}</td></tr>`}).join("")}</tbody></table></div>`:'<div class="empty">No payments recorded yet.</div>'}</section>`;
+}
 
 /* ================= HOME (dashboard) ================= */
 function orderInsights(){
@@ -480,10 +555,20 @@ function orderInsights(){
   return out;
 }
 function dailyInsights(){const day=todayIn(WSO().timezone),key=WS()+"|"+day;if(!S.ins||S.ins.key!==key)S.ins={key,day,items:orderInsights()};return S.ins}
+function comingUp(){
+  const today=todayIn(WSO().timezone),soon=soonOrders(today),R=finRollup(today);
+  return `<section class="card" style="margin-top:16px"><header><h3>Coming up</h3><a href="#finances" data-go="finances">Open Finances</a></header>
+    <div class="grid2"><div><div class="small muted" style="font-weight:600;margin-bottom:6px">Scheduled to complete soon</div>
+      ${soon.length?`<ul class="insights">${soon.map(x=>`<li><a class="mono" href="#order-${x.o.id}" data-go="order-${x.o.id}">${esc(x.o.number)}</a> ${x.r.state==="overdue"?'<span class="tag late">Past ready date</span>':`<span class="tag warn">${leftTxt(x.r)}</span>`}<br><span class="muted small">${esc(supName(x.o.supplierId))} · ready ${fmtDate(x.r.end)}</span></li>`).join("")}</ul>`:'<div class="muted">Nothing finishing in the next 5 business days.</div>'}</div>
+    <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Balances due in the next 30 days</div><div style="font-size:26px;font-weight:600;font-variant-numeric:tabular-nums">${fmt(R.sum30)}</div>
+      <div class="muted small">${R.n30.length} order${R.n30.length===1?"":"s"}${R.past.length?` · ${fmt(R.sumPast)} already past due`:""}</div>
+      ${R.n30[0]?`<div class="small" style="margin-top:8px">Next: <a class="mono" href="#order-${R.n30[0].o.id}" data-go="order-${R.n30[0].o.id}">${esc(R.n30[0].o.number)}</a> on ${fmtDate(R.n30[0].end)}, ${fmt(R.n30[0].due)}</div>`:""}</div></div></section>`;
+}
 function vHome(){
   const ins=dailyInsights();
   return `<div class="pagehead"><div><h1>Home</h1><div class="muted">${greetLine()}</div></div><button class="primary hide-m" data-act="newOrder">New order</button></div>
   ${carousel("statcar","order summary",orderStats().map(([l,v,sub,tone])=>`<div class="stat t-${tone}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`))}
+  ${comingUp()}
   <section class="card" style="margin-top:16px"><header><h3>Daily summary</h3><span class="muted small">Updated ${fmtDate(ins.day)} · refreshes daily</span></header>
     <ul class="insights">${ins.items.map(x=>`<li>${x}</li>`).join("")}</ul>
     <p class="muted small" style="margin-bottom:0">Insights from your orders. In this prototype they are written by fixed rules; a live AI summary needs the backend.</p></section>
@@ -504,12 +589,12 @@ function orderRowsHtml(list){
         <div class="ocycle"><span>Cycle time${cycleLive(o)?" · running":""}</span><b>${cycleLabel(o)}</b></div>${pill(o.status)}</div>
       <div class="osup">${esc(supName(o.supplierId))}</div>
       <div class="ostats"><div><span>Subtotal</span><b>${fmt(t.sub)}</b></div><div><span>Grand total</span><b>${fmt(t.grand)}</b></div><div><span>${t.net<0?"Credit":"Balance"}</span><b class="${t.net<0?"pass":""}">${fmt(Math.abs(t.net))}</b></div></div>
-      ${(docs||(t.basis==="unrecorded"&&o.status!=="canceled"))?`<div class="tags">${docs?`<span class="tag">${docs} document${docs>1?"s":""}</span>`:""}${t.basis==="unrecorded"&&o.status!=="canceled"?'<span class="tag warn">Freight unrecorded</span>':""}</div>`:""}</a>`}).join("")}</div>`;
+      ${(docs||(t.basis==="unrecorded"&&o.status!=="canceled")||readyTag(o))?`<div class="tags">${readyTag(o)}${docs?`<span class="tag">${docs} document${docs>1?"s":""}</span>`:""}${t.basis==="unrecorded"&&o.status!=="canceled"?'<span class="tag warn">Freight unrecorded</span>':""}</div>`:""}</a>`}).join("")}</div>`;
   const rows=list.map(o=>{
     const t=otot(o),docs=T("files").filter(f=>f.kind==="order"&&f.parent===o.id).length,paid=t.grand>0?Math.max(0,Math.min(100,Math.round((t.grand-t.net)/t.grand*100))):0;
     return `<tr data-go="order-${o.id}"><td><a class="ono" href="#order-${o.id}">${esc(o.number)}</a>${o.invoice?`<div class="small muted">${esc(o.invoice)}</div>`:""}</td>
       <td>${fmtDate(o.date)}</td><td class="sup"><div class="who">${avatar(supName(o.supplierId),"round")}<div><b>${esc(supName(o.supplierId))}</b>${t.basis==="unrecorded"&&o.status!=="canceled"?'<span class="tag warn">Freight unrecorded</span>':""}</div></div></td>
-      <td>${pill(o.status)}</td><td><span class="cyc">${cycleLabel(o)}${cycleLive(o)?'<span class="tag run">running</span>':""}</span></td>
+      <td>${pill(o.status)}${readyTag(o)?`<div style="margin-top:4px">${readyTag(o)}</div>`:""}</td><td><span class="cyc">${cycleLabel(o)}${cycleLive(o)?'<span class="tag run">running</span>':""}</span></td>
       <td class="num">${fmt(t.sub)}</td><td class="num">${fmt(t.grand)}</td>
       <td class="num"><div class="bal"><b class="${t.net<0?"pass":""}">${fmt(Math.abs(t.net))}</b><span class="mini" title="${paid}% paid"><i style="width:${paid}%"></i></span></div></td>
       <td class="num">${docs||"—"}</td></tr>`}).join("");
@@ -563,6 +648,7 @@ function vOrder(id){
       <button data-act="jump" data-t='form[data-form="payment"]'><span class="qi main"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Record payment</button>
       <button data-act="jump" data-t='form[data-form="freightadd"]'><span class="qi"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></span>Add freight</button>
       <button data-act="jump" data-t='input[type=file]'><span class="qi"><svg viewBox="0 0 24 24"><path d="M20 11l-8 8a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg></span>Add document</button></div></section>
+    ${prodCard(o)}
     <section class="card"><header><h3>Balance</h3></header><div class="meterlabel"><span>${t.grand>0&&t.net<=0?'<span class="pass">Paid in full &#10003;</span>':`Paid ${fmt(t.paid)}`}</span><span>${t.grand>0?Math.min(100,Math.round(t.paid/t.grand*100)):0}% of ${fmt(t.grand)}</span></div><div class="meter"><i style="width:${t.grand>0?Math.min(100,Math.round(t.paid/t.grand*100)):0}%"></i></div><dl class="sum">
       <dt>Product subtotal</dt><dd>${fmt(t.sub)}</dd>
       <dt>Shipping charge<div class="small">${basisTxt}</div></dt><dd>${fmt(t.charge)}</dd>
@@ -576,7 +662,7 @@ function vOrder(id){
     <section class="card"><header><h3>Documents</h3></header>${filesCard("order",o.id)}</section>
   </div></div>`;
 }
-const auditLabel={freight_charge_added:"Freight charge added",freight_charge_removed:"Freight charge removed",order_line_changed:"Line changed",freight_adjustment:"Freight adjusted",payment_void:"Payment voided",supplier_cost_update:"Supplier cost updated",order_line_added:"Line added"};
+const auditLabel={production_days_change:"Production days changed",freight_charge_added:"Freight charge added",freight_charge_removed:"Freight charge removed",order_line_changed:"Line changed",freight_adjustment:"Freight adjusted",payment_void:"Payment voided",supplier_cost_update:"Supplier cost updated",order_line_added:"Line added"};
 function auditLi(e){
   const keys=Object.keys(e.next||{});
   const body=keys.map(k=>`${k}: ${e.prev&&k in e.prev?`${e.prev[k]} → `:""}${e.next[k]}`).join(", ");
@@ -584,6 +670,15 @@ function auditLi(e){
 }
 
 /* ----- freight charges: one row per charge, so an order can mix Express and Ocean Freight ----- */
+function prodCard(o){
+  const today=todayIn(WSO().timezone),ri=readyInfo(o,today),pj=projected(o,today),editable=["pending","in_production","shipped"].includes(o.status);
+  const state=ri?(ri.state==="overdue"?`<span class="tag late">${leftTxt(ri)}</span>`:ri.state==="soon"?`<span class="tag warn">${leftTxt(ri)}</span>`:ri.state==="ok"?`<span class="tag run">${ri.left} business days left</span>`:""):"";
+  return `<section class="card" id="prod-card"><header><h3>Production</h3>${state}</header>
+    <dl class="kv"><dt>Order date</dt><dd>${fmtDate(o.date)}</dd><dt>Production days</dt><dd>${o.prodDays?`${o.prodDays} business days`:"Not set"}</dd><dt>Estimated ready</dt><dd>${ri?fmtDate(ri.end):"Not set"}</dd>
+      <dt>Balance due</dt><dd>${pj?`<b>${fmt(pj.due)}</b> on ${fmtDate(pj.end)}`:o.status==="canceled"?"Canceled":"No product balance outstanding"}</dd></dl>
+    ${editable?`<div class="row" style="margin-top:14px;align-items:flex-end"><label class="field"><span>Change production days</span><input id="pd-${o.id}" inputmode="numeric" value="${o.prodDays||""}" style="width:110px"></label><button data-act="savePD" data-id="${o.id}">Save</button></div><div class="errs" id="pdErr"></div>`:""}
+    <p class="muted small" style="margin:10px 0 0">Weekends are skipped; holidays are not. The balance is the product subtotal minus deposits and balance payments, so freight is excluded.</p></section>`;
+}
 function freightCard(o,pays){
   const fr=o.freight,act=pays.filter(p=>!p.voidedAt&&p.type==="shipping");
   const methods=[...new Set([...fr.map(c=>c.method||""),...act.map(p=>p.method)])];
@@ -606,7 +701,7 @@ function filesCard(kind,parent){
 }
 
 /* ----- new order ----- */
-function newDraft(){const first=T("suppliers").find(s=>!s.archived);return {supplierId:first?.id||"",date:today(),invoice:"",status:"pending",lines:[],files:[],key:rid("idem")}}
+function newDraft(){const first=T("suppliers").find(s=>!s.archived);return {supplierId:first?.id||"",date:today(),invoice:"",status:"pending",prodDays:"",lines:[],files:[],key:rid("idem")}}
 function vOrderNew(){
   if(!S.draft)S.draft=newDraft();
   const d=S.draft;if(!d.files)d.files=[];
@@ -616,7 +711,9 @@ function vOrderNew(){
       <label class="field"><span>Supplier</span><select id="d-sup" data-ch="dsup">${T("suppliers").filter(s=>!s.archived).map(s=>`<option value="${s.id}" ${d.supplierId===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
       <label class="field"><span>Order date</span><input id="d-date" type="date" value="${d.date}" data-in="ddate"></label>
       <label class="field"><span>Supplier invoice number (optional)</span><input id="d-inv" value="${esc(d.invoice)}" data-in="dinv"></label>
-      <label class="field"><span>Status</span><select id="d-stat" data-ch="dstat">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${d.status===k?"selected":""}>${v}</option>`).join("")}</select></label></div>
+      <label class="field"><span>Status</span><select id="d-stat" data-ch="dstat">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${d.status===k?"selected":""}>${v}</option>`).join("")}</select></label>
+      <label class="field"><span>Production days (business days)</span><input id="d-pd" inputmode="numeric" value="${esc(String(d.prodDays??""))}" data-in="dpd" placeholder="e.g. 20" required></label></div>
+      <div class="small muted" id="d-ready" style="margin-top:8px"></div>
       <div id="supWarn"></div></section>
     <section class="card"><header><h3>Products</h3></header>
       <label class="field"><span>Search the catalogue by name, SKU or GTIN</span><input id="pickq" data-in="pickq" placeholder="Start typing…"></label>
@@ -650,8 +747,13 @@ function pickRows(){
   return list.length?list.map(p=>{const r=T("sp").find(x=>x.productId===p.id&&x.supplierId===sid&&!x.archived);
     return `<button class="pick" data-act="addLine" data-id="${p.id}" ${taken.has(p.id)?"disabled":""}><span style="min-width:0"><b>${esc(p.name)}</b> <span class="mono muted">${esc(p.sku)}</span></span><span class="small ${r?"pass":"muted"}" style="white-space:nowrap">${taken.has(p.id)?"Already added":r?`Linked · ${fmtCost(r.costE4)}`:"Not linked"}</span></button>`}).join(""):'<div class="muted" style="padding:10px">No products match.</div>';
 }
+function refreshReady(){
+  const d=S.draft,el=$("#d-ready");if(!d||!el)return;const n=String(d.prodDays).trim();
+  if(/^[1-9]\d{0,2}$/.test(n)&&+n<=365&&d.date){const end=addBizDays(d.date,+n);el.textContent=`Estimated ready ${fmtDate(end)}, ${n} business day${n==="1"?"":"s"} after the order date. Any unpaid product balance is projected due that day.`}
+  else el.textContent="Required. Counted in business days from the order date; sets the estimated ready date and when any balance comes due.";
+}
 function refreshDraftAll(){
-  const d=S.draft;if(!d)return;
+  const d=S.draft;if(!d)return;refreshReady();
   $("#picklist").innerHTML=pickRows();
   $("#dlines").innerHTML=d.lines.length?d.lines.map(draftLineView).join(""):'<div class="muted">No products added yet. Search above to add one.</div>';
   refreshDraftFiles();
@@ -685,6 +787,7 @@ function commitOrder(d){
   const sup=byId("suppliers",d.supplierId);
   if(!sup)errs.push("Choose a supplier."); else if(sup.archived)errs.push("This supplier is archived.");
   if(!d.date)errs.push("Order date is required.");
+  if(!/^[1-9]\d{0,2}$/.test(String(d.prodDays).trim())||Number(d.prodDays)>365)errs.push("Production days: enter whole business days from 1 to 365.");
   if(!d.lines.length)errs.push("Add at least one product line.");
   const seen=new Set(),parsed=[];
   d.lines.forEach((l,i)=>{
@@ -699,7 +802,7 @@ function commitOrder(d){
   if(dup)return {order:dup,duplicate:true};
   // all checks passed: apply order and opted-in price updates together
   const n=++db.counter[WS()];
-  const o={id:rid("o"),ws:WS(),number:"PO-"+String(n).padStart(5,"0"),invoice:d.invoice.trim(),date:d.date,supplierId:d.supplierId,status:d.status,freight:[],deliveredOn:d.status==="delivered"?todayIn(WSO().timezone):null,created:nowIso(),idem:d.key};
+  const o={id:rid("o"),ws:WS(),number:"PO-"+String(n).padStart(5,"0"),invoice:d.invoice.trim(),date:d.date,supplierId:d.supplierId,status:d.status,prodDays:Number(d.prodDays),freight:[],deliveredOn:d.status==="delivered"?todayIn(WSO().timezone):null,created:nowIso(),idem:d.key};
   db.orders.push(o);
   parsed.forEach(({l,q,c})=>{
     const p=byId("products",l.productId);
@@ -934,6 +1037,10 @@ function runChecks(){
   t=totals(F(10000),M,[P("shipping",12000)]);ck("Shipping payments above the entered charges are flagged",t.discrepancy===2000,fmt(t.discrepancy));
   ck("Cycle time: ordered Oct 2, delivered Nov 6 is 35 days",cycleDays({date:"2026-10-02",deliveredOn:"2026-11-06"})===35);
   ck("Cycle time: delivered on the order date is 0 days; undelivered is blank",cycleDays({date:"2026-11-06",deliveredOn:"2026-11-06"})===0&&cycleDays({date:"2026-11-06",deliveredOn:null})===null);
+  ck("Business days skip weekends: Thu Nov 12 + 20 = Thu Dec 10; Fri + 1 = Mon; Sat + 1 = Mon",addBizDays("2026-11-12",20)==="2026-12-10"&&addBizDays("2026-12-04",1)==="2026-12-07"&&addBizDays("2026-12-05",1)==="2026-12-07");
+  ck("Ready-soon signal fires within 5 business days of the end, and flags overdue",(()=>{const o={date:"2026-11-12",prodDays:20,status:"in_production"};return readyInfo(o,"2026-12-03").state==="soon"&&readyInfo(o,"2026-12-02").state==="ok"&&readyInfo(o,"2026-12-10").left===0&&readyInfo(o,"2026-12-14").state==="overdue"&&readyInfo({...o,status:"shipped"},"2026-12-03").state==="done"})());
+  ck("Projected balance is the product subtotal minus non-shipping payments, due at production end",(()=>{const o=T("orders").find(x=>x.number==="PO-00001");if(!o)return true;const pj=projected(o,"2026-12-01");return pj&&pj.end===prodEnd(o)&&pj.due===otot(o).sub-paysOf(o).filter(p=>!p.voidedAt&&p.type!=="shipping").reduce((x,p)=>x+p.amt,0)})());
+  ck("Canceled orders and orders without production days project nothing",projected({...T("orders")[0],status:"canceled"},"2026-12-01")===null&&projected({...T("orders")[0],prodDays:null},"2026-12-01")===null);
   ck("Cycle time keeps counting while open and freezes on delivery",cycleDays({date:"2026-11-12",deliveredOn:null,status:"shipped"},"2026-12-04")===22&&cycleDays({date:"2026-11-12",deliveredOn:"2026-11-30",status:"delivered"},"2026-12-04")===18&&cycleDays({date:"2026-11-12",deliveredOn:null,status:"canceled"},"2026-12-04")===null);
   ck("Cycle time counts across a month and a year end (Dec 20 to Jan 5 is 16 days)",cycleDays({date:"2026-12-20",deliveredOn:"2027-01-05"})===16);
   ck("Line totals round per line, then sum (3 × 0.3333 + 7 × 0.1234 = $1.86)",lineCents(3,3333)+lineCents(7,1234)===186,fmt(lineCents(3,3333)+lineCents(7,1234)));
@@ -960,6 +1067,11 @@ const ACT={
   newOrder(){S.draft=newDraft();S.pendingSupplier=null;go("ordernew")},
   cancelDraft(){S.draft=null;S.pendingSupplier=null;go("orders")},
   jump(el){const t=$(el.dataset.t);if(!t)return;t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});const f=t.matches("input,select")?t:$("input:not([type=hidden]),select",t);if(f)setTimeout(()=>f.focus({preventScroll:true}),350)},
+  savePD(el){const o=byId("orders",el.dataset.id),v=$("#pd-"+o.id).value.trim(),eb=$("#pdErr");
+    if(!/^[1-9]\d{0,2}$/.test(v)||+v>365){eb.textContent="Production days: enter whole business days from 1 to 365.";return}
+    eb.textContent="";if(+v===o.prodDays){toast("No change");return}
+    audit("orders",o.id,"production_days_change",{days:o.prodDays},{days:+v});o.prodDays=+v;toast("Production days updated. Estimated ready "+fmtDate(prodEnd(o)));render()},
+  ffilter(el){S.fv=el.dataset.v;render()},
   ostatus(el){S.of.status=el.dataset.v;$$("[data-act=ostatus]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===S.of.status)));$("#ores").innerHTML=orderRowsHtml(filteredOrders())},
   cview(el){S.cview=el.dataset.v;render()},
   pcm(el){S.pc.metric=el.dataset.v;rePc()}, pcr(el){S.pc.range=el.dataset.v;rePc()}, pcf(el){S.pc.freight=el.dataset.v==="1";rePc()},
@@ -1030,7 +1142,7 @@ document.addEventListener("input",e=>{
   if(k==="oq"){S.of.q=t.value;$("#ores").innerHTML=orderRowsHtml(filteredOrders())}
   else if(k==="cq"){S.cf.q=t.value;$("#cres").innerHTML=productRowsHtml(filteredProducts())}
   else if(k==="sq"){S.sf.q=t.value;render();const i=$("#sq");i.focus();i.setSelectionRange(i.value.length,i.value.length)}
-  else if(k==="ddate")S.draft.date=t.value; else if(k==="dinv")S.draft.invoice=t.value;
+  else if(k==="ddate"){S.draft.date=t.value;refreshReady()} else if(k==="dpd"){S.draft.prodDays=t.value;refreshReady()} else if(k==="dinv")S.draft.invoice=t.value;
   else if(k==="pickq")$("#picklist").innerHTML=pickRows();
   else if(k==="lqty"||k==="lcost"){const i=+t.dataset.i;S.draft.lines[i][k==="lqty"?"qty":"cost"]=t.value;refreshDraftLine(i);refreshDraftTotals()}
 });

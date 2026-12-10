@@ -82,8 +82,8 @@ begin
     (ws, p_hdmi, s_pixel,  1.8500, v_owner);
 
   -- One realistic multi-product order with a deposit. Product subtotal = 4,200 + 1,575 + 1,240 = 7,015.00.
-  insert into public.orders (workspace_id, order_date, supplier_id, supplier_invoice_number, status, created_by)
-  values (ws, date '2026-11-12', s_bright, 'BW-2026-1187', 'in_production', v_owner)
+  insert into public.orders (workspace_id, order_date, supplier_id, supplier_invoice_number, status, production_days, created_by)
+  values (ws, date '2026-11-12', s_bright, 'BW-2026-1187', 'in_production', 20, v_owner)
   returning id into v_order;
   insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values
     (ws, v_order, p_gen,  500, 8.4000),
@@ -107,7 +107,7 @@ begin
   values (ws, 'Isolation test product', 'BL-GEN-6B-BK', 30.00, v_owner) returning id into p;
   insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost, created_by)
   values (ws, p, s, 10.0000, v_owner);
-  insert into public.orders (workspace_id, order_date, supplier_id, created_by)
-  values (ws, date '2026-11-01', s, v_owner) returning id into v_order;
+  insert into public.orders (workspace_id, order_date, supplier_id, production_days, created_by)
+  values (ws, date '2026-11-01', s, 30, v_owner) returning id into v_order;
   insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (ws, v_order, p, 10, 10.0000);
 end $$;

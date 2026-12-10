@@ -25,7 +25,7 @@ Use UUID primary keys. Include workspace ID on business records and enforce same
 | Brands and systems | Workspace-managed lookup values with no duplicate names within their scope. A system belongs to a brand and a selected system must match that brand. Seed Nintendo, Sega and Sony as editable examples. |
 | Products | Name and SKU required. Primary image, brand, system, dimensions, GTIN, MSRP, notes and attachments. Enforce case-insensitive SKU uniqueness per workspace. Store GTIN as text to retain leading zeroes and validate its format and check digit when supplied. If dimensions are supplied, require all three positive values, support mm/cm/in with mm default, preserve entry unit and normalize to mm for comparisons. Document the orientation as length × width × height. |
 | Supplier products | Unique product/supplier pair with required nonnegative current unit cost. Store all costs in workspace currency for Phase 1. Allow archive/reactivation. |
-| Orders | Internal immutable order number unique per workspace, optional supplier invoice number, required order date, supplier, status, optional documents, and zero or more freight charges (each with an amount and an optional Express or Ocean Freight method). The system records the date the order's status became Delivered and derives cycle time from it. Status defaults to In Production. Allowed statuses are Pending, In Production, Shipped, Delivered and Canceled. |
+| Orders | Internal immutable order number unique per workspace, optional supplier invoice number, required order date, required production days (whole business days, 1 to 365), supplier, status, optional documents, and zero or more freight charges (each with an amount and an optional Express or Ocean Freight method). The system records the date the order's status became Delivered and derives cycle time from it. Status defaults to In Production. Allowed statuses are Pending, In Production, Shipped, Delivered and Canceled. |
 | Order lines | Order, product, required positive integer quantity, required nonnegative unit cost snapshot. Unique order/product. Keep the product name and SKU as snapshots so historic orders remain readable after catalogue edits. |
 | Payments | Order, type (Deposit, Balance or Shipping), positive amount, date and optional confirmation number. Shipping requires Express or Ocean Freight. Store creator and timestamps and retain voided records with reason. |
 | Files | Private storage object, original name, content type, size, uploader and parent record. Support product images, supplier contact photos, product attachments and order documents. |
@@ -50,6 +50,15 @@ The Orders list defaults to All orders and provides status tabs/filters, search 
 1. **Order details.** Select supplier, date and status and optionally enter invoice number and upload documents. Require at least one line on save. Supplier can change before the first save, with explicit acknowledgement that changing supplier clears line costs and any pending price updates. Keep supplier fixed after creation.
 2. **Products.** Use a searchable catalogue selector. Prioritize products already linked to the supplier. Default to the supplier-specific cost. If no relationship exists, allow manual cost entry. Disable already-selected products and reject duplicates server-side. Support multiple lines without a product-count cap in the UI. Require cost and quantity per line. When a default price changes, ask “Update this supplier’s catalogue cost for this product?” Default to order-only. For unlinked products, offer to save the entered cost and create the supplier relationship. Commit all opted-in price updates in the same transaction as the successful order save. Historical order snapshots stay fixed when catalogue prices change.
 3. **Payments.** Show subtotal, shipping, grand total, paid to date and remaining balance. Record deposits, balance payments and freight payments manually. Allow multiple payments of each type. Require amount and date. Require shipping method for Shipping only. Payment submissions and order creation must be safe to retry without duplicate records. Correct a mistaken payment by voiding it and entering a replacement, with an audit record. Prevent changes to order lines after the first active payment in Phase 1. Allow status updates and supporting document uploads afterward. Canceling preserves the order and its payment history.
+
+### Finances (forecast)
+A Finances section forecasts what is owed and when. It has two tabs.
+- **Projection:** rollup tiles (balances due in the next 30 days, past due, completing soon, due after 30 days), a
+  "Coming due" breakdown by week, and an Upcoming payments table with one row per order that still has an unpaid
+  product balance: due date, order, supplier, production days, how soon, and the outstanding balance.
+- **Payments:** every recorded payment across orders, newest first, with a paid-in-last-30-days total.
+The dashboard (Home) shows a "Coming up" card listing orders scheduled to complete soon and the 30-day balance rollup.
+Rules are in change-log decisions 22 to 27.
 
 ### Financial rules
 
@@ -170,3 +179,28 @@ This replaces decision 5 above for the order-level freight fields.
 21. **Documents at order creation (prototype addition).** Files can be attached while creating an order and are saved
     under its Documents. In production the order must be created first, then files uploaded through signed upload
     URLs, so the new-order form needs a pending-file step.
+
+### 2026-12-09 — Production days and the Finances forecast
+22. **Production days (required).** Every order has `production_days`, a whole number of business days from 1 to 365,
+    required when adding an order and editable until the order is Delivered or Canceled. It is audited
+    (`production_days_change`). Existing orders were backfilled with 30 and should be reviewed.
+23. **Estimated ready date.** `production_ends_on` = order date plus production days in business days (generated
+    column). Day 1 is the first business day after the order date.
+24. **Business days skip weekends only.** Holidays are not modeled; a per-workspace holiday calendar is a later
+    option. A start date on a weekend counts from the next business day.
+25. **Completing-soon signal.** An order in Pending or In Production is "completing soon" when its estimated ready
+    date is 5 or fewer business days away, including today. After that date it shows "Past ready date" until its status
+    moves on. Shipped, Delivered and Canceled orders never signal. Shown on the Orders list, the order page, Home and
+    Finances.
+26. **Projected balance and due date.** Projected balance = product subtotal minus active deposit and balance
+    payments. Freight and shipping payments are excluded, because their timing is not tied to production. The
+    projected due date is the estimated ready date. Orders with no unpaid product balance, and Canceled orders, are
+    omitted. A balance whose due date has passed is "past due" and stays listed (including on Shipped and Delivered
+    orders). Provided by the `projected_payments` view (security invoker, so RLS applies).
+27. **30-day rollup.** "Due in the next 30 days" sums projected balances due from today through today plus 30 days.
+    Past-due balances are shown separately and are not included in that figure. Balances later than 30 days are
+    shown as "Due after 30 days".
+
+Assumptions to confirm with Evan: the production clock starts on the order date; "5 business days from the end of the
+range" is read as the 5 business days leading up to the estimated ready date; and the rollup uses product balances
+only (freight excluded). Each is a one-line change.
