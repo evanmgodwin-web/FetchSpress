@@ -287,6 +287,38 @@ dialog.modal::backdrop{background:rgba(31,42,35,.4)}
 @media(max-width:899px){nav.tabs a{font-size:10.5px;padding:6px 1px;gap:2px}nav.tabs a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}nav.tabs a svg{width:21px;height:21px}}
 .tag{white-space:nowrap}table a.mono{white-space:nowrap}
 .ch-bar.late{fill:var(--bad)}
+/* ---- auth portal ---- */
+body.portalmode{padding:0!important}
+#portal[hidden]{display:none}
+.pgrid{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.pgrid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.pside{display:none;position:relative;overflow:hidden;background:var(--accent);color:#fff;padding:48px;flex-direction:column;justify-content:space-between;gap:32px}
+@media(min-width:900px){.pside{display:flex}}
+.pside h2{font-size:34px;line-height:1.15;font-weight:500;letter-spacing:-.02em;max-width:15em;margin-bottom:20px}
+.pside ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;font-size:16px;opacity:.95}
+.pside>*{position:relative;z-index:1}.plogo{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.18);display:grid;place-items:center}
+.plogo svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+.blob{position:absolute;border-radius:50%;z-index:0}.b1{width:380px;height:380px;right:-120px;bottom:-110px;background:var(--sage);opacity:.55}.b2{width:220px;height:220px;right:90px;bottom:-60px;background:var(--rose);opacity:.55}
+.pmain{display:grid;place-items:center;padding:32px 20px 96px;background:var(--surface)}
+.pbox{width:min(100%,400px);display:flex;flex-direction:column;gap:16px}
+.pbox h1{font-size:30px}.pbox p{margin:0}
+.pbrand{display:flex;align-items:center;gap:10px;margin-bottom:6px}.pbrand .logo{width:34px;height:34px;font-size:16px}
+.pform{display:flex;flex-direction:column;gap:14px}
+.wide{width:100%;min-height:46px;font-size:15px}
+.prow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pwrap{position:relative;display:block}.pwrap input{width:100%;padding-right:64px}.pwrap button{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;min-height:0}
+.gbtn{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--surface);border:1px solid var(--line2);border-radius:999px;font-weight:600;font-size:15px}
+.gbtn:hover{background:var(--surface2)}.gmark{width:22px;height:22px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--accent)}
+.or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line2)}
+.pfoot{text-align:center;color:var(--muted);font-size:14px}.pfoot a{font-weight:700}
+.demo{background:var(--surface2);border-radius:10px;padding:10px 12px;color:var(--muted)}
+.bigicon{width:56px;height:56px;border-radius:16px;background:var(--surface2);display:grid;place-items:center;color:var(--accent)}.bigicon svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.inboxbar{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.inboxbtn{box-shadow:0 6px 18px rgba(36,48,42,.2);background:var(--ink);color:#fff;border-color:var(--ink)}.inboxbtn:hover{background:#33403a}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--rose);color:var(--ink);font-size:12px;font-weight:700;padding:0 6px;margin-left:4px}
+.inboxpanel{width:min(380px,calc(100vw - 32px));max-height:min(60vh,520px);overflow:auto;background:var(--surface);border:1px solid var(--line2);border-radius:14px;padding:14px;box-shadow:0 20px 50px rgba(36,48,42,.25)}
+.mail{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:6px}.mail:first-of-type{border-top:0}.mail p{margin:0;font-size:14px;color:var(--muted)}.mail.new b::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:8px}
+.gback{position:fixed;inset:0;background:rgba(31,42,35,.4);display:grid;place-items:center;padding:16px;z-index:50}.gdlg{background:var(--surface);border-radius:14px;padding:20px;width:min(380px,100%);display:flex;flex-direction:column;gap:12px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -294,12 +326,13 @@ dialog.modal::backdrop{background:rgba(31,42,35,.4)}
   <header class="appbar">
     <div class="logo" id="logo" role="button" tabindex="0" aria-label="Say hello"><span id="logoLetter">B</span></div>
     <div class="brand"><b id="wsName">Workspace</b><span id="wsMeta"></span></div>
-    <label class="userpick"><span class="sr">Signed in as</span><select id="userSel" aria-label="Signed in as"></select></label>
+    <span class="small muted" id="acct"></span><button id="signOut">Sign out</button>
   </header>
-  <div class="protonote"><span>Prototype with sample data</span><button id="resetBtn" class="link">Reset data</button></div>
+  <div class="protonote"><span>Prototype with sample data</span><span class="row" style="gap:10px"><label class="userpick row" style="gap:6px"><span class="small">Demo: view as</span><select id="userSel" aria-label="View as demo user"></select></label><button id="resetBtn" class="link">Reset data</button></span></div>
   <main id="view"></main>
 </div>
 <nav class="tabs" id="tabs" aria-label="Main"></nav>
+<div id="portal" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
@@ -424,7 +457,7 @@ function seed(){
 
 /* ================= state, access layer ================= */
 let db=seed();
-const S={user:"u1",tab:"orders",of:{status:"all",q:"",supplier:"",from:"",to:""},cf:{q:"",brand:"",system:"",supplier:""},sf:{q:"",archived:false},cview:"table",fv:"next",draft:null,draftErr:[],pendingSupplier:null,payKey:rid("k"),voidFor:null};
+const S={user:null,tab:"orders",of:{status:"all",q:"",supplier:"",from:"",to:""},cf:{q:"",brand:"",system:"",supplier:""},sf:{q:"",archived:false},cview:"table",fv:"next",draft:null,draftErr:[],pendingSupplier:null,payKey:rid("k"),voidFor:null};
 const U=()=>USERS.find(u=>u.id===S.user), WS=()=>U().ws, WSO=()=>db.workspaces.find(w=>w.id===WS());
 const isOwner=()=>U().role==="owner";
 /* The only door to data: every read is scoped to the signed-in user's workspace (what RLS does in Postgres). */
@@ -458,12 +491,18 @@ function orderStats(){
 }
 
 /* ================= router ================= */
+const PORTAL=["login","signup","forgot","reset","verify","welcome"];
 const NAV=[["home","Home"],["orders","Orders"],["catalogue","Catalogue"],["suppliers","Suppliers"],["finances","Finances"],["workspace","Workspace"],["checks","Rule checks"]];
-function route(){const h=location.hash.slice(1)||"home";return h}
+function route(){const h=location.hash.slice(1)||(S.user?"home":"login");return h}
 function go(r){if(location.hash.slice(1)===r)render();else location.hash=r}
 function render(){
-  const r=route(), u=U(), w=WSO();
-  $("#wsName").textContent=w.name; $("#wsMeta").textContent=`${u.role==="owner"?"Owner":"Member"} · ${w.currency}`; $("#logoLetter").textContent=w.name[0].toUpperCase();
+  const r0=route();
+  if(!S.user){if(!PORTAL.includes(r0)||r0==="welcome"){location.replace("#login");return}showPortal(r0);return}
+  if(!U().ws){if(r0!=="welcome"){location.replace("#welcome");return}showPortal("welcome");return}
+  if(PORTAL.includes(r0)){location.replace("#home");return}
+  hidePortal();
+  const r=r0, u=U(), w=WSO();
+  $("#acct").textContent=u.email;$("#wsName").textContent=w.name; $("#wsMeta").textContent=`${u.role==="owner"?"Owner":"Member"} · ${w.currency}`; $("#logoLetter").textContent=w.name[0].toUpperCase();
   const sec=r.split("-")[0];
   const active=({home:"home",order:"orders",orders:"orders",product:"catalogue",edit:"catalogue",catalogue:"catalogue",supplier:"suppliers",suppliers:"suppliers",supplieredit:"suppliers",finances:"finances",workspace:"workspace",checks:"checks"})[sec]||"orders";
   const LBL={home:"Home",orders:"Orders",catalogue:"Catalogue",suppliers:"Suppliers",finances:"Finances",workspace:"Workspace",checks:"Checks"};
@@ -1046,6 +1085,8 @@ function vWorkspace(){
 function runChecks(){
   const C=[];const ck=(name,ok,detail="")=>C.push({name,ok:!!ok,detail});
   const L=(q,c)=>({qty:q,costE4:c}),P=(type,amt,v)=>({type,amt,voidedAt:v?"x":null});
+  ck("Password rule: 7 characters rejected, 8 with letter and number accepted",!!pwErr("abc1234")&&!pwErr("abc12345")&&!!pwErr("abcdefgh")&&!!pwErr("12345678"));
+  ck("Email rule: valid and invalid addresses",emailOk("a@b.co")&&!emailOk("a@b")&&!emailOk("a b@c.com"));
   const M=[L(1,10000000)];  // $1,000.00 merchandise
   const F=(...a)=>({freight:a.map(x=>({amt:x}))});
   let t=totals(F(12000),M,[P("deposit",30000)]);ck("Freight charged first: remaining is $820",t.net===82000,fmt(t.net));
@@ -1268,10 +1309,10 @@ document.addEventListener("submit",e=>{
 document.addEventListener("keydown",e=>{const sc=e.target.matches&&e.target.matches("[data-snap]")?e.target:null;
   if(sc&&(e.key==="ArrowRight"||e.key==="ArrowLeft")){e.preventDefault();sc.scrollBy({left:(e.key==="ArrowRight"?1:-1)*Math.max(240,sc.clientWidth*.8),behavior:"smooth"})}});
 /* user switch + reset */
-const us=$("#userSel");us.innerHTML=USERS.map(u=>`<option value="${u.id}">${u.email}</option>`).join("");
+const us=$("#userSel");const fillUsers=()=>{us.innerHTML=USERS.filter(u=>u.ws).map(u=>`<option value="${u.id}" ${u.id===S.user?"selected":""}>${u.email}</option>`).join("")};fillUsers();
 us.addEventListener("change",()=>{S.user=us.value;S.draft=null;S.pendingSupplier=null;S.voidFor=null;S.of={status:"all",q:"",supplier:"",from:"",to:""};S.cf={q:"",brand:"",system:"",supplier:""};S.sf={q:"",archived:false};
   toast("Signed in as "+U().email+" in "+WSO().name);if(route().includes("-")||route()==="ordernew"||route()==="productnew")location.hash="orders";else render()});
-$("#resetBtn").addEventListener("click",()=>{db=seed();S.draft=null;S.voidFor=null;S.ins=null;toast("Sample data restored");location.hash="home";render()});
+$("#resetBtn").addEventListener("click",()=>{db=seed();USERS.slice(3).forEach(u=>{u.ws=null;u.role=null});fillUsers();S.draft=null;S.voidFor=null;S.ins=null;toast("Sample data restored");location.hash="home";render()});
 /* ===== small delights ===== */
 function greetLine(){const h=new Date().getHours(),g=h<5?"Burning the midnight oil":h<12?"Good morning":h<18?"Good afternoon":"Good evening";
   const n=T("orders").filter(o=>["pending","in_production","shipped"].includes(o.status)).length;
@@ -1294,6 +1335,150 @@ function hello(){const l=$("#logo"),r=l.getBoundingClientRect();toast(HELLO[hell
   if(!matchMedia("(prefers-reduced-motion: reduce)").matches)l.animate([{transform:"rotate(0) scale(1)"},{transform:"rotate(-14deg) scale(1.14)"},{transform:"rotate(12deg) scale(1.14)"},{transform:"rotate(0) scale(1)"}],{duration:520,easing:"ease-in-out"})}
 $("#logo").addEventListener("click",hello);
 $("#logo").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();hello()}});
+
+/* ================= AUTH PORTAL (prototype) =================
+   Simulates Supabase Auth: email + password with confirmation, Google, forgot/reset, and a first-run workspace step.
+   No real email is sent: messages land in the demo inbox. Passwords are held in memory here only; production uses Supabase Auth. */
+const AUTH={users:[{id:"u1",email:"owner@bitlounger.test",pw:"password123",verified:true,provider:"password"},{id:"u2",email:"member@bitlounger.test",pw:"password123",verified:true,provider:"password"},{id:"u3",email:"owner@acme.test",pw:"password123",verified:true,provider:"password"}],
+  mail:[],tokens:{},fails:{},lock:{},resend:{},seq:3,flash:"",pendingEmail:"",resetTok:null,open:false};
+const normEmail=e=>String(e||"").trim().toLowerCase(),emailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+const pwErr=p=>p.length<8?"Use at least 8 characters.":!/[A-Za-z]/.test(p)||!/\d/.test(p)?"Include at least one letter and one number.":"";
+const authUser=e=>AUTH.users.find(u=>u.email===e);
+function sendMail(to,subject,lines,action,kind,ttlMin){
+  const m={id:rid("m"),to,subject,lines,at:new Date(),read:false};
+  if(action){const tok=rid("t")+rid("t");AUTH.tokens[tok]={kind,email:to,exp:Date.now()+ttlMin*60000,used:false};m.action={label:action,tok}}
+  AUTH.mail.unshift(m);return m;
+}
+function sendVerify(email){sendMail(email,"Confirm your email address",["Welcome to Catalogue & Orders.","Confirm your email address to finish creating your account. The link works for 24 hours."],"Confirm email address","verify",1440);AUTH.resend[email]=Date.now()+30000}
+function sendReset(email,u){
+  if(!u)return;                                  // nothing is sent for unknown addresses, and the screen never says which case applied
+  if(u.provider==="google"&&!u.pw)sendMail(email,"Sign in with Google",["You asked to reset your password, but this account signs in with Google.","Use Continue with Google on the login page. There is no password to reset."]);
+  else sendMail(email,"Reset your password",["We received a request to reset your password. The link works for 60 minutes and can be used once.","If you did not ask for this, you can ignore this message. Your password stays the same."],"Reset password","reset",60);
+}
+function lockLeft(email){const t=AUTH.lock[email];return t&&t>Date.now()?Math.ceil((t-Date.now())/1000):0}
+const authErr=(id,msg)=>{const el=$("#"+id);if(el)el.textContent=msg};
+function startSession(authu,remember){
+  const mem=USERS.find(x=>x.id===authu.id)||(USERS.push({id:authu.id,email:authu.email,ws:null,role:null}),USERS[USERS.length-1]);
+  S.user=mem.id;S.draft=null;S.pendingSupplier=null;S.voidFor=null;S.ins=null;fillUsers();
+  try{if(remember)sessionStorage.setItem("po_sess",authu.email);else sessionStorage.removeItem("po_sess")}catch(_){}
+  location.hash=mem.ws?"home":"welcome";if(mem.ws)toast("Welcome back");render();
+}
+const PA={
+  login(f){
+    const email=normEmail(f.email.value),pw=f.password.value;authErr("pErr","");
+    if(!emailOk(email)||!pw){authErr("pErr","Enter your email and password.");return}
+    const left=lockLeft(email);if(left){authErr("pErr",`Too many attempts. Try again in ${left} second${left===1?"":"s"}.`);return}
+    const u=authUser(email);
+    if(!u||!u.pw||u.pw!==pw){AUTH.fails[email]=(AUTH.fails[email]||0)+1;if(AUTH.fails[email]>=5){AUTH.lock[email]=Date.now()+60000;AUTH.fails[email]=0;authErr("pErr","Too many attempts. Try again in 1 minute.")}else authErr("pErr","The email or password is not correct.");return}
+    if(!u.verified){AUTH.pendingEmail=email;authErr("pErr","");location.hash="verify";return}
+    AUTH.fails[email]=0;startSession(u,f.remember.checked);
+  },
+  signup(f){
+    const email=normEmail(f.email.value),pw=f.password.value;authErr("pErr","");
+    if(!emailOk(email)){authErr("pErr","Enter a valid email address.");return}
+    const pe=pwErr(pw);if(pe){authErr("pErr","Password: "+pe);return}
+    if(!f.agree.checked){authErr("pErr","Please accept the terms to continue.");return}
+    const ex=authUser(email);
+    if(ex){sendMail(email,"You already have an account",["Someone tried to create an account with this email address, but you already have one.","Log in, or reset your password if you have forgotten it."])}   // same screen either way, so addresses cannot be probed
+    else{const id="u"+(++AUTH.seq);AUTH.users.push({id,email,pw,verified:false,provider:"password"});USERS.push({id,email,ws:null,role:null});sendVerify(email)}
+    AUTH.pendingEmail=email;location.hash="verify";
+  },
+  forgot(f){
+    const email=normEmail(f.email.value);authErr("pErr","");
+    if(!emailOk(email)){authErr("pErr","Enter a valid email address.");return}
+    sendReset(email,authUser(email));AUTH.pendingEmail=email;AUTH.sent=true;render();
+  },
+  reset(f){
+    const pw=f.password.value,pw2=f.password2.value;authErr("pErr","");
+    const t=AUTH.tokens[AUTH.resetTok];if(!t||t.used||t.exp<Date.now()){location.hash="reset";render();return}
+    const pe=pwErr(pw);if(pe){authErr("pErr","Password: "+pe);return}
+    if(pw!==pw2){authErr("pErr","The two passwords do not match.");return}
+    const u=authUser(t.email);u.pw=pw;u.verified=true;t.used=true;AUTH.resetTok=null;AUTH.fails[t.email]=0;delete AUTH.lock[t.email];
+    AUTH.flash="Password updated. Log in with your new password.";location.hash="login";
+  },
+  google(f){
+    const email=normEmail(f.email.value);authErr("pErr","");
+    if(!/@gmail\.com$/.test(email)){authErr("pErr","Enter a Gmail address.");return}
+    let u=authUser(email);if(!u){const id="u"+(++AUTH.seq);u={id,email,pw:null,verified:true,provider:"google"};AUTH.users.push(u);USERS.push({id,email,ws:null,role:null})}
+    else u.verified=true;                         // Google has already verified the address
+    AUTH.gdlg=false;startSession(u,true);
+  },
+  workspace(f){
+    const name=f.name.value.trim();authErr("pErr","");
+    if(!name){authErr("pErr","Give your workspace a name.");return}
+    const id="W"+(db.workspaces.length+1);db.workspaces.push({id,name,currency:f.currency.value,timezone:f.tz.value});db.counter[id]=0;
+    const m=USERS.find(x=>x.id===S.user);m.ws=id;m.role="owner";fillUsers();toast(`${name} is ready`);location.hash="home";render();confetti(.5,.3,50);
+  }
+};
+const PACT={
+  toggle(el){const i=$(el.dataset.t),show=i.type==="password";i.type=show?"text":"password";el.textContent=show?"Hide":"Show"},
+  gopen(){AUTH.gdlg=true;render()}, gclose(){AUTH.gdlg=false;render()},
+  inbox(){AUTH.open=!AUTH.open;render()},
+  resend(){const e=AUTH.pendingEmail,w=Math.ceil(((AUTH.resend[e]||0)-Date.now())/1000);if(w>0){toast(`Wait ${w} seconds before resending`);return}
+    const u=authUser(e);if(u&&!u.verified)sendVerify(e);toast("Verification email sent");render()},
+  other(){AUTH.pendingEmail="";location.hash="signup"},
+  link(el){const m=AUTH.mail.find(x=>x.id===el.dataset.id),t=m&&AUTH.tokens[m.action.tok];m.read=true;AUTH.open=false;
+    if(!t||t.used||t.exp<Date.now()){AUTH.flash="That link has expired or was already used. Request a new one.";location.hash=t&&t.kind==="reset"?"forgot":"login";render();return}
+    if(t.kind==="verify"){const u=authUser(t.email);u.verified=true;t.used=true;AUTH.flash="Email confirmed. Log in to continue.";location.hash="login";render()}
+    else{AUTH.resetTok=m.action.tok;location.hash="reset";render()}},
+  signout(){S.user=null;S.draft=null;try{sessionStorage.removeItem("po_sess")}catch(_){}toast("Signed out");location.hash="login";render()}
+};
+function showPortal(r){
+  document.body.classList.add("portalmode");$(".wrap").hidden=true;$("#tabs").hidden=true;const el=$("#portal");el.hidden=false;
+  el.innerHTML=portalHtml(r);el.querySelector("[autofocus],input")?.focus({preventScroll:true});window.scrollTo(0,0);
+}
+function hidePortal(){document.body.classList.remove("portalmode");$(".wrap").hidden=false;$("#tabs").hidden=false;$("#portal").hidden=true}
+const pwField=(id,label,ac,extra="")=>`<label class="field"><span class="prow">${label}${extra}</span><span class="pwrap"><input id="${id}" name="${id==="pw"?"password":id==="pw2"?"password2":id}" type="password" autocomplete="${ac}" required><button type="button" class="link" data-pact="toggle" data-t="#${id}" aria-label="Show or hide password">Show</button></span></label>`;
+const GBTN=`<button type="button" class="gbtn" data-pact="gopen"><span class="gmark" aria-hidden="true">G</span>Continue with Google</button>`;
+function portalHtml(r){
+  const flash=AUTH.flash;const email=AUTH.pendingEmail;let body="";
+  if(r==="login")body=`<h1>Welcome back</h1><p class="muted">Log in to your workspace.</p>${flash?`<div class="ok" role="status">${esc(flash)}</div>`:""}
+    ${GBTN}<div class="or"><span>or</span></div>
+    <form data-pform="login" novalidate class="pform"><label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" autofocus required></label>
+      ${pwField("pw","Password","current-password",'<button type="button" class="link" data-go="forgot">Forgot password?</button>')}
+      <label class="row" style="gap:8px"><input type="checkbox" name="remember" checked> <span class="small">Keep me signed in on this browser</span></label>
+      <div class="errs" id="pErr" role="alert"></div><button class="primary wide">Log in</button></form>
+    <p class="pfoot">Looking to sign up? <a href="#signup" data-go="signup">Create an account</a></p>
+    <p class="demo small">Prototype: log in as <b>owner@bitlounger.test</b> with <b>password123</b>, or create an account. Messages appear in the demo inbox.</p>`;
+  else if(r==="signup")body=`<h1>Create your account</h1><p class="muted">Start with your email and a password. We will send a link to confirm it.</p>
+    ${GBTN}<div class="or"><span>or</span></div>
+    <form data-pform="signup" novalidate class="pform"><label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" autofocus required></label>
+      ${pwField("pw","Password","new-password")}<div class="small muted" style="margin-top:-8px">At least 8 characters, with a letter and a number.</div>
+      <label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" name="agree" style="margin-top:2px"> <span class="small">I agree to the Terms of Service and Privacy Policy.</span></label>
+      <div class="errs" id="pErr" role="alert"></div><button class="primary wide">Create account</button></form>
+    <p class="pfoot">Already have an account? <a href="#login" data-go="login">Log in</a></p>`;
+  else if(r==="verify"){const u=authUser(email),sent=email&&u&&!u.verified;
+    body=`<div class="bigicon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></div><h1>Check your email</h1>
+    <p class="muted">${email?`We sent a confirmation link to <b>${esc(email)}</b>. Open it to activate your account. It works for 24 hours.`:"Sign up first and we will send you a confirmation link."}</p>
+    ${email?`<p class="small muted">Nothing arrived? Check spam, or resend it.</p><div class="row"><button data-pact="resend">Resend email</button><button class="link" data-pact="other">Use a different email</button></div>`:`<button class="primary" data-go="signup">Create an account</button>`}
+    <p class="pfoot"><a href="#login" data-go="login">Back to log in</a></p>`}
+  else if(r==="forgot")body=AUTH.sent?`<div class="bigicon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></div><h1>Check your email</h1><p class="muted">If an account exists for <b>${esc(email)}</b>, we sent a link to reset the password. It works for 60 minutes.</p><div class="row"><button data-pact="forgotagain">Try another email</button></div><p class="pfoot"><a href="#login" data-go="login">Back to log in</a></p>`
+    :`<h1>Forgot your password?</h1><p class="muted">Enter your email and we will send you a link to choose a new one.</p>${flash?`<div class="note" role="status">${esc(flash)}</div>`:""}
+    <form data-pform="forgot" novalidate class="pform"><label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" autofocus required></label>
+      <div class="errs" id="pErr" role="alert"></div><button class="primary wide">Send reset link</button></form><p class="pfoot"><a href="#login" data-go="login">Back to log in</a></p>`;
+  else if(r==="reset"){const t=AUTH.tokens[AUTH.resetTok],ok=t&&!t.used&&t.exp>Date.now();
+    body=ok?`<h1>Choose a new password</h1><p class="muted">For <b>${esc(t.email)}</b>.</p><form data-pform="reset" novalidate class="pform">${pwField("pw","New password","new-password")}<div class="small muted" style="margin-top:-8px">At least 8 characters, with a letter and a number.</div>${pwField("pw2","Confirm password","new-password")}<div class="errs" id="pErr" role="alert"></div><button class="primary wide">Update password</button></form>`
+      :`<h1>This link no longer works</h1><p class="muted">Reset links work once and expire after 60 minutes. Request a new one to continue.</p><button class="primary" data-go="forgot">Send a new link</button><p class="pfoot"><a href="#login" data-go="login">Back to log in</a></p>`}
+  else if(r==="welcome")body=`<h1>Set up your workspace</h1><p class="muted">A workspace holds your catalogue, suppliers and orders. You will be its owner.</p>
+    <form data-pform="workspace" novalidate class="pform"><label class="field"><span>Workspace name</span><input name="name" placeholder="e.g. BitLounger" autofocus required></label>
+      <label class="field"><span>Time zone</span><select name="tz">${["America/New_York","America/Chicago","America/Denver","America/Los_Angeles","America/Toronto","Europe/London","Europe/Berlin","Asia/Shanghai","Asia/Hong_Kong","Australia/Sydney","UTC"].map(z=>`<option ${z==="America/Chicago"?"selected":""}>${z}</option>`).join("")}</select></label>
+      <label class="field"><span>Currency</span><select name="currency">${["USD","CAD","EUR","GBP","AUD"].map(c=>`<option>${c}</option>`).join("")}</select></label><div class="small muted" style="margin-top:-8px">Currency cannot be changed after the workspace is created.</div>
+      <div class="errs" id="pErr" role="alert"></div><button class="primary wide">Create workspace</button></form>
+    <p class="pfoot"><button class="link" data-pact="signout">Sign out</button></p>`;
+  const side=`<aside class="pside"><div class="plogo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v16M4.8 8l14.4 8M4.8 16l14.4-8"/></svg></div>
+    <div><h2>Know what you ordered, what you owe, and when it lands.</h2><ul><li>One catalogue of products and what each supplier charges</li><li>Purchase orders with freight, payments and documents</li><li>A forecast of balances coming due</li></ul></div><span class="small">Prototype. Sample data only.</span><i class="blob b1"></i><i class="blob b2"></i></aside>`;
+  const inbox=`<div class="inboxbar"><button data-pact="inbox" class="inboxbtn">Demo inbox${AUTH.mail.filter(m=>!m.read).length?` <span class="badge">${AUTH.mail.filter(m=>!m.read).length}</span>`:""}</button>
+    ${AUTH.open?`<div class="inboxpanel" role="dialog" aria-label="Demo inbox"><div class="small muted" style="margin-bottom:8px">Prototype only. In production these are real emails.</div>${AUTH.mail.length?AUTH.mail.map(m=>`<div class="mail ${m.read?"":"new"}"><div class="small muted">To ${esc(m.to)} · ${m.at.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</div><b>${esc(m.subject)}</b>${m.lines.map(l=>`<p>${esc(l)}</p>`).join("")}${m.action?`<button class="primary" data-pact="link" data-id="${m.id}">${esc(m.action.label)}</button>`:""}</div>`).join(""):'<div class="muted">No messages yet.</div>'}</div>`:""}</div>`;
+  const gdlg=AUTH.gdlg?`<div class="gback" data-pact="gclose"><div class="gdlg" role="dialog" aria-label="Simulated Google sign-in" onclick="event.stopPropagation()"><h3>Continue with Google</h3><p class="small muted">Prototype only. Real Google sign-in is added with the backend. Enter a Gmail address to try the flow.</p>
+    <form data-pform="google" novalidate class="pform"><label class="field"><span>Gmail address</span><input name="email" type="email" placeholder="you@gmail.com" autofocus></label><div class="errs" id="pErr" role="alert"></div><div class="row"><button class="primary">Continue</button><button type="button" data-pact="gclose">Cancel</button></div></form></div></div>`:"";
+  return `<div class="pgrid">${side}<main class="pmain"><div class="pbox">${r==="login"||r==="signup"||r==="forgot"||r==="reset"||r==="verify"||r==="welcome"?`<div class="pbrand"><span class="logo" aria-hidden="true">✱</span><b>Catalogue &amp; Orders</b></div>`:""}${body}</div></main></div>${inbox}${gdlg}`;
+}
+PACT.forgotagain=()=>{AUTH.sent=false;AUTH.pendingEmail="";render()};
+document.addEventListener("submit",e=>{const f=e.target.closest("form[data-pform]");if(!f)return;e.preventDefault();AUTH.flash="";PA[f.dataset.pform](f)});
+document.addEventListener("click",e=>{if(e.target.closest("#portal [data-go]"))AUTH.flash="";const el=e.target.closest("[data-pact]");if(!el||!el.closest("#portal")&&el.id!=="signOut")return;const a=el.dataset.pact;if(PACT[a]){e.stopPropagation();PACT[a](el)}});
+$("#signOut").addEventListener("click",()=>PACT.signout());
+try{const e=sessionStorage.getItem("po_sess"),a=e&&authUser(e),m=a&&USERS.find(x=>x.id===a.id);if(a&&a.verified&&m)S.user=m.id}catch(_){}
+fillUsers();
 render();
 </script>
 
