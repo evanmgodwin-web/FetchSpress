@@ -201,6 +201,11 @@ This replaces decision 5 above for the order-level freight fields.
     Past-due balances are shown separately and are not included in that figure. Balances later than 30 days are
     shown as "Due after 30 days".
 
-Assumptions to confirm with Evan: the production clock starts on the order date; "5 business days from the end of the
-range" is read as the 5 business days leading up to the estimated ready date; and the rollup uses product balances
-only (freight excluded). Each is a one-line change.
+Confirmed by Evan (2026-12-09): the production clock starts on the order date; the completing-soon signal fires on the
+5th business day before the estimated ready date; the rollup and projection use product balances only (freight excluded).
+
+### 2026-12-09 (night) — Finances chart
+28. **Coming due chart.** The Projection tab ends with a full-width "Coming due" chart in the same style as the product
+    page's Purchase trends: bars of projected balances by week or by month, over 30 days, 60 days, 90 days, 6 months or
+    all upcoming. Past-due balances show as a first bar in red. Balances beyond the chosen period are noted under the
+    chart. The Completing soon list sits beside Upcoming payments, above the chart.

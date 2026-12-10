@@ -284,10 +284,9 @@ dialog.modal{border:0;border-radius:14px;padding:20px;width:min(520px,calc(100vw
 .tip:hover,.tip:focus{color:var(--accent);border-color:var(--accent)}
 dialog.modal::backdrop{background:rgba(31,42,35,.4)}
 .tag.late{background:var(--bad-bg);color:var(--bad)}
+@media(max-width:899px){nav.tabs a{font-size:10.5px;padding:6px 1px;gap:2px}nav.tabs a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}nav.tabs a svg{width:21px;height:21px}}
 .tag{white-space:nowrap}table a.mono{white-space:nowrap}
-.fbars{display:flex;flex-direction:column;gap:10px}.fbar{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13.5px}
-.fbar .trk{background:var(--surface2);border-radius:5px;height:10px;overflow:hidden}.fbar .trk i{display:block;height:100%;background:var(--accent);border-radius:5px;min-width:2px}
-.fbar.past .trk i{background:var(--bad)}.fbar b{font-variant-numeric:tabular-nums;font-weight:600}
+.ch-bar.late{fill:var(--bad)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -506,8 +505,6 @@ function finProjection(today){
   const tiles=[["Due in next 30 days",fmt(R.sum30),`${R.n30.length} order${R.n30.length===1?"":"s"}, through ${fmtDate(end30)}`,"info"],
     ["Past due",fmt(R.sumPast),R.past.length?`${R.past.length} order${R.past.length===1?"":"s"} past the estimated ready date`:"nothing past due","warn"],
     ["Completing soon",soon.length,`ready within ${SOON_DAYS} business days`,"violet"],["Due after 30 days",fmt(R.sumLater),`${R.later.length} order${R.later.length===1?"":"s"}`,"good"]];
-  const bk=[["Past due",R.past],["Next 7 days",R.n30.filter(x=>x.days<=7)],["Days 8–14",R.n30.filter(x=>x.days>=8&&x.days<=14)],["Days 15–21",R.n30.filter(x=>x.days>=15&&x.days<=21)],["Days 22–30",R.n30.filter(x=>x.days>=22)],["After 30 days",R.later]]
-    .map(([l,a])=>[l,a.reduce((x,y)=>x+y.due,0),a.length]);const mx=Math.max(1,...bk.map(b=>b[1]));
   const rows=({next:R.n30,past:R.past,later:R.later,all:R.list})[f]||R.n30,tot=rows.reduce((x,y)=>x+y.due,0);
   const chip=(v,l,n)=>`<button class="chip" data-act="ffilter" data-v="${v}" aria-pressed="${f===v}">${l}<small>${n}</small></button>`;
   return `${carousel("statcar","finance summary",tiles.map(([l,v,sub,tone])=>`<div class="stat t-${tone}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`))}
@@ -520,11 +517,37 @@ function finProjection(today){
         <tr><td colspan="5" class="num muted">Total</td><td class="num"><b>${fmt(tot)}</b></td></tr></tbody></table></div>`:`<div class="empty">${R.list.length?"Nothing in this range.":"No outstanding product balances, so there is nothing to forecast."}</div>`}
       <p class="muted small" style="margin-bottom:0">Balance is the product subtotal minus deposits and balance payments. Freight is excluded. Due date is the order date plus production business days (weekends skipped, holidays not modeled).</p></section>
   </div><div class="stack">
-    <section class="card"><header><h3>Coming due</h3></header><div class="fbars">${bk.map(([l,v,n],i)=>`<div class="fbar ${i===0?"past":""}"><span>${l}</span><span class="trk"><i style="width:${Math.round(v/mx*100)}%"></i></span><b class="num">${fmt(v)}</b></div>`).join("")}</div></section>
     <section class="card"><header><h3>Completing soon</h3><span class="muted small">Within ${SOON_DAYS} business days</span></header>
       ${soon.length?`<ul class="insights">${soon.map(x=>`<li><a class="mono" href="#order-${x.o.id}" data-go="order-${x.o.id}">${esc(x.o.number)}</a> · ${esc(supName(x.o.supplierId))}<br><span class="muted small">${fmtDate(x.r.end)} · ${leftTxt(x.r)}</span></li>`).join("")}</ul>`:'<div class="muted">No orders are due to finish production in the next 5 business days.</div>'}</section>
-  </div></div>`;
+  </div></div>
+  ${financeChart(today)}`;
 }
+const FC_RANGES=[["30","30 days"],["60","60 days"],["90","90 days"],["180","6 months"],["all","All upcoming"]];
+function financeChart(today){
+  const c=S.fc,R=finRollup(today),day=864e5,T0=dms(today);
+  const maxDays=Math.max(30,...R.list.filter(x=>x.end>=today).map(x=>x.days));
+  const span=c.range==="all"?maxDays:+c.range,items=R.list;
+  const W=innerWidth<700?420:1000,H=innerWidth<700?260:290,L=64,Rt=14,Tp=22,Bt=30,pw=W-L-Rt,ph=H-Tp-Bt,yv=i=>Tp+ph*(1-i/4);
+  const bk=[];
+  if(R.past.length)bk.push({l:"Past due",late:true,rows:R.past});
+  const fut=items.filter(x=>x.end>=today&&x.days<=span);
+  if(c.group==="week"){for(let i=0;i<Math.ceil((span+1)/7);i++){const a=i*7;bk.push({l:fmtShort(T0+a*day),rows:fut.filter(x=>x.days>=a&&x.days<a+7)})}}
+  else{const d0=new Date(T0),y0=d0.getUTCFullYear(),m0=d0.getUTCMonth(),endMs=T0+span*day;let k=0;
+    for(;;k++){const a=Date.UTC(y0,m0+k,1),b=Date.UTC(y0,m0+k+1,1);if(a>endMs)break;
+      bk.push({l:MON[new Date(a).getUTCMonth()]+(new Date(a).getUTCMonth()===0||k===0?" "+new Date(a).getUTCFullYear():""),rows:fut.filter(x=>{const t=dms(x.end);return t>=Math.max(a,T0)&&t<b})})}}
+  bk.forEach(k=>k.v=k.rows.reduce((x,y)=>x+y.due,0));
+  const outside=items.filter(x=>x.end>=today&&x.days>span),total=bk.reduce((x,k)=>x+k.v,0),n=bk.reduce((x,k)=>x+k.rows.length,0);
+  const niceTop=niceMax(Math.max(40000,...bk.map(k=>k.v))*1.05),bw=pw/bk.length,every=Math.ceil(bk.length/(W<500?5:12));
+  const money=v=>"$"+(v>=100000?Math.round(v/10000)/10+"k":(v/100).toFixed(0)),
+    grid=[0,1,2,3,4].map(i=>`<line class="ch-grid" x1="${L}" x2="${W-Rt}" y1="${yv(i)}" y2="${yv(i)}"/><text class="ch-lbl" x="${L-8}" y="${yv(i)+4}" text-anchor="end">${money(niceTop*i/4)}</text>`).join("");
+  const bars=bk.map((k,i)=>{const h=ph*k.v/niceTop,x=L+i*bw;
+    return `${k.v?`<rect class="ch-bar ${k.late?"late":""}" x="${x+bw*.18}" y="${Tp+ph-h}" width="${bw*.64}" height="${h}" rx="3"><title>${k.l}: ${fmt(k.v)} · ${k.rows.map(y=>y.o.number+" "+fmt(y.due)+" due "+fmtDate(y.end)).join(", ")}</title></rect>${bk.length<=16?`<text class="ch-val" x="${x+bw/2}" y="${Tp+ph-h-6}" text-anchor="middle">${fmt(k.v)}</text>`:""}`:""}${i%every===0?`<text class="ch-lbl" x="${x+bw/2}" y="${H-10}" text-anchor="middle">${k.l}</text>`:""}`}).join("");
+  return `<section class="card chart" id="fchart" style="margin-top:16px"><header><h3>Coming due</h3><div class="seg" role="group" aria-label="Group by"><button data-act="fcg" data-v="week" aria-pressed="${c.group==="week"}">By week</button><button data-act="fcg" data-v="month" aria-pressed="${c.group==="month"}">By month</button></div></header>
+    <div class="row" style="margin-bottom:12px"><div class="seg scrollx" role="group" aria-label="Period">${FC_RANGES.map(([k,v])=>`<button data-act="fcr" data-v="${k}" aria-pressed="${c.range===k}">${v}</button>`).join("")}</div></div>
+    ${n?`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Projected balances coming due">${grid}${bars}</svg><div class="small muted" style="margin-top:8px">${fmt(total)} across ${n} order${n===1?"":"s"}${outside.length?` · ${outside.length} later order${outside.length===1?"":"s"} (${fmt(outside.reduce((x,y)=>x+y.due,0))}) not shown`:""}</div>`:`<div class="empty">No balances come due in this period.</div>`}
+    <p class="muted small" style="margin-bottom:0">Each bar is the unpaid product balance projected to come due in that ${c.group}, at the end of each order's production. Past-due balances are shown first, in red. Freight is excluded.</p></section>`;
+}
+const reFc=()=>{const el=$("#fchart");if(el)el.outerHTML=financeChart(todayIn(WSO().timezone))};
 function finPayments(today){
   const ps=T("payments").slice().sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created)),from=isoAdd(today,-30);
   const act=ps.filter(p=>!p.voidedAt),last30=act.filter(p=>p.date>=from).reduce((x,p)=>x+p.amt,0),total=act.reduce((x,p)=>x+p.amt,0);
@@ -892,7 +915,7 @@ function vProduct(id){
   ${productChart(p)}`;
 }
 /* ----- product chart: units purchased and unit price over time; canceled orders are left out ----- */
-S.pc={metric:"units",range:"12m",freight:false};
+S.pc={metric:"units",range:"12m",freight:false};S.fc={group:"week",range:"90"};
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const dms=d=>Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)),fmtShort=ms=>{const d=new Date(ms);return MON[d.getUTCMonth()]+" "+d.getUTCDate()};
 const niceMax=v=>{if(!(v>0))return 1;const p=10**Math.floor(Math.log10(v)),n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p};
@@ -1074,6 +1097,7 @@ const ACT={
   ffilter(el){S.fv=el.dataset.v;render()},
   ostatus(el){S.of.status=el.dataset.v;$$("[data-act=ostatus]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===S.of.status)));$("#ores").innerHTML=orderRowsHtml(filteredOrders())},
   cview(el){S.cview=el.dataset.v;render()},
+  fcg(el){S.fc.group=el.dataset.v;reFc()}, fcr(el){S.fc.range=el.dataset.v;reFc()},
   pcm(el){S.pc.metric=el.dataset.v;rePc()}, pcr(el){S.pc.range=el.dataset.v;rePc()}, pcf(el){S.pc.freight=el.dataset.v==="1";rePc()},
   openAddSp(){const d=$("#addspDlg");if(!d)return;const f=$("form",d);f.reset();$(".errs",f).innerHTML="";$("[data-newsup]",f).hidden=true;d.showModal();$("select",f).focus()},
   closeModal(el){el.closest("dialog").close()},
