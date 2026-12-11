@@ -1,16 +1,40 @@
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
+import { StatusPill } from "@/components/StatusPill";
 import { requireWorkspace } from "@/lib/workspace";
-import { loadOrders } from "@/lib/orderData";
-import { STATUS_LABEL, STATUS_TAG, fmtDate, money } from "@/lib/format";
+import { loadOrders, type OrderFinance } from "@/lib/orderData";
+import { fmtDate, money } from "@/lib/format";
+import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const { status = "all" } = await searchParams;
+function Track({ url, number, small }: { url: string | null; number: string; small?: boolean }) {
+  const cls = `trackbtn${small ? " sm" : ""}`;
+  return url ? (
+    <a className={cls} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Track ${number} (opens in a new tab)`}>
+      Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
+    </a>
+  ) : (
+    <span className={`${cls} off`} title="Add a tracking URL on the order page" aria-label={`Track ${number} (no tracking URL yet)`}>Track</span>
+  );
+}
+
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; view?: string }> }) {
+  const { status = "all", view } = await searchParams;
   const { supabase, workspace } = await requireWorkspace();
+  const cur = workspace.currency;
+  const today = todayIn(workspace.timezone);
   const all = await loadOrders(supabase, workspace.id);
-  const orders = status === "all" ? all : all.filter((o) => o.status === status);
+  const orders: OrderFinance[] = status === "all" ? all : all.filter((o) => o.status === status);
   const filters: [string, string][] = [["all", "All"], ["in_production", "In production"], ["shipped", "Shipped"], ["delivered", "Delivered"], ["pending", "Pending"], ["canceled", "Canceled"]];
+  const count = (k: string) => (k === "all" ? all.length : all.filter((o) => o.status === k).length);
+  const q = (over: Record<string, string | undefined>) => {
+    const p = new URLSearchParams();
+    const next = { status: status === "all" ? undefined : status, view, ...over };
+    for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
+    return p.toString() ? `/orders?${p.toString()}` : "/orders";
+  };
+  const cardsOnly = view === "cards";
 
   return (
     <>
@@ -19,47 +43,91 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <h1>Orders</h1>
           <p className="muted">{all.length} purchase order{all.length === 1 ? "" : "s"}</p>
         </div>
-        <Link className="btn primary" href="/orders/new">New order</Link>
+        <div className="row">
+          <div className="seg hide-m" role="group" aria-label="Layout">
+            <Link href={q({ view: undefined })} className={cardsOnly ? undefined : "on"}>Table</Link>
+            <Link href={q({ view: "cards" })} className={cardsOnly ? "on" : undefined}>Cards</Link>
+          </div>
+          <Link className="btn primary hide-m" href="/orders/new">New order</Link>
+        </div>
       </div>
-      <div className="chips" role="group" aria-label="Filter by status">
+      <div className="chips scroll" role="group" aria-label="Filter by status">
         {filters.map(([key, label]) => (
-          <Link key={key} href={key === "all" ? "/orders" : `/orders?status=${key}`} className={`chip${status === key ? " on" : ""}`} aria-current={status === key ? "true" : undefined}>
-            {label}
+          <Link key={key} href={q({ status: key === "all" ? undefined : key })} className={`chip${status === key ? " on" : ""}`} aria-current={status === key ? "true" : undefined}>
+            {label}<small>{count(key)}</small>
           </Link>
         ))}
       </div>
+
       {orders.length === 0 ? (
         <div className="empty">{all.length === 0 ? "No orders yet. Use New order to create your first one." : "No orders with this status."}</div>
       ) : (
-        <div className="tablewrap">
-          <table>
-            <thead>
-              <tr><th>Order</th><th>Supplier</th><th>Date</th><th>Status</th><th className="num">Total</th><th className="num">Balance</th><th>Tracking</th></tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => {
-                const t = o.totals.grand;
-                const balance = o.status === "canceled" ? null : o.totals.net;
-                return (
-                  <tr key={o.id}>
-                    <td><Link href={`/orders/${o.id}`} className="mono"><b>{o.order_number}</b></Link></td>
-                    <td>{o.supplier_name}</td>
-                    <td>{fmtDate(o.order_date)}</td>
-                    <td><span className={STATUS_TAG[o.status]}>{STATUS_LABEL[o.status]}</span></td>
-                    <td className="num">{money(t, workspace.currency)}{o.totals.basis === "unrecorded" && o.status !== "canceled" && <span className="tag warn" title="No freight entered or paid yet">Freight?</span>}</td>
-                    <td className="num">{balance === null ? "—" : money(balance, workspace.currency)}</td>
-                    <td>
-                      {o.tracking_url ? (
-                        <a className="btn" href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a>
-                      ) : (
-                        <span className="btn disabled" aria-disabled="true">Track</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className={cardsOnly ? "cardsview" : undefined}>
+          <div className="otablewrap">
+            <table className="otable">
+              <thead>
+                <tr><th>Order</th><th>Supplier</th><th>Status</th><th>Cycle time</th><th className="num">Total</th><th className="num">Balance</th><th>Tracking</th></tr>
+              </thead>
+              <tbody>
+                {orders.map((o) => {
+                  const t = o.totals;
+                  const ready = readyInfo(o.status, o.production_ends_on, today);
+                  const paidPct = t.grand > 0 ? Math.max(0, Math.min(100, Math.round((t.paid / t.grand) * 100))) : 0;
+                  return (
+                    <tr key={o.id}>
+                      <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
+                      <td className="sup"><div className="who"><Avatar name={o.supplier_name} /><span><b>{o.supplier_name}</b></span></div></td>
+                      <td>
+                        <StatusPill status={o.status} />
+                        {ready?.state === "soon" && <div><span className="tag warn">{readyText(ready)}</span></div>}
+                        {ready?.state === "overdue" && <div><span className="tag late">Past ready date</span></div>}
+                      </td>
+                      <td><span className="cyc">{cycleLabel(cycleDays(o, today))}{!o.delivered_on && o.status !== "canceled" && <span className="tag run">Running</span>}</span></td>
+                      <td className="num">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && <div><span className="tag warn">Freight?</span></div>}</td>
+                      <td className="num">
+                        {o.status === "canceled" ? "—" : (
+                          <div className="bal"><b className={t.net < 0 ? "pass" : undefined}>{money(Math.abs(t.net), cur)}{t.net < 0 ? " credit" : ""}</b><span className="mini" title={`${paidPct}% paid`}><i style={{ width: `${paidPct}%` }} /></span></div>
+                        )}
+                      </td>
+                      <td><Track url={o.tracking_url} number={o.order_number} small /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="cardgrid ocards">
+            {orders.map((o) => {
+              const t = o.totals;
+              const ready = readyInfo(o.status, o.production_ends_on, today);
+              const live = !o.delivered_on && o.status !== "canceled";
+              return (
+                <div className="ocwrap" key={o.id}>
+                  <Link className="ocard" href={`/orders/${o.id}`}>
+                    <div className="otop">
+                      <div className="onum"><b className="mono">{o.order_number}</b><span className="small muted">{fmtDate(o.order_date)}</span></div>
+                      <div className="ocycle"><span>Cycle time{live ? " · running" : ""}</span><b>{cycleLabel(cycleDays(o, today))}</b></div>
+                      <StatusPill status={o.status} />
+                    </div>
+                    <div className="osup">{o.supplier_name}</div>
+                    <div className="ostats">
+                      <div><span>Subtotal</span><b>{money(t.sub, cur)}</b></div>
+                      <div><span>Grand total</span><b>{money(t.grand, cur)}</b></div>
+                      <div><span>{t.net < 0 ? "Credit" : "Balance"}</span><b className={t.net < 0 ? "pass" : undefined}>{o.status === "canceled" ? "—" : money(Math.abs(t.net), cur)}</b></div>
+                    </div>
+                    {(ready?.state === "soon" || ready?.state === "overdue" || (t.basis === "unrecorded" && o.status !== "canceled")) && (
+                      <div className="tags">
+                        {ready?.state === "soon" && <span className="tag warn">{readyText(ready)}</span>}
+                        {ready?.state === "overdue" && <span className="tag late">Past ready date</span>}
+                        {t.basis === "unrecorded" && o.status !== "canceled" && <span className="tag warn">Freight unrecorded</span>}
+                      </div>
+                    )}
+                  </Link>
+                  <div className="ocfoot"><Track url={o.tracking_url} number={o.order_number} /></div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </>

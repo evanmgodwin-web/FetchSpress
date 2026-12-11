@@ -1,18 +1,27 @@
 import Link from "next/link";
+import { Avatar, productPalette } from "@/components/Avatar";
 import { requireWorkspace } from "@/lib/workspace";
 
-type Product = { id: string; name: string; sku: string; msrp: number | null; brand_id: string | null; system_id: string | null };
+type Product = { id: string; name: string; sku: string; gtin: string | null; msrp: number | null; brand_id: string | null; system_id: string | null };
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
 
 // Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
 export const dynamic = "force-dynamic";
 
-export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q = "" } = await searchParams;
+function StockTag({ lv }: { lv: Level | undefined }) {
+  if (!lv) return null;
+  if (lv.stock_status === "none") return <span className="tag">No stock recorded</span>;
+  if (lv.stock_status === "out") return <span className="tag late">Out of stock · reorder</span>;
+  if (lv.stock_status === "reorder") return <span className="tag late">Reorder · 1 carton left</span>;
+  return <span className="tag ok">In stock</span>;
+}
+
+export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string }> }) {
+  const { q = "", view } = await searchParams;
   const { supabase, workspace } = await requireWorkspace();
 
   const [productsRes, brandsRes, systemsRes, levelsRes] = await Promise.all([
-    supabase.from("products").select("id, name, sku, msrp, brand_id, system_id").eq("workspace_id", workspace.id).order("name").limit(1000),
+    supabase.from("products").select("id, name, sku, gtin, msrp, brand_id, system_id").eq("workspace_id", workspace.id).order("name").limit(1000),
     supabase.from("brands").select("id, name").eq("workspace_id", workspace.id),
     supabase.from("systems").select("id, name").eq("workspace_id", workspace.id),
     supabase.from("inventory_levels").select("product_id, cartons_on_hand, needs_reorder, stock_status").eq("workspace_id", workspace.id),
@@ -40,10 +49,15 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           </p>
         </div>
         <div className="row">
+          <div className="seg hide-m" role="group" aria-label="Layout">
+            <Link href={q ? `/catalogue?q=${encodeURIComponent(q)}` : "/catalogue"} className={view === "cards" ? undefined : "on"}>Table</Link>
+            <Link href={`/catalogue?${q ? `q=${encodeURIComponent(q)}&` : ""}view=cards`} className={view === "cards" ? "on" : undefined}>Cards</Link>
+          </div>
           <Link className="btn primary" href="/catalogue/new">New product</Link>
         </div>
         <form method="get" className="search" role="search">
           <label className="sr">Search products</label>
+          {view && <input type="hidden" name="view" value={view} />}
           <input name="q" defaultValue={q} placeholder="Search name or SKU" type="search" />
           <button type="submit">Search</button>
         </form>
@@ -54,48 +68,54 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
       ) : products.length === 0 ? (
         <div className="empty">No products match “{q}”.</div>
       ) : (
-        <div className="tablewrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Product</th>
-                <th>Brand · System</th>
-                <th className="num">MSRP</th>
-                <th className="num">Cartons on hand</th>
-                <th>Stock</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((p) => {
-                const lv = levels.get(p.id);
-                return (
-                  <tr key={p.id} className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : undefined}>
-                    <td>
-                      <Link href={`/catalogue/${p.id}`}><b>{p.name}</b></Link>
-                      <div className="mono muted small">{p.sku}</div>
-                    </td>
-                    <td>
-                      {p.brand_id ? brands.get(p.brand_id) ?? "—" : "—"}
-                      {p.system_id && <span className="muted small"> · {systems.get(p.system_id)}</span>}
-                    </td>
-                    <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
-                    <td className="num">{lv ? lv.cartons_on_hand : "—"}</td>
-                    <td>
-                      {!lv ? null : lv.stock_status === "none" ? (
-                        <span className="tag">No stock recorded</span>
-                      ) : lv.stock_status === "out" ? (
-                        <span className="tag late">Out of stock · reorder</span>
-                      ) : lv.stock_status === "reorder" ? (
-                        <span className="tag late">Reorder · 1 carton left</span>
-                      ) : (
-                        <span className="tag ok">In stock</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className={view === "cards" ? "cardsview" : undefined}>
+          <div className="otablewrap">
+            <table className="otable">
+              <thead>
+                <tr><th>Product</th><th>Brand · System</th><th className="num">MSRP</th><th className="num">Cartons on hand</th><th>Stock</th></tr>
+              </thead>
+              <tbody>
+                {products.map((p) => {
+                  const lv = levels.get(p.id);
+                  return (
+                    <tr key={p.id} className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : undefined}>
+                      <td className="sup">
+                        <div className="who"><Avatar name={p.name} /><span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span></div>
+                      </td>
+                      <td className="sup">
+                        {p.brand_id ? brands.get(p.brand_id) ?? "—" : "—"}
+                        {p.system_id && <span className="muted small"> · {systems.get(p.system_id)}</span>}
+                      </td>
+                      <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
+                      <td className="num">{lv ? lv.cartons_on_hand : "—"}</td>
+                      <td><StockTag lv={lv} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="cardgrid pgrid ocards">
+            {products.map((p) => {
+              const lv = levels.get(p.id);
+              const [bg, fg] = productPalette(p.name);
+              return (
+                <Link key={p.id} className="pcard" href={`/catalogue/${p.id}`}>
+                  <div className="pimg" style={{ background: bg, color: fg }}><span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span></div>
+                  <div className="pbody">
+                    <div className="pname"><b title={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
+                    <div className="tags">
+                      {p.brand_id && <span className="tag">{brands.get(p.brand_id) ?? ""}</span>}
+                      {p.system_id && <span className="tag">{systems.get(p.system_id) ?? ""}</span>}
+                      {!p.brand_id && <span className="tag">No brand</span>}
+                      <StockTag lv={lv} />
+                    </div>
+                    <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div></div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       )}
     </>

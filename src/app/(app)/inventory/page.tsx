@@ -52,10 +52,10 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           )}
         </div>
       )}
-      <div className="tiles">
-        <div className="tile"><span>Products</span><b>{all.length}</b></div>
-        <div className="tile"><span>Cartons on hand</span><b>{totalCartons}</b></div>
-        <div className={`tile${reorder ? " warn" : ""}`}><span>Reorder soon</span><b>{reorder}</b></div>
+      <div className="statrow">
+        <div className="stat t-info"><span>Products</span><b>{all.length}</b></div>
+        <div className="stat t-good"><span>Cartons on hand</span><b>{totalCartons}</b></div>
+        <div className="stat t-warn"><span>Reorder soon</span><b>{reorder}</b></div>
       </div>
       {products.length === 0 ? (
         <div className="empty">{all.length === 0 ? "No products yet." : `No products match “${q}”.`}</div>

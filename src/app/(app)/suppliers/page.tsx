@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
 import { requireWorkspace } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,17 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   const { supabase, workspace } = await requireWorkspace();
   const { data, error } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, archived_at").eq("workspace_id", workspace.id).order("name").limit(500);
   if (error) throw new Error(`Could not load suppliers: ${error.message}`);
+  const [ordersRes, pricesRes] = await Promise.all([
+    supabase.from("orders").select("supplier_id").eq("workspace_id", workspace.id).limit(5000),
+    supabase.from("supplier_products").select("supplier_id").eq("workspace_id", workspace.id).is("archived_at", null).limit(5000),
+  ]);
+  const tally = (rows: { supplier_id: string }[] | null) => {
+    const m = new Map<string, number>();
+    for (const r of rows ?? []) m.set(r.supplier_id, (m.get(r.supplier_id) ?? 0) + 1);
+    return m;
+  };
+  const orderCount = tally(ordersRes.data as { supplier_id: string }[] | null);
+  const productCount = tally(pricesRes.data as { supplier_id: string }[] | null);
   const all = (data ?? []) as Row[];
   const rows = all.filter((s) => (showArchived ? true : !s.archived_at));
 
@@ -23,25 +35,26 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
         </div>
         <Link className="btn primary" href="/suppliers/new">New supplier</Link>
       </div>
-      <div className="chips" role="group" aria-label="Archived suppliers">
+      <div className="chips scroll" role="group" aria-label="Archived suppliers">
         <Link className={`chip${!showArchived ? " on" : ""}`} href="/suppliers">Active</Link>
         <Link className={`chip${showArchived ? " on" : ""}`} href="/suppliers?archived=1">Include archived</Link>
       </div>
       {rows.length === 0 ? <div className="empty">No suppliers yet.</div> : (
-        <div className="tablewrap">
-          <table>
-            <thead><tr><th>Supplier</th><th>Contact</th><th>Email</th><th>Phone</th></tr></thead>
-            <tbody>
-              {rows.map((s) => (
-                <tr key={s.id}>
-                  <td><Link href={`/suppliers/${s.id}`}><b>{s.name}</b></Link>{s.archived_at && <span className="tag" style={{ marginLeft: 8 }}>Archived</span>}</td>
-                  <td>{s.contact_name ?? "—"}</td>
-                  <td>{s.email ?? "—"}</td>
-                  <td>{s.phone ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="cardgrid">
+          {rows.map((s) => (
+            <Link key={s.id} className="scard" href={`/suppliers/${s.id}`}>
+              <div className="ptop">
+                <Avatar name={s.name} round />
+                <div className="pname"><b>{s.name}</b><span className="small muted">{s.contact_name ?? "No contact yet"}</span></div>
+                {s.archived_at && <span className="pill s-archived">Archived</span>}
+              </div>
+              <div className="ostats">
+                <div><span>Phone</span><b className="mono">{s.phone ?? "—"}</b></div>
+                <div><span>Orders</span><b>{orderCount.get(s.id) ?? 0}</b></div>
+                <div><span>Products</span><b>{productCount.get(s.id) ?? 0}</b></div>
+              </div>
+            </Link>
+          ))}
         </div>
       )}
     </>

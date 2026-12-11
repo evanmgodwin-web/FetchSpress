@@ -102,3 +102,11 @@ export function historyBuckets(pays: Paid[], today: string, span: number, group:
   const outside = rows.filter((x) => x.age > span);
   return { buckets, shown: inR.length, outsideCount: outside.length, outsideSum: outside.reduce((n, x) => n + x.amt, 0), oldest: rows.length ? Math.max(...rows.map((x) => x.age)) : 0 };
 }
+
+/** Days from order to delivery; counts up to today while the order is open; null when canceled. */
+export function cycleDays(o: { order_date: string; delivered_on: string | null; status: string }, today: string): number | null {
+  if (o.delivered_on) return daysBetween(o.order_date, o.delivered_on);
+  if (o.status === "canceled") return null;
+  return Math.max(0, daysBetween(o.order_date, today));
+}
+export const cycleLabel = (n: number | null): string => (n === null ? "—" : `${n} day${n === 1 ? "" : "s"}`);

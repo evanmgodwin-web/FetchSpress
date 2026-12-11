@@ -31,7 +31,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
   const head = (
     <>
       <div className="pagehead"><div><h1>Finances</h1><p className="muted">Forecast what you owe and when it is due</p></div></div>
-      <div className="chips" role="group" aria-label="Finances view">
+      <div className="chips scroll" role="group" aria-label="Finances view">
         <Link href="/finances" className={`chip${tab === "projection" ? " on" : ""}`}>Projection</Link>
         <Link href="/finances?tab=history" className={`chip${tab === "history" ? " on" : ""}`}>History</Link>
       </div>
@@ -78,11 +78,11 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
     return (
       <>
         {head}
-        <div className="tiles">
-          <div className="tile"><span>Due in next 30 days</span><b>{fmt(R.sum30)}</b><small className="muted">{plural(R.n30.length, "order")}, through {fmtDate(isoAdd(today, 30))}</small></div>
-          <div className={`tile${R.past.length ? " warn" : ""}`}><span>Past due</span><b>{fmt(R.sumPast)}</b><small className="muted">{R.past.length ? `${plural(R.past.length, "order")} past the estimated ready date` : "nothing past due"}</small></div>
-          <div className="tile"><span>Completing soon</span><b>{soon.length}</b><small className="muted">ready within {SOON_DAYS} business days</small></div>
-          <div className="tile"><span>Due after 30 days</span><b>{fmt(R.sumLater)}</b><small className="muted">{plural(R.later.length, "order")}</small></div>
+        <div className="statrow">
+          <div className="stat t-info"><span>Due in next 30 days</span><b>{fmt(R.sum30)}</b><small>{plural(R.n30.length, "order")}, through {fmtDate(isoAdd(today, 30))}</small></div>
+          <div className="stat t-warn"><span>Past due</span><b>{fmt(R.sumPast)}</b><small>{R.past.length ? `${plural(R.past.length, "order")} past the estimated ready date` : "nothing past due"}</small></div>
+          <div className="stat t-violet"><span>Completing soon</span><b>{soon.length}</b><small>ready within {SOON_DAYS} business days</small></div>
+          <div className="stat t-good"><span>Due after 30 days</span><b>{fmt(R.sumLater)}</b><small>{plural(R.later.length, "order")}</small></div>
         </div>
 
         <section className="card" style={{ marginBottom: 16 }}>
@@ -99,7 +99,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
 
         <section className="card" style={{ marginBottom: 16 }}>
           <div className="cardhead"><h3>Upcoming payments</h3><span className="muted small">Projected balance due at the end of production</span></div>
-          <div className="chips" role="group" aria-label="Range">
+          <div className="chips scroll" role="group" aria-label="Range">
             {filters.map(([k, l, n]) => <Link key={k} href={href({ f: k === "next" ? undefined : k })} className={`chip${f === k ? " on" : ""}`}>{l} <small>{n}</small></Link>)}
           </div>
           {rows.length ? (
@@ -162,10 +162,10 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
   return (
     <>
       {head}
-      <div className="tiles">
-        <div className="tile"><span>Paid in last 30 days</span><b>{fmt(last30)}</b><small className="muted">since {fmtDate(from)}</small></div>
-        <div className="tile"><span>Paid to date</span><b>{fmt(sumOf(active))}</b><small className="muted">{plural(active.length, "active payment")}</small></div>
-        <div className="tile"><span>Voided</span><b>{pays.length - active.length}</b><small className="muted">kept for the audit trail</small></div>
+      <div className="statrow">
+        <div className="stat t-good"><span>Paid in last 30 days</span><b>{fmt(last30)}</b><small>since {fmtDate(from)}</small></div>
+        <div className="stat t-info"><span>Paid to date</span><b>{fmt(sumOf(active))}</b><small>{plural(active.length, "active payment")}</small></div>
+        <div className="stat t-warn"><span>Voided</span><b>{pays.length - active.length}</b><small>kept for the audit trail</small></div>
       </div>
       <section className="card" style={{ marginBottom: 16 }}>
         <div className="cardhead"><h3>Historic spend</h3>{groupSeg}</div>
