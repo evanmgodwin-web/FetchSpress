@@ -15,10 +15,11 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   ]);
   if (productsRes.error) throw new Error(`Could not load products: ${productsRes.error.message}`);
 
-  const brands = new Map((brandsRes.data ?? []).map((b) => [b.id as string, b.name as string]));
-  const systems = new Map((systemsRes.data ?? []).map((s) => [s.id as string, s.name as string]));
+  const brands = new Map<string, string>((brandsRes.data ?? []).map((b): [string, string] => [b.id as string, b.name as string]));
+  const systems = new Map<string, string>((systemsRes.data ?? []).map((s): [string, string] => [s.id as string, s.name as string]));
   // inventory_levels comes from the inventory migration; if it is not applied yet the column just shows a dash.
-  const levels = new Map(((levelsRes.error ? [] : levelsRes.data) as Level[] | null ?? []).map((l) => [l.product_id, l]));
+  const levelRows: Level[] = levelsRes.error ? [] : ((levelsRes.data ?? []) as Level[]);
+  const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));
 
   const term = q.trim().toLowerCase();
   const all = (productsRes.data ?? []) as Product[];
