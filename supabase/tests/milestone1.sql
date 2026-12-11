@@ -408,5 +408,137 @@ select tap.logout();
 select tap.affects($q$update public.orders set status = 'canceled' where id = current_setting('tap.proj_order')::uuid$q$, 1, 'cancel the projection order');
 select tap.count_is($q$select 1 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid$q$, 0, 'canceled orders drop out of the projection');
 
+-- ------------------------------------------------------------------ inventory receiving (decisions 44-49)
+select tap.logout();
+do $$
+declare
+  ws constant uuid := current_setting('tap.ws_a')::uuid;
+  wsb constant uuid := current_setting('tap.ws_b')::uuid;
+  v_sup uuid := current_setting('tap.a_supplier')::uuid;
+  p_gen uuid; p_snes uuid; p_ps2 uuid; p_b uuid; o1 uuid; o2 uuid; o3 uuid; o4 uuid; ob uuid;
+begin
+  p_gen := current_setting('tap.a_p_gen')::uuid;   -- renamed earlier in this file, so look it up by id
+  select id into p_snes from public.products where workspace_id = ws and sku = 'BL-SNES-USB';
+  select id into p_ps2  from public.products where workspace_id = ws and sku = 'BL-PS2-MC8';
+  select id into p_b    from public.products where workspace_id = wsb and sku = 'BL-GEN-6B-BK';
+  -- o1: delivered, gen + snes.  o2: still in production.  o3: delivered, gen only.  o4: delivered, snes (restock later)
+  insert into public.orders (workspace_id, order_date, supplier_id, status, production_days) values (ws, date '2026-09-01', v_sup, 'delivered', 20) returning id into o1;
+  insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (ws, o1, p_gen, 300, 8.4), (ws, o1, p_snes, 200, 5.25);
+  insert into public.orders (workspace_id, order_date, supplier_id, status, production_days) values (ws, date '2026-09-02', v_sup, 'in_production', 20) returning id into o2;
+  insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (ws, o2, p_gen, 100, 8.4);
+  insert into public.orders (workspace_id, order_date, supplier_id, status, production_days) values (ws, date '2026-09-03', v_sup, 'delivered', 20) returning id into o3;
+  insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (ws, o3, p_gen, 50, 8.4);
+  insert into public.orders (workspace_id, order_date, supplier_id, status, production_days) values (ws, date '2026-09-04', v_sup, 'delivered', 20) returning id into o4;
+  insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (ws, o4, p_snes, 80, 5.25);
+  insert into public.orders (workspace_id, order_date, supplier_id, status, production_days)
+    values (wsb, date '2026-09-01', (select id from public.suppliers where workspace_id = wsb limit 1), 'delivered', 20) returning id into ob;
+  insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (wsb, ob, p_b, 10, 10.0);
+  perform set_config('tap.inv_gen', p_gen::text, false);   perform set_config('tap.inv_snes', p_snes::text, false);
+  perform set_config('tap.inv_ps2', p_ps2::text, false);   perform set_config('tap.inv_pb', p_b::text, false);
+  perform set_config('tap.inv_o1', o1::text, false);       perform set_config('tap.inv_o2', o2::text, false);
+  perform set_config('tap.inv_o3', o3::text, false);       perform set_config('tap.inv_o4', o4::text, false);
+  perform set_config('tap.inv_ob', ob::text, false);
+end $$;
+
+select tap.ok((select stock_status = 'none' and cartons_on_hand = 0 and not needs_reorder from public.inventory_levels where product_id = current_setting('tap.inv_gen')::uuid), 'a product that was never stocked shows status none');
+
+-- A member receives the delivered order.
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o2')::uuid, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_gen'), 'cartons', 1)))$q$, '23514', 'an order that is not delivered cannot be received');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o1')::uuid, '[]'::jsonb)$q$, '23514', 'a receipt needs at least one product');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o1')::uuid, '{"a":1}'::jsonb)$q$, '23514', 'receipt lines must be an array');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o1')::uuid, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_gen'), 'cartons', 0)))$q$, '23514', 'zero cartons is rejected');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o1')::uuid, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_gen'), 'cartons', 10000)))$q$, '23514', 'more than 9999 cartons is rejected');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o1')::uuid, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_gen'), 'cartons', 1.5)))$q$, '23514', 'fractional cartons are rejected');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o1')::uuid, jsonb_build_array(jsonb_build_object('product_id', 'not-a-uuid', 'cartons', 1)))$q$, '23514', 'a malformed product id is rejected');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o1')::uuid, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_gen'), 'cartons', 1), jsonb_build_object('product_id', current_setting('tap.inv_gen'), 'cartons', 2)))$q$, '23514', 'a product can appear only once per receipt');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o3')::uuid, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_gen'), 'cartons', 1), jsonb_build_object('product_id', current_setting('tap.inv_ps2'), 'cartons', 1)))$q$, '23514', 'a product that is not on the order cannot be received');
+select tap.count_is($q$select 1 from public.inventory_receipts where order_id = current_setting('tap.inv_o3')::uuid$q$, 0, 'a rejected receipt leaves nothing behind (all or nothing)');
+select tap.count_is($q$select 1 from public.inventory_events$q$, 0, 'no inventory events exist after the rejected attempts');
+select set_config('tap.rc1', public.receive_inventory(current_setting('tap.inv_o1')::uuid, jsonb_build_array(
+  jsonb_build_object('product_id', current_setting('tap.inv_gen'), 'cartons', 3),
+  jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'cartons', 2)))::text, false);
+select tap.ok((select receipt_number = 'RCV-00001' and total_cartons = 5 and product_count = 2 and photos_missing = 5 from public.inventory_receipt_summaries where receipt_id = current_setting('tap.rc1')::uuid), 'receipt gets RCV-00001, 5 cartons over 2 products, 5 photos still missing');
+select tap.ok((select cartons_on_hand = 3 and stock_status = 'ok' and not needs_reorder from public.inventory_levels where product_id = current_setting('tap.inv_gen')::uuid), 'receiving adds cartons on hand (3)');
+select tap.ok((select cartons_on_hand = 2 and stock_status = 'ok' from public.inventory_levels where product_id = current_setting('tap.inv_snes')::uuid), 'receiving adds cartons on hand (2)');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.rc1')::uuid and action = 'inventory_receive'), 'the receipt is audited');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o1')::uuid, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_gen'), 'cartons', 1)))$q$, '23505', 'an order can only be received once');
+
+-- Clients cannot write the tables directly.
+select tap.throws($q$insert into public.inventory_events (workspace_id, product_id, event_type, cartons) values (current_setting('tap.ws_a')::uuid, current_setting('tap.inv_gen')::uuid, 'break', 1)$q$, '42501', 'clients cannot insert inventory events directly');
+select tap.throws($q$update public.inventory_receipt_lines set cartons = 99$q$, '42501', 'clients cannot edit receipt lines');
+select tap.throws($q$delete from public.inventory_receipts$q$, '42501', 'clients cannot delete receipts');
+
+-- Break carton and the reorder signal.
+select set_config('tap.ev_a', (public.break_carton(current_setting('tap.inv_snes')::uuid))->>'event_id', false);
+select tap.ok((select cartons_on_hand = 1 and needs_reorder and stock_status = 'reorder' from public.inventory_levels where product_id = current_setting('tap.inv_snes')::uuid), 'a break that leaves 1 carton flags the product to reorder');
+select tap.ok((select needs_reorder = false and cartons_on_hand = 3 from public.inventory_levels where product_id = current_setting('tap.inv_gen')::uuid), 'other products are unaffected');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.inv_snes')::uuid and action = 'carton_break'), 'the break is audited');
+select tap.ok((public.undo_carton_break(current_setting('tap.ev_a')::uuid))->>'cartons_on_hand' = '2', 'undoing the break puts the carton back');
+select tap.ok((select cartons_on_hand = 2 and not needs_reorder and stock_status = 'ok' from public.inventory_levels where product_id = current_setting('tap.inv_snes')::uuid), 'undo clears the reorder flag');
+select tap.throws($q$select public.undo_carton_break(current_setting('tap.ev_a')::uuid)$q$, '23514', 'a break can only be undone once');
+select set_config('tap.ev_b', (public.break_carton(current_setting('tap.inv_snes')::uuid))->>'event_id', false);
+select set_config('tap.ev_c', (public.break_carton(current_setting('tap.inv_snes')::uuid))->>'event_id', false);
+select tap.ok((select cartons_on_hand = 0 and needs_reorder and stock_status = 'out' from public.inventory_levels where product_id = current_setting('tap.inv_snes')::uuid), 'breaking the last carton shows out of stock and needs reorder');
+select tap.throws($q$select public.break_carton(current_setting('tap.inv_snes')::uuid)$q$, '23514', 'cannot break a carton when none are on hand');
+select tap.throws($q$select public.undo_carton_break(current_setting('tap.ev_b')::uuid)$q$, '23514', 'only the most recent break can be undone');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.throws($q$select public.undo_carton_break(current_setting('tap.ev_c')::uuid)$q$, '23514', 'you cannot undo a break made by someone else');
+select tap.logout();
+
+-- Restocking clears the flag.
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.ok(public.receive_inventory(current_setting('tap.inv_o4')::uuid, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'cartons', 4))) is not null, 'a second delivered order can be received');
+select tap.ok((select cartons_on_hand = 4 and not needs_reorder and stock_status = 'ok' from public.inventory_levels where product_id = current_setting('tap.inv_snes')::uuid), 'receiving more cartons clears the reorder flag');
+select tap.logout();
+
+-- Photos (rows are written by the server) and their storage access.
+do $$
+declare ws constant uuid := current_setting('tap.ws_a')::uuid; v_line uuid; v_path text;
+begin
+  select l.id into v_line from public.inventory_receipt_lines l where l.receipt_id = current_setting('tap.rc1')::uuid and l.product_id = current_setting('tap.inv_gen')::uuid;
+  perform set_config('tap.rl_gen', v_line::text, false);
+  insert into public.inventory_receipt_photos (workspace_id, receipt_line_id, storage_path, content_type, size_bytes)
+    select ws, v_line, ws || '/receipts/' || current_setting('tap.rc1') || '/photo' || g || '.jpg', 'image/jpeg', 120000 from generate_series(1, 2) g;
+  v_path := ws || '/receipts/' || current_setting('tap.rc1') || '/photo1.jpg';
+  insert into storage.objects (bucket_id, name) values ('workspace-files', v_path);
+  perform set_config('tap.photo_path', v_path, false);
+end $$;
+select tap.ok((select photos_missing = 3 from public.inventory_receipt_summaries where receipt_id = current_setting('tap.rc1')::uuid), 'photos missing = cartons minus photos per product (1 + 2 = 3)');
+select tap.throws($q$insert into public.inventory_receipt_photos (workspace_id, receipt_line_id, storage_path, content_type, size_bytes) values (current_setting('tap.ws_a')::uuid, current_setting('tap.rl_gen')::uuid, 'other-folder/x.jpg', 'image/jpeg', 10)$q$, '23514', 'a photo path must sit inside its workspace receipts folder');
+select tap.throws($q$insert into public.inventory_receipt_photos (workspace_id, receipt_line_id, storage_path, content_type, size_bytes) values (current_setting('tap.ws_a')::uuid, current_setting('tap.rl_gen')::uuid, current_setting('tap.ws_a') || '/receipts/x/a.gif', 'image/gif', 10)$q$, '23514', 'only photo content types are accepted');
+select tap.throws($q$insert into public.inventory_receipt_photos (workspace_id, receipt_line_id, storage_path, content_type, size_bytes)
+  select current_setting('tap.ws_a')::uuid, current_setting('tap.rl_gen')::uuid, current_setting('tap.ws_a') || '/receipts/x/many' || g || '.jpg', 'image/jpeg', 10 from generate_series(1, 39) g$q$, '23514', 'at most 40 photos per product on a receipt');
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.count_is($q$select 1 from storage.objects where name = current_setting('tap.photo_path')$q$, 1, 'a member can read a photo of their own workspace');
+select tap.count_is($q$select 1 from public.inventory_receipt_photos$q$, 2, 'a member sees the photo rows');
+select tap.logout();
+
+-- History cannot be rewritten, even by a privileged role.
+select tap.throws($q$update public.inventory_events set cartons = 9 where event_type = 'receive'$q$, '23001', 'receive events cannot be edited');
+select tap.throws($q$delete from public.inventory_events$q$, '23001', 'events cannot be deleted');
+select tap.throws($q$update public.inventory_receipts set order_id = order_id$q$, '23001', 'receipts cannot be edited');
+select tap.throws($q$delete from public.inventory_receipt_lines$q$, '23001', 'receipt lines cannot be deleted');
+
+-- Tenant isolation.
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.inventory_receipts$q$, 0, 'workspace B sees none of A''s receipts');
+select tap.count_is($q$select 1 from public.inventory_events$q$, 0, 'workspace B sees none of A''s carton events');
+select tap.count_is($q$select 1 from public.inventory_receipt_photos$q$, 0, 'workspace B sees none of A''s photo rows');
+select tap.count_is($q$select 1 from storage.objects where name = current_setting('tap.photo_path')$q$, 0, 'workspace B cannot read A''s photo bytes');
+select tap.ok((select bool_and(workspace_id = current_setting('tap.ws_b')::uuid) from public.inventory_levels), 'every inventory level visible to B belongs to B');
+select tap.throws($q$select public.receive_inventory(current_setting('tap.inv_o3')::uuid, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_gen'), 'cartons', 1)))$q$, 'P0002', 'B cannot receive A''s order');
+select tap.throws($q$select public.break_carton(current_setting('tap.inv_gen')::uuid)$q$, 'P0002', 'B cannot break A''s cartons');
+select tap.throws($q$select public.undo_carton_break(current_setting('tap.ev_c')::uuid)$q$, 'P0002', 'B cannot undo A''s break');
+select tap.ok(public.receive_inventory(current_setting('tap.inv_ob')::uuid, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_pb'), 'cartons', 2))) is not null, 'B can receive its own delivered order');
+select tap.ok((select receipt_number = 'RCV-00001' from public.inventory_receipts), 'receipt numbers are counted per workspace');
+select tap.logout();
+
+select tap.login_anon();
+select tap.throws($q$select public.break_carton(current_setting('tap.inv_gen')::uuid)$q$, '42501', 'anon cannot call break_carton');
+select tap.throws($q$select count(*) from public.inventory_events$q$, '42501', 'anon cannot read inventory events');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
