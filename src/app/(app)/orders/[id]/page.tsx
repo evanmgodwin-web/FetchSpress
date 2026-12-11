@@ -1,0 +1,146 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireWorkspace } from "@/lib/workspace";
+import { STATUSES, STATUS_LABEL, STATUS_TAG, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
+import { setStatus, setTracking } from "../actions";
+
+export const dynamic = "force-dynamic";
+
+type OrderRow = {
+  id: string; order_number: string; order_date: string; status: OrderStatus; supplier_id: string; tracking_url: string | null;
+  supplier_invoice_number: string | null; production_days: number; production_ends_on: string | null; delivered_on: string | null; cycle_time_days: number | null;
+};
+type LineRow = { id: string; product_name_snapshot: string; sku_snapshot: string; quantity: number; unit_cost: number | string };
+type PaymentRow = { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null };
+type FreightRow = { id: string; method: string | null; amount: number | string };
+
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
+  const { id } = await params;
+  const { error } = await searchParams;
+  if (!UUID_RE.test(id)) notFound();
+  const { supabase, workspace } = await requireWorkspace();
+  const ws = workspace.id;
+  const cur = workspace.currency;
+
+  const orderRes = await supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, supplier_invoice_number, production_days, production_ends_on, delivered_on, cycle_time_days").eq("workspace_id", ws).eq("id", id).maybeSingle();
+  if (orderRes.error) throw new Error(orderRes.error.message);
+  const order = orderRes.data as OrderRow | null;
+  if (!order) notFound();
+
+  const [supplierRes, linesRes, paymentsRes, freightRes, receiptRes] = await Promise.all([
+    supabase.from("suppliers").select("name").eq("workspace_id", ws).eq("id", order.supplier_id).maybeSingle(),
+    supabase.from("order_lines").select("id, product_name_snapshot, sku_snapshot, quantity, unit_cost").eq("workspace_id", ws).eq("order_id", id).order("product_name_snapshot"),
+    supabase.from("payments").select("id, type, amount, payment_date, voided_at").eq("workspace_id", ws).eq("order_id", id).order("payment_date"),
+    supabase.from("order_freight_charges").select("id, method, amount").eq("workspace_id", ws).eq("order_id", id),
+    // From the inventory migration; if it is not applied yet this simply returns an error and no receipt is shown.
+    supabase.from("inventory_receipts").select("id, receipt_number").eq("workspace_id", ws).eq("order_id", id).maybeSingle(),
+  ]);
+  const lines = (linesRes.data ?? []) as LineRow[];
+  const payments = (paymentsRes.data ?? []) as PaymentRow[];
+  const freight = (freightRes.data ?? []) as FreightRow[];
+  const receipt = receiptRes.error ? null : (receiptRes.data as { id: string; receipt_number: string } | null);
+  const supplierName = (supplierRes.data as { name: string } | null)?.name ?? "—";
+
+  const productsTotal = lines.reduce((n, l) => n + l.quantity * Number(l.unit_cost), 0);
+  const freightTotal = freight.reduce((n, f) => n + Number(f.amount), 0);
+  const total = productsTotal + freightTotal;
+  const paid = payments.filter((p) => !p.voided_at).reduce((n, p) => n + Number(p.amount), 0);
+
+  return (
+    <>
+      <div className="pagehead">
+        <div>
+          <h1 className="mono">{order.order_number}</h1>
+          <p className="muted">
+            {supplierName} · ordered {fmtDate(order.order_date)} · <span className={STATUS_TAG[order.status]}>{STATUS_LABEL[order.status]}</span>
+          </p>
+        </div>
+        <div className="row">
+          {order.status === "delivered" &&
+            (receipt ? (
+              <>
+                <span className="tag ok">Inventory received</span>
+                <Link className="btn" href={`/inventory/receipts/${receipt.id}`}>View receipt</Link>
+              </>
+            ) : (
+              <Link className="btn primary" href={`/orders/${order.id}/receive`}>Receive Inventory</Link>
+            ))}
+          <Link className="btn" href="/orders">Back to orders</Link>
+        </div>
+      </div>
+      {error && <p className="alert" role="alert">{error}</p>}
+
+      <div className="grid2">
+        <section className="card">
+          <h2>Products</h2>
+          <div className="tablewrap flat">
+            <table>
+              <thead><tr><th>Product</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th></tr></thead>
+              <tbody>
+                {lines.map((l) => (
+                  <tr key={l.id}>
+                    <td><b>{l.product_name_snapshot}</b><div className="mono muted small">{l.sku_snapshot}</div></td>
+                    <td className="num">{l.quantity.toLocaleString("en-US")}</td>
+                    <td className="num">{money(l.unit_cost, cur)}</td>
+                    <td className="num">{money(l.quantity * Number(l.unit_cost), cur)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <dl className="totals">
+            <dt>Products</dt><dd>{money(productsTotal, cur)}</dd>
+            <dt>Freight</dt><dd>{money(freightTotal, cur)}</dd>
+            <dt><b>Order total</b></dt><dd><b>{money(total, cur)}</b></dd>
+            <dt>Paid</dt><dd>{money(paid, cur)}</dd>
+            <dt><b>Balance</b></dt><dd><b>{order.status === "canceled" ? "—" : money(total - paid, cur)}</b></dd>
+          </dl>
+        </section>
+
+        <div className="stack">
+          <section className="card stack">
+            <h2>Status</h2>
+            <form action={setStatus} className="row">
+              <input type="hidden" name="order_id" value={order.id} />
+              <select name="status" defaultValue={order.status} aria-label="Order status">
+                {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+              </select>
+              <button type="submit">Update</button>
+            </form>
+            <dl className="facts">
+              <dt>Production days</dt><dd>{order.production_days}</dd>
+              <dt>Estimated ready</dt><dd>{fmtDate(order.production_ends_on)}</dd>
+              <dt>Delivered</dt><dd>{fmtDate(order.delivered_on)}</dd>
+              <dt>Cycle time</dt><dd>{order.cycle_time_days === null ? "—" : `${order.cycle_time_days} days`}</dd>
+            </dl>
+          </section>
+          <section className="card stack">
+            <h2>Tracking</h2>
+            <form action={setTracking} className="stack">
+              <input type="hidden" name="order_id" value={order.id} />
+              <input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://carrier.example/track/123" aria-label="Tracking URL" />
+              <div className="row">
+                <button type="submit">Save</button>
+                {order.tracking_url ? <a className="btn" href={order.tracking_url} target="_blank" rel="noopener noreferrer">Track</a> : <span className="btn disabled" aria-disabled="true">Track</span>}
+              </div>
+            </form>
+          </section>
+          <section className="card stack">
+            <h2>Payments</h2>
+            {payments.length === 0 ? <p className="muted">No payments recorded.</p> : (
+              <ul className="plain">
+                {payments.map((p) => (
+                  <li key={p.id} className={p.voided_at ? "voided" : undefined}>
+                    <span>{fmtDate(p.payment_date)} · {p.type}{p.voided_at ? " (voided)" : ""}</span>
+                    <b>{money(p.amount, cur)}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="muted small">Recording payments and freight comes in a later slice.</p>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
