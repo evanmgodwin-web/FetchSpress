@@ -3,6 +3,9 @@ import { requireWorkspace } from "@/lib/workspace";
 type Product = { id: string; name: string; sku: string; msrp: number | null; brand_id: string | null; system_id: string | null };
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
 
+// Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
+export const dynamic = "force-dynamic";
+
 export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
   const { supabase, workspace } = await requireWorkspace();

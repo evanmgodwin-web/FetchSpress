@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
+import { getSupabaseConfig } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
 export type Workspace = { id: string; name: string; currency: string; timezone: string };
 
 /** The signed-in user and their (first) workspace. Sends signed-out users to /login and new users to /onboarding. */
 export async function requireWorkspace() {
+  if (!getSupabaseConfig()) redirect("/login"); // the login page explains how to connect Supabase
   const supabase = await createClient();
   const {
     data: { user },

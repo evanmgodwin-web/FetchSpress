@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getSupabaseConfig } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { createWorkspace } from "./actions";
 
@@ -16,8 +17,12 @@ const TIMEZONES = [
   "UTC",
 ];
 
+// Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
+export const dynamic = "force-dynamic";
+
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
+  if (!getSupabaseConfig()) redirect("/login");
   const supabase = await createClient();
   const {
     data: { user },

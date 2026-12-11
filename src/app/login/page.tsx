@@ -1,6 +1,9 @@
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { signIn, signUp } from "./actions";
 
+// Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string }> }) {
   const { error, notice } = await searchParams;
   const configured = getSupabaseConfig() !== null;
