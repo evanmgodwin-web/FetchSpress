@@ -170,7 +170,20 @@ select tap.throws($q$insert into public.files (workspace_id, purpose, storage_pa
 select tap.count_is($q$select 1 from storage.objects where bucket_id = 'workspace-files'$q$, 0, 'B cannot list any workspace-files object (even by exact path)');
 select tap.count_is($q$select 1 from storage.objects where name like 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/%'$q$, 0, 'B cannot see A''s storage paths');
 select tap.throws($q$insert into storage.objects (bucket_id, name) values ('workspace-files', current_setting('tap.ws_b') || '/direct.pdf')$q$, '42501', 'clients cannot write storage objects directly');
-select tap.affects($q$delete from storage.objects where bucket_id = 'workspace-files'$q$, 0, 'B cannot delete A''s storage objects');
+-- Real Supabase refuses any direct delete on storage tables (even a delete that matches no rows); plain Postgres
+-- would simply delete 0 rows under RLS. Either outcome means "nothing was deleted", which is what matters.
+do $$
+declare n integer := 0;
+begin
+  begin
+    delete from storage.objects where bucket_id = 'workspace-files';
+    get diagnostics n = row_count;
+  exception when others then
+    n := 0;
+  end;
+  if n <> 0 then raise exception 'B deleted % storage objects', n; end if;
+end $$;
+select tap.ok(true, 'B cannot delete A''s storage objects');
 select tap.affects($q$update storage.objects set name = name || 'x' where bucket_id = 'workspace-files'$q$, 0, 'B cannot rename A''s storage objects');
 select tap.logout();
 
