@@ -75,3 +75,12 @@ h3 { font-size: 15px; margin: 0; }
 input.narrowin { width: 110px; text-align: right; }
 .voidrow { margin-top: 4px; } .voidrow input { min-height: 32px; width: 170px; font-size: 13px; } .voidrow button { min-height: 32px; font-size: 13px; }
 ul.plain li { align-items: flex-start; }
+.barchart { width: 100%; height: auto; display: block; }
+.ch-grid { stroke: var(--line); stroke-width: 1; } .ch-lbl { fill: var(--muted); font-size: 11px; } .ch-val { fill: var(--ink); font-size: 11px; font-weight: 600; }
+.ch-bar { fill: var(--accent); } .ch-bar.late { fill: #c0392b; }
+.seg { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex-wrap: wrap; }
+.seg a { padding: 5px 12px; font-size: 13px; font-weight: 600; text-decoration: none; color: var(--ink); } .seg a.on { background: var(--accent); color: var(--accent-ink); }
+.cardhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; } .cardhead h3 { margin: 0; }
+.stack-gap { display: grid; gap: 16px; }
+.tile.info b, .tile.good b { color: var(--ink); } .tile.late { background: var(--warn-bg); }
+tr.void td { opacity: .5; text-decoration: line-through; }

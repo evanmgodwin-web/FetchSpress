@@ -12,10 +12,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <header className="topbar">
         <span className="brand">FetchSpress</span>
         <nav aria-label="Primary">
+          <Link href="/home">Home</Link>
           <Link href="/orders">Orders</Link>
           <Link href="/catalogue">Catalogue</Link>
           <Link href="/inventory">Inventory</Link>
           <Link href="/suppliers">Suppliers</Link>
+          <Link href="/finances">Finances</Link>
         </nav>
         <span className="spacer" />
         <span className="who" title={user.email ?? ""}>

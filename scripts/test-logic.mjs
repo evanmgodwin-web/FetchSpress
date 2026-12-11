@@ -1,0 +1,37 @@
+// Checks the money rules (src/lib/totals.ts) and the forecast logic (src/lib/forecast.ts). Run: npm run test:logic
+import fs from "fs";
+import ts from "typescript";
+import os from "os"; import path from "path"; import { pathToFileURL } from "url";
+const tmp = fs0();
+function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
+for (const f of ["totals","forecast"]) {
+  const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
+  fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
+}
+const t = await import(pathToFileURL(path.join(tmp, "totals.mjs")).href); const f = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
+const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
+// requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
+eq(t.orderTotals([{quantity:100,unit_cost:"10"}],[{amount:120}],[{type:"deposit",amount:300}]).net,820,"example 820");
+eq(t.orderTotals([{quantity:100,unit_cost:"10"}],[{amount:120}],[{type:"deposit",amount:300},{type:"shipping",amount:120}]).net,700,"example 700");
+const inf=t.orderTotals([{quantity:100,unit_cost:"10"}],[],[{type:"deposit",amount:300},{type:"shipping",amount:120}]);
+eq([inf.net,inf.basis],[700,"inferred"],"inferred freight");
+eq(t.orderTotals([{quantity:1,unit_cost:"1"}],[],[]).basis,"unrecorded","unrecorded");
+eq(t.orderTotals([{quantity:1,unit_cost:"1"}],[],[{type:"deposit",amount:5,voided_at:"x"}]).paid,0,"void ignored");
+eq(t.orderTotals([{quantity:3,unit_cost:"0.3333"}],[],[]).sub,1,"line rounding 3x0.3333=0.9999->1.00");
+eq(t.orderTotals([{quantity:1,unit_cost:"10"}],[],[{type:"deposit",amount:15}]).net,-5,"credit");
+eq(t.orderTotals([{quantity:1,unit_cost:"10"}],[{amount:20}],[{type:"shipping",amount:30}]).discrepancy,10,"discrepancy");
+eq(f.bizDaysUntil("2026-12-11","2026-12-14"),1,"fri->mon is 1 biz day");
+eq(f.readyInfo("in_production","2026-12-18","2026-12-11").state,"soon","soon");
+eq(f.readyInfo("in_production","2026-12-10","2026-12-11").state,"overdue","overdue");
+eq(f.readyInfo("shipped","2026-12-10","2026-12-11").state,"done","shipped done");
+const rows=[{order_id:"a",order_number:"PO-1",supplier_id:"s",due_on:"2026-12-01",balance_due:"100"},{order_id:"b",order_number:"PO-2",supplier_id:"s",due_on:"2026-12-11",balance_due:"50.5"},{order_id:"c",order_number:"PO-3",supplier_id:"s",due_on:"2027-01-10",balance_due:"20"},{order_id:"d",order_number:"PO-4",supplier_id:"s",due_on:"2027-01-11",balance_due:"7"}];
+const r=f.rollup(rows,"2026-12-11");
+eq([r.sumPast,r.sum30,r.sumLater,r.n30.length,r.later.length],[100,50.5+20,7,2,1],"rollup (day 30 inclusive)");
+const m=(n)=>"$"+n;
+const wk=f.forecastBuckets(r.list,"2026-12-11",30,"week",m); eq([wk.buckets[0].label,wk.buckets[0].value,wk.buckets.length,wk.shown,wk.outsideCount],["Past due",100,6,3,1],"week buckets");
+eq(wk.buckets[1].value,50.5,"first week bucket");
+const mo=f.forecastBuckets(r.list,"2026-12-11",90,"month",m); eq(mo.buckets.map(b=>b.label+":"+b.value),["Past due:100","Dec 2026:50.5","Jan 2027:27","Feb:0","Mar:0"],"month buckets");
+const h=f.historyBuckets([{payment_date:"2026-12-10",amount:"10",what:"PO-1"},{payment_date:"2026-11-02",amount:"5",what:"PO-2"},{payment_date:"2026-06-01",amount:"99",what:"PO-3"}],"2026-12-11",60,"week",m);
+eq([h.buckets.length,h.buckets.at(-1).value,h.shown,h.outsideCount],[9,10,2,1],"history week");
+const hm=f.historyBuckets([{payment_date:"2026-12-10",amount:"10",what:"x"},{payment_date:"2026-11-02",amount:"5",what:"y"}],"2026-12-11",60,"month",m);
+eq(hm.buckets.map(b=>b.label+":"+b.value),["Oct 2026:0","Nov:5","Dec:10"],"history month");
