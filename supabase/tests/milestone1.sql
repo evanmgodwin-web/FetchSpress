@@ -379,6 +379,8 @@ select tap.ok((select not use_for_margin from public.supplier_products where id 
 select tap.affects($q$update public.supplier_products set use_for_margin = true where id = current_setting('tap.a_sp_gen2')::uuid$q$, 1, 'try to flag an archived price');
 select tap.ok((select not use_for_margin from public.supplier_products where id = current_setting('tap.a_sp_gen2')::uuid), 'an archived price stays unflagged');
 select tap.affects($q$update public.supplier_products set use_for_margin = true where id = current_setting('tap.a_sp_gen')::uuid$q$, 1, 'flag the remaining active price');
+select tap.ok((select margin_flagged_at is not null and margin_flagged_at > now() - interval '1 minute' from public.supplier_products where id = current_setting('tap.a_sp_gen')::uuid), 'an explicit tick records when it was made');
+select tap.ok((select margin_flagged_at is null from public.supplier_products where product_id = current_setting('tap.a_p_hdmi')::uuid and use_for_margin), 'a default flag records no tick time');
 select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost, use_for_margin) select workspace_id, product_id, supplier_id, 1, true from public.supplier_products where id = current_setting('tap.a_sp_gen')::uuid$q$, '23505', 'duplicate supplier price is still rejected');
 
 \echo '== production days and projected payments'

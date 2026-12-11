@@ -19,7 +19,7 @@ export async function saveProduct(formData: FormData): Promise<void> {
   const id = text(formData, "id");
   const editing = id !== "";
   if (editing && !UUID_RE.test(id)) return redirect("/catalogue");
-  const here = editing ? `/catalogue/${id}` : "/catalogue/new";
+  const here = editing ? `/catalogue/${id}/edit` : "/catalogue/new";
 
   const name = text(formData, "name");
   const sku = text(formData, "sku");
@@ -62,14 +62,58 @@ export async function addSupplierPrice(formData: FormData): Promise<void> {
   const productId = text(formData, "product_id");
   if (!UUID_RE.test(productId)) return redirect("/catalogue");
   const here = `/catalogue/${productId}`;
+  const newName = text(formData, "new_supplier");
   const supplierId = text(formData, "supplier_id");
-  if (!UUID_RE.test(supplierId)) return failTo(here, "Choose a supplier.");
+  if (!newName && !UUID_RE.test(supplierId)) return failTo(here, "Choose a supplier, or type the name of a new one.");
   const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
   if (cost.error) return failTo(here, cost.error);
   if (cost.value === null) return failTo(here, "Enter the unit cost.");
   const { supabase, workspace } = await requireWorkspace();
-  const { error } = await supabase.from("supplier_products").insert({ workspace_id: workspace.id, product_id: productId, supplier_id: supplierId, current_unit_cost: cost.value });
+  let sid = supplierId;
+  if (newName) {
+    const made = await supabase.from("suppliers").insert({ workspace_id: workspace.id, name: newName }).select("id").single();
+    if (made.error) return failTo(here, friendlyDbError(made.error, "This supplier"));
+    sid = (made.data as { id: string }).id;
+  }
+  const { data, error } = await supabase.from("supplier_products").insert({ workspace_id: workspace.id, product_id: productId, supplier_id: sid, current_unit_cost: cost.value }).select("id").single();
   if (error) return failTo(here, error.code === "23505" ? "That supplier already has a price for this product." : friendlyDbError(error, "This price"));
+  if (formData.get("use_for_margin") === "on") {
+    // The insert may already have flagged it (first price); an update then changes nothing.
+    const flag = await supabase.from("supplier_products").update({ use_for_margin: true }).eq("id", (data as { id: string }).id);
+    if (flag.error) return failTo(here, friendlyDbError(flag.error, "This price"));
+  }
+  revalidatePath(here);
+  return redirect(here);
+}
+
+/** Saves a supplier price's current cost and, when ticked, makes it the one margin uses. */
+export async function saveSupplierPrice(formData: FormData): Promise<void> {
+  const productId = text(formData, "product_id");
+  const priceId = text(formData, "price_id");
+  if (!UUID_RE.test(productId) || !UUID_RE.test(priceId)) return redirect("/catalogue");
+  const here = `/catalogue/${productId}`;
+  const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
+  if (cost.error) return failTo(here, cost.error);
+  if (cost.value === null) return failTo(here, "Enter the unit cost.");
+  const { supabase } = await requireWorkspace();
+  const { error } = await supabase.from("supplier_products").update({ current_unit_cost: cost.value }).eq("id", priceId);
+  if (error) return failTo(here, friendlyDbError(error, "This price"));
+  if (formData.get("use_for_margin") === "on") {
+    const flag = await supabase.from("supplier_products").update({ use_for_margin: true }).eq("id", priceId).eq("use_for_margin", false);
+    if (flag.error) return failTo(here, friendlyDbError(flag.error, "This price"));
+  }
+  revalidatePath(here);
+  return redirect(here);
+}
+
+export async function reactivateSupplierPrice(formData: FormData): Promise<void> {
+  const productId = text(formData, "product_id");
+  const priceId = text(formData, "price_id");
+  if (!UUID_RE.test(productId) || !UUID_RE.test(priceId)) return redirect("/catalogue");
+  const here = `/catalogue/${productId}`;
+  const { supabase } = await requireWorkspace();
+  const { error } = await supabase.from("supplier_products").update({ archived_at: null }).eq("id", priceId);
+  if (error) return failTo(here, friendlyDbError(error, "This price"));
   revalidatePath(here);
   return redirect(here);
 }

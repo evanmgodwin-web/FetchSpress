@@ -1,7 +1,7 @@
 /** Date helpers and bucketing for the Finances forecast. Dates are YYYY-MM-DD strings; weekends are skipped, holidays are not modeled. */
 export const SOON_DAYS = 5;
 const DAY = 864e5;
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MON_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export const ms = (iso: string): number => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
 export const isoOf = (t: number): string => new Date(t).toISOString().slice(0, 10);
@@ -14,7 +14,7 @@ export function bizDaysUntil(from: string, to: string): number {
   return n;
 }
 export const todayIn = (tz: string): string => new Date().toLocaleDateString("en-CA", { timeZone: tz });
-export const fmtShort = (t: number): string => `${MON[new Date(t).getUTCMonth()]} ${new Date(t).getUTCDate()}`;
+export const fmtShort = (t: number): string => `${MON_NAMES[new Date(t).getUTCMonth()]} ${new Date(t).getUTCDate()}`;
 
 export type Ready = { end: string; state: "done" | "overdue" | "soon" | "ok"; left: number; late: number };
 /** Pending and In production orders signal when their estimated ready date is near or past. */
@@ -46,7 +46,7 @@ export function rollup(rows: Projected[], today: string) {
 export type Bucket = { label: string; value: number; late?: boolean; tip: string };
 const monthLabel = (t: number, first: boolean): string => {
   const d = new Date(t);
-  return MON[d.getUTCMonth()] + (d.getUTCMonth() === 0 || first ? ` ${d.getUTCFullYear()}` : "");
+  return MON_NAMES[d.getUTCMonth()] + (d.getUTCMonth() === 0 || first ? ` ${d.getUTCFullYear()}` : "");
 };
 type Item = { date: string; amount: number; what: string };
 

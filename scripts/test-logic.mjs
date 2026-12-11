@@ -4,10 +4,13 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast"]) {
+for (const f of ["totals","forecast","margin","trends"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
+// forecast is imported by trends under the alias path; point it at the temp copy
+fs.writeFileSync(path.join(tmp, "trends.mjs"), fs.readFileSync(path.join(tmp, "trends.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
+const mg = await import(pathToFileURL(path.join(tmp, "margin.mjs")).href); const tr = await import(pathToFileURL(path.join(tmp, "trends.mjs")).href);
 const t = await import(pathToFileURL(path.join(tmp, "totals.mjs")).href); const f = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -35,3 +38,17 @@ const h=f.historyBuckets([{payment_date:"2026-12-10",amount:"10",what:"PO-1"},{p
 eq([h.buckets.length,h.buckets.at(-1).value,h.shown,h.outsideCount],[9,10,2,1],"history week");
 const hm=f.historyBuckets([{payment_date:"2026-12-10",amount:"10",what:"x"},{payment_date:"2026-11-02",amount:"5",what:"y"}],"2026-12-11",60,"month",m);
 eq(hm.buckets.map(b=>b.label+":"+b.value),["Oct 2026:0","Nov:5","Dec:10"],"history month");
+
+// margin basis (decision 17): latest order cost wins unless a later explicit tick on another supplier
+const P=(id,sup,cost,flag,at=null)=>({id,supplier_id:sup,cost,use_for_margin:flag,flagged_at:at});
+const L={order_id:"o1",order_number:"PO-1",supplier_id:"A",unit_cost:8.4,created_at:"2026-12-05T10:00:00Z"};
+eq(mg.marginBasis([P("a","A",9,true),P("b","B",7,false)],L).cost,8.4,"margin uses latest order cost");
+eq(mg.marginBasis([P("a","A",9,false),P("b","B",7,true,"2026-12-06T00:00:00Z")],L).cost,7,"later tick on another supplier wins");
+eq(mg.marginBasis([P("a","A",9,false),P("b","B",7,true,"2026-12-01T00:00:00Z")],L).cost,8.4,"earlier tick loses to the order");
+eq(mg.marginBasis([P("a","A",9,true)],null).locked,true,"sole supplier is locked");
+eq(mg.marginBasis([P("a","A",9,false),P("b","B",7,false)],null).cost,null,"no tick, no order: unavailable");
+eq(mg.marginPct(10,6),40,"margin percent");
+eq(mg.marginPct(null,6),null,"no msrp, no margin");
+// unit buckets
+const ub=tr.unitBuckets([{date:"2026-12-10",qty:5,unit_cost:1,freight_per_unit:0,label:"PO-1"},{date:"2026-12-10",qty:3,unit_cost:1,freight_per_unit:0,label:"PO-2"}],Date.UTC(2026,11,1),Date.UTC(2026,11,11));
+eq([ub.length,ub[9].value,ub.reduce((n,b)=>n+b.value,0)],[11,8,8],"daily unit buckets");
