@@ -409,6 +409,16 @@ span.rthumb button{position:absolute;top:2px;right:2px;width:22px;height:22px;mi
 @media(min-width:900px){.rsheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(760px,94vw);max-height:88vh;border-radius:16px;animation:none}.rsheet .sheethandle{display:none}.rhead{padding-top:12px}}
 @media(max-width:899px){.rcvbtn{min-height:46px;flex:1 1 100%}}
 @media (prefers-reduced-motion:reduce){.rsheet{animation:none}}
+.cutbox{position:fixed;z-index:71;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);background:var(--surface);border-radius:18px;padding:20px;box-shadow:0 20px 60px rgba(31,42,35,.3);text-align:center}.cutbox h3{margin:0}
+.cutstage{margin:8px 0 4px}.cutsvg{width:200px;max-width:70%;height:auto;--cut:0}
+.cutsvg .tape{transform-origin:top;clip-path:inset(calc(var(--cut)*100%) 0 0 0);transition:clip-path .05s linear}
+.cutsvg .lidL,.cutsvg .lidR{transition:transform .5s cubic-bezier(.3,1.6,.5,1);transform-box:fill-box}.cutsvg .lidL{transform-origin:left bottom}.cutsvg .lidR{transform-origin:right bottom}
+.cutsvg.open .lidL{transform:rotate(-38deg)}.cutsvg.open .lidR{transform:rotate(38deg)}.cutsvg.open .tape{opacity:0}
+.cutsvg .sparkle{opacity:0}.cutsvg.open .sparkle{opacity:1;animation:spk .7s ease-out}@keyframes spk{from{transform:translateY(16px) scale(.3);opacity:0}to{transform:none;opacity:1}}
+.cutlbl{display:block;font-weight:700;margin-bottom:6px}
+.cutrange{width:100%;height:44px;accent-color:var(--accent);cursor:grab}
+.cutres{background:var(--surface2);border-radius:12px;padding:12px}.cutres.low{background:#fdf1ee}.cutres b{display:block;font-size:18px}
+@media (prefers-reduced-motion:reduce){.cutsvg .lidL,.cutsvg .lidR{transition:none}.cutsvg.open .sparkle{animation:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -1369,7 +1379,7 @@ const ACT={
   rcvsim(el){const R=S.recv,pid=el.dataset.pid,ph=R.photos[pid]=R.photos[pid]||[],l=linesOf(byId("orders",R.orderId)).find(x=>x.productId===pid);ph.push(photoSvg(`${l.sku} carton ${ph.length+1}`));renderRecv()},
   rcvrm(el){const a=S.recv.photos[el.dataset.pid];a.splice(+el.dataset.i,1);renderRecv()},
   rcvsave(){saveReceive()},
-  brk(el){breakCarton(el.dataset.id)}, brkundo(){undoBreak()}, invdismiss(){S.invNote=null;render()},
+  brk(el){openCut(el.dataset.id)}, cutclose(){closeCut()}, cutdone(){closeCut()}, brkundo(){undoBreak()}, invdismiss(){S.invNote=null;render()},
   ifilter(el){S.inv.f=el.dataset.v;render()},
   photoview(el){openPhoto(el.dataset.r,el.dataset.p,+el.dataset.i)}, photoclose(){const h=$("#lbHost");if(h)h.innerHTML=""},
   soonopen(){S.soonOpen=true;render();$(".drawerx")?.focus()}, soonclose(){S.soonOpen=false;render();$("[data-act=soonopen]")?.focus()},
@@ -1661,6 +1671,34 @@ function vInventory(r){
   <div id="ires">${invRowsHtml(filteredInv())}</div>
   <p class="muted small">Receiving a delivered order adds cartons. Break carton removes one. When a break leaves one carton or none, the product is flagged to reorder until new cartons arrive.</p>`;
 }
+
+/* ----- Break carton: slide the box cutter across the tape ----- */
+function cutSvg(open){return `<svg class="cutsvg ${open?"open":""}" viewBox="0 0 220 170" aria-hidden="true"><g class="cbody"><rect x="30" y="70" width="160" height="90" rx="6" fill="#c8a373"/><rect x="30" y="70" width="160" height="14" fill="#b58f5d"/></g>
+  <g class="lidL"><path d="M30 70 L30 48 L112 48 L112 70 Z" fill="#d6b184"/></g><g class="lidR"><path d="M108 70 L108 48 L190 48 L190 70 Z" fill="#cda677"/></g>
+  <rect class="tape" x="100" y="48" width="20" height="112" fill="#e9d9b4" opacity=".95"/><g class="sparkle"><circle cx="110" cy="58" r="4" fill="#f6c453"/><circle cx="78" cy="40" r="3" fill="#e86f9a"/><circle cx="146" cy="38" r="3" fill="#3f7d58"/></g></svg>`}
+function openCut(pid){const p=byId("products",pid);if(!p||onHand(pid)<=0)return;S.cut={pid,done:false};renderCut();$("#cutRange")?.focus()}
+function closeCut(){const d=S.cut;S.cut=null;renderCut();if(d&&d.done)render()}
+function renderCut(){
+  let h=$("#cutHost");if(!h){h=document.createElement("div");h.id="cutHost";document.body.appendChild(h)}
+  const C=S.cut;if(!C){h.innerHTML="";return}
+  const p=byId("products",C.pid),n=onHand(C.pid);
+  h.innerHTML=`<div class="scrim rscrim" data-act="cutclose"></div><div class="cutbox" role="dialog" aria-modal="true" aria-labelledby="cT"><h3 id="cT">Break a carton</h3><div class="muted small">${esc(p.name)}</div>
+    <div class="cutstage">${cutSvg(false)}</div>
+    <div id="cutBody"><label class="cutlbl" for="cutRange">Slide to cut the tape</label><input id="cutRange" type="range" min="0" max="100" value="0" aria-valuetext="0 percent cut" class="cutrange">
+    <div class="small muted" style="text-align:center;margin-top:6px">${n} carton${n===1?"":"s"} on hand now. Keyboard: press the right arrow or End.</div>
+    <div class="row" style="justify-content:center;margin-top:10px"><button type="button" data-act="cutclose">Never mind</button></div></div></div>`;
+  const rg=$("#cutRange",h);
+  rg.oninput=()=>{const v=+rg.value;rg.setAttribute("aria-valuetext",v+" percent cut");const t=$(".tape",h);if(t)t.style.transform=`scaleY(${1-v/100*.0})`;h.querySelector(".cutsvg").style.setProperty("--cut",v/100);if(v>=97&&!C.done){C.done=true;finishCut(h)}};
+}
+function finishCut(h){
+  const pid=S.cut.pid,p=byId("products",pid);breakCarton(pid);const n=onHand(pid),low=n<=1;
+  navigator.vibrate&&navigator.vibrate(30);
+  $(".cutsvg",h).classList.add("open");
+  const q=pickOne(low?["Last one standing. Time to reorder!","Running low. Better restock soon!"]:["Snip! Carton opened.","Fresh carton, cut clean.","Nicely done. Open for business."]);
+  $("#cutBody",h).innerHTML=`<div class="cutres ${low?"low":""}" role="status"><b>${esc(q)}</b><div>${n===0?"Out of stock":n+" carton"+(n===1?"":"s")+" left"} · ${esc(p.name)}</div>${low?'<div class="tag late" style="margin-top:6px">Flagged to reorder</div>':""}</div>
+    <div class="row" style="justify-content:center;margin-top:10px"><button type="button" class="primary" data-act="cutdone" id="cutOk">Done</button></div>`;
+  $("#cutOk",h).focus();confetti(.5,.4,low?24:56);setTimeout(()=>{if(S.cut&&S.cut.done&&$("#cutOk"))closeCut()},2600)}
+const pickOne=a=>a[Math.floor(Math.random()*a.length)];
 function breakCarton(pid){const p=byId("products",pid);if(!p||onHand(pid)<=0)return;const prev=onHand(pid);
   const ev={id:rid("e"),ws:WS(),productId:pid,type:"break",qty:1,at:nowIso(),by:U().email};db.invEvents.push(ev);audit("products",pid,"carton_break",{onHand:prev},{onHand:prev-1});
   const n=prev-1;S.invNote={pid,evId:ev.id,text:`Broke 1 carton of ${p.name}. ${n} left${n<=1?". Reorder this product.":"."}`};render()}
@@ -2000,7 +2038,7 @@ function portalHtml(r){
 }
 PACT.forgotagain=()=>{AUTH.sent=false;AUTH.pendingEmail="";render()};
 document.addEventListener("submit",e=>{const f=e.target.closest("form[data-pform]");if(!f)return;e.preventDefault();AUTH.flash="";PA[f.dataset.pform](f)});
-document.addEventListener("keydown",e=>{if($("#lbHost .lbox")&&e.key==="Escape"){ACT.photoclose();return}
+document.addEventListener("keydown",e=>{if(S.cut&&e.key==="Escape"){closeCut();return}if($("#lbHost .lbox")&&e.key==="Escape"){ACT.photoclose();return}
   if(S.recv){const d=$(".rsheet");if(e.key==="Escape"){ACT.rcvclose();return}
     if(e.key==="Tab"&&d){const f=[...d.querySelectorAll("button,input,label.filebtn")].filter(x=>x.offsetParent!==null||x.classList.contains("filein"));const vis=[...d.querySelectorAll("button,input:not(.filein)")].filter(x=>x.offsetParent!==null);const a=vis[0],z=vis[vis.length-1];if(a&&z){if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}else if(!d.contains(document.activeElement)){e.preventDefault();a.focus()}}}return}
   if(S.sheet){const d=$(".sheet");if(e.key==="Escape"){ACT.moreclose();return}
