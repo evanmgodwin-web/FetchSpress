@@ -540,5 +540,21 @@ select tap.throws($q$select public.break_carton(current_setting('tap.inv_gen')::
 select tap.throws($q$select count(*) from public.inventory_events$q$, '42501', 'anon cannot read inventory events');
 select tap.logout();
 
+-- ------------------------------------------------------------------ self-service workspace creation
+insert into auth.users (id, aud, role, email, created_at, updated_at) values ('44444444-4444-4444-8444-444444444444', 'authenticated', 'authenticated', 'newbie@example.test', now(), now());
+select tap.login('44444444-4444-4444-8444-444444444444');
+select tap.throws($q$select public.create_workspace('   ')$q$, '23514', 'workspace name cannot be blank');
+select tap.throws($q$select public.create_workspace('Shop', 'usd')$q$, '23514', 'currency must be a 3-letter upper-case code');
+select tap.throws($q$select public.create_workspace('Shop', 'USD', 'Mars/Olympus')$q$, '23514', 'time zone must be a real one');
+select set_config('tap.new_ws', public.create_workspace('  New Shop  ', 'CAD', 'America/Toronto')::text, false);
+select tap.ok((select name = 'New Shop' and currency = 'CAD' and timezone = 'America/Toronto' from public.workspaces where id = current_setting('tap.new_ws')::uuid), 'create_workspace stores trimmed name, currency and time zone');
+select tap.ok((select role = 'owner' from public.workspace_members where workspace_id = current_setting('tap.new_ws')::uuid and user_id = '44444444-4444-4444-8444-444444444444'), 'the creator becomes Owner');
+select tap.ok((select count(*) = 3 from public.brands where workspace_id = current_setting('tap.new_ws')::uuid), 'default brands are seeded');
+select tap.count_is($q$select 1 from public.workspaces$q$, 1, 'the new user sees only their own workspace');
+select tap.logout();
+select tap.login_anon();
+select tap.throws($q$select public.create_workspace('Anon Shop')$q$, '42501', 'anon cannot create a workspace');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

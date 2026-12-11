@@ -1,0 +1,99 @@
+import { requireWorkspace } from "@/lib/workspace";
+
+type Product = { id: string; name: string; sku: string; msrp: number | null; brand_id: string | null; system_id: string | null };
+type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
+
+// Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
+export const dynamic = "force-dynamic";
+
+export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q = "" } = await searchParams;
+  const { supabase, workspace } = await requireWorkspace();
+
+  const [productsRes, brandsRes, systemsRes, levelsRes] = await Promise.all([
+    supabase.from("products").select("id, name, sku, msrp, brand_id, system_id").eq("workspace_id", workspace.id).order("name").limit(1000),
+    supabase.from("brands").select("id, name").eq("workspace_id", workspace.id),
+    supabase.from("systems").select("id, name").eq("workspace_id", workspace.id),
+    supabase.from("inventory_levels").select("product_id, cartons_on_hand, needs_reorder, stock_status").eq("workspace_id", workspace.id),
+  ]);
+  if (productsRes.error) throw new Error(`Could not load products: ${productsRes.error.message}`);
+
+  const brands = new Map<string, string>((brandsRes.data ?? []).map((b): [string, string] => [b.id as string, b.name as string]));
+  const systems = new Map<string, string>((systemsRes.data ?? []).map((s): [string, string] => [s.id as string, s.name as string]));
+  // inventory_levels comes from the inventory migration; if it is not applied yet the column just shows a dash.
+  const levelRows: Level[] = levelsRes.error ? [] : ((levelsRes.data ?? []) as Level[]);
+  const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));
+
+  const term = q.trim().toLowerCase();
+  const all = (productsRes.data ?? []) as Product[];
+  const products = term ? all.filter((p) => p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term)) : all;
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: workspace.currency });
+
+  return (
+    <>
+      <div className="pagehead">
+        <div>
+          <h1>Catalogue</h1>
+          <p className="muted">
+            {all.length} product{all.length === 1 ? "" : "s"} in {workspace.name}
+          </p>
+        </div>
+        <form method="get" className="search" role="search">
+          <label className="sr">Search products</label>
+          <input name="q" defaultValue={q} placeholder="Search name or SKU" type="search" />
+          <button type="submit">Search</button>
+        </form>
+      </div>
+
+      {all.length === 0 ? (
+        <div className="empty">No products yet. Product entry and the Shopify import come in the next slices.</div>
+      ) : products.length === 0 ? (
+        <div className="empty">No products match “{q}”.</div>
+      ) : (
+        <div className="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Brand · System</th>
+                <th className="num">MSRP</th>
+                <th className="num">Cartons on hand</th>
+                <th>Stock</th>
+              </tr>
+            </thead>
+            <tbody>
+              {products.map((p) => {
+                const lv = levels.get(p.id);
+                return (
+                  <tr key={p.id} className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : undefined}>
+                    <td>
+                      <b>{p.name}</b>
+                      <div className="mono muted small">{p.sku}</div>
+                    </td>
+                    <td>
+                      {p.brand_id ? brands.get(p.brand_id) ?? "—" : "—"}
+                      {p.system_id && <span className="muted small"> · {systems.get(p.system_id)}</span>}
+                    </td>
+                    <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
+                    <td className="num">{lv ? lv.cartons_on_hand : "—"}</td>
+                    <td>
+                      {!lv ? null : lv.stock_status === "none" ? (
+                        <span className="tag">No stock recorded</span>
+                      ) : lv.stock_status === "out" ? (
+                        <span className="tag late">Out of stock · reorder</span>
+                      ) : lv.stock_status === "reorder" ? (
+                        <span className="tag late">Reorder · 1 carton left</span>
+                      ) : (
+                        <span className="tag ok">In stock</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
