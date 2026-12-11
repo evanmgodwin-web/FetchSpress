@@ -460,7 +460,7 @@ function seed(){
   const t0=Date.parse("2026-11-10T15:00:00Z"); let k=0; const ts=()=>new Date(t0+(++k)*60000).toISOString();
   const D={workspaces:[{id:"A",name:"BitLounger",currency:"USD",timezone:"America/Chicago"},{id:"B",name:"Acme Test Co",currency:"USD",timezone:"America/New_York"}],
     suppliers:[],brands:[],systems:[],products:[],sp:[],orders:[],lines:[],payments:[],files:[],audit:[],counter:{A:0,B:0}};
-  const LOOK={Nintendo:["NES","Super Nintendo","Nintendo 64","GameCube","Game Boy"],Sega:["Master System","Genesis / Mega Drive","Saturn","Dreamcast"],Sony:["PlayStation","PlayStation 2","PSP"]};
+  const LOOK={Nintendo:["NES","SNES","N64","GameCube","Game Boy/Advance","DS/3DS","Switch"],Sega:["Master System","Genesis / Mega Drive","Saturn","Dreamcast"],Sony:["Playstation","PSP"]};
   for(const ws of ["A","B"]) for(const [b,sys] of Object.entries(LOOK)){
     const bid=rid("b"); D.brands.push({id:bid,ws,name:b});
     sys.forEach(s=>D.systems.push({id:rid("y"),ws,brandId:bid,name:s}));}
@@ -470,21 +470,70 @@ function seed(){
   const link=(ws,p,s,costE4)=>{const r={id:rid("c"),ws,productId:p.id,supplierId:s.id,costE4,archived:false};D.sp.push(r);return r};
   const order=(ws,o,lines)=>{const n=++D.counter[ws];const od={id:rid("o"),ws,number:"PO-"+String(n).padStart(5,"0"),invoice:"",status:"in_production",prodDays:30,freight:[],deliveredOn:null,created:ts(),idem:null,...o};D.orders.push(od);
     lines.forEach(([p,qty,costE4])=>D.lines.push({id:rid("l"),ws,orderId:od.id,productId:p.id,name:p.name,sku:p.sku,qty,costE4}));return od};
-  // BitLounger
-  const A="A";
-  const bright=sup(A,{name:"Shenzhen Brightwave Electronics Co.",address:"Bldg 7, Longhua Industrial Park, Shenzhen, Guangdong, China",contact:"Lily Chen",phone:"+86 755 0123 4567",whatsapp:"+86 138 0013 8000",email:"lily@brightwave.example",notes:"Sample supplier for local development."});
-  const pixel=sup(A,{name:"Dongguan Pixelcraft Manufacturing",contact:"Marcus Wu",phone:"0769 8800 1122",whatsapp:"+86 139 0000 1234",email:"marcus@pixelcraft.example"});
-  const gen=prod(A,{name:"Wireless 6-Button Controller (Genesis / Mega Drive)",sku:"BL-GEN-6B-BK",brandId:brand(A,"Sega").id,systemId:sys(A,"Genesis / Mega Drive").id,L:15,W:10,H:5,unit:"cm",gtin:"812345000016",msrp:2499});
-  const snes=prod(A,{name:"USB Controller Adapter (Super Nintendo)",sku:"BL-SNES-USB",brandId:brand(A,"Nintendo").id,systemId:sys(A,"Super Nintendo").id,gtin:"001234567895",msrp:1999});
-  const ps2=prod(A,{name:"8 MB Memory Card (PlayStation 2)",sku:"BL-PS2-MC8",brandId:brand(A,"Sony").id,systemId:sys(A,"PlayStation 2").id,gtin:"0036000291452",msrp:1499});
-  const hdmi=prod(A,{name:"HDMI Cable 1.8 m (universal)",sku:"BL-HDMI-180",gtin:"614141007349",msrp:1200,notes:"No brand or system."});
-  link(A,gen,bright,84000);link(A,gen,pixel,79500);link(A,snes,bright,52500);link(A,ps2,bright,31000);link(A,hdmi,pixel,18500);
-  const o1=order(A,{date:"2026-11-12",supplierId:bright.id,invoice:"BW-2026-1187",prodDays:20},[[gen,500,84000],[snes,300,52500],[ps2,400,31000]]);
-  D.payments.push({id:rid("y"),ws:A,orderId:o1.id,type:"deposit",amt:210450,date:"2026-11-13",conf:"WIRE-88421",method:null,created:ts(),by:"owner@bitlounger.test",voidedAt:null,voidReason:"",idem:null});
-  D.files.push({id:rid("f"),ws:A,kind:"order",parent:o1.id,name:"BW-2026-1187-invoice.pdf",type:"application/pdf",size:182340,by:"owner@bitlounger.test",created:ts()});
+  // BitLounger. Products, suppliers, costs, MSRPs, GTINs and sizes come from the owner's Airtable export; orders, quantities, dates, payments and freight are invented test data.
+  const A="A",T0=todayIn("America/Chicago"),dAgo=n=>isoAdd(T0,-n);
+  const huach=sup(A,{name:"Shenzhen Huachuang Craft Gift Co., Ltd.",notes:"Multispecialty Supplier. Sample record built from the Airtable export; contact details not included."});
+  const yageli=sup(A,{name:"Anhui Yageli Display Co.,Ltd",notes:"Sample record built from the Airtable export; contact details not included."});
+  const P=(name,sku,gtin,msrp,brandN,sysN,dims,unit,line,extra)=>prod(A,{name,sku,gtin,msrp:Math.round(msrp*100),brandId:brand(A,brandN).id,systemId:sys(A,sysN).id,L:dims?dims[0]:null,W:dims?dims[1]:null,H:dims?dims[2]:null,unit:unit||"mm",notes:"Product line: "+line+(extra?". "+extra:"")});
+  const p1=P("Japanese Game Boy Game Box CartVault Display Case","BLCVGBJGB001","10794969990485",15,"Nintendo","Game Boy/Advance",[4.85,3.85,0.9],"in","CartVault Cases");
+  const p2=P("Game Boy Color CartVault Display Case","BLCVGBCS001","10794969990591",14,"Nintendo","Game Boy/Advance",[133.5,78,30.4],"mm","CartVault Cases");
+  const p3=P("Game Boy Game Box CartVault Display Case","BLCVGBGB001","10794969989922",17,"Nintendo","Game Boy/Advance",[127,129,30.6],"mm","CartVault Cases");
+  const p4=P("Gamecube Game Case CartVault Display Case","BLCVGCGB001","10794969990799",18,"Nintendo","GameCube",[137,18,194],"mm","CartVault Cases");
+  const p5=P("Japanese SNES Game Box CartVault Display Case","BLCVSFJGB001","10794969990652",19,"Nintendo","SNES",[110,32,192],"mm","CartVault Cases","Outer size 118x41x207 mm");
+  const p6=P("Game Boy Advance SP Console CartVault Display Case","BLCVGBSPS001","10794969990058",15,"Nintendo","Game Boy/Advance",[92,34,100],"mm","CartVault Cases");
+  const p7=P("DS Lite Console CartVault Display Case","BLCVDSLS001","10794969989991",15,"Nintendo","DS/3DS",[142,10,125],"mm","CartVault Cases","4 mm UV-resistant acrylic, slide bottom");
+  const p8=P("Game Boy ClearStand 6GB Display Stand","BLCSGBC6001","10794969990553",45,"Nintendo","Game Boy/Advance",null,"mm","ClearStand Displays","Customized acrylic 6 cell stand with removable base");
+  const p9=P("3DS XL Console CartVault Display Case","BLCV3DSXLS001","10794969990003",16,"Nintendo","DS/3DS",[160,94,22],"mm","CartVault Cases");
+  const p10=P("Game Boy Color CartVault Reserve Display Case","BL-CVR-GBCS-001","10613960878113",18.99,"Nintendo","Game Boy/Advance",[94,48,152],"mm","CartVault Reserve","200 piece minimum");
+  const p11=P("PS Vita CartStand Display Stand","BL-CTPSPS-001","10613960878106",13,"Sony","PSP",[184,50,8],"mm","CartStand","MOQ 100 sets, clear acrylic 8 mm + 5 mm");
+  const p12=P("Sony PlayStation 3 Game Case CartVault Display Case","BLCVPS3GB001","10613960878229",17,"Sony","Playstation",[146,26,187],"mm","CartVault Cases","MOQ 100 pieces, 4 mm clear acrylic");
+  // current supplier costs; a second price on four products comes from the Airtable "old supplier" notes (old supplier's name was not in the export, so the other supplier is assumed)
+  link(A,p1,huach,24100);link(A,p1,yageli,29900);link(A,p2,yageli,32500);link(A,p3,huach,29200);link(A,p3,yageli,33500);link(A,p4,yageli,30500);link(A,p4,huach,42200);
+  link(A,p5,huach,37600);link(A,p5,yageli,51500);link(A,p6,huach,16900);link(A,p6,yageli,31000);link(A,p7,yageli,32500);link(A,p8,yageli,110500);link(A,p9,yageli,31600);
+  link(A,p10,huach,51700);link(A,p11,huach,12000);link(A,p12,huach,32500);
+  const pdFor=(date,end)=>{while(isoDow(end)>5)end=isoAdd(end,-1);return Math.max(1,bizDaysUntil(date,end))};
+  const spOf=(prod,sup)=>D.sp.find(x=>x.productId===prod.id&&x.supplierId===sup.id);
+  const ORD=(sup,daysAgo,endOffset,status,inv,items,extra)=>{const date=dAgo(daysAgo);
+    const o=order(A,{date,supplierId:sup.id,status,invoice:inv,prodDays:pdFor(date,isoAdd(T0,endOffset)),...(extra||{})},items.map(([pr,q])=>[pr,q,spOf(pr,sup).costE4]));
+    o.sub=D.lines.filter(l=>l.orderId===o.id).reduce((x,l)=>x+lineCents(l.qty,l.costE4),0);return o};
+  const PAY=(o,type,amt,date,conf,method)=>D.payments.push({id:rid("y"),ws:A,orderId:o.id,type,amt:Math.round(amt),date,conf:conf||"",method:method||null,created:ts(),by:"owner@bitlounger.test",voidedAt:null,voidReason:"",idem:null});
+  const FR=(o,method,amt)=>o.freight.push({id:rid("fc"),method,amt});
+  const DOC=(o,name,size)=>D.files.push({id:rid("f"),ws:A,kind:"order",parent:o.id,name,type:"application/pdf",size,by:"owner@bitlounger.test",created:ts()});
+  const endOf=o=>addBizDays(o.date,o.prodDays);
+  // 1 Delivered, paid in full, one ocean freight charge
+  const o1=ORD(huach,150,-109,"delivered","HC-26-0718",[[p1,500],[p3,300],[p5,300]],{deliveredOn:dAgo(84),trackingUrl:"https://www.17track.net/en/track?nums=HC260718"});
+  PAY(o1,"deposit",o1.sub*.3,isoAdd(o1.date,1),"WIRE-71042");PAY(o1,"balance",o1.sub*.7,endOf(o1),"WIRE-72988");FR(o1,"ocean_freight",118000);PAY(o1,"shipping",118000,isoAdd(endOf(o1),3),"WIRE-73110","ocean_freight");DOC(o1,"HC-26-0718-invoice.pdf",164820);
+  // 2 Delivered, two freight charges (express + ocean)
+  const o2=ORD(yageli,120,-85,"delivered","YG-26-0412",[[p2,400],[p4,300],[p7,300],[p9,200]],{deliveredOn:dAgo(55)});
+  PAY(o2,"deposit",o2.sub*.3,isoAdd(o2.date,1),"WIRE-74455");PAY(o2,"balance",o2.sub*.7,endOf(o2),"WIRE-75120");FR(o2,"express",42000);FR(o2,"ocean_freight",96000);
+  PAY(o2,"shipping",42000,isoAdd(endOf(o2),2),"CARD-1177","express");PAY(o2,"shipping",96000,isoAdd(endOf(o2),4),"WIRE-75302","ocean_freight");DOC(o2,"YG-26-0412-invoice.pdf",143300);DOC(o2,"YG-26-0412-packing-list.pdf",88210);
+  // 3 Delivered, freight known only from a shipping payment
+  const o3=ORD(huach,95,-67,"delivered","HC-26-0903",[[p6,600],[p11,500],[p12,250]],{deliveredOn:dAgo(40)});
+  PAY(o3,"deposit",o3.sub*.5,isoAdd(o3.date,1),"WIRE-78001");PAY(o3,"balance",o3.sub*.5,endOf(o3),"WIRE-78702");PAY(o3,"shipping",54000,isoAdd(endOf(o3),2),"CARD-1190","express");
+  // 4 Canceled after a deposit (shows a credit)
+  const o4=ORD(yageli,75,-45,"canceled","YG-26-0611",[[p8,100],[p4,200]]);
+  PAY(o4,"deposit",o4.sub*.2,isoAdd(o4.date,1),"WIRE-79310");
+  // 5 Shipped, product paid, ocean freight still owed, tracking added
+  const o5=ORD(huach,58,-30,"shipped","HC-26-1021",[[p10,200],[p5,200],[p1,300]],{trackingUrl:"https://www.17track.net/en/track?nums=HC261021"});
+  PAY(o5,"deposit",o5.sub*.3,isoAdd(o5.date,1),"WIRE-80214");PAY(o5,"balance",o5.sub*.7,endOf(o5),"WIRE-81020");FR(o5,"ocean_freight",72000);DOC(o5,"HC-26-1021-invoice.pdf",171004);
+  // 6 Shipped, fully paid including express freight
+  const o6=ORD(yageli,42,-24,"shipped","YG-26-1105",[[p9,300],[p7,200]],{trackingUrl:"https://www.17track.net/en/track?nums=YG261105"});
+  PAY(o6,"deposit",o6.sub*.3,isoAdd(o6.date,1),"WIRE-81877");PAY(o6,"balance",o6.sub*.7,endOf(o6),"WIRE-82640");FR(o6,"express",31000);PAY(o6,"shipping",31000,isoAdd(endOf(o6),1),"CARD-1203","express");
+  // 7 In production and past its estimated ready date: balance is past due
+  const o7=ORD(huach,48,-9,"in_production","HC-26-1118",[[p12,400],[p6,400],[p10,150]]);
+  PAY(o7,"deposit",o7.sub*.3,isoAdd(o7.date,1),"WIRE-83305");
+  // 8 In production, finishing within five business days
+  const o8=ORD(yageli,30,4,"in_production","YG-26-1201",[[p4,250],[p2,300],[p8,60]]);
+  PAY(o8,"deposit",o8.sub*.3,isoAdd(o8.date,1),"WIRE-84470");DOC(o8,"YG-26-1201-quote.pdf",77310);
+  // 9 In production, balance due inside the next 30 days
+  const o9=ORD(huach,12,26,"in_production","HC-26-1213",[[p1,600],[p3,400],[p11,400],[p5,250]]);
+  PAY(o9,"deposit",o9.sub*.4,isoAdd(o9.date,1),"WIRE-85012");FR(o9,"ocean_freight",88000);
+  // 10 Pending, nothing paid yet, due well after 30 days
+  const o10=ORD(yageli,2,54,"pending","YG-Q-1207",[[p7,500],[p9,300],[p8,80]]);
+  [o1,o2,o3,o4,o5,o6,o7,o8,o9,o10].forEach(o=>delete o.sub);
   // Acme (second tenant used to prove isolation)
   const B="B", as=sup(B,{name:"Acme Widgets Ltd"});
-  const ap=prod(B,{name:"Isolation test product",sku:"BL-GEN-6B-BK",msrp:3000});
+  const ap=prod(B,{name:"Isolation test product",sku:"BLCVGBCS001",msrp:3000});
   link(B,ap,as,100000);
   const bo=order(B,{date:"2026-11-01",supplierId:as.id},[[ap,10,100000]]);
   D.payments.push({id:rid("y"),ws:B,orderId:bo.id,type:"deposit",amt:5000,date:"2026-11-02",conf:"",method:null,created:ts(),by:"owner@acme.test",voidedAt:null,voidReason:"",idem:null});
@@ -1191,7 +1240,7 @@ function runChecks(){
   ck("Cycle time: delivered on the order date is 0 days; undelivered is blank",cycleDays({date:"2026-11-06",deliveredOn:"2026-11-06"})===0&&cycleDays({date:"2026-11-06",deliveredOn:null})===null);
   ck("Business days skip weekends: Thu Nov 12 + 20 = Thu Dec 10; Fri + 1 = Mon; Sat + 1 = Mon",addBizDays("2026-11-12",20)==="2026-12-10"&&addBizDays("2026-12-04",1)==="2026-12-07"&&addBizDays("2026-12-05",1)==="2026-12-07");
   ck("Ready-soon signal fires within 5 business days of the end, and flags overdue",(()=>{const o={date:"2026-11-12",prodDays:20,status:"in_production"};return readyInfo(o,"2026-12-03").state==="soon"&&readyInfo(o,"2026-12-02").state==="ok"&&readyInfo(o,"2026-12-10").left===0&&readyInfo(o,"2026-12-14").state==="overdue"&&readyInfo({...o,status:"shipped"},"2026-12-03").state==="done"})());
-  ck("Projected balance is the product subtotal minus non-shipping payments, due at production end",(()=>{const o=T("orders").find(x=>x.number==="PO-00001");if(!o)return true;const pj=projected(o,"2026-12-01");return pj&&pj.end===prodEnd(o)&&pj.due===otot(o).sub-paysOf(o).filter(p=>!p.voidedAt&&p.type!=="shipping").reduce((x,p)=>x+p.amt,0)})());
+  ck("Projected balance is the product subtotal minus non-shipping payments, due at production end",(()=>{const o=T("orders").find(x=>projected(x,"2026-12-01"));if(!o)return true;const pj=projected(o,"2026-12-01");return pj&&pj.end===prodEnd(o)&&pj.due===otot(o).sub-paysOf(o).filter(p=>!p.voidedAt&&p.type!=="shipping").reduce((x,p)=>x+p.amt,0)})());
   ck("Canceled orders and orders without production days project nothing",projected({...T("orders")[0],status:"canceled"},"2026-12-01")===null&&projected({...T("orders")[0],prodDays:null},"2026-12-01")===null);
   ck("Cycle time keeps counting while open and freezes on delivery",cycleDays({date:"2026-11-12",deliveredOn:null,status:"shipped"},"2026-12-04")===22&&cycleDays({date:"2026-11-12",deliveredOn:"2026-11-30",status:"delivered"},"2026-12-04")===18&&cycleDays({date:"2026-11-12",deliveredOn:null,status:"canceled"},"2026-12-04")===null);
   ck("Cycle time counts across a month and a year end (Dec 20 to Jan 5 is 16 days)",cycleDays({date:"2026-12-20",deliveredOn:"2027-01-05"})===16);
@@ -1205,7 +1254,7 @@ function runChecks(){
   ck("Margin is unavailable when MSRP is blank or zero",marginPct(null,80000)===null&&marginPct(0,80000)===null);
   const own=db.orders.filter(o=>o.ws==="A").length, vis=T("orders").length;
   ck(`Signed in as ${U().email}: you see ${vis} order(s), all from ${WSO().name}`,T("orders").every(o=>o.ws===WS()),`${db.orders.length} orders exist across both workspaces`);
-  ck("The same SKU can exist in two workspaces",db.products.filter(p=>p.sku==="BL-GEN-6B-BK").length===2);
+  ck("The same SKU can exist in two workspaces",db.products.filter(p=>p.sku==="BLCVGBCS001").length===2);
   return C;
 }
 function vChecks(){
@@ -1435,20 +1484,17 @@ $("#logo").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.pre
    Walks the real flow with a made-up store. Nothing here talks to Shopify: production runs this on the server with a read-only token. */
 const mkG=b=>{let t=0;for(let i=0;i<12;i++)t+=Number(b[11-i])*(i%2?1:3);return b+(10-t%10)%10};
 const SHOP_FEED=[
- {id:"7001",title:"Wireless 6-Button Controller (Genesis / Mega Drive)",vendor:"Sega",type:"Genesis / Mega Drive",status:"active",v:[
-   {id:"91001",title:"Black",sku:"BL-GEN-6B-BK",barcode:mkG("850012345001"),price:"29.99",cost:"11.40"},
-   {id:"91002",title:"White",sku:"BL-GEN-6B-WH",barcode:mkG("850012345002"),price:"29.99",cost:"11.40"}]},
- {id:"7002",title:"USB Controller Adapter (SNES)",vendor:"Nintendo",type:"Super Nintendo",status:"active",v:[{id:"91003",title:"Default Title",sku:"BL-SNES-USB",barcode:"001234567895",price:"19.99",cost:"6.20"}]},
- {id:"7003",title:"HDMI Cable 1.8 m (universal)",vendor:"",type:"",status:"active",v:[{id:"91004",title:"Default Title",sku:"BL-HDMI-180",barcode:"614141007349",price:"12.00",cost:"3.10"}]},
- {id:"7004",title:"Dock Stand",vendor:"Retro-Bit",type:"",status:"active",v:[{id:"91005",title:"Default Title",sku:"RB-DOCK-01",barcode:mkG("850012345003"),price:"24.95",cost:"9.10"}]},
- {id:"7005",title:"Premium Controller Cable 3 m (PlayStation 2)",vendor:"Sony",type:"PlayStation 2",status:"active",v:[
-   {id:"91006",title:"Black",sku:"BL-PS2-CBL-3B",barcode:mkG("850012345004"),price:"9.99",cost:"2.80"},
-   {id:"91007",title:"White",sku:"BL-PS2-CBL-3W",barcode:"1234567890123",price:"9.99",cost:"2.80"}]},
- {id:"7006",title:"Arcade Stick Mini",vendor:"Retro-Bit",type:"",status:"active",v:[{id:"91008",title:"Default Title",sku:"",barcode:"",price:"39.00",cost:""}]},
- {id:"7007",title:"Joy-Con Grip Charger",vendor:"Nintendo",type:"Switch",status:"active",v:[
-   {id:"91009",title:"Default Title",sku:"bl-gen-6b-bk",barcode:"",price:"22.50",cost:"8.00"}]},
- {id:"7008",title:"Lens Cleaning Kit",vendor:"",type:"",status:"active",v:[{id:"91010",title:"Default Title",sku:"BL-CLEAN-01",barcode:"",price:"7.00",cost:"1.15"}]},
- {id:"7009",title:"Gift Card Placeholder",vendor:"",type:"",status:"draft",v:[{id:"91011",title:"Default Title",sku:"BL-GIFT",barcode:"",price:"25.00",cost:""}]}];
+ {id:"7001",title:"Game Boy Color CartVault Display Case",vendor:"Nintendo",type:"Game Boy/Advance",status:"active",v:[{id:"91001",title:"Default Title",sku:"BLCVGBCS001",barcode:"10794969990591",price:"14.00",cost:"3.25"}]},
+ {id:"7002",title:"Japanese SNES Game Box CartVault Display Case (Premium)",vendor:"Nintendo",type:"SNES",status:"active",v:[{id:"91002",title:"Default Title",sku:"BLCVSFJGB001",barcode:"10794969990652",price:"21.00",cost:"3.76"}]},
+ {id:"7003",title:"Switch Game Case CartVault Display Case",vendor:"Nintendo",type:"Switch",status:"active",v:[
+   {id:"91003",title:"Clear",sku:"BLCVSWGC001",barcode:mkG("107949699908"),price:"18.00",cost:"3.20"},
+   {id:"91004",title:"Smoked",sku:"BLCVSWGC002",barcode:"1079496999999",price:"19.00",cost:"3.40"}]},
+ {id:"7004",title:"Nintendo Switch CartStand Display Stand",vendor:"Nintendo",type:"Switch",status:"active",v:[{id:"91005",title:"Default Title",sku:"BL-CTSWS-001",barcode:mkG("106139608781"),price:"11.99",cost:"1.20"}]},
+ {id:"7005",title:"Dock Stand",vendor:"Retro-Bit",type:"",status:"active",v:[{id:"91006",title:"Default Title",sku:"RB-DOCK-01",barcode:mkG("850012345003"),price:"24.95",cost:"9.10"}]},
+ {id:"7006",title:"Arcade Stick Mini",vendor:"Retro-Bit",type:"",status:"active",v:[{id:"91007",title:"Default Title",sku:"",barcode:"",price:"39.00",cost:""}]},
+ {id:"7007",title:"Game Boy Color Case (reissue)",vendor:"Nintendo",type:"Game Boy/Advance",status:"active",v:[{id:"91008",title:"Default Title",sku:"blcvgbcs001",barcode:"",price:"14.00",cost:"3.25"}]},
+ {id:"7008",title:"Lens Cleaning Kit",vendor:"",type:"",status:"active",v:[{id:"91009",title:"Default Title",sku:"BL-CLEAN-01",barcode:"",price:"7.00",cost:"1.15"}]},
+ {id:"7009",title:"Gift Card Placeholder",vendor:"",type:"",status:"draft",v:[{id:"91010",title:"Default Title",sku:"BL-GIFT",barcode:"",price:"25.00",cost:""}]}];
 const SRC=[["title","Product title"],["sku","Variant SKU"],["barcode","Variant barcode"],["price","Variant price"],["vendor","Vendor"],["type","Product type"]];
 const TGT=[["name","Name"],["sku","SKU"],["gtin","GTIN"],["msrp","MSRP"],["brand","Brand"],["system","System"],["notes","Notes"],["skip","Do not import"]];
 const IMP0=()=>({step:1,domain:"",cid:"",sec:"",connected:false,map:{title:"name",sku:"sku",barcode:"gtin",price:"msrp",vendor:"brand",type:"system"},variants:"each",drafts:false,create:true,update:true,exclude:{},filter:"all",done:null,err:""});
