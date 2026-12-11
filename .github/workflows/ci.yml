@@ -54,3 +54,5 @@ jobs:
         run: npm run build
       - name: Type check
         run: npm run typecheck
+      - name: Money and forecast logic checks
+        run: npm run test:logic

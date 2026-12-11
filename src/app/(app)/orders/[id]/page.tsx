@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/lib/workspace";
 import { STATUSES, STATUS_LABEL, STATUS_TAG, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
+import { orderTotals, subtotalCents } from "@/lib/totals";
 import { randomUUID } from "node:crypto";
 import { addFreight, recordPayment, setStatus, setTracking, voidPayment } from "../actions";
 
@@ -42,10 +43,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const receipt = receiptRes.error ? null : (receiptRes.data as { id: string; receipt_number: string } | null);
   const supplierName = (supplierRes.data as { name: string } | null)?.name ?? "—";
 
-  const productsTotal = lines.reduce((n, l) => n + l.quantity * Number(l.unit_cost), 0);
-  const freightTotal = freight.reduce((n, f) => n + Number(f.amount), 0);
-  const total = productsTotal + freightTotal;
-  const paid = payments.filter((p) => !p.voided_at).reduce((n, p) => n + Number(p.amount), 0);
+  const totals = orderTotals(lines, freight, payments);
+  const productsTotal = totals.sub;
+  const freightTotal = totals.charge;
+  const total = totals.grand;
+  const paid = totals.paid;
 
   return (
     <>
@@ -83,7 +85,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                     <td><b>{l.product_name_snapshot}</b><div className="mono muted small">{l.sku_snapshot}</div></td>
                     <td className="num">{l.quantity.toLocaleString("en-US")}</td>
                     <td className="num">{money(l.unit_cost, cur)}</td>
-                    <td className="num">{money(l.quantity * Number(l.unit_cost), cur)}</td>
+                    <td className="num">{money(subtotalCents([l]) / 100, cur)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -91,11 +93,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           </div>
           <dl className="totals">
             <dt>Products</dt><dd>{money(productsTotal, cur)}</dd>
-            <dt>Freight</dt><dd>{money(freightTotal, cur)}</dd>
+            <dt>Freight{totals.basis === "inferred" ? " (from shipping payments)" : ""}</dt><dd>{totals.basis === "unrecorded" ? <span className="tag warn">Not recorded</span> : money(freightTotal, cur)}</dd>
             <dt><b>Order total</b></dt><dd><b>{money(total, cur)}</b></dd>
             <dt>Paid</dt><dd>{money(paid, cur)}</dd>
-            <dt><b>Balance</b></dt><dd><b>{order.status === "canceled" ? "—" : money(total - paid, cur)}</b></dd>
+            <dt><b>{totals.net < 0 ? "Credit" : "Balance"}</b></dt><dd><b>{order.status === "canceled" ? "—" : money(Math.abs(totals.net), cur)}</b></dd>
           </dl>
+          {totals.discrepancy > 0 && <p className="alert" role="status">Shipping payments exceed the entered freight by {money(totals.discrepancy, cur)}. Add or correct a freight charge.</p>}
         </section>
 
         <div className="stack">

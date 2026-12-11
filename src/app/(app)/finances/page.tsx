@@ -1,0 +1,208 @@
+import Link from "next/link";
+import { requireWorkspace } from "@/lib/workspace";
+import { BarChart } from "@/components/BarChart";
+import { fmtDate, money } from "@/lib/format";
+import { SOON_DAYS, forecastBuckets, historyBuckets, isoAdd, readyInfo, readyText, rollup, todayIn, type Paid, type Projected } from "@/lib/forecast";
+
+export const dynamic = "force-dynamic";
+
+type Search = { tab?: string; f?: string; range?: string; group?: string };
+const FORECAST_RANGES: [string, string][] = [["30", "30 days"], ["60", "60 days"], ["90", "90 days"], ["180", "6 months"], ["all", "All upcoming"]];
+const HISTORY_RANGES: [string, string][] = [["30", "30 days"], ["60", "60 days"], ["90", "90 days"], ["180", "6 months"], ["365", "12 months"], ["ytd", "Year to date"], ["all", "All time"]];
+const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
+const METHOD: Record<string, string> = { express: "Express", ocean_freight: "Ocean freight" };
+
+export default async function FinancesPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const sp = await searchParams;
+  const tab = sp.tab === "history" ? "history" : "projection";
+  const group = sp.group === "month" ? "month" : "week";
+  const { supabase, workspace } = await requireWorkspace();
+  const cur = workspace.currency;
+  const today = todayIn(workspace.timezone);
+  const fmt = (n: number) => money(n, cur);
+  const href = (over: Record<string, string | undefined>) => {
+    const q = new URLSearchParams();
+    const next = { tab: sp.tab, f: sp.f, range: sp.range, group: sp.group, ...over };
+    for (const [k, v] of Object.entries(next)) if (v) q.set(k, v);
+    const s = q.toString();
+    return s ? `/finances?${s}` : "/finances";
+  };
+
+  const head = (
+    <>
+      <div className="pagehead"><div><h1>Finances</h1><p className="muted">Forecast what you owe and when it is due</p></div></div>
+      <div className="chips" role="group" aria-label="Finances view">
+        <Link href="/finances" className={`chip${tab === "projection" ? " on" : ""}`}>Projection</Link>
+        <Link href="/finances?tab=history" className={`chip${tab === "history" ? " on" : ""}`}>History</Link>
+      </div>
+    </>
+  );
+  const groupSeg = (
+    <div className="seg" role="group" aria-label="Group by">
+      <Link href={href({ group: undefined })} className={group === "week" ? "on" : undefined}>By week</Link>
+      <Link href={href({ group: "month" })} className={group === "month" ? "on" : undefined}>By month</Link>
+    </div>
+  );
+  const rangeSeg = (ranges: [string, string][], active: string) => (
+    <div className="seg" role="group" aria-label="Period">
+      {ranges.map(([k, v]) => <Link key={k} href={href({ range: k })} className={active === k ? "on" : undefined}>{v}</Link>)}
+    </div>
+  );
+
+  const [suppliersRes, ordersRes] = await Promise.all([
+    supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id),
+    supabase.from("orders").select("id, order_number, supplier_id, order_date, production_days, status, production_ends_on").eq("workspace_id", workspace.id).limit(500),
+  ]);
+  const suppliers = new Map<string, string>(((suppliersRes.data ?? []) as { id: string; name: string }[]).map((s): [string, string] => [s.id, s.name]));
+  type OrderRow = { id: string; order_number: string; supplier_id: string; order_date: string; production_days: number | null; status: string; production_ends_on: string | null };
+  const orders = (ordersRes.data ?? []) as OrderRow[];
+  const orderById = new Map<string, OrderRow>(orders.map((o): [string, OrderRow] => [o.id, o]));
+
+  if (tab === "projection") {
+    const { data, error } = await supabase.from("projected_payments").select("order_id, order_number, supplier_id, due_on, balance_due").eq("workspace_id", workspace.id);
+    if (error) throw new Error(`Could not load the forecast: ${error.message}`);
+    const R = rollup((data ?? []) as Projected[], today);
+    const soon = orders
+      .map((o) => ({ o, r: readyInfo(o.status, o.production_ends_on, today) }))
+      .filter((x) => x.r && (x.r.state === "soon" || x.r.state === "overdue"))
+      .sort((a, b) => (a.r!.end).localeCompare(b.r!.end));
+    const f = ["next", "past", "later", "all"].includes(sp.f ?? "") ? (sp.f as string) : "next";
+    const rows = f === "past" ? R.past : f === "later" ? R.later : f === "all" ? R.list : R.n30;
+    const rowTotal = rows.reduce((n, x) => n + Math.round(x.due * 100), 0) / 100;
+    const maxDays = Math.max(30, ...R.list.filter((x) => x.due_on >= today).map((x) => x.days));
+    const range = FORECAST_RANGES.some(([k]) => k === sp.range) ? (sp.range as string) : "90";
+    const span = range === "all" ? maxDays : Number(range);
+    const chart = forecastBuckets(R.list, today, span, group, fmt);
+    const filters: [string, string, number][] = [["next", "Next 30 days", R.n30.length], ["past", "Past due", R.past.length], ["later", "After 30 days", R.later.length], ["all", "All", R.list.length]];
+    const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    return (
+      <>
+        {head}
+        <div className="tiles">
+          <div className="tile"><span>Due in next 30 days</span><b>{fmt(R.sum30)}</b><small className="muted">{plural(R.n30.length, "order")}, through {fmtDate(isoAdd(today, 30))}</small></div>
+          <div className={`tile${R.past.length ? " warn" : ""}`}><span>Past due</span><b>{fmt(R.sumPast)}</b><small className="muted">{R.past.length ? `${plural(R.past.length, "order")} past the estimated ready date` : "nothing past due"}</small></div>
+          <div className="tile"><span>Completing soon</span><b>{soon.length}</b><small className="muted">ready within {SOON_DAYS} business days</small></div>
+          <div className="tile"><span>Due after 30 days</span><b>{fmt(R.sumLater)}</b><small className="muted">{plural(R.later.length, "order")}</small></div>
+        </div>
+
+        <section className="card" style={{ marginBottom: 16 }}>
+          <div className="cardhead"><h3>Coming due</h3>{groupSeg}</div>
+          <div style={{ marginBottom: 12 }}>{rangeSeg(FORECAST_RANGES, range)}</div>
+          {chart.shown > 0 ? (
+            <>
+              <BarChart buckets={chart.buckets} label="Projected balances coming due" currency={cur} />
+              <p className="small muted">{fmt(chart.buckets.reduce((n, b) => n + b.value, 0))} across {plural(chart.shown, "order")}{chart.outsideCount ? ` · ${plural(chart.outsideCount, "later order")} (${fmt(chart.outsideSum)}) not shown` : ""}</p>
+            </>
+          ) : <div className="empty">No balances come due in this period.</div>}
+          <p className="muted small">Each bar is the unpaid product balance projected to come due in that {group}, at the end of each order&apos;s production. Past-due balances come first, in red. Freight is excluded.</p>
+        </section>
+
+        <section className="card" style={{ marginBottom: 16 }}>
+          <div className="cardhead"><h3>Upcoming payments</h3><span className="muted small">Projected balance due at the end of production</span></div>
+          <div className="chips" role="group" aria-label="Range">
+            {filters.map(([k, l, n]) => <Link key={k} href={href({ f: k === "next" ? undefined : k })} className={`chip${f === k ? " on" : ""}`}>{l} <small>{n}</small></Link>)}
+          </div>
+          {rows.length ? (
+            <div className="tablewrap flat">
+              <table>
+                <thead><tr><th>Due</th><th>Order</th><th>Supplier</th><th>Production</th><th>When</th><th className="num">Balance</th></tr></thead>
+                <tbody>
+                  {rows.map((x) => {
+                    const o = orderById.get(x.order_id);
+                    const when = x.due_on < today ? `Past due by ${-x.days} day${x.days === -1 ? "" : "s"}` : x.days === 0 ? "Due today" : `Due in ${x.days} day${x.days === 1 ? "" : "s"}`;
+                    return (
+                      <tr key={x.order_id}>
+                        <td>{fmtDate(x.due_on)}</td>
+                        <td><Link className="mono" href={`/orders/${x.order_id}`}>{x.order_number}</Link></td>
+                        <td>{suppliers.get(x.supplier_id) ?? "—"}</td>
+                        <td>{o?.production_days ? `${o.production_days} business days from ${fmtDate(o.order_date)}` : "—"}</td>
+                        <td>{x.due_on < today ? <span className="tag late">{when}</span> : x.days <= 7 ? <span className="tag warn">{when}</span> : when}</td>
+                        <td className="num"><b>{fmt(x.due)}</b></td>
+                      </tr>
+                    );
+                  })}
+                  <tr><td colSpan={5} className="num muted">Total</td><td className="num"><b>{fmt(rowTotal)}</b></td></tr>
+                </tbody>
+              </table>
+            </div>
+          ) : <div className="empty">{R.list.length ? "Nothing in this range." : "No outstanding product balances, so there is nothing to forecast."}</div>}
+          <p className="muted small">Balance is the product subtotal minus deposits and balance payments. Freight is excluded. Due date is the order date plus production business days (weekends skipped, holidays not modeled).</p>
+        </section>
+
+        <section className="card">
+          <div className="cardhead"><h3>Completing soon</h3><span className="muted small">Production ends within {SOON_DAYS} business days, or is overdue</span></div>
+          {soon.length ? (
+            <ul className="plain">
+              {soon.map(({ o, r }) => (
+                <li key={o.id}><span><Link className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link> · {suppliers.get(o.supplier_id) ?? "—"}</span><span className="muted small">{fmtDate(r!.end)} · {readyText(r!)}</span></li>
+              ))}
+            </ul>
+          ) : <p className="muted">No orders are due to finish production in the next {SOON_DAYS} business days.</p>}
+        </section>
+      </>
+    );
+  }
+
+  // History tab
+  const { data, error } = await supabase.from("payments").select("id, order_id, type, amount, payment_date, confirmation_number, freight_method, voided_at, created_at").eq("workspace_id", workspace.id).order("payment_date", { ascending: false }).order("created_at", { ascending: false }).limit(2000);
+  if (error) throw new Error(`Could not load payments: ${error.message}`);
+  type Pay = { id: string; order_id: string; type: string; amount: number | string; payment_date: string; confirmation_number: string | null; freight_method: string | null; voided_at: string | null };
+  const pays = (data ?? []) as Pay[];
+  const active = pays.filter((p) => !p.voided_at);
+  const from = isoAdd(today, -30);
+  const sumOf = (a: Pay[]) => a.reduce((n, p) => n + Math.round(Number(p.amount) * 100), 0) / 100;
+  const last30 = sumOf(active.filter((p) => p.payment_date >= from && p.payment_date <= today));
+  const paidItems: Paid[] = active.map((p) => ({ payment_date: p.payment_date, amount: p.amount, what: `${orderById.get(p.order_id)?.order_number ?? ""} ${PAY_TYPE[p.type] ?? p.type}`.trim() }));
+  const range = HISTORY_RANGES.some(([k]) => k === sp.range) ? (sp.range as string) : "90";
+  const oldest = Math.max(30, ...paidItems.map((p) => Math.round((Date.parse(today) - Date.parse(p.payment_date)) / 864e5)));
+  const ytd = Math.round((Date.parse(today) - Date.parse(`${today.slice(0, 4)}-01-01`)) / 864e5);
+  const span = range === "all" ? oldest : range === "ytd" ? ytd : Number(range);
+  const chart = historyBuckets(paidItems, today, span, group, fmt);
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  return (
+    <>
+      {head}
+      <div className="tiles">
+        <div className="tile"><span>Paid in last 30 days</span><b>{fmt(last30)}</b><small className="muted">since {fmtDate(from)}</small></div>
+        <div className="tile"><span>Paid to date</span><b>{fmt(sumOf(active))}</b><small className="muted">{plural(active.length, "active payment")}</small></div>
+        <div className="tile"><span>Voided</span><b>{pays.length - active.length}</b><small className="muted">kept for the audit trail</small></div>
+      </div>
+      <section className="card" style={{ marginBottom: 16 }}>
+        <div className="cardhead"><h3>Historic spend</h3>{groupSeg}</div>
+        <div style={{ marginBottom: 12 }}>{rangeSeg(HISTORY_RANGES, range)}</div>
+        {chart.shown > 0 ? (
+          <>
+            <BarChart buckets={chart.buckets} label="Historic spend" currency={cur} />
+            <p className="small muted">{fmt(chart.buckets.reduce((n, b) => n + b.value, 0))} across {plural(chart.shown, "payment")}{chart.outsideCount ? ` · ${plural(chart.outsideCount, "earlier payment")} (${fmt(chart.outsideSum)}) not shown` : ""}</p>
+          </>
+        ) : <div className="empty">No payments were recorded in this period.{chart.outsideCount ? ` ${plural(chart.outsideCount, "earlier payment")} not shown.` : ""}</div>}
+        <p className="muted small">Each bar is the money paid out in that {group}, across every order and payment type, including freight. Voided payments are left out.</p>
+      </section>
+      <section className="card">
+        <div className="cardhead"><h3>Recorded payments</h3><span className="muted small">All orders, newest first</span></div>
+        {pays.length ? (
+          <div className="tablewrap flat">
+            <table>
+              <thead><tr><th>Date</th><th>Order</th><th>Supplier</th><th>Type</th><th>Confirmation</th><th className="num">Amount</th></tr></thead>
+              <tbody>
+                {pays.map((p) => {
+                  const o = orderById.get(p.order_id);
+                  return (
+                    <tr key={p.id} className={p.voided_at ? "void" : undefined}>
+                      <td>{fmtDate(p.payment_date)}</td>
+                      <td>{o ? <Link className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link> : "—"}</td>
+                      <td>{o ? suppliers.get(o.supplier_id) ?? "—" : "—"}</td>
+                      <td>{PAY_TYPE[p.type] ?? p.type}{p.freight_method ? ` · ${METHOD[p.freight_method] ?? p.freight_method}` : ""}{p.voided_at ? " (voided)" : ""}</td>
+                      <td>{p.confirmation_number ?? "—"}</td>
+                      <td className="num">{fmt(Number(p.amount))}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <div className="empty">No payments recorded yet.</div>}
+      </section>
+    </>
+  );
+}
