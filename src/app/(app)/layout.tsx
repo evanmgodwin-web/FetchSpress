@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppNav } from "@/components/AppNav";
 import { requireWorkspace } from "@/lib/workspace";
 import { signOut } from "../login/actions";
 
@@ -9,25 +9,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { user, workspace } = await requireWorkspace();
   return (
     <>
-      <header className="topbar">
-        <span className="brand">FetchSpress</span>
-        <nav aria-label="Primary">
-          <Link href="/home">Home</Link>
-          <Link href="/orders">Orders</Link>
-          <Link href="/catalogue">Catalogue</Link>
-          <Link href="/inventory">Inventory</Link>
-          <Link href="/suppliers">Suppliers</Link>
-          <Link href="/finances">Finances</Link>
-        </nav>
-        <span className="spacer" />
-        <span className="who" title={user.email ?? ""}>
-          {workspace.name}
-        </span>
-        <form action={signOut}>
-          <button type="submit">Sign out</button>
-        </form>
-      </header>
-      <main className="page">{children}</main>
+      <AppNav />
+      <div className="wrap">
+        <header className="appbar">
+          <div className="logo" aria-hidden="true">F</div>
+          <div className="brand">
+            <b>{workspace.name}</b>
+            <span>{user.email}</span>
+          </div>
+          <form action={signOut}>
+            <button type="submit">Sign out</button>
+          </form>
+        </header>
+        <main className="page">{children}</main>
+      </div>
     </>
   );
 }

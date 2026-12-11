@@ -75,14 +75,14 @@ export default async function HomePage() {
 
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: workspace.timezone })) % 24;
   const greeting = hour < 5 ? "Burning the midnight oil" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const tiles: [string, string | number, string, boolean?][] = [
-    ["Open orders", open.length, "pending, in production or shipped"],
-    ["Still owed", fmt(owed), "across active orders", owed > 0],
-    ["Average cycle time", avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet"],
-    ["Freight to record", noFreight.length, "active orders without freight", noFreight.length > 0],
-    ["Reorder soon", reorder.length, "products down to their last carton or out", reorder.length > 0],
-    ["Finishing soon", soon.length, `within ${SOON_DAYS} business days of the ready date`],
-    ["Due in 30 days", fmt(R.sum30), "projected product balances"],
+  const tiles: [string, string | number, string, string][] = [
+    ["Open orders", open.length, "pending, in production or shipped", "info"],
+    ["Still owed", fmt(owed), "across active orders", "warn"],
+    ["Average cycle time", avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", "good"],
+    ["Freight to record", noFreight.length, "active orders without freight", "violet"],
+    ["Reorder soon", reorder.length, "products down to their last carton or out", "warn"],
+    ["Finishing soon", soon.length, `within ${SOON_DAYS} business days of the ready date`, "warn"],
+    ["Due in 30 days", fmt(R.sum30), "projected product balances", "info"],
   ];
 
   return (
@@ -92,17 +92,17 @@ export default async function HomePage() {
           <h1>Home</h1>
           <p className="muted">{greeting}. {open.length ? `${open.length} order${open.length === 1 ? " is" : "s are"} still on the move.` : "Nothing in the pipeline. Enjoy the quiet."}</p>
         </div>
-        <Link className="btn primary" href="/orders/new">New order</Link>
+        <Link className="btn primary hide-m" href="/orders/new">New order</Link>
       </div>
-      <div className="tiles">
-        {tiles.map(([label, value, sub, warn]) => (
-          <div key={label} className={`tile${warn ? " warn" : ""}`}><span>{label}</span><b>{value}</b><small className="muted">{sub}</small></div>
+      <div className="statrow" role="group" aria-label="Order summary">
+        {tiles.map(([label, value, sub, tone]) => (
+          <div key={label} className={`stat t-${tone}`}><span>{label}</span><b>{value}</b><small>{sub}</small></div>
         ))}
       </div>
 
       <section className="card" style={{ marginBottom: 16 }}>
         <div className="cardhead"><h3>Coming up</h3><Link href="/finances">Open Finances</Link></div>
-        <div className="grid2">
+        <div className="cols">
           <div>
             <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>Scheduled to complete soon</div>
             {soon.length ? (

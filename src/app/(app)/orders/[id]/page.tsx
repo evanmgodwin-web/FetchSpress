@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/lib/workspace";
-import { STATUSES, STATUS_LABEL, STATUS_TAG, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
+import { StatusPill } from "@/components/StatusPill";
+import { STATUSES, STATUS_LABEL, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
 import { orderTotals, subtotalCents } from "@/lib/totals";
 import { randomUUID } from "node:crypto";
 import { addFreight, recordPayment, setStatus, setTracking, voidPayment } from "../actions";
@@ -55,7 +56,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <div>
           <h1 className="mono">{order.order_number}</h1>
           <p className="muted">
-            {supplierName} · ordered {fmtDate(order.order_date)} · <span className={STATUS_TAG[order.status]}>{STATUS_LABEL[order.status]}</span>
+            {supplierName} · ordered {fmtDate(order.order_date)} · <StatusPill status={order.status} />
           </p>
         </div>
         <div className="row">
@@ -73,7 +74,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
 
-      <div className="grid2">
+      <div className="cols">
         <section className="card">
           <h2>Products</h2>
           <div className="tablewrap flat">
