@@ -66,12 +66,12 @@ for (const t of tables) check(new RegExp(`alter table public\\.${t}\\s+enable ro
 
 // 4. business tables: workspace_id, (workspace_id,id) uniqueness, policies scoped to membership
 const body = (t) => { const m = new RegExp(`create table public\\.${t}\\s*\\(([\\s\\S]*?)\\n\\);`).exec(allRaw); return m ? m[1] : ''; };
-const noPolicyOk = new Set(['order_counters']);
+const noPolicyOk = new Set(['order_counters', 'inventory_counters']);
 for (const t of tables) {
   if (t === 'workspaces') continue;
   const b = body(t);
   check(/workspace_id\s+uuid\s+(not null|primary key)/.test(b), `public.${t} has workspace_id uuid not null (or as primary key)`);
-  if (['workspace_members', 'order_counters'].includes(t)) continue;
+  if (['workspace_members', 'order_counters', 'inventory_counters'].includes(t)) continue;
   check(/unique \(workspace_id, id\)/.test(b), `public.${t} has UNIQUE (workspace_id, id) for composite FKs`);
 }
 for (const t of tables) {

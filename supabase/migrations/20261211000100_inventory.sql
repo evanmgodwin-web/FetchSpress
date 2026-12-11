@@ -97,6 +97,7 @@ create table public.inventory_receipt_photos (
   size_bytes      bigint not null check (size_bytes > 0 and size_bytes <= 26214400),
   created_by      uuid references auth.users (id) on delete set null,
   created_at      timestamptz not null default now(),
+  unique (workspace_id, id),
   constraint inventory_receipt_photos_path_in_workspace check (storage_path like (workspace_id::text || '/receipts/%')),
   foreign key (workspace_id, receipt_line_id) references public.inventory_receipt_lines (workspace_id, id)
 );
