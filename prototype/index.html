@@ -356,6 +356,26 @@ a.trackbtn{background:var(--accent);color:#fff;border:1px solid var(--accent)}a.
 .trackbtn.sm{min-height:30px;padding:0 10px;font-size:13px}.otable td:last-child,.otable th:last-child{padding-right:14px}
 button.trackbtn:disabled{background:var(--surface2);color:var(--muted);border:1px solid var(--line);cursor:not-allowed;opacity:.8}
 @media(max-width:1299px){.otable td.sup .avatar{display:none}}
+/* ---- mobile bottom navigation: three main tabs plus More, with a bottom sheet ---- */
+.morebtn{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:0;min-height:0;padding:6px 1px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+.morebtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.morebtn[aria-current="page"],.morebtn[aria-expanded="true"]{color:var(--accent);background:var(--accent-soft)}
+.morebtn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:899px){nav.tabs a.sec{display:none}nav.tabs{padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}nav.tabs a,.morebtn{font-size:11.5px}}
+@media(min-width:900px){.morebtn,#sheetHost{display:none!important}}
+.sheetscrim{z-index:60}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--surface);border-radius:20px 20px 0 0;box-shadow:0 -12px 40px rgba(31,42,35,.22);padding:8px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:80vh;overflow:auto;animation:sheetIn .26s ease}
+.sheethandle{width:40px;height:4px;border-radius:2px;background:var(--line2);margin:0 auto 8px}
+.sheethead{display:flex;justify-content:space-between;align-items:center;padding:0 4px 8px}.sheethead h3{margin:0}
+.sheetlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.sheetlist button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-align:left;cursor:pointer}
+.sheetlist button:hover{background:var(--surface2)}
+.sheetlist button[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.sheetlist .si{width:36px;height:36px;border-radius:10px;background:var(--surface2);display:grid;place-items:center;flex:none}
+.sheetlist button[aria-current="page"] .si{background:var(--surface)}
+.sheetlist svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@keyframes sheetIn{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -565,7 +585,7 @@ const avatar=(name,shape="")=>`<span class="avatar ${shape}" style="--avbg:${AVP
 const pthumb=p=>p.img?`<img class="thumb" src="${esc(p.img)}" alt="" loading="lazy">`:avatar(p.name);
 const pimgBlock=p=>{const c=AVP[hue(p.name)%5];return p.img?`<div class="pimg" style="background:var(--surface2)"><img src="${esc(p.img)}" alt="" loading="lazy"></div>`:`<div class="pimg" style="background:${c[0]};color:${c[1]}"><span class="ph">${esc((p.name.match(/[A-Za-z0-9]/)||["?"])[0].toUpperCase())}</span></div>`};
 const carousel=(id,label,items,cls="")=>`<div class="carwrap"><div class="carbtns"><button data-car="-1" data-t="${id}" aria-label="Previous ${label}">&#8249;</button><button data-car="1" data-t="${id}" aria-label="Next ${label}">&#8250;</button></div><div class="snap ${cls}" id="${id}" tabindex="0" role="region" aria-label="${label}" data-snap>${items.join("")}</div></div>`;
-const ICON={finances:'<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l4-4 3 3 5-6"/>',home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',orders:'<path d="M8 4h8l1 2h2v14H5V6h2z"/><path d="M9 11h6M9 15h4"/>',catalogue:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',suppliers:'<path d="M4 9l1.5-5h13L20 9"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',workspace:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.5-6 7-6s6.2 2 7 6"/>',checks:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'};
+const ICON={more:'<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>',finances:'<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l4-4 3 3 5-6"/>',home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',orders:'<path d="M8 4h8l1 2h2v14H5V6h2z"/><path d="M9 11h6M9 15h4"/>',catalogue:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',suppliers:'<path d="M4 9l1.5-5h13L20 9"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',workspace:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.5-6 7-6s6.2 2 7 6"/>',checks:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'};
 function orderStats(){
   const os=T("orders"),open=os.filter(o=>["pending","in_production","shipped"].includes(o.status));
   const owed=os.filter(o=>o.status!=="canceled").reduce((x,o)=>x+Math.max(0,otot(o).net),0);
@@ -578,6 +598,15 @@ function orderStats(){
 
 /* ================= router ================= */
 const PORTAL=["login","signup","forgot","reset","verify","welcome"];
+function renderSheet(){
+  let h=$("#sheetHost");if(!h){h=document.createElement("div");h.id="sheetHost";document.body.appendChild(h)}
+  if(!S.sheet){h.innerHTML="";const b=$(".morebtn");if(b)b.setAttribute("aria-expanded","false");return}
+  const LB={home:"Home",orders:"Orders",catalogue:"Catalogue",suppliers:"Suppliers",finances:"Finances",workspace:"Workspace",checks:"Rule checks"};
+  h.innerHTML=`<div class="scrim sheetscrim" data-act="moreclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="sheethandle" aria-hidden="true"></div>
+    <div class="sheethead"><h3 id="shT">Menu</h3><button type="button" class="drawerx" data-act="moreclose" aria-label="Close menu">✕</button></div>
+    <nav aria-label="All sections"><ul class="sheetlist">${NAV.map(([k])=>`<li><button type="button" data-act="sheetgo" data-to="${k}" ${k===S.navActive?'aria-current="page"':""}><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg></span><span>${LB[k]}</span></button></li>`).join("")}</ul></nav></div>`;
+  const b=$(".morebtn");if(b)b.setAttribute("aria-expanded","true");
+}
 const NAV=[["home","Home"],["orders","Orders"],["catalogue","Catalogue"],["suppliers","Suppliers"],["finances","Finances"],["workspace","Workspace"],["checks","Rule checks"]];
 function route(){const h=location.hash.slice(1)||(S.user?"home":"login");return h}
 function go(r){if(location.hash.slice(1)===r)render();else location.hash=r}
@@ -592,7 +621,10 @@ function render(){
   const sec=r.split("-")[0];
   const active=({home:"home",order:"orders",orders:"orders",product:"catalogue",edit:"catalogue",catalogue:"catalogue",import:"catalogue",supplier:"suppliers",suppliers:"suppliers",supplieredit:"suppliers",finances:"finances",workspace:"workspace",checks:"checks"})[sec]||"orders";
   const LBL={home:"Home",orders:"Orders",catalogue:"Catalogue",suppliers:"Suppliers",finances:"Finances",workspace:"Workspace",checks:"Checks"};
-  $("#tabs").innerHTML=NAV.map(([k])=>`<a data-go="${k}" tabindex="0" title="${LBL[k]}" aria-label="${LBL[k]}" ${k===active?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${LBL[k]}</span></a>`).join("");
+  const PRI=["home","orders","finances"];
+  $("#tabs").innerHTML=NAV.map(([k])=>`<a data-go="${k}" class="${PRI.includes(k)?"":"sec"}" tabindex="0" title="${LBL[k]}" aria-label="${LBL[k]}" ${k===active?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${LBL[k]}</span></a>`).join("")
+    +`<button type="button" class="morebtn" data-act="moreopen" aria-haspopup="dialog" aria-expanded="false" aria-label="More menu" ${PRI.includes(active)?"":'aria-current="page"'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.more}</svg><span>More</span></button>`;
+  S.sheet=false;S.navActive=active;renderSheet();
   const v=$("#view");
   let id=r.includes("-")?r.slice(r.indexOf("-")+1):"";
   if(r==="home")v.innerHTML=vHome();
@@ -1281,6 +1313,8 @@ const ACT={
   cview(el){S.cview=el.dataset.v;render()}, oview(el){S.oview=el.dataset.v;render()},
   fcg(el){S.fc.group=el.dataset.v;reFc()}, fcr(el){S.fc.range=el.dataset.v;reFc()},
   hcg(el){S.hc.group=el.dataset.v;reHc()}, hcr(el){S.hc.range=el.dataset.v;reHc()},
+  moreopen(){S.sheet=true;renderSheet();$(".sheetlist button")?.focus()}, moreclose(){S.sheet=false;renderSheet();$(".morebtn")?.focus()},
+  sheetgo(el){S.sheet=false;renderSheet();go(el.dataset.to)},
   soonopen(){S.soonOpen=true;render();$(".drawerx")?.focus()}, soonclose(){S.soonOpen=false;render();$("[data-act=soonopen]")?.focus()},
   pcm(el){S.pc.metric=el.dataset.v;rePc()}, pcr(el){S.pc.range=el.dataset.v;rePc()}, pcf(el){S.pc.freight=el.dataset.v==="1";rePc()},
   openAddSp(){const d=$("#addspDlg");if(!d)return;const f=$("form",d);f.reset();$(".errs",f).innerHTML="";$("[data-newsup]",f).hidden=true;d.showModal();$("select",f).focus()},
@@ -1701,6 +1735,7 @@ const PACT={
   signout(){S.imp=IMP0();S.user=null;S.draft=null;try{sessionStorage.removeItem("po_sess")}catch(_){}toast("Signed out");location.hash="login";render()}
 };
 function showPortal(r){
+  S.sheet=false;{const h=$("#sheetHost");if(h)h.innerHTML=""}
   document.body.classList.add("portalmode");$(".wrap").hidden=true;$("#tabs").hidden=true;const el=$("#portal");el.hidden=false;
   el.innerHTML=portalHtml(r);el.querySelector("[autofocus],input")?.focus({preventScroll:true});window.scrollTo(0,0);
 }
@@ -1752,7 +1787,9 @@ function portalHtml(r){
 }
 PACT.forgotagain=()=>{AUTH.sent=false;AUTH.pendingEmail="";render()};
 document.addEventListener("submit",e=>{const f=e.target.closest("form[data-pform]");if(!f)return;e.preventDefault();AUTH.flash="";PA[f.dataset.pform](f)});
-document.addEventListener("keydown",e=>{if(!S.soonOpen)return;const d=$(".drawer");if(!d)return;
+document.addEventListener("keydown",e=>{if(S.sheet){const d=$(".sheet");if(e.key==="Escape"){ACT.moreclose();return}
+  if(e.key==="Tab"&&d){const f=[...d.querySelectorAll("button")];const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}else if(!d.contains(document.activeElement)){e.preventDefault();a.focus()}}return}
+  if(!S.soonOpen)return;const d=$(".drawer");if(!d)return;
   if(e.key==="Escape"){ACT.soonclose();return}
   if(e.key==="Tab"){const f=[...d.querySelectorAll("a,button")];if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}else if(!d.contains(document.activeElement)){e.preventDefault();a.focus()}}});
 document.addEventListener("click",e=>{if(e.target.closest("#portal [data-go]"))AUTH.flash="";const el=e.target.closest("[data-pact]");if(!el||!el.closest("#portal")&&el.id!=="signOut")return;const a=el.dataset.pact;if(PACT[a]){e.stopPropagation();PACT[a](el)}});
