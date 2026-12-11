@@ -1,4 +1,4 @@
-<title>Catalogue and Orders</title>
+<title>FetchSpress</title>
 <meta name="claude:search" content="A prototype purchase order and product catalogue app for a small product business, running on sample data. You browse orders in a table with status, cycle time and balance, open an order to record freight charges and payments, and manage products and suppliers. It looks like an inventory planning tool, with a left sidebar on desktop and a bottom tab bar on phones. Also known as a PO manager.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,7 +44,7 @@ nav.tabs a[aria-current="page"]{color:var(--accent);background:var(--accent-soft
 @media(min-width:900px){
   body{padding-left:calc(var(--side) + 32px);padding-right:32px}
   nav.tabs{top:0;right:auto;bottom:0;width:var(--side);flex-direction:column;justify-content:flex-start;gap:2px;border-top:0;border-right:1px solid var(--line);padding:72px 12px 16px}
-  nav.tabs::before{content:"Catalogue & Orders";position:absolute;top:24px;left:20px;font-weight:800;font-size:15px;letter-spacing:-.01em}
+  nav.tabs::before{content:"FetchSpress";position:absolute;top:24px;left:20px;font-weight:800;font-size:15px;letter-spacing:-.01em}
   nav.tabs a{flex:none;flex-direction:row;gap:10px;padding:9px 12px;font-size:14px}
   nav.tabs a svg{width:18px;height:18px}
   nav.tabs a:hover{background:var(--surface2)}
@@ -145,8 +145,8 @@ a.pcard{padding:0;gap:0;overflow:hidden}
 a.pcard .pname b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .pbody{display:flex;flex-direction:column;gap:10px;padding:14px;min-width:0}
 .cardgrid.pgrid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
-#cres.cardsview .otablewrap{display:none}
-@media(min-width:900px){#cres.cardsview .ocards{display:grid}}
+#cres.cardsview .otablewrap,#ores.cardsview .otablewrap{display:none}
+@media(min-width:900px){#cres.cardsview .ocards,#ores.cardsview .ocards{display:grid}}
 .seg{display:inline-flex;gap:2px;background:var(--surface2);border-radius:999px;padding:3px;flex:none}
 .seg button{min-height:34px;padding:6px 16px;background:none;color:var(--muted)}
 .seg.scrollx{max-width:100%;overflow-x:auto;scrollbar-width:none}.seg.scrollx::-webkit-scrollbar{display:none}.seg button{white-space:nowrap}
@@ -171,11 +171,11 @@ a.pcard .pname b{display:block;white-space:nowrap;overflow:hidden;text-overflow:
 @media(min-width:900px){.otablewrap{display:block}.ocards{display:none}}
 .otablewrap{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:auto;max-height:calc(100vh - 330px)}
 .otable{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px}
-.otable th{position:sticky;top:0;z-index:1;background:var(--surface2);border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;padding:10px}
-.otable td{padding:10px 10px;border-top:0;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+.otable th{position:sticky;top:0;z-index:1;background:var(--surface2);border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.02em;color:var(--muted);font-weight:700;padding:10px 8px}
+.otable td{padding:10px 8px;border-top:0;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
 .otable tbody tr:last-child td{border-bottom:0}
 .otable tbody tr{cursor:pointer}.otable tbody tr:hover{background:var(--accent-soft)}
-.otable td.sup{white-space:normal;min-width:130px;font-weight:600}.who{display:flex;align-items:center;gap:10px;min-width:0;white-space:normal}.who .avatar{width:32px;height:32px;font-size:13px}.who b{display:block;font-weight:600}.who .small{display:block}.tfoot{padding:10px 2px;color:var(--muted);font-size:13px;font-weight:500}.otablewrap + .tfoot{display:none}@media(min-width:900px){.otablewrap + .tfoot{display:block}}.otable td.sup .tag{display:inline-block;margin-top:3px;white-space:nowrap}
+.otable td.sup{white-space:normal;min-width:96px;font-weight:600}.who{display:flex;align-items:center;gap:10px;min-width:0;white-space:normal}.who .avatar{width:32px;height:32px;font-size:13px}.who b{display:block;font-weight:600}.who .small{display:block}.tfoot{padding:10px 2px;color:var(--muted);font-size:13px;font-weight:500}.otablewrap + .tfoot{display:none}@media(min-width:900px){.otablewrap + .tfoot{display:block}}.otable td.sup .tag{display:inline-block;margin-top:3px;white-space:nowrap}
 .otable .ono{font-family:var(--mono);font-weight:600;font-size:13px;color:var(--ink)}
 .otable .bal{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .mini{width:84px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.mini i{display:block;height:100%;background:var(--good)}
@@ -346,6 +346,16 @@ button.statbtn:hover{border-color:var(--accent)}button.statbtn:focus-visible{out
 .drawerbody{overflow:auto;padding:12px 20px calc(20px + env(safe-area-inset-bottom,0px));flex:1}
 @keyframes drawerIn{from{transform:translateX(-100%)}}@keyframes scrimIn{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.drawer,.scrim{animation:none}}
+/* ---- order card footer, track button ---- */
+.ocwrap{position:relative;display:flex;flex-direction:column;min-width:0}
+.ocwrap>a.ocard{flex:1;padding-bottom:58px}
+.ocfoot{position:absolute;left:14px;right:14px;bottom:12px;display:flex;justify-content:flex-end}
+.trackbtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 16px;border-radius:999px;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
+a.trackbtn{background:var(--accent);color:#fff;border:1px solid var(--accent)}a.trackbtn:hover{background:var(--accent-dk);text-decoration:none}
+.trackbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.trackbtn.sm{min-height:30px;padding:0 10px;font-size:13px}.otable td:last-child,.otable th:last-child{padding-right:14px}
+button.trackbtn:disabled{background:var(--surface2);color:var(--muted);border:1px solid var(--line);cursor:not-allowed;opacity:.8}
+@media(max-width:1299px){.otable td.sup .avatar{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -484,7 +494,7 @@ function seed(){
 
 /* ================= state, access layer ================= */
 let db=seed();
-const S={user:null,tab:"orders",of:{status:"all",q:"",supplier:"",from:"",to:""},cf:{q:"",brand:"",system:"",supplier:""},sf:{q:"",archived:false},cview:"table",fv:"next",draft:null,draftErr:[],pendingSupplier:null,payKey:rid("k"),voidFor:null};
+const S={user:null,tab:"orders",of:{status:"all",q:"",supplier:"",from:"",to:""},cf:{q:"",brand:"",system:"",supplier:""},sf:{q:"",archived:false},cview:"table",oview:"table",fv:"next",draft:null,draftErr:[],pendingSupplier:null,payKey:rid("k"),voidFor:null};
 const U=()=>USERS.find(u=>u.id===S.user), WS=()=>U().ws, WSO=()=>db.workspaces.find(w=>w.id===WS());
 const isOwner=()=>U().role==="owner";
 /* The only door to data: every read is scoped to the signed-in user's workspace (what RLS does in Postgres). */
@@ -697,16 +707,19 @@ function filteredOrders(){
   const f=S.of,q=f.q.trim().toLowerCase();
   return ordersSorted().filter(o=>(f.status==="all"||o.status===f.status)&&(!f.supplier||o.supplierId===f.supplier)&&(!f.from||o.date>=f.from)&&(!f.to||o.date<=f.to)&&(!q||o.number.toLowerCase().includes(q)||(o.invoice||"").toLowerCase().includes(q)));
 }
+const trackBtn=(o,cls="")=>o.trackingUrl
+  ?`<a class="btn trackbtn ${cls}" href="${esc(o.trackingUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Track ${esc(o.number)} (opens in a new tab)">Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>`
+  :`<button type="button" class="trackbtn ${cls}" disabled title="Add a tracking URL on the order page" aria-label="Track ${esc(o.number)} (no tracking URL yet)">Track</button>`;
 function orderRowsHtml(list){
   if(!list.length) return `<div class="empty">No orders match these filters.</div>`;
   const cards=`<div class="cardgrid ocards">${list.map(o=>{
     const t=otot(o),docs=T("files").filter(f=>f.kind==="order"&&f.parent===o.id).length;
-    return `<a class="ocard" href="#order-${o.id}" data-go="order-${o.id}">
+    return `<div class="ocwrap"><a class="ocard" href="#order-${o.id}" data-go="order-${o.id}">
       <div class="otop"><div class="onum"><b class="mono">${esc(o.number)}</b><span class="small muted">${fmtDate(o.date)}${o.invoice?` · ${esc(o.invoice)}`:""}</span></div>
         <div class="ocycle"><span>Cycle time${cycleLive(o)?" · running":""}</span><b>${cycleLabel(o)}</b></div>${pill(o.status)}</div>
       <div class="osup">${esc(supName(o.supplierId))}</div>
       <div class="ostats"><div><span>Subtotal</span><b>${fmt(t.sub)}</b></div><div><span>Grand total</span><b>${fmt(t.grand)}</b></div><div><span>${t.net<0?"Credit":"Balance"}</span><b class="${t.net<0?"pass":""}">${fmt(Math.abs(t.net))}</b></div></div>
-      ${(docs||(t.basis==="unrecorded"&&o.status!=="canceled")||readyTag(o))?`<div class="tags">${readyTag(o)}${docs?`<span class="tag">${docs} document${docs>1?"s":""}</span>`:""}${t.basis==="unrecorded"&&o.status!=="canceled"?'<span class="tag warn">Freight unrecorded</span>':""}</div>`:""}</a>`}).join("")}</div>`;
+      ${(docs||(t.basis==="unrecorded"&&o.status!=="canceled")||readyTag(o))?`<div class="tags">${readyTag(o)}${docs?`<span class="tag">${docs} document${docs>1?"s":""}</span>`:""}${t.basis==="unrecorded"&&o.status!=="canceled"?'<span class="tag warn">Freight unrecorded</span>':""}</div>`:""}</a><div class="ocfoot">${trackBtn(o)}</div></div>`}).join("")}</div>`;
   const rows=list.map(o=>{
     const t=otot(o),docs=T("files").filter(f=>f.kind==="order"&&f.parent===o.id).length,paid=t.grand>0?Math.max(0,Math.min(100,Math.round((t.grand-t.net)/t.grand*100))):0;
     return `<tr data-go="order-${o.id}"><td><a class="ono" href="#order-${o.id}">${esc(o.number)}</a>${o.invoice?`<div class="small muted">${esc(o.invoice)}</div>`:""}</td>
@@ -714,18 +727,18 @@ function orderRowsHtml(list){
       <td>${pill(o.status)}${readyTag(o)?`<div style="margin-top:4px">${readyTag(o)}</div>`:""}</td><td><span class="cyc">${cycleLabel(o)}${cycleLive(o)?'<span class="tag run">running</span>':""}</span></td>
       <td class="num">${fmt(t.sub)}</td><td class="num">${fmt(t.grand)}</td>
       <td class="num"><div class="bal"><b class="${t.net<0?"pass":""}">${fmt(Math.abs(t.net))}</b><span class="mini" title="${paid}% paid"><i style="width:${paid}%"></i></span></div></td>
-      <td class="num">${docs||"—"}</td></tr>`}).join("");
-  return cards+`<div class="otablewrap"><table class="otable"><thead><tr><th>Order</th><th>Order date</th><th>Supplier</th><th>Status</th><th>Cycle time</th><th class="num">Subtotal</th><th class="num">Grand total</th><th class="num">Balance</th><th class="num">Docs</th></tr></thead><tbody>${rows}</tbody></table></div><div class="tfoot">Showing ${list.length} of ${T("orders").length} orders</div>`;
+      <td class="num">${docs||"—"}</td><td>${trackBtn(o,"sm")}</td></tr>`}).join("");
+  return cards+`<div class="otablewrap"><table class="otable"><thead><tr><th>Order</th><th>Order date</th><th>Supplier</th><th>Status</th><th>Cycle time</th><th class="num">Subtotal</th><th class="num">Grand total</th><th class="num">Balance</th><th class="num">Docs</th><th>Tracking</th></tr></thead><tbody>${rows}</tbody></table></div><div class="tfoot">Showing ${list.length} of ${T("orders").length} orders</div>`;
 }
 function vOrders(){
   const all=ordersSorted(),f=S.of,cnt=s=>s==="all"?all.length:all.filter(o=>o.status===s).length,more=!!(f.supplier||f.from||f.to);
   return `<div class="pagehead"><div><h1>Orders</h1><div class="muted">${greetLine()}</div></div><button class="primary hide-m" data-act="newOrder">New order</button></div>
   <div class="chips scroll" role="group" aria-label="Status">${["all",...Object.keys(STATUS)].map(s=>`<button class="chip" data-act="ostatus" data-v="${s}" aria-pressed="${f.status===s}">${s==="all"?"All orders":STATUS[s]}<small>${cnt(s)}</small></button>`).join("")}</div>
-  <label class="field"><span class="sr">Search orders</span><input id="oq" data-in="oq" value="${esc(f.q)}" placeholder="Search order or invoice number" type="search"></label>
+  <div class="row" style="justify-content:space-between"><label class="field grow"><span class="sr">Search orders</span><input id="oq" data-in="oq" value="${esc(f.q)}" placeholder="Search order or invoice number" type="search"></label><div class="seg hide-m" role="group" aria-label="View"><button data-act="oview" data-v="table" aria-pressed="${S.oview!=="cards"}">Table</button><button data-act="oview" data-v="cards" aria-pressed="${S.oview==="cards"}">Cards</button></div></div>
   <details class="more" ${more?"open":""}><summary>More filters</summary><div class="row">
     <label class="field"><span>Supplier</span><select data-ch="osup"><option value="">All suppliers</option>${T("suppliers").map(s=>`<option value="${s.id}" ${f.supplier===s.id?"selected":""}>${esc(s.name)}${s.archived?" (archived)":""}</option>`).join("")}</select></label>
     <label class="field"><span>From</span><input type="date" data-ch="ofrom" value="${f.from}"></label><label class="field"><span>To</span><input type="date" data-ch="oto" value="${f.to}"></label></div></details>
-  <div id="ores">${orderRowsHtml(filteredOrders())}</div>
+  <div id="ores" class="${S.oview==="cards"?"cardsview":""}">${orderRowsHtml(filteredOrders())}</div>
   <button class="fab primary" data-act="newOrder">+ New order</button>`;
 }
 
@@ -741,7 +754,7 @@ function vOrder(id){
     <div class="muted">${fmtDate(o.date)} · <a href="#supplier-${sp.id}">${esc(sp.name)}</a>${sp.archived?' <span class="pill s-archived">Archived</span>':""}${o.invoice?` · Invoice ${esc(o.invoice)}`:""}${o.deliveredOn?` · Delivered ${fmtDate(o.deliveredOn)} (cycle time ${cycleLabel(o)}, frozen)`:cycleLive(o)?` · Cycle time ${cycleLabel(o)} so far, counting daily until delivered`:""}</div></div>
     <div class="row"><label class="field"><span>Status</span><select data-ch="ostat" data-id="${o.id}">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${o.status===k?"selected":""}>${v}</option>`).join("")}</select></label><button data-go="orders">Back to orders</button></div></div>
   <div class="cols"><div class="stack">
-    <section class="card"><header><h3>Lines</h3>${locked?'<span class="pill s-archived">Locked: active payment exists</span>':'<span class="muted small">Editable until the first active payment</span>'}</header>
+    <section class="card"><header><h3>Products</h3>${locked?'<span class="pill s-archived">Locked: active payment exists</span>':'<span class="muted small">Editable until the first active payment</span>'}</header>
       <div class="tw"><table><thead><tr><th>SKU</th><th>Product (snapshot)</th><th class="num">Qty</th><th class="num">Unit cost</th><th class="num">Line total</th>${locked?"":"<th></th>"}</tr></thead><tbody>${lines.map(l=>`<tr><td class="mono">${esc(l.sku)}</td><td>${esc(l.name)}</td>
         <td class="num">${locked?l.qty:`<input style="width:74px" id="q-${l.id}" value="${l.qty}" inputmode="numeric">`}</td>
         <td class="num">${locked?fmtCost(l.costE4):`<input style="width:92px" id="c-${l.id}" value="${(l.costE4/10000).toFixed(4).replace(/0+$/,"").replace(/\.$/,"")}" inputmode="decimal">`}</td>
@@ -766,6 +779,7 @@ function vOrder(id){
       <button data-act="jump" data-t='form[data-form="freightadd"]'><span class="qi"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></span>Add freight</button>
       <button data-act="jump" data-t='input[type=file]'><span class="qi"><svg viewBox="0 0 24 24"><path d="M20 11l-8 8a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg></span>Add document</button></div></section>
     ${prodCard(o)}
+    ${trackCard(o)}
     <section class="card"><header><h3>Balance</h3></header><div class="meterlabel"><span>${t.grand>0&&t.net<=0?'<span class="pass">Paid in full &#10003;</span>':`Paid ${fmt(t.paid)}`}</span><span>${t.grand>0?Math.min(100,Math.round(t.paid/t.grand*100)):0}% of ${fmt(t.grand)}</span></div><div class="meter"><i style="width:${t.grand>0?Math.min(100,Math.round(t.paid/t.grand*100)):0}%"></i></div><dl class="sum">
       <dt>Product subtotal</dt><dd>${fmt(t.sub)}</dd>
       <dt>Shipping charge<div class="small">${basisTxt}</div></dt><dd>${fmt(t.charge)}</dd>
@@ -787,6 +801,22 @@ function auditLi(e){
 }
 
 /* ----- freight charges: one row per charge, so an order can mix Express and Ocean Freight ----- */
+function trackCard(o){
+  return `<section class="card" id="track-card"><header><h3>Tracking</h3>${o.trackingUrl?`<a class="btn trackbtn sm" href="${esc(o.trackingUrl)}" target="_blank" rel="noopener noreferrer">Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>`:'<span class="muted small">No tracking URL yet</span>'}</header>
+    <label class="field"><span>Tracking URL</span><input id="trk-${o.id}" type="url" inputmode="url" autocomplete="off" value="${esc(o.trackingUrl||"")}" placeholder="https://www.carrier.com/track?id=123"></label>
+    <div class="errs" id="trkErr" role="alert"></div>
+    <div class="row" style="margin-top:10px"><button data-act="saveTrack" data-id="${o.id}">Save tracking URL</button>${o.trackingUrl?`<button class="link" data-act="clearTrack" data-id="${o.id}">Remove</button>`:""}</div>
+    <p class="muted small" style="margin:10px 0 0">Paste the carrier's tracking page link. The Track button on the Orders list opens it in a new tab.</p></section>`;
+}
+function normTrackUrl(raw){
+  let v=String(raw||"").trim();if(!v)return {v:null};
+  if(/\s/.test(v))return {err:"The link cannot contain spaces."};
+  if(!/^[a-z][a-z0-9+.-]*:/i.test(v)&&/^[^/?#]+\.[^/?#]+/.test(v))v="https://"+v;
+  let u;try{u=new URL(v)}catch(_){return {err:"Enter a full web address, for example https://www.carrier.com/track?id=123."}}
+  if(u.protocol!=="https:"&&u.protocol!=="http:")return {err:"Only http and https links are allowed."};
+  if(v.length>2048)return {err:"The link is too long (2,048 characters at most)."};
+  return {v:u.href};
+}
 function prodCard(o){
   const today=todayIn(WSO().timezone),ri=readyInfo(o,today),pj=projected(o,today),editable=["pending","in_production","shipped"].includes(o.status);
   const state=ri?(ri.state==="overdue"?`<span class="tag late">${leftTxt(ri)}</span>`:ri.state==="soon"?`<span class="tag warn">${leftTxt(ri)}</span>`:ri.state==="ok"?`<span class="tag run">${ri.left} business days left</span>`:""):"";
@@ -837,7 +867,7 @@ function vOrderNew(){
       <div class="picklist" id="picklist"></div>
       <div id="dlines" style="margin-top:14px"></div></section>
   </div><div class="stack"><section class="card"><header><h3>Summary</h3></header>
-    <dl class="sum"><dt>Lines</dt><dd id="d-count">0</dd><dt>Product subtotal</dt><dd class="big" id="d-sub">$0.00</dd></dl>
+    <dl class="sum"><dt>Products</dt><dd id="d-count">0</dd><dt>Product subtotal</dt><dd class="big" id="d-sub">$0.00</dd></dl>
     <div class="errs" id="d-errs"></div>
     <div class="row" style="margin-top:12px"><button class="primary" data-act="saveOrder">Save order</button></div>
     <div class="row" style="margin-top:10px"><button data-act="saveOrderTwice" class="link">Test: submit twice (retry)</button></div>
@@ -1142,6 +1172,7 @@ function runChecks(){
   const L=(q,c)=>({qty:q,costE4:c}),P=(type,amt,v)=>({type,amt,voidedAt:v?"x":null});
   ck("Shopify import: mapping needs Name and SKU, and no field twice",impMapErr({title:"name",sku:"sku"}).length===0&&impMapErr({title:"name",sku:"skip"}).length>0&&impMapErr({title:"name",sku:"sku",barcode:"sku"}).length>0);
   ck("Shopify import: rows with no SKU or a repeated SKU are skipped",(()=>{const o=S.imp;S.imp=IMP0();try{const rs=impRows();return rs.length>=9&&rs.some(x=>x.status==="err"&&x.issues.some(i=>/No SKU/.test(i.m)))&&rs.some(x=>x.status==="err"&&x.issues.some(i=>/Same SKU/.test(i.m)))}finally{S.imp=o}})());
+  ck("Tracking URL rule: web links only, scheme added when missing, spaces rejected",normTrackUrl("https://a.com/t?id=1").v==="https://a.com/t?id=1"&&normTrackUrl("ups.com/track?n=1").v==="https://ups.com/track?n=1"&&!!normTrackUrl("javascript:alert(1)").err&&!!normTrackUrl("ftp://a.com").err&&!!normTrackUrl("a b.com").err&&normTrackUrl("  ").v===null);
   ck("Password rule: 7 characters rejected, 8 with letter and number accepted",!!pwErr("abc1234")&&!pwErr("abc12345")&&!!pwErr("abcdefgh")&&!!pwErr("12345678"));
   ck("Email rule: valid and invalid addresses",emailOk("a@b.co")&&!emailOk("a@b")&&!emailOk("a b@c.com"));
   const M=[L(1,10000000)];  // $1,000.00 merchandise
@@ -1188,13 +1219,17 @@ const ACT={
   newOrder(){S.draft=newDraft();S.pendingSupplier=null;go("ordernew")},
   cancelDraft(){S.draft=null;S.pendingSupplier=null;go("orders")},
   jump(el){const t=$(el.dataset.t);if(!t)return;t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});const f=t.matches("input,select")?t:$("input:not([type=hidden]),select",t);if(f)setTimeout(()=>f.focus({preventScroll:true}),350)},
+  saveTrack(el){const o=byId("orders",el.dataset.id),eb=$("#trkErr"),n=normTrackUrl($("#trk-"+o.id).value);
+    if(n.err){eb.textContent=n.err;return}eb.textContent="";if((n.v||null)===(o.trackingUrl||null)){toast("No change");return}
+    audit("orders",o.id,"tracking_url_change",{trackingUrl:o.trackingUrl||null},{trackingUrl:n.v});o.trackingUrl=n.v;toast(n.v?"Tracking URL saved":"Tracking URL removed");render()},
+  clearTrack(el){const o=byId("orders",el.dataset.id);if(!o.trackingUrl)return;audit("orders",o.id,"tracking_url_change",{trackingUrl:o.trackingUrl},{trackingUrl:null});o.trackingUrl=null;toast("Tracking URL removed");render()},
   savePD(el){const o=byId("orders",el.dataset.id),v=$("#pd-"+o.id).value.trim(),eb=$("#pdErr");
     if(!/^[1-9]\d{0,2}$/.test(v)||+v>365){eb.textContent="Production days: enter whole business days from 1 to 365.";return}
     eb.textContent="";if(+v===o.prodDays){toast("No change");return}
     audit("orders",o.id,"production_days_change",{days:o.prodDays},{days:+v});o.prodDays=+v;toast("Production days updated. Estimated ready "+fmtDate(prodEnd(o)));render()},
   ffilter(el){S.fv=el.dataset.v;render()},
   ostatus(el){S.of.status=el.dataset.v;$$("[data-act=ostatus]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===S.of.status)));$("#ores").innerHTML=orderRowsHtml(filteredOrders())},
-  cview(el){S.cview=el.dataset.v;render()},
+  cview(el){S.cview=el.dataset.v;render()}, oview(el){S.oview=el.dataset.v;render()},
   fcg(el){S.fc.group=el.dataset.v;reFc()}, fcr(el){S.fc.range=el.dataset.v;reFc()},
   hcg(el){S.hc.group=el.dataset.v;reHc()}, hcr(el){S.hc.range=el.dataset.v;reHc()},
   soonopen(){S.soonOpen=true;render();$(".drawerx")?.focus()}, soonclose(){S.soonOpen=false;render();$("[data-act=soonopen]")?.focus()},
@@ -1545,7 +1580,7 @@ function sendMail(to,subject,lines,action,kind,ttlMin){
   if(action){const tok=rid("t")+rid("t");AUTH.tokens[tok]={kind,email:to,exp:Date.now()+ttlMin*60000,used:false};m.action={label:action,tok}}
   AUTH.mail.unshift(m);return m;
 }
-function sendVerify(email){sendMail(email,"Confirm your email address",["Welcome to Catalogue & Orders.","Confirm your email address to finish creating your account. The link works for 24 hours."],"Confirm email address","verify",1440);AUTH.resend[email]=Date.now()+30000}
+function sendVerify(email){sendMail(email,"Confirm your email address",["Welcome to FetchSpress.","Confirm your email address to finish creating your account. The link works for 24 hours."],"Confirm email address","verify",1440);AUTH.resend[email]=Date.now()+30000}
 function sendReset(email,u){
   if(!u)return;                                  // nothing is sent for unknown addresses, and the screen never says which case applied
   if(u.provider==="google"&&!u.pw)sendMail(email,"Sign in with Google",["You asked to reset your password, but this account signs in with Google.","Use Continue with Google on the login page. There is no password to reset."]);
@@ -1667,7 +1702,7 @@ function portalHtml(r){
     ${AUTH.open?`<div class="inboxpanel" role="dialog" aria-label="Demo inbox"><div class="small muted" style="margin-bottom:8px">Prototype only. In production these are real emails.</div>${AUTH.mail.length?AUTH.mail.map(m=>`<div class="mail ${m.read?"":"new"}"><div class="small muted">To ${esc(m.to)} · ${m.at.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</div><b>${esc(m.subject)}</b>${m.lines.map(l=>`<p>${esc(l)}</p>`).join("")}${m.action?`<button class="primary" data-pact="link" data-id="${m.id}">${esc(m.action.label)}</button>`:""}</div>`).join(""):'<div class="muted">No messages yet.</div>'}</div>`:""}</div>`;
   const gdlg=AUTH.gdlg?`<div class="gback" data-pact="gclose"><div class="gdlg" role="dialog" aria-label="Simulated Google sign-in" onclick="event.stopPropagation()"><h3>Continue with Google</h3><p class="small muted">Prototype only. Real Google sign-in is added with the backend. Enter a Gmail address to try the flow.</p>
     <form data-pform="google" novalidate class="pform"><label class="field"><span>Gmail address</span><input name="email" type="email" placeholder="you@gmail.com" autofocus></label><div class="errs" id="pErr" role="alert"></div><div class="row"><button class="primary">Continue</button><button type="button" data-pact="gclose">Cancel</button></div></form></div></div>`:"";
-  return `<div class="pgrid">${side}<main class="pmain"><div class="pbox">${r==="login"||r==="signup"||r==="forgot"||r==="reset"||r==="verify"||r==="welcome"?`<div class="pbrand"><span class="logo" aria-hidden="true">✱</span><b>Catalogue &amp; Orders</b></div>`:""}${body}</div></main></div>${inbox}${gdlg}`;
+  return `<div class="pgrid">${side}<main class="pmain"><div class="pbox">${r==="login"||r==="signup"||r==="forgot"||r==="reset"||r==="verify"||r==="welcome"?`<div class="pbrand"><span class="logo" aria-hidden="true">✱</span><b>FetchSpress</b></div>`:""}${body}</div></main></div>${inbox}${gdlg}`;
 }
 PACT.forgotagain=()=>{AUTH.sent=false;AUTH.pendingEmail="";render()};
 document.addEventListener("submit",e=>{const f=e.target.closest("form[data-pform]");if(!f)return;e.preventDefault();AUTH.flash="";PA[f.dataset.pform](f)});

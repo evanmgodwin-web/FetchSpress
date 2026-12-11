@@ -395,6 +395,11 @@ select tap.affects($q$update public.orders set production_days = 25 where id = c
 select tap.ok((select production_ends_on = public.add_business_days(order_date, 25) from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date follows the new production days');
 select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'production_days_change'), 'production day change is audited');
 select tap.ok((select due_on = public.add_business_days(order_date, 25) from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projected due date moves with it');
+select tap.affects($q$update public.orders set tracking_url = 'https://www.carrier.example/track?id=123' where id = current_setting('tap.proj_order')::uuid$q$, 1, 'owner can set a tracking URL');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'tracking_url_change'), 'tracking URL change is audited');
+select tap.throws($q$update public.orders set tracking_url = 'javascript:alert(1)' where id = current_setting('tap.proj_order')::uuid$q$, '23514', 'tracking URL must be an http or https link');
+select tap.throws($q$update public.orders set tracking_url = 'https://a.example/has space' where id = current_setting('tap.proj_order')::uuid$q$, '23514', 'tracking URL cannot contain spaces');
+select tap.affects($q$update public.orders set tracking_url = null where id = current_setting('tap.proj_order')::uuid$q$, 1, 'tracking URL can be removed');
 select tap.logout();
 select tap.login('33333333-3333-4333-8333-333333333333');
 select tap.count_is($q$select 1 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid$q$, 0, 'workspace B cannot see workspace A''s projected payments');
