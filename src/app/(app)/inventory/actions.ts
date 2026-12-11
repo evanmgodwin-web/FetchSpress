@@ -31,3 +31,27 @@ export async function undoBreak(formData: FormData) {
   revalidatePath("/inventory");
   back({ note: "Carton break undone." });
 }
+
+export type QuickResult = { ok: true; eventId: string; cartons: number; needsReorder: boolean } | { ok: false; error: string };
+
+/** Same as breakCarton but answers instead of redirecting, so the slide-to-cut dialog can show its result. */
+export async function breakCartonQuick(productId: string): Promise<QuickResult> {
+  if (!UUID_RE.test(productId)) return { ok: false, error: "Unknown product." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("break_carton", { p_product_id: productId });
+  if (error) return { ok: false, error: error.message };
+  const r = data as Result;
+  revalidatePath("/inventory");
+  revalidatePath("/home");
+  return { ok: true, eventId: r.event_id, cartons: r.cartons_on_hand, needsReorder: r.needs_reorder };
+}
+
+export async function undoBreakQuick(eventId: string): Promise<{ ok: boolean; error?: string }> {
+  if (!UUID_RE.test(eventId)) return { ok: false, error: "Unknown carton break." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("undo_carton_break", { p_event_id: eventId });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/inventory");
+  revalidatePath("/home");
+  return { ok: true };
+}

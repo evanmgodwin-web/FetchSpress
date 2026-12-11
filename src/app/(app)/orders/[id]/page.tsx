@@ -5,7 +5,8 @@ import { StatusPill } from "@/components/StatusPill";
 import { STATUSES, STATUS_LABEL, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
 import { orderTotals, subtotalCents } from "@/lib/totals";
 import { randomUUID } from "node:crypto";
-import { addFreight, recordPayment, setStatus, setTracking, voidPayment } from "../actions";
+import { addFreight, recordPayment, setProductionDays, setStatus, setTracking, voidPayment } from "../actions";
+import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,12 @@ type OrderRow = {
 type LineRow = { id: string; product_name_snapshot: string; sku_snapshot: string; quantity: number; unit_cost: number | string };
 type PaymentRow = { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null; void_reason: string | null; confirmation_number: string | null };
 type FreightRow = { id: string; method: string | null; amount: number | string };
+type AuditRow = { id: string; action: string; occurred_at: string; previous_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null };
+const AUDIT_LABEL: Record<string, string> = {
+  production_days_change: "Production days changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
+  order_line_changed: "Line changed", freight_adjustment: "Freight adjusted", payment_void: "Payment voided", order_line_added: "Line added", order_line_removed: "Line removed",
+};
+const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const { id } = await params;
@@ -43,20 +50,31 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const freight = (freightRes.data ?? []) as FreightRow[];
   const receipt = receiptRes.error ? null : (receiptRes.data as { id: string; receipt_number: string } | null);
   const supplierName = (supplierRes.data as { name: string } | null)?.name ?? "—";
+  const recordIds = [order.id, ...lines.map((l) => l.id), ...payments.map((p) => p.id), ...freight.map((f) => f.id)];
+  const auditRes = await supabase.from("audit_events").select("id, action, occurred_at, previous_values, new_values").eq("workspace_id", ws).in("record_id", recordIds).order("occurred_at", { ascending: false }).limit(30);
+  const history = (auditRes.error ? [] : (auditRes.data ?? [])) as AuditRow[];
+  const today = todayIn(workspace.timezone);
+  const ready = readyInfo(order.status, order.production_ends_on, today);
+  const cycle = cycleDays({ order_date: order.order_date, delivered_on: order.delivered_on, status: order.status }, today);
+  const locked = payments.some((p) => !p.voided_at);
 
   const totals = orderTotals(lines, freight, payments);
-  const productsTotal = totals.sub;
-  const freightTotal = totals.charge;
-  const total = totals.grand;
-  const paid = totals.paid;
+  const cur0 = cur;
+  const paidPct = totals.grand > 0 ? Math.max(0, Math.min(100, Math.round((totals.paid / totals.grand) * 100))) : 0;
+  const editable = ["pending", "in_production", "shipped"].includes(order.status);
+  const dueLeft = projectedLeft(lines, payments);
+  const basisTxt = { entered: `Entered charges (${freight.length})`, inferred: "Inferred from shipping payments", unrecorded: "Not recorded" }[totals.basis];
+  const methodLabel = (m: string | null) => (m === "express" ? "Express" : m === "ocean_freight" ? "Ocean freight" : "Freight");
 
   return (
     <>
       <div className="pagehead">
         <div>
-          <h1 className="mono">{order.order_number}</h1>
+          <div className="row"><h1 className="mono" style={{ fontSize: 20 }}>{order.order_number}</h1><StatusPill status={order.status} /></div>
           <p className="muted">
-            {supplierName} · ordered {fmtDate(order.order_date)} · <StatusPill status={order.status} />
+            {fmtDate(order.order_date)} · <Link href={`/suppliers/${order.supplier_id}`}>{supplierName}</Link>
+            {order.supplier_invoice_number ? ` · Invoice ${order.supplier_invoice_number}` : ""}
+            {order.delivered_on ? ` · Delivered ${fmtDate(order.delivered_on)} (cycle time ${cycleLabel(cycle)}, frozen)` : cycle !== null ? ` · Cycle time ${cycleLabel(cycle)} so far, counting daily until delivered` : ""}
           </p>
         </div>
         <div className="row">
@@ -69,122 +87,181 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             ) : (
               <Link className="btn primary" href={`/orders/${order.id}/receive`}>Receive Inventory</Link>
             ))}
+          <form action={setStatus} className="row">
+            <input type="hidden" name="order_id" value={order.id} />
+            <label className="field"><span>Status</span>
+              <select name="status" defaultValue={order.status} aria-label="Order status">
+                {STATUSES.map((st) => <option key={st} value={st}>{STATUS_LABEL[st]}</option>)}
+              </select>
+            </label>
+            <button type="submit">Update</button>
+          </form>
           <Link className="btn" href="/orders">Back to orders</Link>
         </div>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
 
       <div className="cols">
-        <section className="card">
-          <h2>Products</h2>
-          <div className="tablewrap flat">
-            <table>
-              <thead><tr><th>Product</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th></tr></thead>
-              <tbody>
-                {lines.map((l) => (
-                  <tr key={l.id}>
-                    <td><b>{l.product_name_snapshot}</b><div className="mono muted small">{l.sku_snapshot}</div></td>
-                    <td className="num">{l.quantity.toLocaleString("en-US")}</td>
-                    <td className="num">{money(l.unit_cost, cur)}</td>
-                    <td className="num">{money(subtotalCents([l]) / 100, cur)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <dl className="totals">
-            <dt>Products</dt><dd>{money(productsTotal, cur)}</dd>
-            <dt>Freight{totals.basis === "inferred" ? " (from shipping payments)" : ""}</dt><dd>{totals.basis === "unrecorded" ? <span className="tag warn">Not recorded</span> : money(freightTotal, cur)}</dd>
-            <dt><b>Order total</b></dt><dd><b>{money(total, cur)}</b></dd>
-            <dt>Paid</dt><dd>{money(paid, cur)}</dd>
-            <dt><b>{totals.net < 0 ? "Credit" : "Balance"}</b></dt><dd><b>{order.status === "canceled" ? "—" : money(Math.abs(totals.net), cur)}</b></dd>
-          </dl>
-          {totals.discrepancy > 0 && <p className="alert" role="status">Shipping payments exceed the entered freight by {money(totals.discrepancy, cur)}. Add or correct a freight charge.</p>}
-        </section>
-
         <div className="stack">
-          <section className="card stack">
-            <h2>Status</h2>
-            <form action={setStatus} className="row">
-              <input type="hidden" name="order_id" value={order.id} />
-              <select name="status" defaultValue={order.status} aria-label="Order status">
-                {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-              </select>
-              <button type="submit">Update</button>
-            </form>
-            <dl className="facts">
-              <dt>Production days</dt><dd>{order.production_days}</dd>
-              <dt>Estimated ready</dt><dd>{fmtDate(order.production_ends_on)}</dd>
-              <dt>Delivered</dt><dd>{fmtDate(order.delivered_on)}</dd>
-              <dt>Cycle time</dt><dd>{order.cycle_time_days === null ? "—" : `${order.cycle_time_days} days`}</dd>
-            </dl>
+          <section className="card">
+            <header><h3>Products</h3>{locked ? <span className="pill s-archived">Locked: active payment exists</span> : <span className="muted small">Locked once the first payment is recorded</span>}</header>
+            <div className="tw">
+              <table>
+                <thead><tr><th>SKU</th><th>Product (snapshot)</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th></tr></thead>
+                <tbody>
+                  {lines.map((l) => (
+                    <tr key={l.id}>
+                      <td className="mono">{l.sku_snapshot}</td>
+                      <td>{l.product_name_snapshot}</td>
+                      <td className="num">{l.quantity.toLocaleString("en-US")}</td>
+                      <td className="num">{money(l.unit_cost, cur0)}</td>
+                      <td className="num">{money(subtotalCents([l]) / 100, cur0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
-          <section className="card stack">
-            <h2>Tracking</h2>
-            <form action={setTracking} className="stack">
-              <input type="hidden" name="order_id" value={order.id} />
-              <input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://carrier.example/track/123" aria-label="Tracking URL" />
-              <div className="row">
-                <button type="submit">Save</button>
-                {order.tracking_url ? <a className="btn" href={order.tracking_url} target="_blank" rel="noopener noreferrer">Track</a> : <span className="btn disabled" aria-disabled="true">Track</span>}
+
+          <section className="card" id="record-payment">
+            <header><h3>Payments</h3></header>
+            {payments.length === 0 ? <p className="muted">No payments recorded yet.</p> : (
+              <div className="tw">
+                <table className="stackable">
+                  <thead><tr><th>Date</th><th>Type</th><th className="num">Amount</th><th>Confirmation</th><th></th></tr></thead>
+                  <tbody>
+                    {payments.map((p) => (
+                      <tr key={p.id} className={p.voided_at ? "void" : undefined}>
+                        <td data-l="Date">{fmtDate(p.payment_date)}</td>
+                        <td data-l="Type">{PAY_TYPE[p.type] ?? p.type}{p.voided_at ? ` (voided: ${p.void_reason ?? ""})` : ""}</td>
+                        <td data-l="Amount" className="num">{money(p.amount, cur0)}</td>
+                        <td data-l="Confirmation">{p.confirmation_number ?? "—"}</td>
+                        <td data-l="" className="keep">
+                          {p.voided_at ? <span className="pill s-voided">Voided</span> : (
+                            <form action={voidPayment} className="row voidrow">
+                              <input type="hidden" name="order_id" value={order.id} />
+                              <input type="hidden" name="payment_id" value={p.id} />
+                              <input name="reason" placeholder="Reason to void" aria-label="Reason for voiding this payment" required />
+                              <button type="submit" className="danger">Void</button>
+                            </form>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            </form>
-          </section>
-          <section className="card stack">
-            <h2>Payments</h2>
-            {payments.length === 0 ? <p className="muted">No payments recorded.</p> : (
-              <ul className="plain">
-                {payments.map((p) => (
-                  <li key={p.id} className={p.voided_at ? "voided" : undefined}>
-                    <div>
-                      {fmtDate(p.payment_date)} · {p.type}{p.confirmation_number ? ` · ${p.confirmation_number}` : ""}{p.voided_at ? ` (voided: ${p.void_reason ?? ""})` : ""}
-                      {!p.voided_at && (
-                        <form action={voidPayment} className="row voidrow">
-                          <input type="hidden" name="order_id" value={order.id} />
-                          <input type="hidden" name="payment_id" value={p.id} />
-                          <input name="reason" placeholder="Reason to void" aria-label="Reason for voiding this payment" required />
-                          <button type="submit">Void</button>
-                        </form>
-                      )}
-                    </div>
-                    <b>{money(p.amount, cur)}</b>
-                  </li>
-                ))}
-              </ul>
             )}
+            <hr style={{ margin: "16px 0" }} />
             <form action={recordPayment} className="stack">
               <h3>Record a payment</h3>
               <input type="hidden" name="order_id" value={order.id} />
               <input type="hidden" name="idempotency_key" value={randomUUID()} />
-              <div className="two">
-                <label>Type
+              <div className="grid3">
+                <label className="field"><span>Type</span>
                   <select name="type" defaultValue="deposit"><option value="deposit">Deposit</option><option value="balance">Balance</option><option value="shipping">Shipping</option></select>
                 </label>
-                <label>Amount<input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
+                <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
+                <label className="field"><span>Date</span><input name="payment_date" type="date" defaultValue={today} required /></label>
+                <label className="field"><span>Confirmation number</span><input name="confirmation_number" /></label>
+                <label className="field"><span>Freight method (shipping only)</span>
+                  <select name="freight_method" defaultValue=""><option value="">Not shipping</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
+                </label>
               </div>
-              <div className="two">
-                <label>Date<input name="payment_date" type="date" defaultValue={new Date().toLocaleDateString("en-CA", { timeZone: workspace.timezone })} required /></label>
-                <label>Confirmation number<input name="confirmation_number" /></label>
-              </div>
-              <label>Shipping method (shipping payments only)
-                <select name="freight_method" defaultValue=""><option value="">Not shipping</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
-              </label>
-              <button type="submit">Record payment</button>
+              <div className="row"><button type="submit" className="primary">Record payment</button><span className="muted small">Retrying the same submission never creates a second record.</span></div>
             </form>
           </section>
-          <section className="card stack">
-            <h2>Freight</h2>
-            {freight.length === 0 ? <p className="muted">No freight charges entered.</p> : (
-              <ul className="plain">
-                {freight.map((f) => <li key={f.id}><span>{f.method === "express" ? "Express" : f.method === "ocean_freight" ? "Ocean freight" : "Freight"}</span><b>{money(f.amount, cur)}</b></li>)}
+
+          <section className="card">
+            <header><h3>History</h3></header>
+            {history.length === 0 ? <p className="muted">No audited changes yet. Freight adjustments, production-day changes and voids appear here.</p> : (
+              <ul className="audit">
+                {history.map((e) => {
+                  const next = e.new_values ?? {};
+                  const body = Object.keys(next).map((k) => `${k}: ${e.previous_values && k in e.previous_values ? `${String(e.previous_values[k])} → ` : ""}${String(next[k])}`).join(", ");
+                  return (
+                    <li key={e.id}>
+                      <b>{AUDIT_LABEL[e.action] ?? e.action.replace(/_/g, " ")}</b> <span className="muted small">{new Date(e.occurred_at).toLocaleString("en-US", { timeZone: workspace.timezone, dateStyle: "medium", timeStyle: "short" })}</span>
+                      {body && <div className="small">{body}</div>}
+                    </li>
+                  );
+                })}
               </ul>
             )}
-            <form action={addFreight} className="stack">
+          </section>
+        </div>
+
+        <div className="stack">
+          <section className="card quick">
+            <div className="qa">
+              <a className="qabtn" href="#record-payment"><span className="qi main"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>Record payment</a>
+              <a className="qabtn" href="#add-freight"><span className="qi"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.6" /><circle cx="17" cy="17.5" r="1.6" /></svg></span>Add freight</a>
+              <a className="qabtn" href="#track-card"><span className="qi"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.4" /></svg></span>Tracking</a>
+            </div>
+          </section>
+
+          <section className="card" id="prod-card">
+            <header>
+              <h3>Production</h3>
+              {ready?.state === "overdue" ? <span className="tag late">{readyText(ready)}</span> : ready?.state === "soon" ? <span className="tag warn">{readyText(ready)}</span> : ready?.state === "ok" ? <span className="tag run">{ready.left} business days left</span> : null}
+            </header>
+            <dl className="kv">
+              <dt>Order date</dt><dd>{fmtDate(order.order_date)}</dd>
+              <dt>Production days</dt><dd>{order.production_days} business days</dd>
+              <dt>Estimated ready</dt><dd>{fmtDate(order.production_ends_on)}</dd>
+              <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</> : "No product balance outstanding"}</dd>
+            </dl>
+            {editable && (
+              <form action={setProductionDays} className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
+                <input type="hidden" name="order_id" value={order.id} />
+                <label className="field"><span>Change production days</span><input name="production_days" inputMode="numeric" defaultValue={order.production_days} style={{ width: 110 }} /></label>
+                <button type="submit">Save</button>
+              </form>
+            )}
+            <p className="muted small" style={{ margin: "10px 0 0" }}>Weekends are skipped; holidays are not. The balance is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
+          </section>
+
+          <section className="card" id="track-card">
+            <header><h3>Tracking</h3>{order.tracking_url ? <a className="trackbtn sm" href={order.tracking_url} target="_blank" rel="noopener noreferrer">Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg></a> : <span className="muted small">No tracking URL yet</span>}</header>
+            <form action={setTracking} className="stack">
+              <input type="hidden" name="order_id" value={order.id} />
+              <label className="field"><span>Tracking URL</span><input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" /></label>
+              <div className="row"><button type="submit">Save tracking URL</button></div>
+            </form>
+            <p className="muted small" style={{ margin: "10px 0 0" }}>Paste the carrier&apos;s tracking page link. The Track button on the Orders list opens it in a new tab.</p>
+          </section>
+
+          <section className="card">
+            <header><h3>Balance</h3></header>
+            <div className="meterlabel"><span>{totals.grand > 0 && totals.net <= 0 ? <span className="pass">Paid in full ✓</span> : `Paid ${money(totals.paid, cur0)}`}</span><span>{paidPct}% of {money(totals.grand, cur0)}</span></div>
+            <div className="meter"><i style={{ width: `${paidPct}%` }} /></div>
+            <dl className="sum">
+              <dt>Product subtotal</dt><dd>{money(totals.sub, cur0)}</dd>
+              <dt>Shipping charge<div className="small">{basisTxt}</div></dt><dd>{money(totals.charge, cur0)}</dd>
+              <div className="rule" />
+              <dt>Grand total</dt><dd className="big">{money(totals.grand, cur0)}</dd>
+              <dt>Paid to date</dt><dd>{money(totals.paid, cur0)}</dd>
+              <div className="rule" />
+              <dt>{totals.net < 0 ? "Credit" : "Remaining balance"}</dt><dd className={`big${totals.net < 0 ? " pass" : ""}`}>{order.status === "canceled" ? "—" : money(Math.abs(totals.net), cur0)}</dd>
+            </dl>
+            {totals.basis === "unrecorded" && order.status !== "canceled" && <div className="note">Freight is unrecorded. Add a freight charge, record a shipping payment, or add a $0 charge.</div>}
+            {totals.discrepancy > 0 && <div className="note">Shipping payments exceed the entered freight charges by {money(totals.discrepancy, cur0)}. Add the missing charge below.</div>}
+            {order.status === "canceled" && <div className="note">Canceled. The order and its payment history are kept.</div>}
+          </section>
+
+          <section className="card" id="add-freight">
+            <header><h3>Freight charges</h3></header>
+            {freight.length === 0 ? <p className="muted">No freight charges entered.</p> : (
+              <ul className="plain">
+                {freight.map((f) => <li key={f.id}><span>{methodLabel(f.method)}</span><b>{money(f.amount, cur0)}</b></li>)}
+              </ul>
+            )}
+            <form action={addFreight} className="stack" style={{ marginTop: 12 }}>
               <h3>Add a freight charge</h3>
               <input type="hidden" name="order_id" value={order.id} />
-              <div className="two">
-                <label>Amount<input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
-                <label>Method<select name="freight_method" defaultValue=""><option value="">Not set</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select></label>
+              <div className="grid2">
+                <label className="field"><span>Method</span><select name="freight_method" defaultValue=""><option value="">Not specified</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select></label>
+                <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
               </div>
               <button type="submit">Add freight</button>
             </form>
@@ -193,4 +270,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       </div>
     </>
   );
+}
+
+/** Product balance still unpaid: product subtotal minus active deposit and balance payments. */
+function projectedLeft(lines: LineRow[], payments: PaymentRow[]): number {
+  const sub = subtotalCents(lines);
+  const paid = payments.filter((p) => !p.voided_at && p.type !== "shipping").reduce((n, p) => n + Math.round(Number(p.amount) * 100), 0);
+  return Math.max(0, sub - paid) / 100;
 }

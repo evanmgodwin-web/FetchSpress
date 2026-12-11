@@ -156,3 +156,18 @@ export async function addFreight(formData: FormData): Promise<void> {
   revalidatePath("/orders");
   return redirect(here);
 }
+
+export async function setProductionDays(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const raw = text(formData, "production_days");
+  if (!/^\d{1,3}$/.test(raw) || Number(raw) < 1 || Number(raw) > 365) return failTo(here, "Production days must be a whole number from 1 to 365.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("orders").update({ production_days: Number(raw) }).eq("id", id);
+  if (error) return failTo(here, friendlyDbError(error, "Production days"));
+  revalidatePath(here);
+  revalidatePath("/orders");
+  revalidatePath("/finances");
+  revalidatePath("/home");
+  return redirect(here);
+}
