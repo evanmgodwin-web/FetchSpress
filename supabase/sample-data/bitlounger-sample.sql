@@ -15,13 +15,13 @@ begin;
 
 do $$
 declare
-  v_email text := 'CHANGE-ME@example.com';   -- <<< CHANGE THIS to your sign-in email
+  v_email text := 'info@bitlounger.com';   -- <<< CHANGE THIS to your sign-in email
   v_user  uuid;
   ws      uuid;
   v_name  text;
   v_n     integer;
 begin
-  if v_email = 'CHANGE-ME@example.com' then
+  if v_email = 'info@bitlounger.com' then
     raise exception 'Edit the line marked CHANGE THIS: put your sign-in email between the quotes.';
   end if;
   select id into v_user from auth.users where lower(email) = lower(v_email);
