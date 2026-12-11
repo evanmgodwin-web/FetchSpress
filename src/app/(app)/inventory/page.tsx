@@ -1,6 +1,7 @@
 import { InventoryTabs } from "@/components/InventoryTabs";
 import { requireWorkspace } from "@/lib/workspace";
-import { breakCarton, undoBreak } from "./actions";
+import { BreakCarton } from "@/components/BreakCarton";
+import { undoBreak } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -79,10 +80,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                         : <span className="tag ok">In stock</span>}
                     </td>
                     <td className="num">
-                      <form action={breakCarton}>
-                        <input type="hidden" name="product_id" value={p.id} />
-                        <button type="submit" disabled={n <= 0} aria-label={`Break one carton of ${p.name}`}>Break carton</button>
-                      </form>
+                      <BreakCarton productId={p.id} productName={p.name} cartons={n} />
                     </td>
                   </tr>
                 );

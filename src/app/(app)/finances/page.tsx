@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireWorkspace } from "@/lib/workspace";
 import { BarChart } from "@/components/BarChart";
+import { SoonDrawer } from "@/components/SoonDrawer";
 import { fmtDate, money } from "@/lib/format";
 import { SOON_DAYS, forecastBuckets, historyBuckets, isoAdd, readyInfo, readyText, rollup, todayIn, type Paid, type Projected } from "@/lib/forecast";
 
@@ -81,7 +82,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
         <div className="statrow">
           <div className="stat t-info"><span>Due in next 30 days</span><b>{fmt(R.sum30)}</b><small>{plural(R.n30.length, "order")}, through {fmtDate(isoAdd(today, 30))}</small></div>
           <div className="stat t-warn"><span>Past due</span><b>{fmt(R.sumPast)}</b><small>{R.past.length ? `${plural(R.past.length, "order")} past the estimated ready date` : "nothing past due"}</small></div>
-          <div className="stat t-violet"><span>Completing soon</span><b>{soon.length}</b><small>ready within {SOON_DAYS} business days</small></div>
+          <SoonDrawer items={soon.map(({ o, r }) => ({ id: o.id, number: o.order_number, supplier: suppliers.get(o.supplier_id) ?? "—", line: `${fmtDate(r!.end)} · ${readyText(r!)}` }))} days={SOON_DAYS} sub={`ready within ${SOON_DAYS} business days`} />
           <div className="stat t-good"><span>Due after 30 days</span><b>{fmt(R.sumLater)}</b><small>{plural(R.later.length, "order")}</small></div>
         </div>
 
