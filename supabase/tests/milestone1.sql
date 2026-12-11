@@ -569,5 +569,42 @@ select tap.login_anon();
 select tap.throws($q$select public.create_workspace('Anon Shop')$q$, '42501', 'anon cannot create a workspace');
 select tap.logout();
 
+-- ------------------------------------------------------------------ create_order
+select tap.logout();
+do $$
+declare wsa constant uuid := current_setting('tap.ws_a')::uuid; wsb constant uuid := current_setting('tap.ws_b')::uuid; v_arch uuid;
+begin
+  insert into public.suppliers (workspace_id, name, archived_at) values (wsa, 'Archived Co', now()) returning id into v_arch;
+  perform set_config('tap.sup_arch', v_arch::text, false);
+  perform set_config('tap.sup_b', (select id::text from public.suppliers where workspace_id = wsb limit 1), false);
+end $$;
+select tap.login('22222222-2222-4222-8222-222222222222');
+select set_config('tap.co1', public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30,
+  jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 300, 'unit_cost', 8.4),
+                    jsonb_build_object('product_id', current_setting('tap.inv_ps2'), 'quantity', 120, 'unit_cost', 5.25)),
+  jsonb_build_array(jsonb_build_object('method', 'express', 'amount', 120.5)), ' INV-77 ', 'key-co-1')::text, false);
+select tap.ok((select status = 'in_production' and order_number ~ '^PO-[0-9]{5}$' and supplier_invoice_number = 'INV-77' and production_days = 30 from public.orders where id = current_setting('tap.co1')::uuid), 'create_order saves the order, trimmed invoice number and a PO number');
+select tap.ok((select count(*) = 2 and bool_and(product_name_snapshot is not null and sku_snapshot is not null) from public.order_lines where order_id = current_setting('tap.co1')::uuid), 'both lines are saved with product snapshots');
+select tap.ok((select count(*) = 1 and sum(amount) = 120.5 and min(method::text) = 'express' from public.order_freight_charges where order_id = current_setting('tap.co1')::uuid), 'the freight charge is saved');
+select tap.ok(public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 1, 'unit_cost', 1)), '[]'::jsonb, null, 'key-co-1') = current_setting('tap.co1')::uuid, 'the same idempotency key returns the same order');
+select tap.count_is($q$select 1 from public.orders where idempotency_key = 'key-co-1'$q$, 1, 'a repeated submit does not create a second order');
+select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30, '[]'::jsonb)$q$, '23514', 'an order needs at least one line');
+select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 0, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 1, 'unit_cost', 1)))$q$, '23514', 'production days must be 1 or more');
+select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 0, 'unit_cost', 1)))$q$, '23514', 'quantity must be at least 1');
+select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 1, 'unit_cost', 1.23456)))$q$, '23514', 'unit cost allows at most 4 decimals');
+select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 1, 'unit_cost', 1), jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 2, 'unit_cost', 1)))$q$, '23514', 'a product can appear only once on an order');
+select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 1, 'unit_cost', 1)), jsonb_build_array(jsonb_build_object('method', 'rocket', 'amount', 5)))$q$, '23514', 'freight method must be express or ocean freight');
+select tap.throws($q$select public.create_order(current_setting('tap.sup_arch')::uuid, date '2026-12-01', 30, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 1, 'unit_cost', 1)))$q$, 'P0002', 'an archived supplier cannot be used for a new order');
+select tap.throws($q$select public.create_order(current_setting('tap.sup_b')::uuid, date '2026-12-01', 30, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 1, 'unit_cost', 1)))$q$, 'P0002', 'another workspace''s supplier cannot be used');
+select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_pb'), 'quantity', 1, 'unit_cost', 1)))$q$, '23503', 'another workspace''s product cannot be put on an order');
+select tap.count_is($q$select 1 from public.orders where supplier_invoice_number is null and created_at > now() - interval '1 minute' and workspace_id = current_setting('tap.ws_a')::uuid and id <> current_setting('tap.co1')::uuid and production_days = 30 and order_date = date '2026-12-01'$q$, 0, 'failed attempts leave no half-created orders behind');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 1, 'unit_cost', 1)))$q$, 'P0002', 'B cannot create an order with A''s supplier');
+select tap.logout();
+select tap.login_anon();
+select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30, '[]'::jsonb)$q$, '42501', 'anon cannot create orders');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

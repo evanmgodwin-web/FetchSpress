@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/lib/workspace";
 import { STATUSES, STATUS_LABEL, STATUS_TAG, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
-import { setStatus, setTracking } from "../actions";
+import { randomUUID } from "node:crypto";
+import { addFreight, recordPayment, setStatus, setTracking, voidPayment } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ type OrderRow = {
   supplier_invoice_number: string | null; production_days: number; production_ends_on: string | null; delivered_on: string | null; cycle_time_days: number | null;
 };
 type LineRow = { id: string; product_name_snapshot: string; sku_snapshot: string; quantity: number; unit_cost: number | string };
-type PaymentRow = { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null };
+type PaymentRow = { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null; void_reason: string | null; confirmation_number: string | null };
 type FreightRow = { id: string; method: string | null; amount: number | string };
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
@@ -30,7 +31,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const [supplierRes, linesRes, paymentsRes, freightRes, receiptRes] = await Promise.all([
     supabase.from("suppliers").select("name").eq("workspace_id", ws).eq("id", order.supplier_id).maybeSingle(),
     supabase.from("order_lines").select("id, product_name_snapshot, sku_snapshot, quantity, unit_cost").eq("workspace_id", ws).eq("order_id", id).order("product_name_snapshot"),
-    supabase.from("payments").select("id, type, amount, payment_date, voided_at").eq("workspace_id", ws).eq("order_id", id).order("payment_date"),
+    supabase.from("payments").select("id, type, amount, payment_date, voided_at, void_reason, confirmation_number").eq("workspace_id", ws).eq("order_id", id).order("payment_date"),
     supabase.from("order_freight_charges").select("id, method, amount").eq("workspace_id", ws).eq("order_id", id),
     // From the inventory migration; if it is not applied yet this simply returns an error and no receipt is shown.
     supabase.from("inventory_receipts").select("id, receipt_number").eq("workspace_id", ws).eq("order_id", id).maybeSingle(),
@@ -131,13 +132,58 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <ul className="plain">
                 {payments.map((p) => (
                   <li key={p.id} className={p.voided_at ? "voided" : undefined}>
-                    <span>{fmtDate(p.payment_date)} · {p.type}{p.voided_at ? " (voided)" : ""}</span>
+                    <div>
+                      {fmtDate(p.payment_date)} · {p.type}{p.confirmation_number ? ` · ${p.confirmation_number}` : ""}{p.voided_at ? ` (voided: ${p.void_reason ?? ""})` : ""}
+                      {!p.voided_at && (
+                        <form action={voidPayment} className="row voidrow">
+                          <input type="hidden" name="order_id" value={order.id} />
+                          <input type="hidden" name="payment_id" value={p.id} />
+                          <input name="reason" placeholder="Reason to void" aria-label="Reason for voiding this payment" required />
+                          <button type="submit">Void</button>
+                        </form>
+                      )}
+                    </div>
                     <b>{money(p.amount, cur)}</b>
                   </li>
                 ))}
               </ul>
             )}
-            <p className="muted small">Recording payments and freight comes in a later slice.</p>
+            <form action={recordPayment} className="stack">
+              <h3>Record a payment</h3>
+              <input type="hidden" name="order_id" value={order.id} />
+              <input type="hidden" name="idempotency_key" value={randomUUID()} />
+              <div className="two">
+                <label>Type
+                  <select name="type" defaultValue="deposit"><option value="deposit">Deposit</option><option value="balance">Balance</option><option value="shipping">Shipping</option></select>
+                </label>
+                <label>Amount<input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
+              </div>
+              <div className="two">
+                <label>Date<input name="payment_date" type="date" defaultValue={new Date().toLocaleDateString("en-CA", { timeZone: workspace.timezone })} required /></label>
+                <label>Confirmation number<input name="confirmation_number" /></label>
+              </div>
+              <label>Shipping method (shipping payments only)
+                <select name="freight_method" defaultValue=""><option value="">Not shipping</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
+              </label>
+              <button type="submit">Record payment</button>
+            </form>
+          </section>
+          <section className="card stack">
+            <h2>Freight</h2>
+            {freight.length === 0 ? <p className="muted">No freight charges entered.</p> : (
+              <ul className="plain">
+                {freight.map((f) => <li key={f.id}><span>{f.method === "express" ? "Express" : f.method === "ocean_freight" ? "Ocean freight" : "Freight"}</span><b>{money(f.amount, cur)}</b></li>)}
+              </ul>
+            )}
+            <form action={addFreight} className="stack">
+              <h3>Add a freight charge</h3>
+              <input type="hidden" name="order_id" value={order.id} />
+              <div className="two">
+                <label>Amount<input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
+                <label>Method<select name="freight_method" defaultValue=""><option value="">Not set</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select></label>
+              </div>
+              <button type="submit">Add freight</button>
+            </form>
           </section>
         </div>
       </div>

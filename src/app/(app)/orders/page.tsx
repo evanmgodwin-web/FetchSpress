@@ -44,6 +44,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <h1>Orders</h1>
           <p className="muted">{all.length} purchase order{all.length === 1 ? "" : "s"}</p>
         </div>
+        <Link className="btn primary" href="/orders/new">New order</Link>
       </div>
       <div className="chips" role="group" aria-label="Filter by status">
         {filters.map(([key, label]) => (
@@ -53,7 +54,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         ))}
       </div>
       {orders.length === 0 ? (
-        <div className="empty">{all.length === 0 ? "No orders yet. Creating orders in the app comes in a later slice." : "No orders with this status."}</div>
+        <div className="empty">{all.length === 0 ? "No orders yet. Use New order to create your first one." : "No orders with this status."}</div>
       ) : (
         <div className="tablewrap">
           <table>
