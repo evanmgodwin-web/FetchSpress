@@ -31,14 +31,26 @@ export async function signUp(formData: FormData) {
   const { email, password } = credentials(formData);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) back("error", "Enter a valid email address.");
   if (password.length < 8) back("error", "Use a password of at least 8 characters.");
-  const origin = (await headers()).get("origin") ?? "";
+  // Only trust an Origin that is a plain http(s) origin; Supabase also checks its redirect allow-list.
+  let origin = "";
+  try {
+    const raw = (await headers()).get("origin") ?? "";
+    const u = new URL(raw);
+    if (u.protocol === "https:" || u.protocol === "http:") origin = u.origin;
+  } catch {
+    origin = "";
+  }
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: { emailRedirectTo: `${origin}/auth/callback` },
   });
-  if (error) back("error", error.message);
+  if (error) {
+    console.error("Sign-up failed", error.code, error.message);
+    if (error.code === "over_email_send_rate_limit" || error.status === 429) back("error", "Too many sign-up emails were sent. Please wait a while and try again.");
+    back("error", "We could not create that account. Check the details and try again.");
+  }
   // With email confirmation turned on there is no session yet.
   if (!data.session) back("notice", "Check your email for a link to confirm your account, then sign in.");
   redirect("/");

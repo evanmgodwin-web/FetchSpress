@@ -25,7 +25,9 @@ export function friendlyDbError(error: { code?: string; message: string }, what:
   if (error.code === "23514") return `One of the values is not allowed. Check the numbers and codes you entered.`;
   if (error.code === "23503") return `A related record is missing or belongs to another workspace.`;
   if (error.code === "42501") return `You do not have permission to do that.`;
-  return error.message;
+  // Never show raw database text to a person: it can reveal table and column names.
+  console.error("Database error", error.code, error.message);
+  return `${what} could not be saved. Please try again; if it keeps happening, contact support.`;
 }
 
 /** Redirects back to a page with an error message in the address (shown as an alert). */
