@@ -19,7 +19,11 @@ export async function signIn(formData: FormData) {
   if (!email || !password) back("error", "Enter your email and password.");
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) back("error", "Email or password is incorrect.");
+  if (error) {
+    // A person who has not confirmed their email gets told so; every other failure stays generic.
+    if (error.code === "email_not_confirmed") back("error", "Please confirm your email first: open the link in the message we sent you, then sign in.");
+    back("error", "Email or password is incorrect.");
+  }
   redirect("/");
 }
 
