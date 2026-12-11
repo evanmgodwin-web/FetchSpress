@@ -5,7 +5,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { STATUSES, STATUS_LABEL, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
 import { orderTotals, subtotalCents } from "@/lib/totals";
 import { randomUUID } from "node:crypto";
-import { addFreight, recordPayment, setProductionDays, setStatus, setTracking, voidPayment } from "../actions";
+import { addFreight, addLine, recordPayment, removeCharge, removeLine, saveCharge, saveInvoice, saveLine, setProductionDays, setStatus, setTracking, voidPayment } from "../actions";
 import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ type OrderRow = {
   id: string; order_number: string; order_date: string; status: OrderStatus; supplier_id: string; tracking_url: string | null;
   supplier_invoice_number: string | null; production_days: number; production_ends_on: string | null; delivered_on: string | null; cycle_time_days: number | null;
 };
-type LineRow = { id: string; product_name_snapshot: string; sku_snapshot: string; quantity: number; unit_cost: number | string };
+type LineRow = { id: string; product_id: string; product_name_snapshot: string; sku_snapshot: string; quantity: number; unit_cost: number | string };
 type PaymentRow = { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null; void_reason: string | null; confirmation_number: string | null };
 type FreightRow = { id: string; method: string | null; amount: number | string };
 type AuditRow = { id: string; action: string; occurred_at: string; previous_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null };
@@ -39,7 +39,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
   const [supplierRes, linesRes, paymentsRes, freightRes, receiptRes] = await Promise.all([
     supabase.from("suppliers").select("name").eq("workspace_id", ws).eq("id", order.supplier_id).maybeSingle(),
-    supabase.from("order_lines").select("id, product_name_snapshot, sku_snapshot, quantity, unit_cost").eq("workspace_id", ws).eq("order_id", id).order("product_name_snapshot"),
+    supabase.from("order_lines").select("id, product_id, product_name_snapshot, sku_snapshot, quantity, unit_cost").eq("workspace_id", ws).eq("order_id", id).order("product_name_snapshot"),
     supabase.from("payments").select("id, type, amount, payment_date, voided_at, void_reason, confirmation_number").eq("workspace_id", ws).eq("order_id", id).order("payment_date"),
     supabase.from("order_freight_charges").select("id, method, amount").eq("workspace_id", ws).eq("order_id", id),
     // From the inventory migration; if it is not applied yet this simply returns an error and no receipt is shown.
@@ -50,6 +50,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const freight = (freightRes.data ?? []) as FreightRow[];
   const receipt = receiptRes.error ? null : (receiptRes.data as { id: string; receipt_number: string } | null);
   const supplierName = (supplierRes.data as { name: string } | null)?.name ?? "—";
+  const onOrder = new Set(lines.map((l) => l.product_id));
+  const priceRes = await supabase.from("supplier_products").select("product_id, current_unit_cost").eq("workspace_id", ws).eq("supplier_id", order.supplier_id).is("archived_at", null);
+  const prices = ((priceRes.data ?? []) as { product_id: string; current_unit_cost: number | string }[]).filter((x) => !onOrder.has(x.product_id));
+  const addable = prices.length
+    ? (((await supabase.from("products").select("id, name, sku").eq("workspace_id", ws).in("id", prices.map((x) => x.product_id)).order("name")).data ?? []) as { id: string; name: string; sku: string }[])
+    : [];
+  const priceOf = new Map<string, number | string>(prices.map((x): [string, number | string] => [x.product_id, x.current_unit_cost]));
   const recordIds = [order.id, ...lines.map((l) => l.id), ...payments.map((p) => p.id), ...freight.map((f) => f.id)];
   const auditRes = await supabase.from("audit_events").select("id, action, occurred_at, previous_values, new_values").eq("workspace_id", ws).in("record_id", recordIds).order("occurred_at", { ascending: false }).limit(30);
   const history = (auditRes.error ? [] : (auditRes.data ?? [])) as AuditRow[];
@@ -103,24 +110,53 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
       <div className="cols">
         <div className="stack">
-          <section className="card">
-            <header><h3>Products</h3>{locked ? <span className="pill s-archived">Locked: active payment exists</span> : <span className="muted small">Locked once the first payment is recorded</span>}</header>
+          <section className="card" id="lines">
+            <header><h3>Products</h3>{locked ? <span className="pill s-archived">Locked: active payment exists</span> : <span className="muted small">Editable until the first active payment</span>}</header>
             <div className="tw">
               <table>
-                <thead><tr><th>SKU</th><th>Product (snapshot)</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th></tr></thead>
+                <thead><tr><th>SKU</th><th>Product (snapshot)</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th>{!locked && <th></th>}</tr></thead>
                 <tbody>
                   {lines.map((l) => (
                     <tr key={l.id}>
                       <td className="mono">{l.sku_snapshot}</td>
                       <td>{l.product_name_snapshot}</td>
-                      <td className="num">{l.quantity.toLocaleString("en-US")}</td>
-                      <td className="num">{money(l.unit_cost, cur0)}</td>
+                      <td className="num">{locked ? l.quantity.toLocaleString("en-US") : <input form={`ln-${l.id}`} name="quantity" inputMode="numeric" defaultValue={l.quantity} aria-label={`Quantity of ${l.product_name_snapshot}`} className="narrowin" style={{ width: 84 }} />}</td>
+                      <td className="num">{locked ? money(l.unit_cost, cur0) : <input form={`ln-${l.id}`} name="unit_cost" inputMode="decimal" defaultValue={String(Number(l.unit_cost))} aria-label={`Unit cost of ${l.product_name_snapshot}`} className="narrowin" style={{ width: 100 }} />}</td>
                       <td className="num">{money(subtotalCents([l]) / 100, cur0)}</td>
+                      {!locked && (
+                        <td className="num">
+                          <form id={`ln-${l.id}`} action={saveLine} className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+                            <input type="hidden" name="order_id" value={order.id} />
+                            <input type="hidden" name="line_id" value={l.id} />
+                            <button type="submit">Save</button>
+                            <button type="submit" formAction={removeLine} className="danger" aria-label={`Remove ${l.product_name_snapshot} from this order`}>Remove</button>
+                          </form>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            {!locked && (
+              <form action={addLine} className="stack" style={{ marginTop: 14 }}>
+                <h3>Add a product</h3>
+                <input type="hidden" name="order_id" value={order.id} />
+                {addable.length === 0 ? <p className="muted small">Every product priced by {supplierName} is already on this order. Add a price for another product in the Catalogue to list it here.</p> : (
+                  <div className="grid3">
+                    <label className="field"><span>Product</span>
+                      <select name="product_id" defaultValue="" required>
+                        <option value="" disabled>Choose a product</option>
+                        {addable.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}) · {money(priceOf.get(p.id) ?? 0, cur0)}</option>)}
+                      </select>
+                    </label>
+                    <label className="field"><span>Quantity</span><input name="quantity" inputMode="numeric" required /></label>
+                    <label className="field"><span>Unit cost (blank = supplier price)</span><input name="unit_cost" inputMode="decimal" /></label>
+                  </div>
+                )}
+                {addable.length > 0 && <div className="row"><button type="submit">Add product</button></div>}
+              </form>
+            )}
           </section>
 
           <section className="card" id="record-payment">
@@ -211,6 +247,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <dt>Estimated ready</dt><dd>{fmtDate(order.production_ends_on)}</dd>
               <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</> : "No product balance outstanding"}</dd>
             </dl>
+            <form action={saveInvoice} className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
+              <input type="hidden" name="order_id" value={order.id} />
+              <label className="field"><span>Supplier invoice number</span><input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} style={{ width: 200 }} /></label>
+              <button type="submit">Save</button>
+            </form>
             {editable && (
               <form action={setProductionDays} className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
                 <input type="hidden" name="order_id" value={order.id} />
@@ -253,7 +294,20 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <header><h3>Freight charges</h3></header>
             {freight.length === 0 ? <p className="muted">No freight charges entered.</p> : (
               <ul className="plain">
-                {freight.map((f) => <li key={f.id}><span>{methodLabel(f.method)}</span><b>{money(f.amount, cur0)}</b></li>)}
+                {freight.map((f) => (
+                  <li key={f.id}>
+                    <form action={saveCharge} className="row" style={{ alignItems: "flex-end", flexWrap: "wrap", width: "100%" }}>
+                      <input type="hidden" name="order_id" value={order.id} />
+                      <input type="hidden" name="charge_id" value={f.id} />
+                      <label className="field"><span>Method</span>
+                        <select name="freight_method" defaultValue={f.method ?? ""}><option value="">Not specified</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
+                      </label>
+                      <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" defaultValue={Number(f.amount).toFixed(2)} style={{ width: 104 }} /></label>
+                      <button type="submit">Save</button>
+                      <button type="submit" formAction={removeCharge} className="danger">Remove</button>
+                    </form>
+                  </li>
+                ))}
               </ul>
             )}
             <form action={addFreight} className="stack" style={{ marginTop: 12 }}>
