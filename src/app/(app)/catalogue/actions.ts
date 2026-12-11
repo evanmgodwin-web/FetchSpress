@@ -1,0 +1,87 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { UUID_RE } from "@/lib/format";
+import { failTo, friendlyDbError, parseMoney, parsePositive, text, textOrNull } from "@/lib/forms";
+import { requireWorkspace } from "@/lib/workspace";
+
+function parseBrandSystem(raw: string): { brand_id: string | null; system_id: string | null; error?: string } {
+  if (raw === "") return { brand_id: null, system_id: null };
+  const parts = raw.split(":");
+  if (parts[0] === "b" && parts.length === 2 && UUID_RE.test(parts[1])) return { brand_id: parts[1], system_id: null };
+  if (parts[0] === "s" && parts.length === 3 && UUID_RE.test(parts[1]) && UUID_RE.test(parts[2])) return { brand_id: parts[1], system_id: parts[2] };
+  return { brand_id: null, system_id: null, error: "Choose a brand and system from the list." };
+}
+
+export async function saveProduct(formData: FormData): Promise<void> {
+  const id = text(formData, "id");
+  const editing = id !== "";
+  if (editing && !UUID_RE.test(id)) return redirect("/catalogue");
+  const here = editing ? `/catalogue/${id}` : "/catalogue/new";
+
+  const name = text(formData, "name");
+  const sku = text(formData, "sku");
+  if (!name) return failTo(here, "Enter a product name.");
+  if (!sku) return failTo(here, "Enter a SKU.");
+  const bs = parseBrandSystem(text(formData, "brand_system"));
+  if (bs.error) return failTo(here, bs.error);
+  const msrp = parseMoney(text(formData, "msrp"), 2, "MSRP");
+  if (msrp.error) return failTo(here, msrp.error);
+  const gtin = textOrNull(formData, "gtin");
+  if (gtin && !/^\d{8}$|^\d{12,14}$/.test(gtin)) return failTo(here, "A GTIN has 8, 12, 13 or 14 digits.");
+  const l = parsePositive(text(formData, "length_value"), "Length");
+  const w = parsePositive(text(formData, "width_value"), "Width");
+  const h = parsePositive(text(formData, "height_value"), "Height");
+  const dimError = l.error ?? w.error ?? h.error;
+  if (dimError) return failTo(here, dimError);
+  const filled = [l.value, w.value, h.value].filter((n) => n !== null).length;
+  if (filled !== 0 && filled !== 3) return failTo(here, "Enter all three sizes (length, width, height) or leave all three blank.");
+  const unit = text(formData, "dimension_unit");
+  if (!["mm", "cm", "in"].includes(unit)) return failTo(here, "Choose a unit for the size.");
+
+  const row = {
+    name, sku, brand_id: bs.brand_id, system_id: bs.system_id, gtin, msrp: msrp.value, notes: textOrNull(formData, "notes"),
+    length_value: l.value, width_value: w.value, height_value: h.value, dimension_unit: unit,
+  };
+  const { supabase, workspace } = await requireWorkspace();
+  if (editing) {
+    const { error } = await supabase.from("products").update(row).eq("id", id);
+    if (error) return failTo(here, error.code === "23505" ? "Another product already uses that SKU." : friendlyDbError(error, "This product"));
+    revalidatePath("/catalogue");
+    return redirect(`/catalogue/${id}`);
+  }
+  const { data, error } = await supabase.from("products").insert({ ...row, workspace_id: workspace.id }).select("id").single();
+  if (error) return failTo(here, error.code === "23505" ? "Another product already uses that SKU." : friendlyDbError(error, "This product"));
+  revalidatePath("/catalogue");
+  return redirect(`/catalogue/${(data as { id: string }).id}`);
+}
+
+export async function addSupplierPrice(formData: FormData): Promise<void> {
+  const productId = text(formData, "product_id");
+  if (!UUID_RE.test(productId)) return redirect("/catalogue");
+  const here = `/catalogue/${productId}`;
+  const supplierId = text(formData, "supplier_id");
+  if (!UUID_RE.test(supplierId)) return failTo(here, "Choose a supplier.");
+  const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
+  if (cost.error) return failTo(here, cost.error);
+  if (cost.value === null) return failTo(here, "Enter the unit cost.");
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.from("supplier_products").insert({ workspace_id: workspace.id, product_id: productId, supplier_id: supplierId, current_unit_cost: cost.value });
+  if (error) return failTo(here, error.code === "23505" ? "That supplier already has a price for this product." : friendlyDbError(error, "This price"));
+  revalidatePath(here);
+  return redirect(here);
+}
+
+export async function archiveSupplierPrice(formData: FormData): Promise<void> {
+  const productId = text(formData, "product_id");
+  const priceId = text(formData, "price_id");
+  if (!UUID_RE.test(productId) || !UUID_RE.test(priceId)) return redirect("/catalogue");
+  const here = `/catalogue/${productId}`;
+  const { supabase } = await requireWorkspace();
+  const { error } = await supabase.from("supplier_products").update({ archived_at: new Date().toISOString() }).eq("id", priceId);
+  if (error) return failTo(here, friendlyDbError(error, "This price"));
+  revalidatePath(here);
+  return redirect(here);
+}

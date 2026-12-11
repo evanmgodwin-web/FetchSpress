@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireWorkspace } from "@/lib/workspace";
 
 type Product = { id: string; name: string; sku: string; msrp: number | null; brand_id: string | null; system_id: string | null };
@@ -38,6 +39,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
             {all.length} product{all.length === 1 ? "" : "s"} in {workspace.name}
           </p>
         </div>
+        <div className="row">
+          <Link className="btn primary" href="/catalogue/new">New product</Link>
+        </div>
         <form method="get" className="search" role="search">
           <label className="sr">Search products</label>
           <input name="q" defaultValue={q} placeholder="Search name or SKU" type="search" />
@@ -46,7 +50,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
       </div>
 
       {all.length === 0 ? (
-        <div className="empty">No products yet. Product entry and the Shopify import come in the next slices.</div>
+        <div className="empty">No products yet. Use New product to add your first one. The Shopify import comes in a later slice.</div>
       ) : products.length === 0 ? (
         <div className="empty">No products match “{q}”.</div>
       ) : (
@@ -67,7 +71,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                 return (
                   <tr key={p.id} className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : undefined}>
                     <td>
-                      <b>{p.name}</b>
+                      <Link href={`/catalogue/${p.id}`}><b>{p.name}</b></Link>
                       <div className="mono muted small">{p.sku}</div>
                     </td>
                     <td>
