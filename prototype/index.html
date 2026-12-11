@@ -290,8 +290,8 @@ dialog.modal::backdrop{background:rgba(31,42,35,.4)}
 /* ---- auth portal ---- */
 body.portalmode{padding:0!important}
 #portal[hidden]{display:none}
-.pgrid{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){.pgrid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.agrid{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.agrid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
 .pside{display:none;position:relative;overflow:hidden;background:var(--accent);color:#fff;padding:48px;flex-direction:column;justify-content:space-between;gap:32px}
 @media(min-width:900px){.pside{display:flex}}
 .pside h2{font-size:34px;line-height:1.15;font-weight:500;letter-spacing:-.02em;max-width:15em;margin-bottom:20px}
@@ -310,7 +310,7 @@ body.portalmode{padding:0!important}
 .gbtn{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--surface);border:1px solid var(--line2);border-radius:999px;font-weight:600;font-size:15px}
 .gbtn:hover{background:var(--surface2)}.gmark{width:22px;height:22px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--accent)}
 .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line2)}
-.pfoot{text-align:center;color:var(--muted);font-size:14px}.pfoot a{font-weight:700}
+.afoot{text-align:center;color:var(--muted);font-size:14px}.afoot a{font-weight:700}
 .demo{background:var(--surface2);border-radius:10px;padding:10px 12px;color:var(--muted)}
 .bigicon{width:56px;height:56px;border-radius:16px;background:var(--surface2);display:grid;place-items:center;color:var(--accent)}.bigicon svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .inboxbar{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
@@ -1669,7 +1669,7 @@ function portalHtml(r){
       ${pwField("pw","Password","current-password",'<button type="button" class="link" data-go="forgot">Forgot password?</button>')}
       <label class="row" style="gap:8px"><input type="checkbox" name="remember" checked> <span class="small">Keep me signed in on this browser</span></label>
       <div class="errs" id="pErr" role="alert"></div><button class="primary wide">Log in</button></form>
-    <p class="pfoot">Looking to sign up? <a href="#signup" data-go="signup">Create an account</a></p>
+    <p class="afoot">Looking to sign up? <a href="#signup" data-go="signup">Create an account</a></p>
     <p class="demo small">Prototype: log in as <b>owner@bitlounger.test</b> with <b>password123</b>, or create an account. Messages appear in the demo inbox.</p>`;
   else if(r==="signup")body=`<h1>Create your account</h1><p class="muted">Start with your email and a password. We will send a link to confirm it.</p>
     ${GBTN}<div class="or"><span>or</span></div>
@@ -1677,32 +1677,32 @@ function portalHtml(r){
       ${pwField("pw","Password","new-password")}<div class="small muted" style="margin-top:-8px">At least 8 characters, with a letter and a number.</div>
       <label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" name="agree" style="margin-top:2px"> <span class="small">I agree to the Terms of Service and Privacy Policy.</span></label>
       <div class="errs" id="pErr" role="alert"></div><button class="primary wide">Create account</button></form>
-    <p class="pfoot">Already have an account? <a href="#login" data-go="login">Log in</a></p>`;
+    <p class="afoot">Already have an account? <a href="#login" data-go="login">Log in</a></p>`;
   else if(r==="verify"){const u=authUser(email),sent=email&&u&&!u.verified;
     body=`<div class="bigicon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></div><h1>Check your email</h1>
     <p class="muted">${email?`We sent a confirmation link to <b>${esc(email)}</b>. Open it to activate your account. It works for 24 hours.`:"Sign up first and we will send you a confirmation link."}</p>
     ${email?`<p class="small muted">Nothing arrived? Check spam, or resend it.</p><div class="row"><button data-pact="resend">Resend email</button><button class="link" data-pact="other">Use a different email</button></div>`:`<button class="primary" data-go="signup">Create an account</button>`}
-    <p class="pfoot"><a href="#login" data-go="login">Back to log in</a></p>`}
-  else if(r==="forgot")body=AUTH.sent?`<div class="bigicon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></div><h1>Check your email</h1><p class="muted">If an account exists for <b>${esc(email)}</b>, we sent a link to reset the password. It works for 60 minutes.</p><div class="row"><button data-pact="forgotagain">Try another email</button></div><p class="pfoot"><a href="#login" data-go="login">Back to log in</a></p>`
+    <p class="afoot"><a href="#login" data-go="login">Back to log in</a></p>`}
+  else if(r==="forgot")body=AUTH.sent?`<div class="bigicon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></div><h1>Check your email</h1><p class="muted">If an account exists for <b>${esc(email)}</b>, we sent a link to reset the password. It works for 60 minutes.</p><div class="row"><button data-pact="forgotagain">Try another email</button></div><p class="afoot"><a href="#login" data-go="login">Back to log in</a></p>`
     :`<h1>Forgot your password?</h1><p class="muted">Enter your email and we will send you a link to choose a new one.</p>${flash?`<div class="note" role="status">${esc(flash)}</div>`:""}
     <form data-pform="forgot" novalidate class="pform"><label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" autofocus required></label>
-      <div class="errs" id="pErr" role="alert"></div><button class="primary wide">Send reset link</button></form><p class="pfoot"><a href="#login" data-go="login">Back to log in</a></p>`;
+      <div class="errs" id="pErr" role="alert"></div><button class="primary wide">Send reset link</button></form><p class="afoot"><a href="#login" data-go="login">Back to log in</a></p>`;
   else if(r==="reset"){const t=AUTH.tokens[AUTH.resetTok],ok=t&&!t.used&&t.exp>Date.now();
     body=ok?`<h1>Choose a new password</h1><p class="muted">For <b>${esc(t.email)}</b>.</p><form data-pform="reset" novalidate class="pform">${pwField("pw","New password","new-password")}<div class="small muted" style="margin-top:-8px">At least 8 characters, with a letter and a number.</div>${pwField("pw2","Confirm password","new-password")}<div class="errs" id="pErr" role="alert"></div><button class="primary wide">Update password</button></form>`
-      :`<h1>This link no longer works</h1><p class="muted">Reset links work once and expire after 60 minutes. Request a new one to continue.</p><button class="primary" data-go="forgot">Send a new link</button><p class="pfoot"><a href="#login" data-go="login">Back to log in</a></p>`}
+      :`<h1>This link no longer works</h1><p class="muted">Reset links work once and expire after 60 minutes. Request a new one to continue.</p><button class="primary" data-go="forgot">Send a new link</button><p class="afoot"><a href="#login" data-go="login">Back to log in</a></p>`}
   else if(r==="welcome")body=`<h1>Set up your workspace</h1><p class="muted">A workspace holds your catalogue, suppliers and orders. You will be its owner.</p>
     <form data-pform="workspace" novalidate class="pform"><label class="field"><span>Workspace name</span><input name="name" placeholder="e.g. BitLounger" autofocus required></label>
       <label class="field"><span>Time zone</span><select name="tz">${["America/New_York","America/Chicago","America/Denver","America/Los_Angeles","America/Toronto","Europe/London","Europe/Berlin","Asia/Shanghai","Asia/Hong_Kong","Australia/Sydney","UTC"].map(z=>`<option ${z==="America/Chicago"?"selected":""}>${z}</option>`).join("")}</select></label>
       <label class="field"><span>Currency</span><select name="currency">${["USD","CAD","EUR","GBP","AUD"].map(c=>`<option>${c}</option>`).join("")}</select></label><div class="small muted" style="margin-top:-8px">Currency cannot be changed after the workspace is created.</div>
       <div class="errs" id="pErr" role="alert"></div><button class="primary wide">Create workspace</button></form>
-    <p class="pfoot"><button class="link" data-pact="signout">Sign out</button></p>`;
+    <p class="afoot"><button class="link" data-pact="signout">Sign out</button></p>`;
   const side=`<aside class="pside"><div class="plogo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v16M4.8 8l14.4 8M4.8 16l14.4-8"/></svg></div>
     <div><h2>Know what you ordered, what you owe, and when it lands.</h2><ul><li>One catalogue of products and what each supplier charges</li><li>Purchase orders with freight, payments and documents</li><li>A forecast of balances coming due</li></ul></div><span class="small">Prototype. Sample data only.</span><i class="blob b1"></i><i class="blob b2"></i></aside>`;
   const inbox=`<div class="inboxbar"><button data-pact="inbox" class="inboxbtn">Demo inbox${AUTH.mail.filter(m=>!m.read).length?` <span class="badge">${AUTH.mail.filter(m=>!m.read).length}</span>`:""}</button>
     ${AUTH.open?`<div class="inboxpanel" role="dialog" aria-label="Demo inbox"><div class="small muted" style="margin-bottom:8px">Prototype only. In production these are real emails.</div>${AUTH.mail.length?AUTH.mail.map(m=>`<div class="mail ${m.read?"":"new"}"><div class="small muted">To ${esc(m.to)} · ${m.at.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</div><b>${esc(m.subject)}</b>${m.lines.map(l=>`<p>${esc(l)}</p>`).join("")}${m.action?`<button class="primary" data-pact="link" data-id="${m.id}">${esc(m.action.label)}</button>`:""}</div>`).join(""):'<div class="muted">No messages yet.</div>'}</div>`:""}</div>`;
   const gdlg=AUTH.gdlg?`<div class="gback" data-pact="gclose"><div class="gdlg" role="dialog" aria-label="Simulated Google sign-in" onclick="event.stopPropagation()"><h3>Continue with Google</h3><p class="small muted">Prototype only. Real Google sign-in is added with the backend. Enter a Gmail address to try the flow.</p>
     <form data-pform="google" novalidate class="pform"><label class="field"><span>Gmail address</span><input name="email" type="email" placeholder="you@gmail.com" autofocus></label><div class="errs" id="pErr" role="alert"></div><div class="row"><button class="primary">Continue</button><button type="button" data-pact="gclose">Cancel</button></div></form></div></div>`:"";
-  return `<div class="pgrid">${side}<main class="pmain"><div class="pbox">${r==="login"||r==="signup"||r==="forgot"||r==="reset"||r==="verify"||r==="welcome"?`<div class="pbrand"><span class="logo" aria-hidden="true">✱</span><b>FetchSpress</b></div>`:""}${body}</div></main></div>${inbox}${gdlg}`;
+  return `<div class="agrid">${side}<main class="pmain"><div class="pbox">${r==="login"||r==="signup"||r==="forgot"||r==="reset"||r==="verify"||r==="welcome"?`<div class="pbrand"><span class="logo" aria-hidden="true">✱</span><b>FetchSpress</b></div>`:""}${body}</div></main></div>${inbox}${gdlg}`;
 }
 PACT.forgotagain=()=>{AUTH.sent=false;AUTH.pendingEmail="";render()};
 document.addEventListener("submit",e=>{const f=e.target.closest("form[data-pform]");if(!f)return;e.preventDefault();AUTH.flash="";PA[f.dataset.pform](f)});
