@@ -15,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/orders">Orders</Link>
           <Link href="/catalogue">Catalogue</Link>
           <Link href="/inventory">Inventory</Link>
+          <Link href="/suppliers">Suppliers</Link>
         </nav>
         <span className="spacer" />
         <span className="who" title={user.email ?? ""}>
