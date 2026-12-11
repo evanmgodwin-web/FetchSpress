@@ -4,3 +4,11 @@ node_modules/
 !.env.example
 supabase/.branches/
 supabase/.temp/
+
+# Next.js
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+.env*.local

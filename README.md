@@ -13,6 +13,20 @@ The source of truth is `docs/Phase-1-Requirements.md` (its change log records ev
 | `scripts/run-db-tests.sh` | Runs the acceptance script against local Supabase |
 | `scripts/static-check.mjs` | Static checks of the migrations (no database needed) |
 
+## Web app (Next.js, deployed on Vercel)
+
+`src/` is the Next.js App Router app (TypeScript). Slice 1: sign in / create account, first-run workspace setup, and a read-only Catalogue with cartons on hand.
+
+```bash
+npm install
+cp .env.example .env.local   # fill in your Supabase URL and anon (public) key
+npm run dev                  # http://localhost:3000
+```
+
+Vercel needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the Vercel and Supabase integration adds them).
+In Supabase, set Authentication, URL Configuration, Site URL to your Vercel URL and add `<your Vercel URL>/auth/callback` to the redirect URLs.
+`prototype/index.html` is the clickable design prototype; it is not part of the app build.
+
 ## Local setup
 
 Requires the Supabase CLI, Docker, `psql` and Node 20+. Postgres 15+.
