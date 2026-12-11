@@ -171,3 +171,111 @@ export async function setProductionDays(formData: FormData): Promise<void> {
   revalidatePath("/home");
   return redirect(here);
 }
+
+const intIn = (raw: string, min: number, max: number): number | null => (/^\d{1,7}$/.test(raw) && Number(raw) >= min && Number(raw) <= max ? Number(raw) : null);
+const LOCKED = "Order lines are locked because the order has an active payment. Void the payment first if a line must change.";
+const lineError = (e: { code?: string; message: string }): string =>
+  e.message.includes("locked") ? LOCKED : e.message.includes("at least one line") ? "An order must keep at least one line." : friendlyDbError(e, "This line");
+
+export async function saveLine(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const lineId = text(formData, "line_id");
+  if (!UUID_RE.test(lineId)) return redirect(here);
+  const qty = intIn(text(formData, "quantity"), 1, 9999999);
+  if (qty === null) return failTo(here, "Quantity must be a whole number of 1 or more.");
+  const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
+  if (cost.error) return failTo(here, cost.error);
+  if (cost.value === null) return failTo(here, "Enter the unit cost.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("order_lines").update({ quantity: qty, unit_cost: cost.value }).eq("id", lineId).eq("order_id", id);
+  if (error) return failTo(here, lineError(error));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
+export async function removeLine(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const lineId = text(formData, "line_id");
+  if (!UUID_RE.test(lineId)) return redirect(here);
+  const supabase = await createClient();
+  const { error } = await supabase.from("order_lines").delete().eq("id", lineId).eq("order_id", id);
+  if (error) return failTo(here, lineError(error));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
+export async function addLine(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const productId = text(formData, "product_id");
+  if (!UUID_RE.test(productId)) return failTo(here, "Choose a product to add.");
+  const qty = intIn(text(formData, "quantity"), 1, 9999999);
+  if (qty === null) return failTo(here, "Quantity must be a whole number of 1 or more.");
+  const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
+  if (cost.error) return failTo(here, cost.error);
+  const { supabase, workspace } = await requireWorkspace();
+  let unit = cost.value;
+  if (unit === null) {
+    // Blank cost means "use this supplier's current price for the product".
+    const { data: order } = await supabase.from("orders").select("supplier_id").eq("id", id).maybeSingle();
+    const { data: price } = order
+      ? await supabase.from("supplier_products").select("current_unit_cost").eq("workspace_id", workspace.id).eq("supplier_id", (order as { supplier_id: string }).supplier_id).eq("product_id", productId).is("archived_at", null).maybeSingle()
+      : { data: null };
+    if (!price) return failTo(here, "This supplier has no current price for that product. Enter a unit cost.");
+    unit = Number((price as { current_unit_cost: number | string }).current_unit_cost);
+  }
+  const { error } = await supabase.from("order_lines").insert({ workspace_id: workspace.id, order_id: id, product_id: productId, quantity: qty, unit_cost: unit });
+  if (error) return failTo(here, error.code === "23505" ? "That product is already on this order. Edit its line instead." : lineError(error));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
+export async function saveCharge(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const chargeId = text(formData, "charge_id");
+  if (!UUID_RE.test(chargeId)) return redirect(here);
+  const amount = parseMoney(text(formData, "amount"), 2, "Freight amount");
+  if (amount.error) return failTo(here, amount.error);
+  if (amount.value === null) return failTo(here, "Enter the freight amount (0 is allowed).");
+  const method = text(formData, "freight_method");
+  if (method !== "" && method !== "express" && method !== "ocean_freight") return failTo(here, "Choose Express or Ocean freight.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("order_freight_charges").update({ amount: amount.value, method: method || null }).eq("id", chargeId).eq("order_id", id);
+  if (error) return failTo(here, friendlyDbError(error, "This freight charge"));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
+export async function removeCharge(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const chargeId = text(formData, "charge_id");
+  if (!UUID_RE.test(chargeId)) return redirect(here);
+  const supabase = await createClient();
+  const { error } = await supabase.from("order_freight_charges").delete().eq("id", chargeId).eq("order_id", id);
+  if (error) return failTo(here, friendlyDbError(error, "This freight charge"));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
+export async function saveInvoice(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const invoice = text(formData, "invoice");
+  if (invoice.length > 80) return failTo(here, "The invoice number is too long (80 characters at most).");
+  const supabase = await createClient();
+  const { error } = await supabase.from("orders").update({ supplier_invoice_number: invoice || null }).eq("id", id);
+  if (error) return failTo(here, friendlyDbError(error, "The invoice number"));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
+function revalidateOrder(id: string): void {
+  revalidatePath(`/orders/${id}`);
+  revalidatePath("/orders");
+  revalidatePath("/finances");
+  revalidatePath("/home");
+}
