@@ -502,3 +502,16 @@ button.linkbtn{background:none;border:0;padding:4px 0;min-height:0;color:var(--m
 .doclist li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
 .doclist .dname{min-width:0;overflow-wrap:anywhere}
 .doclist form{margin:0}
+.cphotos{display:grid;gap:12px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.pgrid img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--surface2)}
+.pgone{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:10px;background:var(--surface2);color:var(--muted);font-size:12px}
+.bigbtn{min-height:56px;font-size:17px}
+.pcell{position:relative}.pcell.sending img{opacity:.6}
+.pbadge{position:absolute;left:6px;bottom:6px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;border:0}
+.pbadge.ok{background:#2f6b3f}.pbadge.bad{background:#a33;cursor:pointer}
+.bsheet-back{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:bsfade .18s ease-out}
+.bsheet{width:100%;max-width:480px;background:var(--surface,#fff);border-radius:20px 20px 0 0;padding:20px 16px max(20px,env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.2);animation:bsup .22s ease-out}
+@keyframes bsup{from{transform:translateY(100%)}to{transform:none}}
+@keyframes bsfade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.bsheet,.bsheet-back{animation:none}}

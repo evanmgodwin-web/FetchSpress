@@ -66,12 +66,12 @@ for (const t of tables) check(new RegExp(`alter table public\\.${t}\\s+enable ro
 
 // 4. business tables: workspace_id, (workspace_id,id) uniqueness, policies scoped to membership
 const body = (t) => { const m = new RegExp(`create table public\\.${t}\\s*\\(([\\s\\S]*?)\\n\\);`).exec(allRaw); return m ? m[1] : ''; };
-const noPolicyOk = new Set(['order_counters', 'inventory_counters']);
+const noPolicyOk = new Set(['order_counters', 'inventory_counters', 'capture_links']);
 for (const t of tables) {
   if (t === 'workspaces') continue;
   const b = body(t);
   check(/workspace_id\s+uuid\s+(not null|primary key)/.test(b), `public.${t} has workspace_id uuid not null (or as primary key)`);
-  if (['workspace_members', 'order_counters', 'inventory_counters'].includes(t)) continue;
+  if (['workspace_members', 'order_counters', 'inventory_counters', 'capture_links'].includes(t)) continue;
   check(/unique \(workspace_id, id\)/.test(b), `public.${t} has UNIQUE (workspace_id, id) for composite FKs`);
 }
 for (const t of tables) {
@@ -89,7 +89,11 @@ for (const t of tables) {
 check(/create policy "[^"]+" on storage\.objects[\s\S]*?public\.files[\s\S]*?member_workspace_ids/.test(allRaw), 'storage.objects read policy requires a files row in a member workspace');
 check(!/create policy[^;]*on storage\.objects[^;]*for\s+(update|delete|all)/i.test(allRaw), 'no client update/delete/all policies on storage.objects');
 const storageInserts = allRaw.match(/create policy[^;]*on storage\.objects\s+for\s+insert[\s\S]*?;/gi) ?? [];
-check(storageInserts.every((q) => /to authenticated/i.test(q) && /bucket_id = 'workspace-files'/.test(q) && /member_workspace_ids/.test(q)), 'storage insert policies are for signed-in members, the workspace-files bucket and their own workspace folder only');
+const memberInserts = storageInserts.filter((q) => /to authenticated/i.test(q));
+const anonInserts = storageInserts.filter((q) => /to anon/i.test(q));
+check(memberInserts.length + anonInserts.length === storageInserts.length, 'every storage insert policy is for signed-in members or for a capture link (nothing else)');
+check(memberInserts.every((q) => /bucket_id = 'workspace-files'/.test(q) && /member_workspace_ids/.test(q)), 'storage insert policies for members cover the workspace-files bucket and their own workspace folder only');
+check(anonInserts.every((q) => /bucket_id = 'workspace-files'/.test(q) && /public\.capture_path_ok\(name\)/.test(q)), 'the only anonymous storage insert is gated by a live capture link (capture_path_ok)');
 check(/insert into storage\.buckets[\s\S]*?false/.test(allRaw), 'storage bucket is created private');
 for (const fn of ['member_workspace_ids', 'owner_workspace_ids']) {
   const re = new RegExp(`create function private\\.${fn}\\(\\)[\\s\\S]*?security definer set search_path = ''`);
@@ -99,7 +103,9 @@ const definers = [...allRaw.matchAll(/create function (private\.\w+)\([^)]*\)[\s
 const definerNoPath = definers.filter((m) => /security definer/.test(m[0]) && !/set search_path = ''/.test(m[0])).map((m) => m[1]);
 check(definerNoPath.length === 0, `all SECURITY DEFINER functions pin search_path${definerNoPath.length ? ' (missing: ' + definerNoPath.join(', ') + ')' : ''}`);
 check(/revoke all on all tables in schema public from anon, authenticated/.test(all), 'privileges are revoked from anon/authenticated before explicit grants');
-check(!/grant[^;]*\bto\b[^;]*\banon\b/i.test(all), 'nothing is granted to anon');
+const anonGrants = (all.match(/grant[^;]*\bto\b[^;]*\banon\b/gi) ?? []).filter((g) => !/^grant execute on function public\.capture_\w+\(/i.test(g.trim()));
+check(anonGrants.length === 0, 'nothing is granted to anon except the capture-link functions');
+check(/revoke all on public\.capture_links from anon, authenticated/.test(all) && /alter table public\.capture_links enable row level security/.test(all), 'capture links are not readable by clients (no grants, RLS on)');
 check(/provision_workspace[\s\S]*?grant execute on function private\.provision_workspace[^;]*to service_role/.test(allRaw), 'workspace provisioning is service-role only');
 
 // 6. tests reference tables that exist

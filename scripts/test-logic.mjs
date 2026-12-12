@@ -14,6 +14,8 @@ const mg = await import(pathToFileURL(path.join(tmp, "margin.mjs")).href); const
 fs.writeFileSync(path.join(tmp, "config.mjs"), ts.transpileModule(fs.readFileSync("src/lib/supabase/config.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 fs.writeFileSync(path.join(tmp, "files.mjs"), ts.transpileModule(fs.readFileSync("src/lib/files.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const fl = await import(pathToFileURL(path.join(tmp, "files.mjs")).href);
+fs.writeFileSync(path.join(tmp, "qr.mjs"), ts.transpileModule(fs.readFileSync("src/lib/qr.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const qr = await import(pathToFileURL(path.join(tmp, "qr.mjs")).href);
 const cfg = await import(pathToFileURL(path.join(tmp, "config.mjs")).href);
 const t = await import(pathToFileURL(path.join(tmp, "totals.mjs")).href); const f = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
@@ -74,6 +76,11 @@ eq(fl.safeFileName("My Photo (1).JPG"),"My-Photo-1-.JPG","file name is made stor
 eq(fl.safeFileName("../../etc/passwd"),"etc-passwd","path tricks are removed");
 eq(fl.safeFileName("日本語"),"file","an all-symbol name becomes 'file'");
 eq(fl.storagePath("w","f","a b.jpg"),"w/f/a-b.jpg","storage path layout");
+eq(fl.photoPath("w","r","p","image/jpeg"),"w/receipts/r/p.jpg","member photo path");
+eq(fl.photoPath("w","r","p","image/png","L"),"w/receipts/r/L/p.png","phone photo path carries the link id");
+const qm = qr.qrMatrix("https://fetchspress.vercel.app/capture/aaaaaaaa-0000-4000-8000-000000000001");
+eq([qm.length, qm.every((row) => row.length === qm.length), qm[0].slice(0,7).every(Boolean), qm[3][3]], [33, true, true, true], "QR code: 33 modules for a capture address, finder pattern in the corner");
+eq(qr.qrMatrix("hello").length, 21, "QR code: shortest text is version 1");
 eq(fl.docMimeType("inv.PDF",""),"application/pdf","document type from the extension when the browser gives none");
 eq(fl.docMimeType("sheet.xlsx","application/octet-stream"),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","unknown browser type falls back to the extension");
 eq(fl.docMimeType("run.exe","application/x-msdownload"),null,"executables are refused");
