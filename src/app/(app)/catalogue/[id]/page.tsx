@@ -221,6 +221,7 @@ export default async function ProductPage({ params, searchParams }: {
                   <label>{available.length > 0 ? "Or a new supplier" : "New supplier name"}<input name="new_supplier" maxLength={200} placeholder="Company name" /></label>
                   <label>Unit cost<input name="unit_cost" inputMode="decimal" placeholder="e.g. 8.4000" required className="mono" /></label>
                   <label className="check"><input type="checkbox" name="use_for_margin" /> Use for margin</label>
+                  <p className="muted small" style={{ margin: 0 }}>Only one supplier price is used for margin. Ticking this replaces the one in use now.</p>
                   <button type="submit" className="primary">Add price</button>
                 </form>
               </AddSupplierPriceDialog>

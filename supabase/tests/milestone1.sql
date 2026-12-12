@@ -819,5 +819,14 @@ select tap.login_anon();
 select tap.throws($q$select public.undo_import_products(current_setting('tap.ws_a')::uuid, '{}')$q$, '42501', 'a signed-out visitor cannot call undo');
 select tap.logout();
 
+\echo '== adding a price with the margin tick (the product page flow)'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.affects($q$insert into public.suppliers (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'Flow Supplier')$q$, 1, 'flow: a new supplier is created');
+select tap.affects($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) select current_setting('tap.ws_a')::uuid, current_setting('tap.a_p_hdmi')::uuid, id, 2.11 from public.suppliers where name = 'Flow Supplier' and workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'flow: the new price is added unflagged, as the app does');
+select tap.ok((select count(*) = 1 and bool_and(use_for_margin) from public.supplier_products where product_id = current_setting('tap.a_p_hdmi')::uuid and use_for_margin and supplier_id <> (select id from public.suppliers where name = 'Flow Supplier' and workspace_id = current_setting('tap.ws_a')::uuid)), 'flow: the earlier price is still the flagged one');
+select tap.affects($q$update public.supplier_products set use_for_margin = true where supplier_id = (select id from public.suppliers where name = 'Flow Supplier' and workspace_id = current_setting('tap.ws_a')::uuid) and product_id = current_setting('tap.a_p_hdmi')::uuid$q$, 1, 'flow: then it is flagged');
+select tap.ok((select count(*) = 1 and bool_and(supplier_id = (select id from public.suppliers where name = 'Flow Supplier' and workspace_id = current_setting('tap.ws_a')::uuid) and margin_flagged_at is not null) from public.supplier_products where product_id = current_setting('tap.a_p_hdmi')::uuid and use_for_margin), 'flow: only the new price is flagged afterwards and its tick time is recorded');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
