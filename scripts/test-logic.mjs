@@ -22,6 +22,8 @@ const cfg = await import(pathToFileURL(path.join(tmp, "config.mjs")).href);
 const t = await import(pathToFileURL(path.join(tmp, "totals.mjs")).href); const f = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 fs.writeFileSync(path.join(tmp, "csv.mjs"), ts.transpileModule(fs.readFileSync("src/lib/csv.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 fs.writeFileSync(path.join(tmp, "shopify.mjs"), ts.transpileModule(fs.readFileSync("src/lib/shopifyImport.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText.replace(/from "@\/lib\/csv"/g, 'from "./csv.mjs"'));
+fs.writeFileSync(path.join(tmp, "wspick.mjs"), ts.transpileModule(fs.readFileSync("src/lib/workspacePick.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const wp = await import(pathToFileURL(path.join(tmp, "wspick.mjs")).href);
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -150,3 +152,7 @@ const ex2=[{id:"p9",sku:"A-1",name:"Alpha",gtin:null,msrp:1,categoryName:"",subc
 eq(sh.buildReview(ip,opt,ex2,{categories:[],subcategories:[]})[0].status,"update","images: an unchanged product with no picture becomes an update to add one");
 eq(sh.buildReview(ip,opt,[{...ex2[0],hasImage:true}],{categories:[],subcategories:[]})[0].status,"update","images: a product that already has a picture still updates when other fields change");
 eq(sh.buildReview(ip,{...opt,map:{...sh.DEFAULT_MAP,vendor:"skip",type:"skip"}},[{...ex2[0],hasImage:true}],{categories:[],subcategories:[]})[0].status,"same","images: an existing picture is never replaced, so nothing to do");
+
+// ---- workspace switcher ----
+const wsl=[{id:"a",name:"Acme"},{id:"b",name:"BitLounger"}];
+eq([wp.pickWorkspace(wsl,"b").id,wp.pickWorkspace(wsl,undefined).id,wp.pickWorkspace(wsl,"gone").id,wp.pickWorkspace([],"a")],["b","a","a",undefined],"workspace choice: remembered one if still a member, otherwise the first, none when there are none");

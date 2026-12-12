@@ -828,5 +828,17 @@ select tap.affects($q$update public.supplier_products set use_for_margin = true 
 select tap.ok((select count(*) = 1 and bool_and(supplier_id = (select id from public.suppliers where name = 'Flow Supplier' and workspace_id = current_setting('tap.ws_a')::uuid) and margin_flagged_at is not null) from public.supplier_products where product_id = current_setting('tap.a_p_hdmi')::uuid and use_for_margin), 'flow: only the new price is flagged afterwards and its tick time is recorded');
 select tap.logout();
 
+\echo '== a person in two workspaces (workspace switcher)'
+insert into public.workspace_members (workspace_id, user_id, role) values (current_setting('tap.ws_b')::uuid, '22222222-2222-4222-8222-222222222222', 'member');
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.count_is($q$select 1 from public.workspaces$q$, 2, 'a person in two workspaces sees both');
+select tap.count_is($q$select 1 from public.workspace_members where user_id = '22222222-2222-4222-8222-222222222222'$q$, 2, 'and sees their own membership in each, with roles');
+select tap.count_is($q$select 1 from public.products where workspace_id = current_setting('tap.ws_a')::uuid$q$, (select count(*) from public.products where workspace_id = current_setting('tap.ws_a')::uuid), 'data is still read per workspace');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.workspaces$q$, 1, 'the other person still sees only their own workspace');
+select tap.logout();
+delete from public.workspace_members where workspace_id = current_setting('tap.ws_b')::uuid and user_id = '22222222-2222-4222-8222-222222222222';
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

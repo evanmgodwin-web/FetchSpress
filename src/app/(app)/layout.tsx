@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { AppNav } from "@/components/AppNav";
+import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { requireWorkspace } from "@/lib/workspace";
 import { signOut } from "../login/actions";
 
@@ -6,17 +8,21 @@ import { signOut } from "../login/actions";
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, workspace } = await requireWorkspace();
+  const { supabase, user, workspace, workspaces } = await requireWorkspace();
+  // An invitation that arrived while the person was already signed in (and already in another workspace) is applied here.
+  // Accepted invitations are removed, so this only redirects once; the new workspace then appears in the switcher.
+  const joined = await supabase.rpc("claim_my_invites");
+  if (!joined.error && Number(joined.data) > 0) redirect("/home");
+  const roles = await supabase.from("workspace_members").select("workspace_id, role").eq("user_id", user.id);
+  const roleOf = new Map(((roles.data ?? []) as { workspace_id: string; role: string }[]).map((r): [string, string] => [r.workspace_id, r.role]));
+  const items = workspaces.map((w) => ({ id: w.id, name: w.name, role: roleOf.get(w.id) ?? null }));
   return (
     <>
       <AppNav />
       <div className="wrap">
         <header className="appbar">
           <div className="logo" aria-hidden="true">F</div>
-          <div className="brand">
-            <b>{workspace.name}</b>
-            <span>{user.email}</span>
-          </div>
+          <WorkspaceSwitcher current={items.find((w) => w.id === workspace.id) ?? { id: workspace.id, name: workspace.name, role: null }} items={items} email={user.email} />
           <form action={signOut}>
             <button type="submit">Sign out</button>
           </form>
