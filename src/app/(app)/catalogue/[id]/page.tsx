@@ -5,7 +5,9 @@ import { Avatar } from "@/components/Avatar";
 import { LineChart, type LinePoint } from "@/components/LineChart";
 import { BarChart } from "@/components/BarChart";
 import { StatusPill } from "@/components/StatusPill";
+import { DocumentUpload } from "@/components/DocumentUpload";
 import { ImageUpload } from "@/components/ImageUpload";
+import { fileSizeLabel } from "@/lib/files";
 import { UUID_RE, fmtDate, isStatus, money, type OrderStatus } from "@/lib/format";
 import { ms, todayIn } from "@/lib/forecast";
 import { marginBasis, marginPct, type LatestOrderLine, type PriceIn } from "@/lib/margin";
@@ -14,6 +16,7 @@ import { orderTotals } from "@/lib/totals";
 import { requireWorkspace } from "@/lib/workspace";
 import { addSupplierPrice, archiveSupplierPrice, reactivateSupplierPrice, saveSupplierPrice } from "../actions";
 import { clearProductImage, setProductImage } from "../image-actions";
+import { addProductAttachment, removeProductAttachment } from "../attachment-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +67,19 @@ export default async function ProductPage({ params, searchParams }: {
       imageUrl = signed.data?.signedUrl ?? null;
     }
   }
+  // Attachments (files with purpose product_attachment that have not been removed).
+  const attRes = await supabase.from("files").select("id, storage_path, original_name, size_bytes, created_at")
+    .eq("workspace_id", ws).eq("product_id", id).eq("purpose", "product_attachment").is("removed_at", null).order("created_at", { ascending: false });
+  const attachments = (attRes.error ? [] : (attRes.data ?? [])) as { id: string; storage_path: string; original_name: string; size_bytes: number; created_at: string }[];
+  const attUrls = new Map<string, string>();
+  if (attachments.length) {
+    const signed = await supabase.storage.from("workspace-files").createSignedUrls(attachments.map((a) => a.storage_path), 3600);
+    for (const r of signed.data ?? []) if (r.path && r.signedUrl) attUrls.set(r.path, r.signedUrl);
+  }
+  const removeAttachment = async (fd: FormData) => {
+    "use server";
+    await removeProductAttachment(id, String(fd.get("file_id") ?? ""));
+  };
   const removeImage = async () => {
     "use server";
     await clearProductImage(id);
@@ -311,6 +327,24 @@ export default async function ProductPage({ params, searchParams }: {
               <dt>Size (L × W × H)</dt><dd>{dimText ? <>{dimText}{dimMm && <span className="muted small"> ({dimMm})</span>}</> : "—"}</dd>
               <dt>Notes</dt><dd>{product.notes ?? "—"}</dd>
             </dl>
+          </section>
+
+          <section className="card" id="attachments">
+            <header><h3>Attachments</h3></header>
+            {attachments.length === 0 ? <p className="muted" style={{ marginTop: 0 }}>No attachments yet.</p> : (
+              <ul className="doclist">
+                {attachments.map((a) => (
+                  <li key={a.id}>
+                    <span className="dname">
+                      {attUrls.get(a.storage_path) ? <a href={attUrls.get(a.storage_path)} target="_blank" rel="noopener noreferrer">{a.original_name}</a> : a.original_name}
+                      <span className="small muted" style={{ display: "block" }}>{fileSizeLabel(Number(a.size_bytes))} · {fmtDate(new Date(a.created_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}</span>
+                    </span>
+                    <form action={removeAttachment}><input type="hidden" name="file_id" value={a.id} /><button type="submit" className="linkbtn">Remove</button></form>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <DocumentUpload workspaceId={ws} onUploaded={addProductAttachment.bind(null, id)} withType={false} buttonLabel="Add attachment" />
           </section>
         </div>
       </div>

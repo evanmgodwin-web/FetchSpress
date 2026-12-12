@@ -688,5 +688,15 @@ select tap.login_anon();
 select tap.ok(public.capture_info(current_setting('tap.cap2')::uuid) is null, 'an expired link shows nothing');
 select tap.logout();
 
+\echo '== product attachments'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.affects($q$insert into public.files (workspace_id, purpose, storage_path, original_name, content_type, size_bytes, product_id) values (current_setting('tap.ws_a')::uuid, 'product_attachment', current_setting('tap.ws_a') || '/att00001-0000-4000-8000-000000000001/spec.pdf', 'spec.pdf', 'application/pdf', 900, (select id from public.products where workspace_id = current_setting('tap.ws_a')::uuid limit 1))$q$, 1, 'a member can attach a file to a product');
+select tap.affects($q$update public.files set removed_at = now() where storage_path like '%/spec.pdf'$q$, 1, 'a member can remove a product attachment from the list');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.affects($q$update public.files set removed_at = null where storage_path like '%/spec.pdf'$q$, 0, 'another workspace cannot touch my product attachment');
+select tap.count_is($q$select 1 from public.files where storage_path like '%/spec.pdf'$q$, 0, 'another workspace cannot see my product attachment');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
