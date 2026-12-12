@@ -22,6 +22,10 @@ export async function signIn(formData: FormData) {
   if (error) {
     // A person who has not confirmed their email gets told so; every other failure stays generic.
     if (error.code === "email_not_confirmed") back("error", "Please confirm your email first: open the link in the message we sent you, then sign in.");
+    console.error("Sign-in failed", error.code, error.status, error.message);
+    if (error.status === undefined || error.status === 0 || error.status >= 500 || error.code === "invalid_api_key" || error.code === "no_api_key") {
+      back("error", "Sign-in is not working right now. If this keeps happening, check the Supabase address and key in Vercel.");
+    }
     back("error", "Email or password is incorrect.");
   }
   redirect("/");
@@ -49,6 +53,9 @@ export async function signUp(formData: FormData) {
   if (error) {
     console.error("Sign-up failed", error.code, error.message);
     if (error.code === "over_email_send_rate_limit" || error.status === 429) back("error", "Too many sign-up emails were sent. Please wait a while and try again.");
+    if (error.status === undefined || error.status === 0 || error.status >= 500 || error.code === "invalid_api_key" || error.code === "no_api_key") {
+      back("error", "Sign-up is not working right now. If this keeps happening, check the Supabase address and key in Vercel.");
+    }
     back("error", "We could not create that account. Check the details and try again.");
   }
   // With email confirmation turned on there is no session yet.

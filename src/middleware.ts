@@ -23,9 +23,14 @@ export async function middleware(request: NextRequest) {
   });
 
   // getUser() re-validates the token with Supabase Auth; do not replace it with getSession() here.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user: { id: string } | null = null;
+  try {
+    const result = await supabase.auth.getUser();
+    user = result.data.user;
+  } catch (e) {
+    // Supabase could not be reached: treat the visitor as signed out instead of failing the whole page.
+    console.error("Middleware could not check the session", e instanceof Error ? e.message : e);
+  }
 
   const path = request.nextUrl.pathname;
   const isPublic = path === "/login" || path.startsWith("/auth/");
