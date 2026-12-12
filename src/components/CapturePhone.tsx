@@ -134,7 +134,7 @@ export function CapturePhone({ token }: { token: string }) {
       <button type="button" className="primary bigbtn" onClick={() => cam.current?.click()}>Take a photo of a carton</button>
       <button type="button" onClick={() => lib.current?.click()}>Choose from my photos</button>
       {items.length > 0 && (
-        <div className="pgrid">
+        <div className="phgrid">
           {items.map((it) => (
             <div key={it.id} className={`pcell ${it.status}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}

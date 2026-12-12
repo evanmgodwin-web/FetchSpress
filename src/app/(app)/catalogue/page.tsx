@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Avatar, productPalette } from "@/components/Avatar";
+import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 
-type Product = { id: string; name: string; sku: string; gtin: string | null; msrp: number | null; brand_id: string | null; system_id: string | null };
+type Product = { id: string; name: string; sku: string; gtin: string | null; msrp: number | null; brand_id: string | null; system_id: string | null; primary_image_file_id: string | null };
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
 
 // Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
@@ -21,7 +22,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const { supabase, workspace } = await requireWorkspace();
 
   const [productsRes, brandsRes, systemsRes, levelsRes] = await Promise.all([
-    supabase.from("products").select("id, name, sku, gtin, msrp, brand_id, system_id").eq("workspace_id", workspace.id).order("name").limit(1000),
+    supabase.from("products").select("id, name, sku, gtin, msrp, brand_id, system_id, primary_image_file_id").eq("workspace_id", workspace.id).order("name").limit(1000),
     supabase.from("brands").select("id, name").eq("workspace_id", workspace.id),
     supabase.from("systems").select("id, name").eq("workspace_id", workspace.id),
     supabase.from("inventory_levels").select("product_id, cartons_on_hand, needs_reorder, stock_status").eq("workspace_id", workspace.id),
@@ -37,6 +38,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const term = q.trim().toLowerCase();
   const all = (productsRes.data ?? []) as Product[];
   const products = term ? all.filter((p) => p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term)) : all;
+  const images = await productImageUrls(supabase, workspace.id, products);
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: workspace.currency });
 
   return (
@@ -80,7 +82,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                   return (
                     <tr key={p.id} className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : undefined}>
                       <td className="sup">
-                        <div className="who"><Avatar name={p.name} /><span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span></div>
+                        <div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span></div>
                       </td>
                       <td className="sup">
                         {p.brand_id ? brands.get(p.brand_id) ?? "—" : "—"}
@@ -101,7 +103,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
               const [bg, fg] = productPalette(p.name);
               return (
                 <Link key={p.id} className="pcard" href={`/catalogue/${p.id}`}>
-                  <div className="pimg" style={{ background: bg, color: fg }}><span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span></div>
+                  <div className="pimg" style={{ background: bg, color: fg }}>{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span>}</div>
                   <div className="pbody">
                     <div className="pname"><b title={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
                     <div className="tags">
