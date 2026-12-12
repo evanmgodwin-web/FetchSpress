@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ImportUndoBanner } from "@/components/ImportUndoBanner";
 import { Avatar, productPalette } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
@@ -43,6 +44,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
 
   return (
     <>
+      <ImportUndoBanner workspaceId={workspace.id} />
       <div className="pagehead">
         <div>
           <h1>Catalogue</h1>

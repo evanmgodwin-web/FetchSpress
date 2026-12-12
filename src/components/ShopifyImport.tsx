@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { importBatch, type ImportResult } from "@/app/(app)/catalogue/import/actions";
+import { importBatch, importImages, type ImportResult } from "@/app/(app)/catalogue/import/actions";
+import { emptyUndo, saveUndo, undoSize } from "@/lib/importUndo";
 import {
   DEFAULT_MAP, SOURCES, TARGETS, buildReview, mapErrors, readShopifyCsv, willImport,
   type Existing, type FeedProduct, type Lookups, type SourceKey, type TargetKey,
@@ -10,11 +11,12 @@ import {
 
 const MAX_BYTES = 15 * 1024 * 1024;
 const BATCH = 100;
+const IMAGE_BATCH = 6;
 const SHOW = 300;
 type Step = 1 | 2 | 3 | 4;
 type Filter = "all" | "new" | "update" | "att";
 
-export function ShopifyImport({ existing, lookups, currency }: { existing: Existing[]; lookups: Lookups; currency: string }) {
+export function ShopifyImport({ existing, lookups, currency, workspaceId }: { existing: Existing[]; lookups: Lookups; currency: string; workspaceId: string }) {
   const [step, setStep] = useState<Step>(1);
   const [feed, setFeed] = useState<FeedProduct[]>([]);
   const [fileName, setFileName] = useState("");
@@ -26,7 +28,8 @@ export function ShopifyImport({ existing, lookups, currency }: { existing: Exist
   const [drafts, setDrafts] = useState(false);
   const [excluded, setExcluded] = useState<Record<string, true>>({});
   const [filter, setFilter] = useState<Filter>("all");
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number; what: string } | null>(null);
+  const [images, setImages] = useState<{ added: number; failed: number; undoable: boolean } | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -56,8 +59,10 @@ export function ShopifyImport({ existing, lookups, currency }: { existing: Exist
 
   async function run() {
     const todo = chosen;
-    setProgress({ done: 0, total: todo.length });
-    const total: ImportResult = { ok: true, created: 0, updated: 0, same: 0, skipped: 0, categories: 0, subcategories: 0, failed: [] };
+    setProgress({ done: 0, total: todo.length, what: "products" });
+    const total: ImportResult = { ok: true, created: 0, updated: 0, same: 0, skipped: 0, categories: 0, subcategories: 0, failed: [], createdItems: [], updatedItems: [], newCategoryIds: [], newSubcategoryIds: [] };
+    const undo = emptyUndo();
+    const idBySku = new Map<string, string>();
     for (let i = 0; i < todo.length; i += BATCH) {
       const slice = todo.slice(i, i + BATCH);
       let res: ImportResult;
@@ -67,7 +72,7 @@ export function ShopifyImport({ existing, lookups, currency }: { existing: Exist
           rows: slice.map((r) => ({ sku: r.sku, name: r.name, gtin: r.gtin, msrp: r.msrp, category: r.category, subcategory: r.subcategory })),
         });
       } catch {
-        res = { ok: false, message: "The connection was interrupted.", created: 0, updated: 0, same: 0, skipped: 0, categories: 0, subcategories: 0, failed: [] };
+        res = { ok: false, message: "The connection was interrupted.", created: 0, updated: 0, same: 0, skipped: 0, categories: 0, subcategories: 0, failed: [], createdItems: [], updatedItems: [], newCategoryIds: [], newSubcategoryIds: [] };
       }
       if (!res.ok && res.message) {
         total.ok = false; total.message = `${res.message} Rows before this point were saved; run the import again to finish. It will not create duplicates.`;
@@ -75,15 +80,30 @@ export function ShopifyImport({ existing, lookups, currency }: { existing: Exist
       }
       total.created += res.created; total.updated += res.updated; total.same += res.same; total.skipped += res.skipped;
       total.categories += res.categories; total.subcategories += res.subcategories; total.failed.push(...res.failed);
-      setProgress({ done: Math.min(i + BATCH, todo.length), total: todo.length });
+      undo.created.push(...res.createdItems); undo.updated.push(...res.updatedItems);
+      undo.categories.push(...res.newCategoryIds); undo.subcategories.push(...res.newSubcategoryIds);
+      for (const c of res.createdItems) idBySku.set(c.sku.toLowerCase(), c.id);
+      setProgress({ done: Math.min(i + BATCH, todo.length), total: todo.length, what: "products" });
     }
+
+    // pictures come after the products, a few at a time, because each one is downloaded from Shopify
+    let added = 0, imageFailed = 0;
+    const withImage = total.ok ? todo.filter((r) => r.image).map((r) => ({ productId: idBySku.get(r.sku.toLowerCase()) ?? r.existingId ?? "", sku: r.sku, url: r.image })).filter((r) => r.productId) : [];
+    for (let i = 0; i < withImage.length; i += IMAGE_BATCH) {
+      setProgress({ done: i, total: withImage.length, what: "pictures" });
+      try {
+        const res = await importImages({ items: withImage.slice(i, i + IMAGE_BATCH) });
+        added += res.added.length; imageFailed += res.failed.length; undo.images.push(...res.added);
+      } catch { imageFailed += Math.min(IMAGE_BATCH, withImage.length - i); }
+    }
+    setImages({ added, failed: imageFailed, undoable: undoSize(undo) > 0 && saveUndo(workspaceId, undo) });
     setResult(total);
     setProgress(null);
     setStep(4);
   }
 
   function again() {
-    setStep(1); setFeed([]); setFileName(""); setExcluded({}); setFilter("all"); setResult(null); setError("");
+    setStep(1); setFeed([]); setFileName(""); setExcluded({}); setFilter("all"); setResult(null); setImages(null); setError("");
     if (input.current) input.current.value = "";
   }
 
@@ -202,7 +222,7 @@ export function ShopifyImport({ existing, lookups, currency }: { existing: Exist
             </table>
           </div>
           {shown.length > SHOW && <p className="small muted">Showing the first {SHOW} of {shown.length} rows. All of them are still imported.</p>}
-          {progress && <p role="status" className="small">Importing {progress.done} of {progress.total}…</p>}
+          {progress && <p role="status" className="small">Importing {progress.what}: {progress.done} of {progress.total}…</p>}
           <div className="row" style={{ justifyContent: "space-between" }}>
             <button type="button" disabled={!!progress} onClick={() => setStep(2)}>Back</button>
             <button type="button" className="primary" disabled={chosen.length === 0 || !!progress} onClick={() => void run()}>
@@ -220,6 +240,9 @@ export function ShopifyImport({ existing, lookups, currency }: { existing: Exist
             {result.created} created, {result.updated} updated, {result.same} unchanged, {result.skipped + rows.filter((r) => r.status === "err" || r.status === "skip").length} skipped
             {result.categories + result.subcategories > 0 && `. Also created ${result.categories} categor${result.categories === 1 ? "y" : "ies"} and ${result.subcategories} subcategor${result.subcategories === 1 ? "y" : "ies"}`}.
           </p>
+          {images && images.added + images.failed > 0 && (
+            <p className="muted">{images.added} picture{images.added === 1 ? "" : "s"} added{images.failed > 0 && `, ${images.failed} could not be downloaded (those products were still imported)`}.</p>
+          )}
           {result.message && <div className="errs" role="alert">{result.message}</div>}
           {result.failed.length > 0 && (
             <div className="errs" role="alert">
@@ -227,7 +250,7 @@ export function ShopifyImport({ existing, lookups, currency }: { existing: Exist
               <ul>{result.failed.slice(0, 20).map((f) => <li key={f.sku}>{f.sku}: {f.message}</li>)}</ul>
             </div>
           )}
-          <p className="small muted">Run it again any time. Products are matched by SKU, so nothing is duplicated.</p>
+          <p className="small muted">Run it again any time. Products are matched by SKU, so nothing is duplicated.{images?.undoable && " Not what you wanted? Open the product list and choose Undo import."}</p>
           <div className="row"><Link className="btn primary" href="/catalogue">View catalogue</Link><button type="button" onClick={again}>Import another file</button></div>
         </section>
       )}

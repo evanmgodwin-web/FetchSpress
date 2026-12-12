@@ -2,8 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { friendlyDbError } from "@/lib/forms";
+import { IMAGE_TYPES, storagePath } from "@/lib/files";
+import { UUID_RE } from "@/lib/format";
+import type { CreatedItem, ImageItem, PrevValues, UpdatedItem } from "@/lib/importUndo";
 import { allProducts } from "@/lib/pagedProducts";
-import { gtinValid } from "@/lib/shopifyImport";
+import { gtinValid, shopifyImageUrl } from "@/lib/shopifyImport";
 import { requireWorkspace } from "@/lib/workspace";
 
 export type ImportRow = { sku: string; name: string; gtin: string; msrp: number | null; category: string; subcategory: string };
@@ -11,13 +14,15 @@ export type ImportResult = {
   ok: boolean; message?: string;
   created: number; updated: number; same: number; skipped: number; categories: number; subcategories: number;
   failed: { sku: string; message: string }[];
+  // what the batch changed, so the browser can offer "Undo import"
+  createdItems: CreatedItem[]; updatedItems: UpdatedItem[]; newCategoryIds: string[]; newSubcategoryIds: string[];
 };
 
 const MAX_BATCH = 200;
 const lc = (s: string) => s.toLowerCase();
-const empty = (message?: string): ImportResult => ({ ok: !message, message, created: 0, updated: 0, same: 0, skipped: 0, categories: 0, subcategories: 0, failed: [] });
+const empty = (message?: string): ImportResult => ({ ok: !message, message, created: 0, updated: 0, same: 0, skipped: 0, categories: 0, subcategories: 0, failed: [], createdItems: [], updatedItems: [], newCategoryIds: [], newSubcategoryIds: [] });
 
-type Product = { id: string; sku: string; name: string; gtin: string | null; msrp: number | null; category_id: string | null; subcategory_id: string | null };
+type Product = { id: string; sku: string; name: string; gtin: string | null; msrp: number | string | null; category_id: string | null; subcategory_id: string | null };
 
 /**
  * Writes one batch of reviewed rows. The browser sends batches of up to 200; everything is checked again here
@@ -40,7 +45,7 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
   const cats = new Map((catRes.data as { id: string; name: string }[]).map((c) => [lc(c.name), c.id]));
   const subs = new Map((subRes.data as { id: string; name: string; category_id: string }[]).map((s) => [`${s.category_id}|${lc(s.name)}`, s.id]));
   const subCat = new Map((subRes.data as { id: string; category_id: string }[]).map((s) => [s.id, s.category_id]));
-  const bySku = new Map(products.map((p) => [lc(p.sku), p]));
+  const bySku = new Map(products.map((p) => [lc(p.sku), { ...p, msrp: p.msrp === null ? null : Number(p.msrp) }]));
 
   async function categoryId(name: string): Promise<string | null> {
     if (!name) return null;
@@ -55,6 +60,7 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
       return id;
     }
     out.categories++;
+    out.newCategoryIds.push((data as { id: string }).id);
     cats.set(lc(name), (data as { id: string }).id);
     return (data as { id: string }).id;
   }
@@ -72,6 +78,7 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
       return id;
     }
     out.subcategories++;
+    out.newSubcategoryIds.push((data as { id: string }).id);
     subs.set(k, (data as { id: string }).id);
     subCat.set((data as { id: string }).id, catId);
     return (data as { id: string }).id;
@@ -110,9 +117,10 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
         }
       }
       if (Object.keys(patch).length === 0) { out.same++; continue; }
-      const { error } = await supabase.from("products").update(patch).eq("workspace_id", ws).eq("id", ex.id);
+      const prev: PrevValues = { name: ex.name, gtin: ex.gtin, msrp: ex.msrp, category_id: ex.category_id, subcategory_id: ex.subcategory_id };
+      const { data: upd, error } = await supabase.from("products").update(patch).eq("workspace_id", ws).eq("id", ex.id).select("row_version").single();
       if (error) out.failed.push({ sku, message: friendlyDbError(error, "This product") });
-      else out.updated++;
+      else { out.updated++; out.updatedItems.push({ id: ex.id, sku, prev, rowVersion: Number((upd as { row_version: number }).row_version) }); }
       continue;
     }
 
@@ -122,17 +130,145 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
   }
 
   if (inserts.length > 0) {
-    const bulk = await supabase.from("products").insert(inserts);
-    if (!bulk.error) out.created += inserts.length;
+    const bulk = await supabase.from("products").insert(inserts).select("id, sku");
+    if (!bulk.error) { out.created += inserts.length; out.createdItems.push(...(bulk.data as CreatedItem[])); }
     else {
       // One bad row must not sink the batch: write the rows one at a time to find it.
       for (const r of inserts) {
-        const one = await supabase.from("products").insert(r);
+        const one = await supabase.from("products").insert(r).select("id, sku").single();
         if (one.error) out.failed.push({ sku: r.sku, message: one.error.code === "23505" ? "That SKU already exists." : friendlyDbError(one.error, "This product") });
-        else out.created++;
+        else { out.created++; out.createdItems.push(one.data as CreatedItem); }
       }
     }
   }
   revalidatePath("/catalogue", "layout");
   return out;
+}
+
+// ---------------------------------------------------------------- images
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const IMAGE_BATCH = 6;
+export type ImageResult = { added: ImageItem[]; skipped: number; failed: { sku: string; message: string }[] };
+
+/**
+ * Downloads each product's picture from Shopify's image host and stores it as the product's main image.
+ * Safety: only https://cdn.shopify.com addresses are fetched, redirects are not followed, the type must be an
+ * image, and the size is capped. A product that already has an image keeps it (an import never replaces one).
+ */
+export async function importImages(input: { items: { productId: string; sku: string; url: string }[] }): Promise<ImageResult> {
+  const out: ImageResult = { added: [], skipped: 0, failed: [] };
+  if (!input || !Array.isArray(input.items) || input.items.length > IMAGE_BATCH) return { ...out, failed: [{ sku: "", message: "That batch of images is too large." }] };
+  const { supabase, workspace } = await requireWorkspace();
+  const ws = workspace.id;
+  const wanted = input.items.map((i) => String(i.productId ?? "")).filter((i) => UUID_RE.test(i));
+  if (wanted.length === 0) return out;
+  const found = await supabase.from("products").select("id, sku, primary_image_file_id").eq("workspace_id", ws).in("id", wanted);
+  if (found.error) return { ...out, failed: [{ sku: "", message: "The products could not be read." }] };
+  const byId = new Map((found.data as { id: string; sku: string; primary_image_file_id: string | null }[]).map((p) => [p.id, p]));
+
+  await Promise.all(input.items.map(async (item) => {
+    const product = byId.get(String(item.productId ?? ""));
+    const sku = product?.sku ?? String(item.sku ?? "");
+    const url = shopifyImageUrl(String(item.url ?? ""));
+    if (!product || !url || product.primary_image_file_id) { out.skipped++; return; }
+    try {
+      const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { accept: "image/*" } });
+      if (!res.ok) { out.failed.push({ sku, message: "Shopify did not return the image." }); return; }
+      const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+      if (!(IMAGE_TYPES as readonly string[]).includes(type)) { out.failed.push({ sku, message: "That link is not a picture we can store." }); return; }
+      const declared = Number(res.headers.get("content-length") ?? "0");
+      if (declared > MAX_IMAGE_BYTES) { out.failed.push({ sku, message: "The image is larger than 10 MB." }); return; }
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) { out.failed.push({ sku, message: "The image is empty or larger than 10 MB." }); return; }
+      const fileId = crypto.randomUUID();
+      const base = decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "") || "image";
+      const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : type === "image/heic" ? "heic" : "jpg";
+      const name = /\.(jpe?g|png|webp|heic)$/i.test(base) ? base : `${base}.${ext}`;
+      const path = storagePath(ws, fileId, name);
+      const up = await supabase.storage.from("workspace-files").upload(path, bytes, { contentType: type, upsert: false });
+      if (up.error) { out.failed.push({ sku, message: "The image could not be stored." }); return; }
+      const ins = await supabase.from("files").insert({
+        id: fileId, workspace_id: ws, purpose: "product_image", storage_path: path,
+        original_name: name.slice(-120), content_type: type, size_bytes: bytes.length, product_id: product.id,
+      });
+      if (ins.error) { out.failed.push({ sku, message: friendlyDbError(ins.error, "This image") }); return; }
+      const upd = await supabase.from("products").update({ primary_image_file_id: fileId }).eq("workspace_id", ws).eq("id", product.id).is("primary_image_file_id", null).select("row_version").single();
+      if (upd.error) { out.failed.push({ sku, message: friendlyDbError(upd.error, "This product") }); return; }
+      out.added.push({ productId: product.id, fileId, rowVersion: Number((upd.data as { row_version: number }).row_version) });
+    } catch {
+      out.failed.push({ sku, message: "The image could not be downloaded." });
+    }
+  }));
+  revalidatePath("/catalogue", "layout");
+  return out;
+}
+
+// ---------------------------------------------------------------- undo
+
+export type UndoChunk = { created: string[]; updated: UpdatedItem[]; images: ImageItem[]; categories: string[]; subcategories: string[] };
+export type UndoResult = { ok: boolean; message?: string; removed: number; restored: number; keptInUse: number; changedSince: number; failed: number };
+
+const MAX_UNDO_ITEMS = 200;
+
+/**
+ * Reverses part of an import: deletes products the import created, restores the earlier values of products it
+ * updated, removes images it added, and deletes categories it created that nothing uses. Anything a person edited
+ * after the import (the product's version number moved on) is left alone and counted, never overwritten.
+ */
+export async function undoImportChunk(chunk: UndoChunk): Promise<UndoResult> {
+  const res: UndoResult = { ok: true, removed: 0, restored: 0, keptInUse: 0, changedSince: 0, failed: 0 };
+  const bad = (message: string): UndoResult => ({ ...res, ok: false, message });
+  if (!chunk || ![chunk.created, chunk.updated, chunk.images, chunk.categories, chunk.subcategories].every(Array.isArray)) return bad("Nothing to undo.");
+  if (chunk.created.length + chunk.updated.length + chunk.images.length + chunk.categories.length + chunk.subcategories.length > MAX_UNDO_ITEMS * 3) return bad("That request is too large.");
+  const ids = [...chunk.created, ...chunk.updated.map((u) => u.id), ...chunk.images.map((i) => i.productId), ...chunk.images.map((i) => i.fileId), ...chunk.categories, ...chunk.subcategories];
+  if (!ids.every((i) => typeof i === "string" && UUID_RE.test(i))) return bad("Nothing to undo.");
+  const { supabase, workspace } = await requireWorkspace();
+  const ws = workspace.id;
+
+  // 1. products the import created
+  if (chunk.created.length > 0) {
+    const del = await supabase.rpc("undo_import_products", { p_workspace: ws, p_ids: chunk.created });
+    if (del.error) return bad("The products could not be removed. Nothing else was changed in this step.");
+    const kept = (del.data as string[] | null) ?? [];
+    res.keptInUse += kept.length;
+    res.removed += chunk.created.length - kept.length;
+  }
+
+  // 2. products the import updated (and images it added to them)
+  const imageByProduct = new Map(chunk.images.map((i) => [i.productId, i]));
+  const handled = new Set<string>();
+  for (const u of chunk.updated) {
+    handled.add(u.id);
+    const img = imageByProduct.get(u.id);
+    const expected = img ? img.rowVersion : u.rowVersion;
+    const patch: Record<string, string | number | null> = { name: u.prev.name, gtin: u.prev.gtin, msrp: u.prev.msrp, category_id: u.prev.category_id, subcategory_id: u.prev.subcategory_id };
+    if (img) patch.primary_image_file_id = null;
+    const { data, error } = await supabase.from("products").update(patch).eq("workspace_id", ws).eq("id", u.id).eq("row_version", expected).select("id");
+    if (error) res.failed++;
+    else if (!data || data.length === 0) res.changedSince++;
+    else {
+      res.restored++;
+      if (img) await supabase.from("files").update({ removed_at: new Date().toISOString() }).eq("workspace_id", ws).eq("id", img.fileId);
+    }
+  }
+  // images added to products that the import did not otherwise change (and that were not created by it)
+  const createdSet = new Set(chunk.created);
+  for (const img of chunk.images) {
+    if (handled.has(img.productId) || createdSet.has(img.productId)) continue;
+    const { data, error } = await supabase.from("products").update({ primary_image_file_id: null }).eq("workspace_id", ws).eq("id", img.productId).eq("row_version", img.rowVersion).select("id");
+    if (error) res.failed++;
+    else if (!data || data.length === 0) res.changedSince++;
+    else {
+      res.restored++;
+      await supabase.from("files").update({ removed_at: new Date().toISOString() }).eq("workspace_id", ws).eq("id", img.fileId);
+    }
+  }
+
+  // 3. categories the import created that nothing uses any more (a delete that is blocked simply stays)
+  for (const id of chunk.subcategories) await supabase.from("subcategories").delete().eq("workspace_id", ws).eq("id", id);
+  for (const id of chunk.categories) await supabase.from("categories").delete().eq("workspace_id", ws).eq("id", id);
+
+  revalidatePath("/catalogue", "layout");
+  return res;
 }
