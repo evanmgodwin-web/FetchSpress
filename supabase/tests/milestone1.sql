@@ -619,5 +619,20 @@ select tap.login_anon();
 select tap.throws($q$insert into storage.objects (bucket_id, name) values ('workspace-files', current_setting('tap.ws_a') || '/' || gen_random_uuid() || '/photo.jpg')$q$, '42501', 'anon cannot upload');
 select tap.logout();
 
+\echo '== order documents'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.affects($q$insert into public.files (workspace_id, purpose, storage_path, original_name, content_type, size_bytes, order_id, document_type) values (current_setting('tap.ws_a')::uuid, 'order_document', current_setting('tap.ws_a') || '/doc00001-0000-4000-8000-000000000001/packing.pdf', 'packing.pdf', 'application/pdf', 500, current_setting('tap.a_order')::uuid, 'packing_list')$q$, 1, 'a member can attach a typed document to an order');
+select tap.throws($q$insert into public.files (workspace_id, purpose, storage_path, original_name, content_type, size_bytes, order_id, document_type) values (current_setting('tap.ws_a')::uuid, 'order_document', current_setting('tap.ws_a') || '/doc00001-0000-4000-8000-000000000002/x.pdf', 'x.pdf', 'application/pdf', 500, current_setting('tap.a_order')::uuid, 'selfie')$q$, '23514', 'an unknown document type is refused');
+select tap.throws($q$insert into public.files (workspace_id, purpose, storage_path, original_name, content_type, size_bytes, product_id, document_type) values (current_setting('tap.ws_a')::uuid, 'product_attachment', current_setting('tap.ws_a') || '/doc00001-0000-4000-8000-000000000003/x.pdf', 'x.pdf', 'application/pdf', 500, (select id from public.products where workspace_id = current_setting('tap.ws_a')::uuid limit 1), 'invoice')$q$, '23514', 'only order documents can carry a document type');
+select tap.affects($q$update public.files set removed_at = now() where storage_path like '%/packing.pdf'$q$, 1, 'a member can remove a document from the list');
+select tap.throws($q$update public.files set original_name = 'renamed.pdf' where storage_path like '%/packing.pdf'$q$, '42501', 'nothing but removed_at can be changed on a file');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.affects($q$update public.files set removed_at = null where storage_path like '%/packing.pdf'$q$, 0, 'another workspace cannot restore or change my document');
+select tap.logout();
+select tap.login_anon();
+select tap.throws($q$update public.files set removed_at = now()$q$, '42501', 'anon cannot update files');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

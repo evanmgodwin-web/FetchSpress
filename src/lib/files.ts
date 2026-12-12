@@ -12,3 +12,35 @@ export function safeFileName(name: string): string {
 export function storagePath(workspaceId: string, fileId: string, name: string): string {
   return `${workspaceId}/${fileId}/${safeFileName(name)}`;
 }
+
+/** Types allowed for order documents (the browser sometimes leaves the type empty for spreadsheets, so the file extension is used as a fallback). */
+export const DOC_MIME_BY_EXT: Record<string, string> = {
+  pdf: "application/pdf", csv: "text/csv", txt: "text/plain",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+export const DOC_TYPES = Object.values(DOC_MIME_BY_EXT).filter((v, i, a) => a.indexOf(v) === i);
+export const DOC_ACCEPT = Object.keys(DOC_MIME_BY_EXT).map((e) => `.${e}`).join(",");
+
+export function docMimeType(name: string, browserType: string): string | null {
+  if (browserType && DOC_TYPES.includes(browserType)) return browserType;
+  const ext = name.toLowerCase().split(".").pop() ?? "";
+  return DOC_MIME_BY_EXT[ext] ?? null;
+}
+
+/** Labels for order documents, in the order shown in the picker. */
+export const DOCUMENT_TYPES = [
+  { value: "invoice", label: "Invoice" },
+  { value: "packing_list", label: "Packing list" },
+  { value: "bill_of_lading", label: "Bill of lading" },
+  { value: "receipt", label: "Receipt" },
+  { value: "other", label: "Other" },
+] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number]["value"];
+export function documentTypeLabel(v: string | null): string {
+  return DOCUMENT_TYPES.find((d) => d.value === v)?.label ?? "Document";
+}
+export function fileSizeLabel(bytes: number): string {
+  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}

@@ -74,3 +74,8 @@ eq(fl.safeFileName("My Photo (1).JPG"),"My-Photo-1-.JPG","file name is made stor
 eq(fl.safeFileName("../../etc/passwd"),"etc-passwd","path tricks are removed");
 eq(fl.safeFileName("日本語"),"file","an all-symbol name becomes 'file'");
 eq(fl.storagePath("w","f","a b.jpg"),"w/f/a-b.jpg","storage path layout");
+eq(fl.docMimeType("inv.PDF",""),"application/pdf","document type from the extension when the browser gives none");
+eq(fl.docMimeType("sheet.xlsx","application/octet-stream"),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","unknown browser type falls back to the extension");
+eq(fl.docMimeType("run.exe","application/x-msdownload"),null,"executables are refused");
+eq([fl.documentTypeLabel("bill_of_lading"),fl.documentTypeLabel(null)],["Bill of lading","Document"],"document type labels");
+eq([fl.fileSizeLabel(500),fl.fileSizeLabel(2097152)],["1 KB","2.0 MB"],"file size labels");
