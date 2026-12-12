@@ -160,9 +160,21 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
                     </td>
                   </tr>
                 ))}
+                <tr aria-disabled="true">
+                  <td><b>Collections</b></td>
+                  <td className="mono small muted">Not in the CSV file</td>
+                  <td>
+                    <select disabled aria-label="Our field for Collections" aria-describedby="collections-note" value="category" onChange={() => undefined}>
+                      <option value="category">Category</option>
+                    </select>
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
+          <p id="collections-note" className="small muted notes-i">
+            <b>Collections → Category</b> is only available when you import through a direct Shopify connection. Shopify leaves collections out of its product CSV export, so this is a limit of the file, not of FetchSpress. With the connection, each product is placed in the first collection it belongs to, and you can change it before importing.
+          </p>
           {errs.length > 0 && <div className="errs" role="alert">{errs.join(" ")}</div>}
           <fieldset className="opts">
             <legend>Variants</legend>
