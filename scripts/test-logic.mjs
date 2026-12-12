@@ -117,14 +117,15 @@ const feedCsv=[HDR,
  "old,Old Thing,,Sega,Saturn,Title,Default Title,BL-OLD,5.5,123,,,draft",
  "nosku,No SKU,,Sony,PSP,Title,Default Title,,9.99,,,,active"].join("\n");
 const rd=sh.readShopifyCsv(feedCsv);
+eq([rd.products[0].image,rd.products[1].image],["http://i/1.jpg",""],"Shopify CSV: the first listed picture is the product picture");
 eq([rd.products.length,rd.products[0].variants.length,rd.products[1].variants.length],[4,1,3],"Shopify CSV: image-only rows are not variants; variants group under their handle");
 eq(sh.readShopifyCsv("Name,Price\nx,1").error?.startsWith("This does not look like a Shopify"),true,"Shopify CSV: other files are refused with guidance");
 const lk={categories:[{id:"c1",name:"Nintendo"}],subcategories:[{id:"s1",name:"Super Nintendo",category_id:"c1"}]};
-const ex=[{id:"p1",sku:"bl-001",name:"Super Game",gtin:null,msrp:20,categoryName:"Nintendo",subcategoryName:""}];
+const ex=[{id:"p1",sku:"bl-001",name:"Super Game",gtin:null,msrp:20,categoryName:"Nintendo",subcategoryName:"",hasImage:false}];
 const opt={map:sh.DEFAULT_MAP,variants:"each",create:true,update:true,drafts:false};
 const rv=sh.buildReview(rd.products,opt,ex,lk);
 eq(rv.map((r)=>r.status),["update","new","new","err","err"],"review: existing SKU updates (case-insensitive), repeats and missing SKUs are errors, drafts excluded");
-eq([rv[0].changes,rv[0].existingId],[["GTIN","MSRP","Subcategory"],"p1"],"review: an update lists only the fields that change");
+eq([rv[0].changes,rv[0].existingId],[["GTIN","MSRP","Subcategory"],"p1"],"review: an update lists only the fields that change (the picture link is not a Shopify address here, so no image)");
 eq(rv[1].name,"Logo Shirt – S","review: variant title is appended to the name");
 eq(rv[1].issues.map((i)=>i.text),["New category “BitLounger” will be created.","New subcategory “Apparel” under BitLounger will be created."],"review: new category and subcategory are announced");
 eq(sh.buildReview(rd.products,{...opt,drafts:true},ex,lk).map((r)=>[r.sku,r.gtin,r.issues.some((i)=>i.text.startsWith("Barcode"))]).filter((r)=>r[0]==="BL-OLD"),[["BL-OLD","",true]],"review: an invalid barcode is imported blank with a warning");
@@ -135,3 +136,17 @@ eq([sh.gtinValid("012345678905"),sh.gtinValid("012345678900"),sh.gtinValid("123"
 eq([sh.readPrice("24.99").value,sh.readPrice("").value,sh.readPrice("1.234").error!==undefined,sh.readPrice("$5").error!==undefined],[24.99,null,true,true],"price reading: 2 decimals, blank allowed, no silent rounding");
 eq(sh.mapErrors({...sh.DEFAULT_MAP,title:"skip"}),["Map a Shopify field to Name."],"mapping: Name is required");
 eq(sh.mapErrors({...sh.DEFAULT_MAP,type:"category"}),["Category is mapped more than once."],"mapping: no field mapped twice");
+
+const imgCsv=[HDR,
+ "a,Alpha,,V,T,Title,Default Title,A-1,1.00,,https://cdn.shopify.com/s/files/1/0001/products/a.jpg?v=123,,active",
+ "b,Beta,,V,T,Title,Default Title,B-1,2.00,,https://evil.example.com/b.jpg,,active",
+ "c,Gamma,,V,T,Title,Default Title,C-1,3.00,,http://cdn.shopify.com/c.jpg,,active"].join("\n");
+const ip=sh.readShopifyCsv(imgCsv).products;
+const ir=sh.buildReview(ip,opt,[],{categories:[],subcategories:[]});
+eq(ir.map((r)=>r.image),["https://cdn.shopify.com/s/files/1/0001/products/a.jpg?v=123","",""],"images: only https cdn.shopify.com links are kept");
+eq(ir.slice(1).map((r)=>r.issues.some((i)=>i.text.startsWith("The image address"))),[true,true],"images: a link to another site is warned about and not used");
+eq([sh.shopifyImageUrl("https://cdn.shopify.com:8443/x.jpg"),sh.shopifyImageUrl("https://user@cdn.shopify.com/x.jpg"),sh.shopifyImageUrl("https://cdn.shopify.com.evil.com/x.jpg"),sh.shopifyImageUrl("javascript:alert(1)")],[null,null,null,null],"images: ports, credentials, look-alike hosts and odd schemes are refused");
+const ex2=[{id:"p9",sku:"A-1",name:"Alpha",gtin:null,msrp:1,categoryName:"",subcategoryName:"",hasImage:false}];
+eq(sh.buildReview(ip,opt,ex2,{categories:[],subcategories:[]})[0].status,"update","images: an unchanged product with no picture becomes an update to add one");
+eq(sh.buildReview(ip,opt,[{...ex2[0],hasImage:true}],{categories:[],subcategories:[]})[0].status,"update","images: a product that already has a picture still updates when other fields change");
+eq(sh.buildReview(ip,{...opt,map:{...sh.DEFAULT_MAP,vendor:"skip",type:"skip"}},[{...ex2[0],hasImage:true}],{categories:[],subcategories:[]})[0].status,"same","images: an existing picture is never replaced, so nothing to do");

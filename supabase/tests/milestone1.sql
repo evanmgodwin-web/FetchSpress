@@ -798,5 +798,26 @@ select tap.affects($q$update public.categories set name = 'Hijacked' where works
 select tap.affects($q$delete from public.subcategories where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'another workspace cannot delete my subcategories');
 select tap.logout();
 
+\echo '== undo an import'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.affects($q$insert into public.products (workspace_id, name, sku) values (current_setting('tap.ws_a')::uuid, 'Imported one', 'IMP-1')$q$, 1, 'import test: a product is created');
+select set_config('tap.imp1', (select id::text from public.products where sku = 'IMP-1' and workspace_id = current_setting('tap.ws_a')::uuid), false);
+select tap.affects($q$insert into public.files (id, workspace_id, purpose, storage_path, original_name, content_type, size_bytes, product_id) values ('aaaaaaaa-0000-4000-8000-0000000000e1', current_setting('tap.ws_a')::uuid, 'product_image', current_setting('tap.ws_a') || '/aaaaaaaa-0000-4000-8000-0000000000e1/pic.jpg', 'pic.jpg', 'image/jpeg', 1000, current_setting('tap.imp1')::uuid)$q$, 1, 'import test: the product gets an image row');
+select tap.affects($q$update public.products set primary_image_file_id = 'aaaaaaaa-0000-4000-8000-0000000000e1' where id = current_setting('tap.imp1')::uuid$q$, 1, 'import test: the image is its main image');
+select tap.throws($q$delete from public.products where id = current_setting('tap.imp1')::uuid$q$, '23503', 'a product with an image row cannot be deleted directly');
+select tap.ok((select public.undo_import_products(current_setting('tap.ws_a')::uuid, array[current_setting('tap.imp1')::uuid]) = '{}'::uuid[]), 'undo deletes an imported product that has an image');
+select tap.count_is($q$select 1 from public.products where id = current_setting('tap.imp1')::uuid$q$, 0, 'undo: the product is gone');
+select tap.count_is($q$select 1 from public.files where id = 'aaaaaaaa-0000-4000-8000-0000000000e1'$q$, 0, 'undo: its image row is gone');
+select set_config('tap.used_product', (select product_id::text from public.supplier_products where id = current_setting('tap.a_sp_gen')::uuid), false);
+select tap.ok((select public.undo_import_products(current_setting('tap.ws_a')::uuid, array[current_setting('tap.used_product')::uuid]) = array[current_setting('tap.used_product')::uuid]), 'undo keeps a product that has supplier prices and reports it');
+select tap.count_is($q$select 1 from public.products where id = current_setting('tap.used_product')::uuid$q$, 1, 'undo: the product in use is still there');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.throws($q$select public.undo_import_products(current_setting('tap.ws_a')::uuid, array[current_setting('tap.used_product')::uuid])$q$, '42501', 'a person outside the workspace cannot undo imports in it');
+select tap.logout();
+select tap.login_anon();
+select tap.throws($q$select public.undo_import_products(current_setting('tap.ws_a')::uuid, '{}')$q$, '42501', 'a signed-out visitor cannot call undo');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
