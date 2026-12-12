@@ -8,9 +8,12 @@ type Props = {
   workspaceId: string;
   /** Saves the uploaded file against the order (a server action). */
   onUploaded: (documentType: string, file: { id: string; path: string; name: string; type: string; size: number }) => Promise<string | null>;
+  /** Show the "Kind of document" picker (order documents). Without it the file is saved with no label (product attachments). */
+  withType?: boolean;
+  buttonLabel?: string;
 };
 
-export function DocumentUpload({ workspaceId, onUploaded }: Props) {
+export function DocumentUpload({ workspaceId, onUploaded, withType = true, buttonLabel = "Add document" }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [docType, setDocType] = useState<string>("invoice");
   const [busy, setBusy] = useState(false);
@@ -35,7 +38,7 @@ export function DocumentUpload({ workspaceId, onUploaded }: Props) {
       const supabase = createBrowserSupabase();
       const up = await supabase.storage.from("workspace-files").upload(path, file, { contentType: type, upsert: false });
       if (up.error) return setMessage("The upload did not work. Check your connection and try again.");
-      const problem = await onUploaded(docType, { id, path, name: file.name, type, size: file.size });
+      const problem = await onUploaded(withType ? docType : "", { id, path, name: file.name, type, size: file.size });
       if (problem) setMessage(problem);
     } catch {
       setMessage("The upload did not work. Try again.");
@@ -47,14 +50,14 @@ export function DocumentUpload({ workspaceId, onUploaded }: Props) {
 
   return (
     <div className="docup">
-      <label className="field">
+      {withType && <label className="field">
         <span>Kind of document</span>
         <select value={docType} onChange={(e) => setDocType(e.target.value)} disabled={busy}>
           {DOCUMENT_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
         </select>
-      </label>
+      </label>}
       <input ref={input} type="file" accept={DOC_ACCEPT} hidden onChange={(e) => pick(e.target.files?.[0])} />
-      <button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Uploading…" : "Add document"}</button>
+      <button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Uploading…" : buttonLabel}</button>
       <p className="muted small" style={{ margin: "8px 0 0" }}>PDF, image, spreadsheet, Word or text file, up to 25 MB.</p>
       {message && <p className="alert" role="alert" style={{ margin: "8px 0 0" }}>{message}</p>}
     </div>
