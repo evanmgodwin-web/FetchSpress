@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { allProducts } from "@/lib/pagedProducts";
 import { requireWorkspace } from "@/lib/workspace";
 import { addCategory, addSubcategory, deleteCategory, deleteSubcategory, renameCategory, renameSubcategory } from "./actions";
 
@@ -13,13 +14,13 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
   const [categoriesRes, subcategoriesRes, productsRes] = await Promise.all([
     supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("name"),
     supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", workspace.id).order("name"),
-    supabase.from("products").select("category_id, subcategory_id").eq("workspace_id", workspace.id).limit(5000),
+    allProducts<{ category_id: string | null; subcategory_id: string | null }>(supabase, workspace.id, "category_id, subcategory_id"),
   ]);
   const categories = (categoriesRes.data ?? []) as Category[];
   const subcategories = (subcategoriesRes.data ?? []) as Subcategory[];
   const byCategory = new Map<string, number>();
   const bySubcategory = new Map<string, number>();
-  for (const p of (productsRes.data ?? []) as { category_id: string | null; subcategory_id: string | null }[]) {
+  for (const p of productsRes ?? []) {
     if (p.category_id) byCategory.set(p.category_id, (byCategory.get(p.category_id) ?? 0) + 1);
     if (p.subcategory_id) bySubcategory.set(p.subcategory_id, (bySubcategory.get(p.subcategory_id) ?? 0) + 1);
   }

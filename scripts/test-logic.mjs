@@ -20,6 +20,9 @@ const th = await import(pathToFileURL(path.join(tmp, "thumbs.mjs")).href);
 const qr = await import(pathToFileURL(path.join(tmp, "qr.mjs")).href);
 const cfg = await import(pathToFileURL(path.join(tmp, "config.mjs")).href);
 const t = await import(pathToFileURL(path.join(tmp, "totals.mjs")).href); const f = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
+fs.writeFileSync(path.join(tmp, "csv.mjs"), ts.transpileModule(fs.readFileSync("src/lib/csv.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+fs.writeFileSync(path.join(tmp, "shopify.mjs"), ts.transpileModule(fs.readFileSync("src/lib/shopifyImport.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText.replace(/from "@\/lib\/csv"/g, 'from "./csv.mjs"'));
+const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
 eq(t.orderTotals([{quantity:100,unit_cost:"10"}],[{amount:120}],[{type:"deposit",amount:300}]).net,820,"example 820");
@@ -100,3 +103,35 @@ eq(fl.docMimeType("sheet.xlsx","application/octet-stream"),"application/vnd.open
 eq(fl.docMimeType("run.exe","application/x-msdownload"),null,"executables are refused");
 eq([fl.documentTypeLabel("bill_of_lading"),fl.documentTypeLabel(null)],["Bill of lading","Document"],"document type labels");
 eq([fl.fileSizeLabel(500),fl.fileSizeLabel(2097152)],["1 KB","2.0 MB"],"file size labels");
+
+// ---- Shopify import (CSV) ----
+eq(csvm.parseCsv('a,b\r\n"x, y","he said ""hi"""\n\n1,2'),[["a","b"],["x, y",'he said "hi"'],["1","2"]],"CSV: quotes, doubled quotes, CRLF, blank lines");
+eq(csvm.parseCsv('\ufeffa,b\n"line1\nline2",c\n'),[["a","b"],["line1\nline2","c"]],"CSV: byte-order mark dropped, line break inside quotes kept, no empty last row");
+const HDR="Handle,Title,Body (HTML),Vendor,Type,Option1 Name,Option1 Value,Variant SKU,Variant Price,Variant Barcode,Image Src,Cost per item,Status";
+const feedCsv=[HDR,
+ "snes-game,Super Game,<p>x</p>,Nintendo,Super Nintendo,Title,Default Title,BL-001,24.99,012345678905,http://i/1.jpg,10.50,active",
+ "snes-game,,,,,,,,,,http://i/2.jpg,,",
+ "shirt,Logo Shirt,,BitLounger,Apparel,Size,S,BL-S,19.00,,,6,active",
+ "shirt,,,,,Size,M,BL-M,19.00,,,6,",
+ "shirt,,,,,Size,L,bl-s,19.00,,,6,",
+ "old,Old Thing,,Sega,Saturn,Title,Default Title,BL-OLD,5.5,123,,,draft",
+ "nosku,No SKU,,Sony,PSP,Title,Default Title,,9.99,,,,active"].join("\n");
+const rd=sh.readShopifyCsv(feedCsv);
+eq([rd.products.length,rd.products[0].variants.length,rd.products[1].variants.length],[4,1,3],"Shopify CSV: image-only rows are not variants; variants group under their handle");
+eq(sh.readShopifyCsv("Name,Price\nx,1").error?.startsWith("This does not look like a Shopify"),true,"Shopify CSV: other files are refused with guidance");
+const lk={categories:[{id:"c1",name:"Nintendo"}],subcategories:[{id:"s1",name:"Super Nintendo",category_id:"c1"}]};
+const ex=[{id:"p1",sku:"bl-001",name:"Super Game",gtin:null,msrp:20,categoryName:"Nintendo",subcategoryName:""}];
+const opt={map:sh.DEFAULT_MAP,variants:"each",create:true,update:true,drafts:false};
+const rv=sh.buildReview(rd.products,opt,ex,lk);
+eq(rv.map((r)=>r.status),["update","new","new","err","err"],"review: existing SKU updates (case-insensitive), repeats and missing SKUs are errors, drafts excluded");
+eq([rv[0].changes,rv[0].existingId],[["GTIN","MSRP","Subcategory"],"p1"],"review: an update lists only the fields that change");
+eq(rv[1].name,"Logo Shirt – S","review: variant title is appended to the name");
+eq(rv[1].issues.map((i)=>i.text),["New category “BitLounger” will be created.","New subcategory “Apparel” under BitLounger will be created."],"review: new category and subcategory are announced");
+eq(sh.buildReview(rd.products,{...opt,drafts:true},ex,lk).map((r)=>[r.sku,r.gtin,r.issues.some((i)=>i.text.startsWith("Barcode"))]).filter((r)=>r[0]==="BL-OLD"),[["BL-OLD","",true]],"review: an invalid barcode is imported blank with a warning");
+eq(sh.buildReview(rd.products,{...opt,create:false},ex,lk).filter((r)=>r.sku==="BL-S")[0].category,"","review: unknown category is left blank when creating is off");
+eq(sh.buildReview(rd.products,{...opt,variants:"first"},ex,lk).map((r)=>r.sku),["BL-001","BL-S",""],"review: first-variant mode keeps one row per product");
+eq(sh.buildReview(rd.products,{...opt,update:false},ex,lk)[0].status,"skip","review: updating off skips existing products");
+eq([sh.gtinValid("012345678905"),sh.gtinValid("012345678900"),sh.gtinValid("123")],[true,false,false],"GTIN check digit");
+eq([sh.readPrice("24.99").value,sh.readPrice("").value,sh.readPrice("1.234").error!==undefined,sh.readPrice("$5").error!==undefined],[24.99,null,true,true],"price reading: 2 decimals, blank allowed, no silent rounding");
+eq(sh.mapErrors({...sh.DEFAULT_MAP,title:"skip"}),["Map a Shopify field to Name."],"mapping: Name is required");
+eq(sh.mapErrors({...sh.DEFAULT_MAP,type:"category"}),["Category is mapped more than once."],"mapping: no field mapped twice");
