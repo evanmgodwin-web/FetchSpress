@@ -297,7 +297,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   <li key={d.id}>
                     <span className="dname">
                       {docUrls.get(d.storage_path) ? <a href={docUrls.get(d.storage_path)} target="_blank" rel="noopener noreferrer">{d.original_name}</a> : d.original_name}
-                      <span className="small muted" style={{ display: "block" }}>{documentTypeLabel(d.document_type)} · {fileSizeLabel(Number(d.size_bytes))} · {fmtDate(d.created_at.slice(0, 10))}</span>
+                      <span className="small muted" style={{ display: "block" }}>{documentTypeLabel(d.document_type)} · {fileSizeLabel(Number(d.size_bytes))} · {fmtDate(new Date(d.created_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}</span>
                     </span>
                     <form action={removeDoc}><input type="hidden" name="file_id" value={d.id} /><button type="submit" className="linkbtn">Remove</button></form>
                   </li>
