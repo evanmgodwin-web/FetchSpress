@@ -8,7 +8,10 @@ export async function GET(request: NextRequest) {
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}/`);
+    if (!error) {
+      await supabase.rpc("claim_my_invites"); // joins any workspace that invited this email (decision 74)
+      return NextResponse.redirect(`${origin}/`);
+    }
   }
   return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent("That link is invalid or has expired. Please sign in or try again.")}`);
 }

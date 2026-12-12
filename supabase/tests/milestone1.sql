@@ -727,5 +727,59 @@ select tap.ok((select count(*) = 1 from public.audit_events where record_id = cu
 select tap.logout();
 select tap.ok((select count(*) = 1 from storage.objects where name = (select storage_path from public.inventory_receipt_photos where id = current_setting('tap.rm_photo')::uuid)), 'the stored file is kept');
 
+\echo '== workspace members and invites'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.ok((select count(*) = 2 from public.workspace_roster(current_setting('tap.ws_a')::uuid)), 'a member sees the roster with email addresses');
+select tap.ok((select bool_and(email is not null) from public.workspace_roster(current_setting('tap.ws_a')::uuid)), 'every roster row has an email');
+select tap.throws($q$select public.invite_member(current_setting('tap.ws_a')::uuid, 'new.person@example.test')$q$, '42501', 'a Member cannot invite');
+select tap.throws($q$select * from public.workspace_roster(current_setting('tap.ws_b')::uuid)$q$, 'P0002', 'a member cannot read another workspace''s roster');
+select tap.count_is($q$select 1 from public.workspace_invites$q$, 0, 'a Member cannot see pending invites');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select set_config('tap.inv1', public.invite_member(current_setting('tap.ws_a')::uuid, '  New.Person@Example.test ')::text, false);
+select tap.ok((select email = 'new.person@example.test' and role = 'member' from public.workspace_invites where id = current_setting('tap.inv1')::uuid), 'an Owner can invite; the email is stored lower case');
+select tap.ok(public.invite_member(current_setting('tap.ws_a')::uuid, 'new.person@example.test', 'owner') = current_setting('tap.inv1')::uuid, 're-inviting the same email updates the invite instead of duplicating it');
+select tap.ok((select role = 'owner' from public.workspace_invites where id = current_setting('tap.inv1')::uuid), 're-inviting can change the role');
+select tap.throws($q$select public.invite_member(current_setting('tap.ws_a')::uuid, 'not-an-email')$q$, '23514', 'an invalid email is refused');
+select tap.throws($q$select public.invite_member(current_setting('tap.ws_a')::uuid, (select email from public.workspace_roster(current_setting('tap.ws_a')::uuid) limit 1))$q$, '23505', 'inviting someone who is already a member is refused');
+select tap.throws($q$select public.invite_member(current_setting('tap.ws_b')::uuid, 'x@example.test')$q$, '42501', 'an Owner of A cannot invite into B');
+select tap.count_is($q$select 1 from public.workspace_invites$q$, 1, 'an Owner sees pending invites');
+select tap.ok((select count(*) = 2 from public.audit_events where action = 'member_invited' and record_id = current_setting('tap.inv1')::uuid), 'inviting and re-inviting are each audited');
+select public.invite_member(current_setting('tap.ws_a')::uuid, 'cancel.me@example.test');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.throws($q$select public.cancel_invite(current_setting('tap.inv1')::uuid)$q$, 'P0002', 'another workspace cannot cancel my invite');
+select tap.count_is($q$select 1 from public.workspace_invites$q$, 0, 'another workspace cannot see my invites');
+select tap.ok(public.claim_my_invites() = 0, 'a person with no invite joins nothing');
+select tap.logout();
+select tap.login_anon();
+select tap.throws($q$select public.claim_my_invites()$q$, '42501', 'anon cannot claim invites');
+select tap.throws($q$select public.invite_member(current_setting('tap.ws_a')::uuid, 'a@example.test')$q$, '42501', 'anon cannot invite');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok((select count(*) = 1 from public.workspace_invites where email = 'cancel.me@example.test'), 'a second invite is pending');
+select public.cancel_invite((select id from public.workspace_invites where email = 'cancel.me@example.test'));
+select tap.count_is($q$select 1 from public.workspace_invites where email = 'cancel.me@example.test'$q$, 0, 'an Owner can cancel an invite');
+select tap.logout();
+-- The invited person signs up. Unconfirmed email: nothing happens. Confirmed: they join with the invited role.
+insert into auth.users (id, aud, role, email, email_confirmed_at, created_at, updated_at) values ('55555555-5555-4555-8555-555555555555', 'authenticated', 'authenticated', 'New.Person@example.test', null, now(), now());
+select tap.login('55555555-5555-4555-8555-555555555555');
+select tap.ok(public.claim_my_invites() = 0, 'an unconfirmed email cannot claim an invite');
+select tap.logout();
+update auth.users set email_confirmed_at = now() where id = '55555555-5555-4555-8555-555555555555';
+select tap.login('55555555-5555-4555-8555-555555555555');
+select tap.ok(public.claim_my_invites() = 1, 'a confirmed email joins the invited workspace');
+select tap.ok((select role = 'owner' from public.workspace_members where workspace_id = current_setting('tap.ws_a')::uuid and user_id = '55555555-5555-4555-8555-555555555555'), 'they joined with the invited role');
+select tap.ok(public.claim_my_invites() = 0, 'claiming twice does nothing');
+select tap.logout();
+select tap.count_is($q$select 1 from public.workspace_invites where email = 'new.person@example.test'$q$, 0, 'a used invite is gone');
+-- Expired invites do nothing.
+insert into auth.users (id, aud, role, email, email_confirmed_at, created_at, updated_at) values ('66666666-6666-4666-8666-666666666666', 'authenticated', 'authenticated', 'late@example.test', now(), now(), now());
+insert into public.workspace_invites (workspace_id, email, expires_at) values (current_setting('tap.ws_a')::uuid, 'late@example.test', now() - interval '1 day');
+select tap.login('66666666-6666-4666-8666-666666666666');
+select tap.ok(public.claim_my_invites() = 0, 'an expired invite does not add anyone');
+select tap.logout();
+select tap.count_is($q$select 1 from public.workspace_members where user_id = '66666666-6666-4666-8666-666666666666'$q$, 0, 'and they are not a member');
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
