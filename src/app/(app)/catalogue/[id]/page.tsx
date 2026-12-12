@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
+import { AddSupplierPriceDialog } from "@/components/AddSupplierPriceDialog";
+import { SupplierCarousel } from "@/components/SupplierCarousel";
 import { LineChart, type LinePoint } from "@/components/LineChart";
 import { BarChart } from "@/components/BarChart";
 import { StatusPill } from "@/components/StatusPill";
@@ -204,15 +206,33 @@ export default async function ProductPage({ params, searchParams }: {
       <div className="cols rev">
         <div className="stack">
           <section className="card">
-            <header><h3>Supplier prices</h3></header>
+            <header><h3>Supplier prices</h3>
+              <AddSupplierPriceDialog>
+                <form action={addSupplierPrice} className="stack">
+                  <input type="hidden" name="product_id" value={id} />
+                  {available.length > 0 && (
+                    <label>Existing supplier
+                      <select name="supplier_id" defaultValue="">
+                        <option value="">Choose supplier</option>
+                        {available.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  <label>{available.length > 0 ? "Or a new supplier" : "New supplier name"}<input name="new_supplier" maxLength={200} placeholder="Company name" /></label>
+                  <label>Unit cost<input name="unit_cost" inputMode="decimal" placeholder="e.g. 8.4000" required className="mono" /></label>
+                  <label className="check"><input type="checkbox" name="use_for_margin" /> Use for margin</label>
+                  <button type="submit" className="primary">Add price</button>
+                </form>
+              </AddSupplierPriceDialog>
+            </header>
             {prices.length === 0 ? <p className="muted">No supplier prices yet.</p> : (
-              <div className="spgrid" role="region" aria-label="Supplier prices" tabIndex={0}>
+              <SupplierCarousel count={prices.length}>
                 {prices.map((p) => {
                   const ticked = basis.flagId === p.id;
                   const name = supplierName.get(p.supplier_id) ?? "Supplier";
                   return (
                     <div key={p.id} className="spcard">
-                      <div className="who"><Avatar name={name} /><b>{name}</b></div>
+                      <div className="who"><Avatar name={name} /><Link href={`/suppliers/${p.supplier_id}`}><b>{name}</b></Link></div>
                       <form action={saveSupplierPrice} className="stack">
                         <input type="hidden" name="product_id" value={id} />
                         <input type="hidden" name="price_id" value={p.id} />
@@ -229,7 +249,7 @@ export default async function ProductPage({ params, searchParams }: {
                     </div>
                   );
                 })}
-              </div>
+              </SupplierCarousel>
             )}
             {archivedPrices.length > 0 && (
               <details className="more">
@@ -248,24 +268,6 @@ export default async function ProductPage({ params, searchParams }: {
                 </ul>
               </details>
             )}
-            <details className="more">
-              <summary>Add a supplier price</summary>
-              <form action={addSupplierPrice} className="stack">
-                <input type="hidden" name="product_id" value={id} />
-                {available.length > 0 && (
-                  <label>Existing supplier
-                    <select name="supplier_id" defaultValue="">
-                      <option value="">Choose supplier</option>
-                      {available.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                  </label>
-                )}
-                <label>{available.length > 0 ? "Or a new supplier" : "New supplier name"}<input name="new_supplier" maxLength={200} placeholder="Company name" /></label>
-                <label>Unit cost<input name="unit_cost" inputMode="decimal" placeholder="e.g. 8.4000" required className="mono" /></label>
-                <label className="check"><input type="checkbox" name="use_for_margin" /> Use for margin</label>
-                <button type="submit">Add price</button>
-              </form>
-            </details>
           </section>
 
           <section className="card">
