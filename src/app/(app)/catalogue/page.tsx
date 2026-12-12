@@ -51,6 +51,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           </p>
         </div>
         <div className="row">
+          <Link href="/catalogue/brands" className="btn">Brands &amp; systems</Link>
           <div className="seg hide-m" role="group" aria-label="Layout">
             <Link href={q ? `/catalogue?q=${encodeURIComponent(q)}` : "/catalogue"} className={view === "cards" ? undefined : "on"}>Table</Link>
             <Link href={`/catalogue?${q ? `q=${encodeURIComponent(q)}&` : ""}view=cards`} className={view === "cards" ? "on" : undefined}>Cards</Link>

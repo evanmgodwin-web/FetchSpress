@@ -781,5 +781,22 @@ select tap.ok(public.claim_my_invites() = 0, 'an expired invite does not add any
 select tap.logout();
 select tap.count_is($q$select 1 from public.workspace_members where user_id = '66666666-6666-4666-8666-666666666666'$q$, 0, 'and they are not a member');
 
+\echo '== brand and system management'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.affects($q$insert into public.brands (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'Atari')$q$, 1, 'a member can add a brand');
+select tap.throws($q$insert into public.brands (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'ATARI')$q$, '23505', 'a duplicate brand name is refused whatever the capital letters');
+select tap.affects($q$update public.brands set name = 'Atari Corp' where name = 'Atari' and workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'a member can rename a brand');
+select tap.affects($q$insert into public.systems (workspace_id, brand_id, name) select workspace_id, id, '2600' from public.brands where name = 'Atari Corp' and workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'a member can add a system to a brand');
+select tap.throws($q$insert into public.systems (workspace_id, brand_id, name) select workspace_id, id, '2600' from public.brands where name = 'Atari Corp' and workspace_id = current_setting('tap.ws_a')::uuid$q$, '23505', 'a brand cannot have two systems with the same name');
+select tap.throws($q$delete from public.brands where name = 'Atari Corp' and workspace_id = current_setting('tap.ws_a')::uuid$q$, '23503', 'a brand that has systems cannot be deleted');
+select tap.affects($q$delete from public.systems where name = '2600' and workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'an unused system can be deleted');
+select tap.affects($q$delete from public.brands where name = 'Atari Corp' and workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'an unused brand can be deleted');
+select tap.throws($q$delete from public.brands where id = (select brand_id from public.products where workspace_id = current_setting('tap.ws_a')::uuid and brand_id is not null limit 1)$q$, '23503', 'a brand that products use cannot be deleted');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.affects($q$update public.brands set name = 'Hijacked' where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'another workspace cannot rename my brands');
+select tap.affects($q$delete from public.systems where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'another workspace cannot delete my systems');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

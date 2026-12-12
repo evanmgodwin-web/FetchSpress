@@ -29,6 +29,7 @@ export function ProductForm({ action, product, brands, systems, submitLabel }: {
             </optgroup>
           ))}
         </select>
+        <span className="muted small"><a href="/catalogue/brands">Manage brands and systems</a></span>
       </label>
       <div className="two">
         <label>MSRP<input name="msrp" inputMode="decimal" defaultValue={v(product?.msrp)} placeholder="0.00" /></label>
