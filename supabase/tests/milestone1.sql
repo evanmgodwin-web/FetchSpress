@@ -840,5 +840,18 @@ select tap.count_is($q$select 1 from public.workspaces$q$, 1, 'the other person 
 select tap.logout();
 delete from public.workspace_members where workspace_id = current_setting('tap.ws_b')::uuid and user_id = '22222222-2222-4222-8222-222222222222';
 
+\echo '== create_order with a starting status'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select set_config('tap.co_st', public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-02', 20,
+  jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_snes'), 'quantity', 5, 'unit_cost', 1.5)),
+  '[]'::jsonb, null, 'key-co-status', 'pending')::text, false);
+select tap.ok((select status = 'pending' from public.orders where id = current_setting('tap.co_st')::uuid), 'create_order can start an order as Pending');
+select set_config('tap.co_st2', public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-02', 20,
+  jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_ps2'), 'quantity', 5, 'unit_cost', 1.5)),
+  '[]'::jsonb, null, 'key-co-status2', 'delivered')::text, false);
+select tap.ok((select status = 'delivered' and delivered_on is not null from public.orders where id = current_setting('tap.co_st2')::uuid), 'an order entered as Delivered gets its delivered date');
+select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-02', 20, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_ps2'), 'quantity', 1, 'unit_cost', 1)), '[]'::jsonb, null, 'key-co-status3', 'nonsense')$q$, '22P02', 'an unknown status is refused');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

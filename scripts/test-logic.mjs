@@ -24,6 +24,9 @@ fs.writeFileSync(path.join(tmp, "csv.mjs"), ts.transpileModule(fs.readFileSync("
 fs.writeFileSync(path.join(tmp, "shopify.mjs"), ts.transpileModule(fs.readFileSync("src/lib/shopifyImport.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText.replace(/from "@\/lib\/csv"/g, 'from "./csv.mjs"'));
 fs.writeFileSync(path.join(tmp, "wspick.mjs"), ts.transpileModule(fs.readFileSync("src/lib/workspacePick.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const wp = await import(pathToFileURL(path.join(tmp, "wspick.mjs")).href);
+fs.writeFileSync(path.join(tmp, "orderDraft.mjs"), ts.transpileModule(fs.readFileSync("src/lib/orderDraft.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const od = await import(pathToFileURL(path.join(tmp, "orderDraft.mjs")).href);
+const fc = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -156,3 +159,17 @@ eq(sh.buildReview(ip,{...opt,map:{...sh.DEFAULT_MAP,vendor:"skip",type:"skip"}},
 // ---- workspace switcher ----
 const wsl=[{id:"a",name:"Acme"},{id:"b",name:"BitLounger"}];
 eq([wp.pickWorkspace(wsl,"b").id,wp.pickWorkspace(wsl,undefined).id,wp.pickWorkspace(wsl,"gone").id,wp.pickWorkspace([],"a")],["b","a","a",undefined],"workspace choice: remembered one if still a member, otherwise the first, none when there are none");
+
+// ---- new order screen ----
+const odp=[{id:"p1",name:"HDMI Cable",sku:"HD-1",gtin:"0123456789012"},{id:"p2",name:"Adapter",sku:"AD-9",gtin:null},{id:"p3",name:"Zed Cable",sku:"ZC-3",gtin:null}];
+const odl=[{supplier_id:"s1",product_id:"p3",cost:2.5},{supplier_id:"s2",product_id:"p1",cost:9}];
+eq(od.searchCatalogue(odp,odl,"s1","cable",new Set()).map((h)=>h.product.id),["p3","p1"],"order search: products linked to the supplier come first");
+eq(od.searchCatalogue(odp,odl,"s1","0123",new Set())[0].product.id,"p1","order search: finds by GTIN");
+eq(od.searchCatalogue(odp,odl,"s1","ad-9",new Set())[0].product.id,"p2","order search: finds by SKU, any case");
+eq(od.searchCatalogue(odp,odl,"s1","  ",new Set()),[],"order search: nothing typed shows nothing");
+eq(od.searchCatalogue(odp,odl,"s1","zed",new Set(["p3"]))[0].taken,true,"order search: an added product is marked taken");
+eq([od.parseCost("1.2345").value,od.parseCost("1.23456").error!==undefined,od.parseCost("").error!==undefined,od.parseCost("-1").error!==undefined],[1.2345,true,true,true],"order cost: up to 4 decimals, no silent rounding");
+eq([od.parseQty("12"),od.parseQty("0"),od.parseQty("1.5"),od.parseQty("")],[12,null,null,null],"order quantity: whole numbers of 1 or more");
+const ln=(cost,def)=>({productId:"p1",qty:"1",cost,defaultCost:def,update:false});
+eq([od.costPrompt(ln("2.5",2.5)),od.costPrompt(ln("3",2.5)),od.costPrompt(ln("3",null)),od.costPrompt(ln("",2.5)),od.costPrompt(ln("2.50",2.5))],["none","change","link","none","none"],"order cost prompt: asks only when the cost differs or the product is not linked");
+eq([fc.addBizDays("2026-12-04",1),fc.addBizDays("2026-12-04",5),fc.addBizDays("2026-12-04",20)],["2026-12-07","2026-12-11","2027-01-01"],"addBizDays skips weekends");

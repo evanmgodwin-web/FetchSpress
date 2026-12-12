@@ -13,6 +13,12 @@ export function bizDaysUntil(from: string, to: string): number {
   while (x < to) { x = isoAdd(x, 1); if (dow(x) < 6) n++; }
   return n;
 }
+/** The date n business days after `from` (weekends skipped, holidays not modeled; day 1 is the first business day after the start). */
+export function addBizDays(from: string, n: number): string {
+  let x = from; let i = 0;
+  while (i < n) { x = isoAdd(x, 1); if (dow(x) < 6) i++; }
+  return x;
+}
 export const todayIn = (tz: string): string => new Date().toLocaleDateString("en-CA", { timeZone: tz });
 export const fmtShort = (t: number): string => `${MON_NAMES[new Date(t).getUTCMonth()]} ${new Date(t).getUTCDate()}`;
 

@@ -59,46 +59,63 @@ export async function receiveInventory(formData: FormData) {
   redirect(`/inventory/receipts/${String(data)}`);
 }
 
-export async function createOrder(formData: FormData): Promise<void> {
-  const supplierId = text(formData, "supplier_id");
-  if (!UUID_RE.test(supplierId)) return redirect("/orders/new");
-  const here = `/orders/new?supplier=${supplierId}`;
-  const orderDate = text(formData, "order_date");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(orderDate)) return failTo(here, "Enter the order date.");
-  const days = text(formData, "production_days");
-  if (!/^\d{1,3}$/.test(days) || Number(days) < 1 || Number(days) > 365) return failTo(here, "Production days must be a whole number from 1 to 365.");
+export type DraftLineIn = { product_id: string; quantity: string; unit_cost: string; update_catalogue: boolean };
+export type DraftOrderIn = {
+  supplier_id: string; order_date: string; production_days: string; status: string; invoice: string; idempotency_key: string; lines: DraftLineIn[];
+};
+export type DraftOrderResult = { ok: true; orderId: string; warnings: string[] } | { ok: false; error: string };
+
+/**
+ * Saves a new order from the new-order screen (decision 83): the order and its lines in one step, then, only for
+ * lines where the person opted in, the supplier's catalogue price. A failed order leaves catalogue prices untouched.
+ */
+export async function createOrderDraft(input: DraftOrderIn): Promise<DraftOrderResult> {
+  if (!input || !Array.isArray(input.lines)) return { ok: false, error: "Nothing to save." };
+  if (!UUID_RE.test(String(input.supplier_id))) return { ok: false, error: "Choose a supplier." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(input.order_date))) return { ok: false, error: "Order date is required." };
+  const days = String(input.production_days).trim();
+  if (!/^\d{1,3}$/.test(days) || Number(days) < 1 || Number(days) > 365) return { ok: false, error: "Production days: enter whole business days from 1 to 365." };
+  if (!isStatus(String(input.status))) return { ok: false, error: "Choose a status." };
+  if (input.lines.length === 0) return { ok: false, error: "Add at least one product." };
+  if (input.lines.length > 500) return { ok: false, error: "An order can have at most 500 lines." };
 
   const lines: { product_id: string; quantity: number; unit_cost: number }[] = [];
-  for (const [key, value] of formData.entries()) {
-    if (!key.startsWith("qty_")) continue;
-    const productId = key.slice(4);
-    const qty = String(value).trim();
-    if (!UUID_RE.test(productId) || qty === "") continue;
-    if (!/^\d{1,7}$/.test(qty) || Number(qty) < 1) return failTo(here, "Quantities must be whole numbers of 1 or more. Leave a product blank to leave it off the order.");
-    const cost = parseMoney(text(formData, `cost_${productId}`), 4, "Unit cost");
-    if (cost.error) return failTo(here, cost.error);
-    if (cost.value === null) return failTo(here, "Enter a unit cost for every product on the order.");
-    lines.push({ product_id: productId, quantity: Number(qty), unit_cost: cost.value });
-  }
-  if (lines.length === 0) return failTo(here, "Enter a quantity for at least one product.");
-
-  const freight: { method: string | null; amount: number }[] = [];
-  const freightAmount = parseMoney(text(formData, "freight_amount"), 2, "Freight");
-  if (freightAmount.error) return failTo(here, freightAmount.error);
-  if (freightAmount.value !== null) {
-    const method = text(formData, "freight_method");
-    if (method !== "" && method !== "express" && method !== "ocean_freight") return failTo(here, "Choose Express or Ocean freight.");
-    freight.push({ method: method || null, amount: freightAmount.value });
+  const updates: { product_id: string; unit_cost: number }[] = [];
+  const seen = new Set<string>();
+  for (const l of input.lines) {
+    if (!UUID_RE.test(String(l.product_id))) return { ok: false, error: "A product on this order could not be found." };
+    if (seen.has(l.product_id)) return { ok: false, error: "A product can appear only once per order." };
+    seen.add(l.product_id);
+    const qty = String(l.quantity).trim();
+    if (!/^[1-9]\d{0,6}$/.test(qty)) return { ok: false, error: "Every quantity must be a whole number of 1 or more." };
+    const cost = parseMoney(String(l.unit_cost), 4, "Unit cost");
+    if (cost.error) return { ok: false, error: cost.error };
+    if (cost.value === null) return { ok: false, error: "Enter a unit cost for every product on the order." };
+    lines.push({ product_id: l.product_id, quantity: Number(qty), unit_cost: cost.value });
+    if (l.update_catalogue === true) updates.push({ product_id: l.product_id, unit_cost: cost.value });
   }
 
-  const supabase = await createClient();
+  const { supabase, workspace } = await requireWorkspace();
   const { data, error } = await supabase.rpc("create_order", {
-    p_supplier_id: supplierId, p_order_date: orderDate, p_production_days: Number(days), p_lines: lines, p_freight: freight,
-    p_supplier_invoice_number: textOrNull(formData, "invoice"), p_idempotency_key: textOrNull(formData, "idempotency_key"),
+    p_supplier_id: input.supplier_id, p_order_date: input.order_date, p_production_days: Number(days), p_lines: lines, p_freight: [],
+    p_supplier_invoice_number: String(input.invoice ?? "").trim() || null, p_idempotency_key: String(input.idempotency_key ?? "").trim() || null,
+    p_status: input.status,
   });
-  if (error) return failTo(here, friendlyDbError(error, "This order"));
+  if (error) return { ok: false, error: friendlyDbError(error, "This order") };
+  const orderId = String(data);
+
+  const warnings: string[] = [];
+  for (const u of updates) {
+    const existing = await supabase.from("supplier_products").select("id, archived_at").eq("workspace_id", workspace.id).eq("supplier_id", input.supplier_id).eq("product_id", u.product_id).maybeSingle();
+    const row = existing.data as { id: string; archived_at: string | null } | null;
+    const res = row
+      ? await supabase.from("supplier_products").update({ current_unit_cost: u.unit_cost, archived_at: null }).eq("id", row.id)
+      : await supabase.from("supplier_products").insert({ workspace_id: workspace.id, supplier_id: input.supplier_id, product_id: u.product_id, current_unit_cost: u.unit_cost });
+    if (res.error) warnings.push("One supplier price could not be updated. The order itself was saved.");
+  }
   revalidatePath("/orders");
-  return redirect(`/orders/${String(data)}`);
+  revalidatePath("/catalogue", "layout");
+  return { ok: true, orderId, warnings: [...new Set(warnings)] };
 }
 
 export async function recordPayment(formData: FormData): Promise<void> {
