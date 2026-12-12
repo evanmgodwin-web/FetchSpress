@@ -45,7 +45,7 @@ Seed logins (development only, password `password123`): `owner@bitlounger.test`,
 
 - **Tenancy:** `workspaces`, `workspace_members` (owner | member). Policies use `private.member_workspace_ids()` /
   `private.owner_workspace_ids()` (SECURITY DEFINER, empty search_path). The `private` schema is not exposed by the API.
-- **Catalogue:** `suppliers`, `brands`, `systems`, `products`, `supplier_products`.
+- **Catalogue:** `suppliers`, `categories`, `subcategories`, `products`, `supplier_products`.
 - **Orders:** `orders`, `order_lines`, `payments`, `order_counters` (server-only).
 - **Cross-cutting:** `files` (+ private `workspace-files` bucket), `audit_events` (append-only).
 - Every business table has `workspace_id` and `UNIQUE (workspace_id, id)`; relations are composite FKs, so a

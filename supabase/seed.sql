@@ -41,12 +41,12 @@ begin
   perform private.provision_workspace(v_owner, 'BitLounger', 'USD', 'America/Chicago', ws);
   insert into public.workspace_members (workspace_id, user_id, role) values (ws, v_member, 'member');
 
-  select id into b_sega     from public.brands where workspace_id = ws and name = 'Sega';
-  select id into b_nintendo from public.brands where workspace_id = ws and name = 'Nintendo';
-  select id into b_sony     from public.brands where workspace_id = ws and name = 'Sony';
-  select id into y_gen  from public.systems where workspace_id = ws and brand_id = b_sega     and name = 'Genesis / Mega Drive';
-  select id into y_snes from public.systems where workspace_id = ws and brand_id = b_nintendo and name = 'Super Nintendo';
-  select id into y_ps2  from public.systems where workspace_id = ws and brand_id = b_sony     and name = 'PlayStation 2';
+  select id into b_sega     from public.categories where workspace_id = ws and name = 'Sega';
+  select id into b_nintendo from public.categories where workspace_id = ws and name = 'Nintendo';
+  select id into b_sony     from public.categories where workspace_id = ws and name = 'Sony';
+  select id into y_gen  from public.subcategories where workspace_id = ws and category_id = b_sega     and name = 'Genesis / Mega Drive';
+  select id into y_snes from public.subcategories where workspace_id = ws and category_id = b_nintendo and name = 'Super Nintendo';
+  select id into y_ps2  from public.subcategories where workspace_id = ws and category_id = b_sony     and name = 'PlayStation 2';
 
   insert into public.suppliers (workspace_id, name, address, contact_name, phone, whatsapp, email, notes, created_by)
   values (ws, 'Shenzhen Brightwave Electronics Co.', 'Bldg 7, Longhua Industrial Park, Shenzhen, Guangdong, China',
@@ -58,19 +58,19 @@ begin
           'marcus@pixelcraft.example', v_owner)
   returning id into s_pixel;
 
-  insert into public.products (workspace_id, name, sku, brand_id, system_id, length_value, width_value, height_value,
+  insert into public.products (workspace_id, name, sku, category_id, subcategory_id, length_value, width_value, height_value,
                                dimension_unit, gtin, msrp, created_by)
   values (ws, 'Wireless 6-Button Controller (Genesis / Mega Drive)', 'BL-GEN-6B-BK', b_sega, y_gen,
           15, 10, 5, 'cm', '812345000016', 24.99, v_owner)
   returning id into p_gen;
-  insert into public.products (workspace_id, name, sku, brand_id, system_id, gtin, msrp, created_by)
+  insert into public.products (workspace_id, name, sku, category_id, subcategory_id, gtin, msrp, created_by)
   values (ws, 'USB Controller Adapter (Super Nintendo)', 'BL-SNES-USB', b_nintendo, y_snes, '001234567895', 19.99, v_owner)
   returning id into p_snes;
-  insert into public.products (workspace_id, name, sku, brand_id, system_id, gtin, msrp, created_by)
+  insert into public.products (workspace_id, name, sku, category_id, subcategory_id, gtin, msrp, created_by)
   values (ws, '8 MB Memory Card (PlayStation 2)', 'BL-PS2-MC8', b_sony, y_ps2, '0036000291452', 14.99, v_owner)
   returning id into p_ps2;
   insert into public.products (workspace_id, name, sku, gtin, msrp, notes, created_by)
-  values (ws, 'HDMI Cable 1.8 m (universal)', 'BL-HDMI-180', '614141007349', 12.00, 'No brand or system.', v_owner)
+  values (ws, 'HDMI Cable 1.8 m (universal)', 'BL-HDMI-180', '614141007349', 12.00, 'No category or subcategory.', v_owner)
   returning id into p_hdmi;
 
   -- One SKU, two supplier prices (acceptance test for milestone 2).

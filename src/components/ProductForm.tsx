@@ -1,35 +1,35 @@
 export type ProductValues = {
-  id?: string; name?: string; sku?: string; brand_id?: string | null; system_id?: string | null; gtin?: string | null; msrp?: number | string | null;
+  id?: string; name?: string; sku?: string; category_id?: string | null; subcategory_id?: string | null; gtin?: string | null; msrp?: number | string | null;
   length_value?: number | string | null; width_value?: number | string | null; height_value?: number | string | null; dimension_unit?: string; notes?: string | null;
 };
 type Named = { id: string; name: string };
-type System = Named & { brand_id: string };
+type Subcategory = Named & { category_id: string };
 
 const v = (x: number | string | null | undefined): string => (x === null || x === undefined ? "" : String(x));
 
-export function ProductForm({ action, product, brands, systems, submitLabel }: {
-  action: (formData: FormData) => Promise<void>; product?: ProductValues; brands: Named[]; systems: System[]; submitLabel: string;
+export function ProductForm({ action, product, categories, subcategories, submitLabel }: {
+  action: (formData: FormData) => Promise<void>; product?: ProductValues; categories: Named[]; subcategories: Subcategory[]; submitLabel: string;
 }) {
-  const current = product?.system_id ? `s:${product.brand_id}:${product.system_id}` : product?.brand_id ? `b:${product.brand_id}` : "";
+  const current = product?.subcategory_id ? `s:${product.category_id}:${product.subcategory_id}` : product?.category_id ? `b:${product.category_id}` : "";
   return (
     <form action={action} className="stack">
       {product?.id && <input type="hidden" name="id" value={product.id} />}
       <label>Name<input name="name" required defaultValue={product?.name ?? ""} maxLength={200} /></label>
       <label>SKU<input name="sku" required defaultValue={product?.sku ?? ""} maxLength={80} className="mono" /></label>
       <label>
-        Brand / system
-        <select name="brand_system" defaultValue={current}>
+        Category / subcategory
+        <select name="category_subcategory" defaultValue={current}>
           <option value="">None</option>
-          {brands.map((b) => (
+          {categories.map((b) => (
             <optgroup key={b.id} label={b.name}>
-              <option value={`b:${b.id}`}>{b.name} (brand only)</option>
-              {systems.filter((s) => s.brand_id === b.id).map((s) => (
+              <option value={`b:${b.id}`}>{b.name} (category only)</option>
+              {subcategories.filter((s) => s.category_id === b.id).map((s) => (
                 <option key={s.id} value={`s:${b.id}:${s.id}`}>{b.name} › {s.name}</option>
               ))}
             </optgroup>
           ))}
         </select>
-        <span className="muted small"><a href="/catalogue/brands">Manage brands and systems</a></span>
+        <span className="muted small"><a href="/catalogue/categories">Manage categories and subcategories</a></span>
       </label>
       <div className="two">
         <label>MSRP<input name="msrp" inputMode="decimal" defaultValue={v(product?.msrp)} placeholder="0.00" /></label>

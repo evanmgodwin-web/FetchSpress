@@ -113,8 +113,9 @@ const tests = readFileSync(join(root, 'supabase', 'tests', 'milestone1.sql'), 'u
 const types = new Set([...all.matchAll(/create (?:type|domain) public\.(\w+)/g)].map((m) => m[1]));
 const views = new Set([...all.matchAll(/create (?:or replace )?view public\.(\w+)/g)].map((m) => m[1]));
 const fns = new Set([...all.matchAll(/create (?:or replace )?function public\.(\w+)/g)].map((m) => m[1]));
+const renamedTables = [...all.matchAll(/alter table public\.(\w+)\s+rename to (\w+)/g)].map((m) => m[2]); // tables renamed by a later migration
 const referenced = new Set([...tests.matchAll(/public\.(\w+)/g)].map((m) => m[1]).filter((n) => !types.has(n) && !fns.has(n)));
-for (const r of referenced) check(tables.includes(r) || views.has(r), `test script references an existing table or view public.${r}`);
+for (const r of referenced) check(tables.includes(r) || renamedTables.includes(r) || views.has(r), `test script references an existing table or view public.${r}`);
 check(views.has('projected_payments') && /security_invoker\s*=\s*true/.test(all), 'projected_payments is a security_invoker view, so RLS applies');
 
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);

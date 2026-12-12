@@ -7,12 +7,12 @@ import { UUID_RE } from "@/lib/format";
 import { failTo, friendlyDbError, parseMoney, parsePositive, text, textOrNull } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
 
-function parseBrandSystem(raw: string): { brand_id: string | null; system_id: string | null; error?: string } {
-  if (raw === "") return { brand_id: null, system_id: null };
+function parseCategorySubcategory(raw: string): { category_id: string | null; subcategory_id: string | null; error?: string } {
+  if (raw === "") return { category_id: null, subcategory_id: null };
   const parts = raw.split(":");
-  if (parts[0] === "b" && parts.length === 2 && UUID_RE.test(parts[1])) return { brand_id: parts[1], system_id: null };
-  if (parts[0] === "s" && parts.length === 3 && UUID_RE.test(parts[1]) && UUID_RE.test(parts[2])) return { brand_id: parts[1], system_id: parts[2] };
-  return { brand_id: null, system_id: null, error: "Choose a brand and system from the list." };
+  if (parts[0] === "b" && parts.length === 2 && UUID_RE.test(parts[1])) return { category_id: parts[1], subcategory_id: null };
+  if (parts[0] === "s" && parts.length === 3 && UUID_RE.test(parts[1]) && UUID_RE.test(parts[2])) return { category_id: parts[1], subcategory_id: parts[2] };
+  return { category_id: null, subcategory_id: null, error: "Choose a category and subcategory from the list." };
 }
 
 export async function saveProduct(formData: FormData): Promise<void> {
@@ -25,7 +25,7 @@ export async function saveProduct(formData: FormData): Promise<void> {
   const sku = text(formData, "sku");
   if (!name) return failTo(here, "Enter a product name.");
   if (!sku) return failTo(here, "Enter a SKU.");
-  const bs = parseBrandSystem(text(formData, "brand_system"));
+  const bs = parseCategorySubcategory(text(formData, "category_subcategory"));
   if (bs.error) return failTo(here, bs.error);
   const msrp = parseMoney(text(formData, "msrp"), 2, "MSRP");
   if (msrp.error) return failTo(here, msrp.error);
@@ -42,7 +42,7 @@ export async function saveProduct(formData: FormData): Promise<void> {
   if (!["mm", "cm", "in"].includes(unit)) return failTo(here, "Choose a unit for the size.");
 
   const row = {
-    name, sku, brand_id: bs.brand_id, system_id: bs.system_id, gtin, msrp: msrp.value, notes: textOrNull(formData, "notes"),
+    name, sku, category_id: bs.category_id, subcategory_id: bs.subcategory_id, gtin, msrp: msrp.value, notes: textOrNull(formData, "notes"),
     length_value: l.value, width_value: w.value, height_value: h.value, dimension_unit: unit,
   };
   const { supabase, workspace } = await requireWorkspace();

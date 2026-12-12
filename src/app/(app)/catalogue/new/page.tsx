@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
 export default async function NewProductPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const { supabase, workspace } = await requireWorkspace();
-  const [brandsRes, systemsRes] = await Promise.all([
-    supabase.from("brands").select("id, name").eq("workspace_id", workspace.id).order("name"),
-    supabase.from("systems").select("id, name, brand_id").eq("workspace_id", workspace.id).order("name"),
+  const [categoriesRes, subcategoriesRes] = await Promise.all([
+    supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("name"),
+    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", workspace.id).order("name"),
   ]);
   return (
     <>
@@ -20,7 +20,7 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="card narrow">
-        <ProductForm action={saveProduct} brands={(brandsRes.data ?? []) as { id: string; name: string }[]} systems={(systemsRes.data ?? []) as { id: string; name: string; brand_id: string }[]} submitLabel="Create product" />
+        <ProductForm action={saveProduct} categories={(categoriesRes.data ?? []) as { id: string; name: string }[]} subcategories={(subcategoriesRes.data ?? []) as { id: string; name: string; category_id: string }[]} submitLabel="Create product" />
       </div>
     </>
   );
