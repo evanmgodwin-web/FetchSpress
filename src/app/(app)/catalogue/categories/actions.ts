@@ -1,0 +1,82 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { UUID_RE } from "@/lib/format";
+import { failTo, friendlyDbError, text } from "@/lib/forms";
+import { requireWorkspace } from "@/lib/workspace";
+
+const HERE = "/catalogue/categories";
+const done = (note: string): never => failTo(HERE, note, "ok");
+const refresh = () => { revalidatePath(HERE); revalidatePath("/catalogue", "layout"); };
+const dup = (e: { code?: string }) => e.code === "23505";
+
+export async function addCategory(formData: FormData): Promise<void> {
+  const name = text(formData, "name");
+  if (!name) return failTo(HERE, "Enter a category name.");
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.from("categories").insert({ workspace_id: workspace.id, name });
+  if (error) return failTo(HERE, dup(error) ? `There is already a category called “${name}”.` : friendlyDbError(error, "The category"));
+  refresh();
+  return done(`Category “${name}” added.`);
+}
+
+export async function renameCategory(formData: FormData): Promise<void> {
+  const id = text(formData, "id"), name = text(formData, "name");
+  if (!UUID_RE.test(id)) return failTo(HERE, "That category could not be found.");
+  if (!name) return failTo(HERE, "A category needs a name.");
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.from("categories").update({ name }).eq("workspace_id", workspace.id).eq("id", id);
+  if (error) return failTo(HERE, dup(error) ? `There is already a category called “${name}”.` : friendlyDbError(error, "The category"));
+  refresh();
+  return done("Category renamed. Products that use it show the new name.");
+}
+
+export async function deleteCategory(formData: FormData): Promise<void> {
+  const id = text(formData, "id");
+  if (!UUID_RE.test(id)) return failTo(HERE, "That category could not be found.");
+  const { supabase, workspace } = await requireWorkspace();
+  const [{ count: products }, { count: subcategories }] = await Promise.all([
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("category_id", id),
+    supabase.from("subcategories").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("category_id", id),
+  ]);
+  if ((products ?? 0) > 0) return failTo(HERE, `That category is used by ${products} product${products === 1 ? "" : "s"}. Move or edit them first.`);
+  if ((subcategories ?? 0) > 0) return failTo(HERE, "Delete or move this category's subcategories first.");
+  const { error } = await supabase.from("categories").delete().eq("workspace_id", workspace.id).eq("id", id);
+  if (error) return failTo(HERE, error.code === "23503" ? "That category is still in use." : friendlyDbError(error, "The category"));
+  refresh();
+  return done("Category deleted.");
+}
+
+export async function addSubcategory(formData: FormData): Promise<void> {
+  const categoryId = text(formData, "category_id"), name = text(formData, "name");
+  if (!UUID_RE.test(categoryId)) return failTo(HERE, "That category could not be found.");
+  if (!name) return failTo(HERE, "Enter a subcategory name.");
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.from("subcategories").insert({ workspace_id: workspace.id, category_id: categoryId, name });
+  if (error) return failTo(HERE, dup(error) ? `This category already has a subcategory called “${name}”.` : friendlyDbError(error, "The subcategory"));
+  refresh();
+  return done(`Subcategory “${name}” added.`);
+}
+
+export async function renameSubcategory(formData: FormData): Promise<void> {
+  const id = text(formData, "id"), name = text(formData, "name");
+  if (!UUID_RE.test(id)) return failTo(HERE, "That subcategory could not be found.");
+  if (!name) return failTo(HERE, "A subcategory needs a name.");
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.from("subcategories").update({ name }).eq("workspace_id", workspace.id).eq("id", id);
+  if (error) return failTo(HERE, dup(error) ? `This category already has a subcategory called “${name}”.` : friendlyDbError(error, "The subcategory"));
+  refresh();
+  return done("Subcategory renamed. Products that use it show the new name.");
+}
+
+export async function deleteSubcategory(formData: FormData): Promise<void> {
+  const id = text(formData, "id");
+  if (!UUID_RE.test(id)) return failTo(HERE, "That subcategory could not be found.");
+  const { supabase, workspace } = await requireWorkspace();
+  const { count } = await supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("subcategory_id", id);
+  if ((count ?? 0) > 0) return failTo(HERE, `That subcategory is used by ${count} product${count === 1 ? "" : "s"}. Move or edit them first.`);
+  const { error } = await supabase.from("subcategories").delete().eq("workspace_id", workspace.id).eq("id", id);
+  if (error) return failTo(HERE, error.code === "23503" ? "That subcategory is still in use." : friendlyDbError(error, "The subcategory"));
+  refresh();
+  return done("Subcategory deleted.");
+}

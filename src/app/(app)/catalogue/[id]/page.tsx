@@ -37,13 +37,13 @@ export default async function ProductPage({ params, searchParams }: {
   const ws = workspace.id;
   const cur = workspace.currency;
 
-  const productRes = await supabase.from("products").select("id, name, sku, brand_id, system_id, gtin, msrp, length_value, width_value, height_value, dimension_unit, notes, primary_image_file_id").eq("workspace_id", ws).eq("id", id).maybeSingle();
-  const product = productRes.data as { id: string; name: string; sku: string; brand_id: string | null; system_id: string | null; gtin: string | null; msrp: number | string | null; length_value: number | string | null; width_value: number | string | null; height_value: number | string | null; dimension_unit: string; notes: string | null; primary_image_file_id: string | null } | null;
+  const productRes = await supabase.from("products").select("id, name, sku, category_id, subcategory_id, gtin, msrp, length_value, width_value, height_value, dimension_unit, notes, primary_image_file_id").eq("workspace_id", ws).eq("id", id).maybeSingle();
+  const product = productRes.data as { id: string; name: string; sku: string; category_id: string | null; subcategory_id: string | null; gtin: string | null; msrp: number | string | null; length_value: number | string | null; width_value: number | string | null; height_value: number | string | null; dimension_unit: string; notes: string | null; primary_image_file_id: string | null } | null;
   if (!product) notFound();
 
-  const [brandsRes, systemsRes, pricesRes, suppliersRes, levelRes, linesRes] = await Promise.all([
-    supabase.from("brands").select("id, name").eq("workspace_id", ws),
-    supabase.from("systems").select("id, name").eq("workspace_id", ws),
+  const [categoriesRes, subcategoriesRes, pricesRes, suppliersRes, levelRes, linesRes] = await Promise.all([
+    supabase.from("categories").select("id, name").eq("workspace_id", ws),
+    supabase.from("subcategories").select("id, name").eq("workspace_id", ws),
     supabase.from("supplier_products").select("id, supplier_id, current_unit_cost, use_for_margin, margin_flagged_at, archived_at").eq("workspace_id", ws).eq("product_id", id).order("created_at"),
     supabase.from("suppliers").select("id, name, archived_at").eq("workspace_id", ws).order("name"),
     supabase.from("inventory_levels").select("cartons_on_hand, stock_status").eq("workspace_id", ws).eq("product_id", id).maybeSingle(),
@@ -84,8 +84,8 @@ export default async function ProductPage({ params, searchParams }: {
     "use server";
     await clearProductImage(id);
   };
-  const brand = (brandsRes.data ?? []).find((b: { id: string }) => b.id === product.brand_id) as { name: string } | undefined;
-  const system = (systemsRes.data ?? []).find((s: { id: string }) => s.id === product.system_id) as { name: string } | undefined;
+  const category = (categoriesRes.data ?? []).find((b: { id: string }) => b.id === product.category_id) as { name: string } | undefined;
+  const subcategory = (subcategoriesRes.data ?? []).find((s: { id: string }) => s.id === product.subcategory_id) as { name: string } | undefined;
 
   // Orders for this product, with the whole order's lines, freight and payments so freight per unit can be worked out.
   const myLines = (linesRes.data ?? []) as LineRow[];
@@ -320,8 +320,8 @@ export default async function ProductPage({ params, searchParams }: {
             <dl className="kv">
               <dt>MSRP</dt><dd>{msrp === null ? "—" : money(msrp, cur)}</dd>
               <dt>Margin</dt><dd>{margin === null ? "—" : `${margin.toFixed(1)}%`}</dd>
-              <dt>Brand</dt><dd>{brand?.name ?? "—"}</dd>
-              <dt>System</dt><dd>{system?.name ?? "—"}</dd>
+              <dt>Category</dt><dd>{category?.name ?? "—"}</dd>
+              <dt>Subcategory</dt><dd>{subcategory?.name ?? "—"}</dd>
               <dt>GTIN</dt><dd className="mono">{product.gtin ?? "—"}</dd>
               <dt>Cartons on hand</dt><dd>{level ? level.cartons_on_hand : "—"}</dd>
               <dt>Size (L × W × H)</dt><dd>{dimText ? <>{dimText}{dimMm && <span className="muted small"> ({dimMm})</span>}</> : "—"}</dd>

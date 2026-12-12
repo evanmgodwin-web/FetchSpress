@@ -84,8 +84,8 @@ select set_config('tap.a_p_hdmi', (select id::text from public.products where wo
 select set_config('tap.a_order',  (select id::text from public.orders where workspace_id = current_setting('tap.ws_a')::uuid), false);
 select set_config('tap.a_pay',    (select id::text from public.payments where workspace_id = current_setting('tap.ws_a')::uuid), false);
 select set_config('tap.a_sp_gen', (select id::text from public.supplier_products where workspace_id = current_setting('tap.ws_a')::uuid and product_id = current_setting('tap.a_p_gen')::uuid and supplier_id = current_setting('tap.a_supplier')::uuid), false);
-select set_config('tap.a_sega',   (select id::text from public.brands where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Sega'), false);
-select set_config('tap.a_nes',    (select id::text from public.systems where workspace_id = current_setting('tap.ws_a')::uuid and name = 'NES'), false);
+select set_config('tap.a_sega',   (select id::text from public.categories where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Sega'), false);
+select set_config('tap.a_nes',    (select id::text from public.subcategories where workspace_id = current_setting('tap.ws_a')::uuid and name = 'NES'), false);
 select set_config('tap.b_p',      (select id::text from public.products where workspace_id = current_setting('tap.ws_b')::uuid), false);
 select set_config('tap.b_supplier', (select id::text from public.suppliers where workspace_id = current_setting('tap.ws_b')::uuid), false);
 
@@ -104,9 +104,9 @@ select tap.ok(not exists (select 1 from information_schema.role_table_grants whe
 select tap.ok((select not public from storage.buckets where id = 'workspace-files'), 'workspace-files bucket exists and is private');
 select tap.ok((select count(*) from public.workspaces) = 2 and (select count(*) from public.orders where order_number = 'PO-00001') = 2,
   'seed: two workspaces, each with its own PO-00001');
-select tap.ok((select count(*) from public.brands where workspace_id = current_setting('tap.ws_a')::uuid) = 3
-          and (select count(*) from public.systems where workspace_id = current_setting('tap.ws_a')::uuid) = 12,
-  'seed: Nintendo, Sega, Sony and their example systems exist as editable rows');
+select tap.ok((select count(*) from public.categories where workspace_id = current_setting('tap.ws_a')::uuid) = 3
+          and (select count(*) from public.subcategories where workspace_id = current_setting('tap.ws_a')::uuid) = 12,
+  'seed: Nintendo, Sega, Sony and their example subcategories exist as editable rows');
 
 -- extra rows used by the isolation checks: a file + storage object in workspace A, plus an orphan object
 insert into public.files (workspace_id, purpose, storage_path, original_name, content_type, size_bytes, order_id, uploaded_by)
@@ -126,7 +126,7 @@ select tap.login('33333333-3333-4333-8333-333333333333');
 do $$
 declare t text; n bigint;
 begin
-  foreach t in array array['suppliers','brands','systems','products','supplier_products','orders','order_lines',
+  foreach t in array array['suppliers','categories','subcategories','products','supplier_products','orders','order_lines',
                            'payments','files','audit_events','workspace_members','order_freight_charges'] loop
     execute format('select count(*) from public.%I where workspace_id = %L', t, current_setting('tap.ws_a')) into n;
     if n <> 0 then raise exception 'FAIL: B can read % rows of workspace A in %', n, t; end if;
@@ -162,7 +162,7 @@ select tap.throws($q$insert into public.workspaces (name) values ('self-service 
 select tap.throws($q$insert into public.orders (workspace_id, order_date, supplier_id, production_days) values (current_setting('tap.ws_b')::uuid, current_date, current_setting('tap.a_supplier')::uuid, 10)$q$, '23503', 'B''s order cannot reference A''s supplier (composite FK)');
 select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) values (current_setting('tap.ws_b')::uuid, current_setting('tap.a_p_gen')::uuid, current_setting('tap.b_supplier')::uuid, 1)$q$, '23503', 'B''s supplier price cannot reference A''s product');
 select tap.throws($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (current_setting('tap.ws_b')::uuid, current_setting('tap.a_order')::uuid, 'deposit', 1, current_date)$q$, '23503', 'B''s payment cannot reference A''s order');
-select tap.throws($q$insert into public.products (workspace_id, name, sku, brand_id) values (current_setting('tap.ws_b')::uuid, 'x', 'x-brand', current_setting('tap.a_sega')::uuid)$q$, '23503', 'B''s product cannot use A''s brand');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, category_id) values (current_setting('tap.ws_b')::uuid, 'x', 'x-brand', current_setting('tap.a_sega')::uuid)$q$, '23503', 'B''s product cannot use A''s brand');
 select tap.throws($q$insert into public.files (workspace_id, purpose, storage_path, original_name, content_type, size_bytes, order_id) values (current_setting('tap.ws_b')::uuid, 'order_document', current_setting('tap.ws_b') || '/f/a.pdf', 'a.pdf', 'application/pdf', 10, current_setting('tap.a_order')::uuid)$q$, '23503', 'B cannot attach a file to A''s order');
 select tap.throws($q$insert into public.files (workspace_id, purpose, storage_path, original_name, content_type, size_bytes, product_id) values (current_setting('tap.ws_b')::uuid, 'product_attachment', current_setting('tap.ws_a') || '/hijack.pdf', 'a.pdf', 'application/pdf', 10, current_setting('tap.b_p')::uuid)$q$, '23514', 'B cannot register a file row pointing into A''s storage folder');
 
@@ -241,10 +241,10 @@ select tap.throws($q$insert into public.products (workspace_id, name, sku, lengt
 select tap.throws($q$insert into public.products (workspace_id, name, sku, length_value, width_value, height_value, dimension_unit) values (current_setting('tap.ws_a')::uuid, 'x', 'd3', 1, 1, 1, 'ft')$q$, '23514', 'only mm/cm/in are accepted');
 select tap.affects($q$insert into public.products (workspace_id, name, sku, length_value, width_value, height_value, dimension_unit) values (current_setting('tap.ws_a')::uuid, 'inch product', 'd-in', 10, 5, 2, 'in')$q$, 1, 'inch dimensions accepted');
 select tap.ok((select length_mm = 254 and width_mm = 127 and height_mm = 50.8 from public.products where sku = 'd-in'), 'inches normalise exactly (25.4 mm)');
-select tap.throws($q$insert into public.products (workspace_id, name, sku, brand_id, system_id) values (current_setting('tap.ws_a')::uuid, 'x', 'bs1', current_setting('tap.a_sega')::uuid, current_setting('tap.a_nes')::uuid)$q$, '23503', 'a system must belong to the selected brand');
-select tap.throws($q$insert into public.products (workspace_id, name, sku, system_id) values (current_setting('tap.ws_a')::uuid, 'x', 'bs2', current_setting('tap.a_nes')::uuid)$q$, '23514', 'a system requires a brand');
-select tap.throws($q$insert into public.brands (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'NINTENDO')$q$, '23505', 'brand names are unique per workspace, case-insensitively');
-select tap.throws($q$insert into public.systems (workspace_id, brand_id, name) select workspace_id, brand_id, 'nes' from public.systems where id = current_setting('tap.a_nes')::uuid$q$, '23505', 'system names are unique within a brand');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, category_id, subcategory_id) values (current_setting('tap.ws_a')::uuid, 'x', 'bs1', current_setting('tap.a_sega')::uuid, current_setting('tap.a_nes')::uuid)$q$, '23503', 'a subcategory must belong to the selected category');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, subcategory_id) values (current_setting('tap.ws_a')::uuid, 'x', 'bs2', current_setting('tap.a_nes')::uuid)$q$, '23514', 'a subcategory requires a category');
+select tap.throws($q$insert into public.categories (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'NINTENDO')$q$, '23505', 'category names are unique per workspace, case-insensitively');
+select tap.throws($q$insert into public.subcategories (workspace_id, category_id, name) select workspace_id, category_id, 'nes' from public.subcategories where id = current_setting('tap.a_nes')::uuid$q$, '23505', 'subcategory names are unique within a brand');
 select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_p_hdmi')::uuid, current_setting('tap.a_supplier')::uuid, -1)$q$, '23514', 'supplier cost cannot be negative');
 select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_p_hdmi')::uuid, current_setting('tap.a_supplier')::uuid, 1.00001)$q$, '23514', 'unit costs allow at most four decimals (no silent rounding)');
 select tap.throws($q$insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.a_p_gen')::uuid, current_setting('tap.a_supplier')::uuid, 9)$q$, '23505', 'a product/supplier pair is unique');
@@ -564,7 +564,7 @@ select tap.throws($q$select public.create_workspace('Shop', 'USD', 'Mars/Olympus
 select set_config('tap.new_ws', public.create_workspace('  New Shop  ', 'CAD', 'America/Toronto')::text, false);
 select tap.ok((select name = 'New Shop' and currency = 'CAD' and timezone = 'America/Toronto' from public.workspaces where id = current_setting('tap.new_ws')::uuid), 'create_workspace stores trimmed name, currency and time zone');
 select tap.ok((select role = 'owner' from public.workspace_members where workspace_id = current_setting('tap.new_ws')::uuid and user_id = '44444444-4444-4444-8444-444444444444'), 'the creator becomes Owner');
-select tap.ok((select count(*) = 3 from public.brands where workspace_id = current_setting('tap.new_ws')::uuid), 'default brands are seeded');
+select tap.ok((select count(*) = 3 from public.categories where workspace_id = current_setting('tap.new_ws')::uuid), 'default categories are seeded');
 select tap.count_is($q$select 1 from public.workspaces$q$, 1, 'the new user sees only their own workspace');
 select tap.logout();
 select tap.login_anon();
@@ -780,6 +780,23 @@ select tap.login('66666666-6666-4666-8666-666666666666');
 select tap.ok(public.claim_my_invites() = 0, 'an expired invite does not add anyone');
 select tap.logout();
 select tap.count_is($q$select 1 from public.workspace_members where user_id = '66666666-6666-4666-8666-666666666666'$q$, 0, 'and they are not a member');
+
+\echo '== category and subcategory management'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.affects($q$insert into public.categories (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'Atari')$q$, 1, 'a member can add a category');
+select tap.throws($q$insert into public.categories (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'ATARI')$q$, '23505', 'a duplicate category name is refused whatever the capital letters');
+select tap.affects($q$update public.categories set name = 'Atari Corp' where name = 'Atari' and workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'a member can rename a category');
+select tap.affects($q$insert into public.subcategories (workspace_id, category_id, name) select workspace_id, id, '2600' from public.categories where name = 'Atari Corp' and workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'a member can add a subcategory to a category');
+select tap.throws($q$insert into public.subcategories (workspace_id, category_id, name) select workspace_id, id, '2600' from public.categories where name = 'Atari Corp' and workspace_id = current_setting('tap.ws_a')::uuid$q$, '23505', 'a brand cannot have two subcategories with the same name');
+select tap.throws($q$delete from public.categories where name = 'Atari Corp' and workspace_id = current_setting('tap.ws_a')::uuid$q$, '23503', 'a category that has subcategories cannot be deleted');
+select tap.affects($q$delete from public.subcategories where name = '2600' and workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'an unused subcategory can be deleted');
+select tap.affects($q$delete from public.categories where name = 'Atari Corp' and workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'an unused category can be deleted');
+select tap.throws($q$delete from public.categories where id = (select category_id from public.products where workspace_id = current_setting('tap.ws_a')::uuid and category_id is not null limit 1)$q$, '23503', 'a category that products use cannot be deleted');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.affects($q$update public.categories set name = 'Hijacked' where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'another workspace cannot rename my categories');
+select tap.affects($q$delete from public.subcategories where workspace_id = current_setting('tap.ws_a')::uuid$q$, 0, 'another workspace cannot delete my subcategories');
+select tap.logout();
 
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

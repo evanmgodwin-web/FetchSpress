@@ -3,7 +3,7 @@ import { Avatar, productPalette } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 
-type Product = { id: string; name: string; sku: string; gtin: string | null; msrp: number | null; brand_id: string | null; system_id: string | null; primary_image_file_id: string | null };
+type Product = { id: string; name: string; sku: string; gtin: string | null; msrp: number | null; category_id: string | null; subcategory_id: string | null; primary_image_file_id: string | null };
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
 
 // Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
@@ -21,16 +21,16 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const { q = "", view } = await searchParams;
   const { supabase, workspace } = await requireWorkspace();
 
-  const [productsRes, brandsRes, systemsRes, levelsRes] = await Promise.all([
-    supabase.from("products").select("id, name, sku, gtin, msrp, brand_id, system_id, primary_image_file_id").eq("workspace_id", workspace.id).order("name").limit(1000),
-    supabase.from("brands").select("id, name").eq("workspace_id", workspace.id),
-    supabase.from("systems").select("id, name").eq("workspace_id", workspace.id),
+  const [productsRes, categoriesRes, subcategoriesRes, levelsRes] = await Promise.all([
+    supabase.from("products").select("id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id").eq("workspace_id", workspace.id).order("name").limit(1000),
+    supabase.from("categories").select("id, name").eq("workspace_id", workspace.id),
+    supabase.from("subcategories").select("id, name").eq("workspace_id", workspace.id),
     supabase.from("inventory_levels").select("product_id, cartons_on_hand, needs_reorder, stock_status").eq("workspace_id", workspace.id),
   ]);
   if (productsRes.error) throw new Error(`Could not load products: ${productsRes.error.message}`);
 
-  const brands = new Map<string, string>((brandsRes.data ?? []).map((b): [string, string] => [b.id as string, b.name as string]));
-  const systems = new Map<string, string>((systemsRes.data ?? []).map((s): [string, string] => [s.id as string, s.name as string]));
+  const categories = new Map<string, string>((categoriesRes.data ?? []).map((b): [string, string] => [b.id as string, b.name as string]));
+  const subcategories = new Map<string, string>((subcategoriesRes.data ?? []).map((s): [string, string] => [s.id as string, s.name as string]));
   // inventory_levels comes from the inventory migration; if it is not applied yet the column just shows a dash.
   const levelRows: Level[] = levelsRes.error ? [] : ((levelsRes.data ?? []) as Level[]);
   const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));
@@ -51,6 +51,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           </p>
         </div>
         <div className="row">
+          <Link href="/catalogue/categories" className="btn">Categories &amp; subcategories</Link>
           <div className="seg hide-m" role="group" aria-label="Layout">
             <Link href={q ? `/catalogue?q=${encodeURIComponent(q)}` : "/catalogue"} className={view === "cards" ? undefined : "on"}>Table</Link>
             <Link href={`/catalogue?${q ? `q=${encodeURIComponent(q)}&` : ""}view=cards`} className={view === "cards" ? "on" : undefined}>Cards</Link>
@@ -74,7 +75,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           <div className="otablewrap">
             <table className="otable">
               <thead>
-                <tr><th>Product</th><th>Brand · System</th><th className="num">MSRP</th><th className="num">Cartons on hand</th><th>Stock</th></tr>
+                <tr><th>Product</th><th>Category · Subcategory</th><th className="num">MSRP</th><th className="num">Cartons on hand</th><th>Stock</th></tr>
               </thead>
               <tbody>
                 {products.map((p) => {
@@ -85,8 +86,8 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                         <div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span></div>
                       </td>
                       <td className="sup">
-                        {p.brand_id ? brands.get(p.brand_id) ?? "—" : "—"}
-                        {p.system_id && <span className="muted small"> · {systems.get(p.system_id)}</span>}
+                        {p.category_id ? categories.get(p.category_id) ?? "—" : "—"}
+                        {p.subcategory_id && <span className="muted small"> · {subcategories.get(p.subcategory_id)}</span>}
                       </td>
                       <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
                       <td className="num">{lv ? lv.cartons_on_hand : "—"}</td>
@@ -107,9 +108,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                   <div className="pbody">
                     <div className="pname"><b title={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
                     <div className="tags">
-                      {p.brand_id && <span className="tag">{brands.get(p.brand_id) ?? ""}</span>}
-                      {p.system_id && <span className="tag">{systems.get(p.system_id) ?? ""}</span>}
-                      {!p.brand_id && <span className="tag">No brand</span>}
+                      {p.category_id && <span className="tag">{categories.get(p.category_id) ?? ""}</span>}
+                      {p.subcategory_id && <span className="tag">{subcategories.get(p.subcategory_id) ?? ""}</span>}
+                      {!p.category_id && <span className="tag">No category</span>}
                       <StockTag lv={lv} />
                     </div>
                     <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div></div>
