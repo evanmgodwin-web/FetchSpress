@@ -6,6 +6,9 @@ import { STATUSES, STATUS_LABEL, UUID_RE, fmtDate, money, type OrderStatus } fro
 import { orderTotals, subtotalCents } from "@/lib/totals";
 import { randomUUID } from "node:crypto";
 import { addFreight, addLine, recordPayment, removeCharge, removeLine, saveCharge, saveInvoice, saveLine, setProductionDays, setStatus, setTracking, voidPayment } from "../actions";
+import { DocumentUpload } from "@/components/DocumentUpload";
+import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
+import { addOrderDocument, removeOrderDocument } from "../document-actions";
 import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +20,7 @@ type OrderRow = {
 type LineRow = { id: string; product_id: string; product_name_snapshot: string; sku_snapshot: string; quantity: number; unit_cost: number | string };
 type PaymentRow = { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null; void_reason: string | null; confirmation_number: string | null };
 type FreightRow = { id: string; method: string | null; amount: number | string };
+type DocRow = { id: string; storage_path: string; original_name: string; size_bytes: number; created_at: string; document_type: string | null };
 type AuditRow = { id: string; action: string; occurred_at: string; previous_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null };
 const AUDIT_LABEL: Record<string, string> = {
   production_days_change: "Production days changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
@@ -57,6 +61,19 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     ? (((await supabase.from("products").select("id, name, sku").eq("workspace_id", ws).in("id", prices.map((x) => x.product_id)).order("name")).data ?? []) as { id: string; name: string; sku: string }[])
     : [];
   const priceOf = new Map<string, number | string>(prices.map((x): [string, number | string] => [x.product_id, x.current_unit_cost]));
+  // Documents (migration 20261212000200); if it is not applied yet this returns an error and no documents are shown.
+  const docsRes = await supabase.from("files").select("id, storage_path, original_name, size_bytes, created_at, document_type")
+    .eq("workspace_id", ws).eq("order_id", id).eq("purpose", "order_document").is("removed_at", null).order("created_at", { ascending: false });
+  const docs = (docsRes.error ? [] : (docsRes.data ?? [])) as DocRow[];
+  const docUrls = new Map<string, string>();
+  if (docs.length) {
+    const signed = await supabase.storage.from("workspace-files").createSignedUrls(docs.map((d) => d.storage_path), 3600);
+    for (const r of signed.data ?? []) if (r.path && r.signedUrl) docUrls.set(r.path, r.signedUrl);
+  }
+  const removeDoc = async (fd: FormData) => {
+    "use server";
+    await removeOrderDocument(id, String(fd.get("file_id") ?? ""));
+  };
   const recordIds = [order.id, ...lines.map((l) => l.id), ...payments.map((p) => p.id), ...freight.map((f) => f.id)];
   const auditRes = await supabase.from("audit_events").select("id, action, occurred_at, previous_values, new_values").eq("workspace_id", ws).in("record_id", recordIds).order("occurred_at", { ascending: false }).limit(30);
   const history = (auditRes.error ? [] : (auditRes.data ?? [])) as AuditRow[];
@@ -270,6 +287,24 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <div className="row"><button type="submit">Save tracking URL</button></div>
             </form>
             <p className="muted small" style={{ margin: "10px 0 0" }}>Paste the carrier&apos;s tracking page link. The Track button on the Orders list opens it in a new tab.</p>
+          </section>
+
+          <section className="card" id="documents">
+            <header><h3>Documents</h3></header>
+            {docs.length === 0 ? <p className="muted" style={{ marginTop: 0 }}>No documents yet.</p> : (
+              <ul className="doclist">
+                {docs.map((d) => (
+                  <li key={d.id}>
+                    <span className="dname">
+                      {docUrls.get(d.storage_path) ? <a href={docUrls.get(d.storage_path)} target="_blank" rel="noopener noreferrer">{d.original_name}</a> : d.original_name}
+                      <span className="small muted" style={{ display: "block" }}>{documentTypeLabel(d.document_type)} · {fileSizeLabel(Number(d.size_bytes))} · {fmtDate(new Date(d.created_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}</span>
+                    </span>
+                    <form action={removeDoc}><input type="hidden" name="file_id" value={d.id} /><button type="submit" className="linkbtn">Remove</button></form>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <DocumentUpload workspaceId={ws} onUploaded={addOrderDocument.bind(null, id)} />
           </section>
 
           <section className="card">
