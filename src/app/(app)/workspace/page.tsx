@@ -1,0 +1,129 @@
+import { headers } from "next/headers";
+import { fmtDate } from "@/lib/format";
+import { requireWorkspace } from "@/lib/workspace";
+import { cancelInvite, changeRole, inviteMember, removeMember, saveWorkspace } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+type Member = { user_id: string; email: string; role: "owner" | "member"; joined_at: string };
+type Invite = { id: string; email: string; role: "owner" | "member"; expires_at: string };
+
+export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
+  const { error, ok } = await searchParams;
+  const { supabase, user, workspace } = await requireWorkspace();
+
+  const rosterRes = await supabase.rpc("workspace_roster", { p_workspace_id: workspace.id });
+  const members = (rosterRes.error ? [] : (rosterRes.data ?? [])) as Member[];
+  const me = members.find((m) => m.user_id === user.id);
+  const isOwner = me?.role === "owner";
+  const invitesRes = isOwner ? await supabase.from("workspace_invites").select("id, email, role, expires_at").eq("workspace_id", workspace.id).order("created_at") : null;
+  const invites = (invitesRes && !invitesRes.error ? (invitesRes.data ?? []) : []) as Invite[];
+  const owners = members.filter((m) => m.role === "owner").length;
+
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const loginUrl = `${h.get("x-forwarded-proto") ?? "https"}://${host}/login`;
+  const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [workspace.timezone];
+
+  return (
+    <>
+      <div className="pagehead">
+        <div>
+          <h1>Workspace</h1>
+          <p className="muted">{workspace.name}</p>
+        </div>
+      </div>
+      {error && <p className="alert" role="alert">{error}</p>}
+      {ok && <p className="okmsg" role="status">{ok}</p>}
+
+      <div className="cols">
+        <div className="stack">
+          <section className="card">
+            <header><h3>Settings</h3></header>
+            <form action={saveWorkspace}>
+              <div className="grid3">
+                <label className="field"><span>Name</span><input name="name" defaultValue={workspace.name} disabled={!isOwner} required /></label>
+                <label className="field"><span>Time zone</span><input name="timezone" list="zones" defaultValue={workspace.timezone} disabled={!isOwner} required /></label>
+                <label className="field"><span>Currency</span><input value={workspace.currency} disabled readOnly /></label>
+              </div>
+              <datalist id="zones">{zones.map((z) => <option key={z} value={z} />)}</datalist>
+              {isOwner ? <button type="submit" className="primary" style={{ marginTop: 12 }}>Save settings</button> : <div className="note">Only Owners can change workspace settings. You are a Member.</div>}
+              <p className="muted small">Currency is locked after creation in Phase 1. The time zone decides what &ldquo;today&rdquo; means for due dates and cycle times.</p>
+            </form>
+          </section>
+
+          <section className="card">
+            <header><h3>Members</h3><span className="muted small">{members.length} {members.length === 1 ? "person" : "people"}</span></header>
+            <ul className="doclist">
+              {members.map((m) => (
+                <li key={m.user_id} style={{ alignItems: "flex-start" }}>
+                  <span className="dname">
+                    <b>{m.email}</b>{m.user_id === user.id && <span className="tag" style={{ marginLeft: 8 }}>You</span>}
+                    <span className="small muted" style={{ display: "block" }}>{m.role === "owner" ? "Owner" : "Member"} · joined {fmtDate(new Date(m.joined_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}</span>
+                  </span>
+                  {isOwner && (
+                    <span className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                      <form action={changeRole} className="row" style={{ gap: 6 }}>
+                        <input type="hidden" name="user_id" value={m.user_id} />
+                        <select name="role" defaultValue={m.role} aria-label={`Role for ${m.email}`}>
+                          <option value="member">Member</option>
+                          <option value="owner">Owner</option>
+                        </select>
+                        <button type="submit">Save</button>
+                      </form>
+                      {m.user_id !== user.id && (
+                        <details className="rmconfirm">
+                          <summary className="linkbtn">Remove</summary>
+                          <form action={removeMember}>
+                            <input type="hidden" name="user_id" value={m.user_id} />
+                            <p className="small" style={{ margin: "6px 0" }}>Remove {m.email}? They lose access right away.</p>
+                            <button type="submit" className="primary">Yes, remove</button>
+                          </form>
+                        </details>
+                      )}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {isOwner && owners === 1 && <p className="muted small" style={{ marginBottom: 0 }}>The only Owner cannot be demoted or removed. Make someone else an Owner first.</p>}
+          </section>
+        </div>
+
+        <div className="stack">
+          {isOwner ? (
+            <>
+              <section className="card">
+                <header><h3>Invite someone</h3></header>
+                <form action={inviteMember} className="stack" style={{ gap: 10 }}>
+                  <label className="field"><span>Email address</span><input name="email" type="email" inputMode="email" autoComplete="off" placeholder="name@company.com" required /></label>
+                  <label className="field"><span>Role</span>
+                    <select name="role" defaultValue="member"><option value="member">Member: manages catalogue and orders</option><option value="owner">Owner: also manages people and settings</option></select>
+                  </label>
+                  <button type="submit" className="primary">Save invite</button>
+                </form>
+                <p className="muted small">No email is sent. Ask them to create an account at <span className="mono">{loginUrl}</span> using that exact email address; after they confirm it and sign in, they join this workspace. Invites last 14 days.</p>
+              </section>
+
+              <section className="card">
+                <header><h3>Pending invites</h3></header>
+                {invites.length === 0 ? <p className="muted" style={{ margin: 0 }}>No pending invites.</p> : (
+                  <ul className="doclist">
+                    {invites.map((i) => (
+                      <li key={i.id}>
+                        <span className="dname"><b>{i.email}</b><span className="small muted" style={{ display: "block" }}>{i.role === "owner" ? "Owner" : "Member"} · expires {fmtDate(new Date(i.expires_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}</span></span>
+                        <form action={cancelInvite}><input type="hidden" name="invite_id" value={i.id} /><button type="submit" className="linkbtn">Cancel</button></form>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
+          ) : (
+            <section className="card"><header><h3>People</h3></header><p className="muted" style={{ margin: 0 }}>Owners invite people and manage roles. Ask an Owner if someone needs access.</p></section>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
