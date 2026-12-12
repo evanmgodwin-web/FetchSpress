@@ -708,5 +708,24 @@ select tap.login('33333333-3333-4333-8333-333333333333');
 select tap.affects($q$update public.suppliers set contact_photo_file_id = '5a5a5a5a-0000-4000-8000-000000000001' where id = current_setting('tap.a_supplier')::uuid$q$, 0, 'another workspace cannot set my supplier''s photo');
 select tap.logout();
 
+\echo '== remove a carton photo'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select set_config('tap.miss_before', (select photos_missing::text from public.inventory_receipt_summaries where receipt_id = current_setting('tap.rc1')::uuid), false);
+select set_config('tap.rm_photo', (select id::text from public.inventory_receipt_photos where receipt_line_id = current_setting('tap.rl_snes')::uuid order by created_at limit 1), false);
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.throws($q$select public.remove_receipt_photo(current_setting('tap.rm_photo')::uuid)$q$, 'P0002', 'another workspace cannot remove my carton photo');
+select tap.logout();
+select tap.login_anon();
+select tap.throws($q$select public.remove_receipt_photo(current_setting('tap.rm_photo')::uuid)$q$, '42501', 'anon cannot remove a carton photo');
+select tap.logout();
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.ok(public.remove_receipt_photo(current_setting('tap.rm_photo')::uuid) = 1, 'a member can remove a carton photo (one photo left on that line)');
+select tap.ok((select photos_missing = current_setting('tap.miss_before')::integer + 1 from public.inventory_receipt_summaries where receipt_id = current_setting('tap.rc1')::uuid), 'a removed photo counts as missing again');
+select tap.throws($q$select public.remove_receipt_photo(current_setting('tap.rm_photo')::uuid)$q$, 'P0002', 'a photo that is already removed cannot be removed again');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.rm_photo')::uuid and action = 'receipt_photo_removed'), 'removing a carton photo is audited');
+select tap.logout();
+select tap.ok((select count(*) = 1 from storage.objects where name = (select storage_path from public.inventory_receipt_photos where id = current_setting('tap.rm_photo')::uuid)), 'the stored file is kept');
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
