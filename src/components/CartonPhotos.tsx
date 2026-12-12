@@ -85,7 +85,7 @@ export function CartonPhotos({ workspaceId, receiptId, lineId, productName, cart
       </div>
 
       {photos.length > 0 && (
-        <div className="pgrid">
+        <div className="phgrid">
           {photos.map((p) => (p.url
             // eslint-disable-next-line @next/next/no-img-element
             ? <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer"><img src={p.url} alt={`Carton photo of ${productName}`} loading="lazy" /></a>
