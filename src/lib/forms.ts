@@ -31,7 +31,7 @@ export function friendlyDbError(error: { code?: string; message: string }, what:
 }
 
 /** Redirects back to a page with an error message in the address (shown as an alert). */
-export function failTo(path: string, message: string): never {
+export function failTo(path: string, message: string, kind: "error" | "ok" = "error"): never {
   const sep = path.includes("?") ? "&" : "?";
-  redirect(`${path}${sep}error=${encodeURIComponent(message)}`);
+  redirect(`${path}${sep}${kind}=${encodeURIComponent(message)}`);
 }
