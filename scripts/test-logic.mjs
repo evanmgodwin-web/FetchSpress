@@ -11,6 +11,8 @@ for (const f of ["totals","forecast","margin","trends"]) {
 // forecast is imported by trends under the alias path; point it at the temp copy
 fs.writeFileSync(path.join(tmp, "trends.mjs"), fs.readFileSync(path.join(tmp, "trends.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
 const mg = await import(pathToFileURL(path.join(tmp, "margin.mjs")).href); const tr = await import(pathToFileURL(path.join(tmp, "trends.mjs")).href);
+fs.writeFileSync(path.join(tmp, "config.mjs"), ts.transpileModule(fs.readFileSync("src/lib/supabase/config.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const cfg = await import(pathToFileURL(path.join(tmp, "config.mjs")).href);
 const t = await import(pathToFileURL(path.join(tmp, "totals.mjs")).href); const f = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -52,3 +54,15 @@ eq(mg.marginPct(null,6),null,"no msrp, no margin");
 // unit buckets
 const ub=tr.unitBuckets([{date:"2026-12-10",qty:5,unit_cost:1,freight_per_unit:0,label:"PO-1"},{date:"2026-12-10",qty:3,unit_cost:1,freight_per_unit:0,label:"PO-2"}],Date.UTC(2026,11,1),Date.UTC(2026,11,11));
 eq([ub.length,ub[9].value,ub.reduce((n,b)=>n+b.value,0)],[11,8,8],"daily unit buckets");
+
+// Supabase settings: bad values give a plain-words reason instead of a crash
+const setEnv=(u,k)=>{process.env.NEXT_PUBLIC_SUPABASE_URL=u;process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY=k;delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY};
+const KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc.def";
+setEnv("https://abcd.supabase.co",KEY); eq(cfg.getSupabaseConfigProblem(),null,"valid settings");
+setEnv("https://abcd.supabase.co/",KEY); eq(cfg.getSupabaseConfigProblem(),null,"trailing slash is fine");
+setEnv("  https://abcd.supabase.co\n",KEY+" "); eq(cfg.getSupabaseConfigProblem(),null,"surrounding spaces are trimmed");
+setEnv("","" ); eq(/not connected/.test(cfg.getSupabaseConfigProblem()),true,"missing settings");
+setEnv("the staging Project URL",KEY); eq(/not a web address/.test(cfg.getSupabaseConfigProblem()),true,"placeholder text as address");
+setEnv("https://abcd.supabase.co/rest/v1/",KEY); eq(/extra text/.test(cfg.getSupabaseConfigProblem()),true,"address with /rest/v1/");
+setEnv("https://abcd.supabase.co","the staging anon key"); eq(/does not look like a key/.test(cfg.getSupabaseConfigProblem()),true,"placeholder text as key");
+eq(cfg.getSupabaseConfig(),null,"bad settings give no client config");

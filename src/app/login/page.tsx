@@ -1,4 +1,4 @@
-import { getSupabaseConfig } from "@/lib/supabase/config";
+import { getSupabaseConfigProblem } from "@/lib/supabase/config";
 import { signIn, signUp } from "./actions";
 
 // Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
@@ -6,15 +6,16 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string }> }) {
   const { error, notice } = await searchParams;
-  const configured = getSupabaseConfig() !== null;
+  const problem = getSupabaseConfigProblem();
+  const configured = problem === null;
   return (
     <main className="auth">
       <div className="auth-card">
         <h1 className="brand">FetchSpress</h1>
         <p className="muted">Catalogue, purchase orders and inventory.</p>
-        {!configured && (
+        {problem && (
           <p className="alert" role="alert">
-            Supabase is not connected yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in the Vercel project settings, then redeploy.
+            {problem}
           </p>
         )}
         {error && (

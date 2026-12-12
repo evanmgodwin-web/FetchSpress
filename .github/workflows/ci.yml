@@ -27,6 +27,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+      - name: Show the Supabase CLI version in use (so it can be pinned)
+        run: supabase --version
       - name: Start local Supabase (applies migrations and seed.sql)
         run: supabase start
       - name: Rebuild the database from scratch
