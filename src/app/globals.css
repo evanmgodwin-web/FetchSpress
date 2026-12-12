@@ -520,3 +520,6 @@ button.linkbtn{background:none;border:0;padding:4px 0;min-height:0;color:var(--m
 .pcell .pconfirm{position:absolute;inset:auto 4px 4px 4px;display:flex;gap:4px;justify-content:center}
 .pcell .pconfirm button{flex:1;padding:4px 6px;font-size:12px;min-height:0;border-radius:999px}
 .pcell .pconfirm .bad{background:#a33;color:#fff;border-color:#a33}
+.okmsg{background:var(--accent-soft);color:var(--accent);border-radius:8px;padding:10px 14px;font-size:14px;margin:10px 0;font-weight:600}
+.rmconfirm summary{cursor:pointer;list-style:none}.rmconfirm summary::-webkit-details-marker{display:none}
+.rmconfirm[open]{flex-basis:100%}

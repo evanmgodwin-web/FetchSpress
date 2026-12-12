@@ -11,6 +11,7 @@ const ICONS: Record<string, ReactNode> = {
   inventory: <><path d="M3.5 8l8.5-4 8.5 4v9l-8.5 4-8.5-4z" /><path d="M3.5 8l8.5 4 8.5-4M12 12v9" /></>,
   suppliers: <><path d="M4 9l1.5-5h13L20 9" /><path d="M5 9v11h14V9" /><path d="M9 20v-6h6v6" /></>,
   finances: <><path d="M4 19V5" /><path d="M4 19h16" /><path d="M8 15l4-4 3 3 5-6" /></>,
+  workspace: <><circle cx="9" cy="8" r="3" /><path d="M3.5 19c.5-3.2 2.8-5 5.5-5s5 1.8 5.5 5" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14c2.6 0 4.2 1.6 4.6 4.5" /></>,
   more: <><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none" /></>,
 };
 const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
@@ -23,6 +24,7 @@ const ITEMS: { key: string; href: string; label: string; main: boolean }[] = [
   { key: "inventory", href: "/inventory", label: "Inventory", main: false },
   { key: "suppliers", href: "/suppliers", label: "Suppliers", main: false },
   { key: "finances", href: "/finances", label: "Finances", main: true },
+  { key: "workspace", href: "/workspace", label: "Workspace", main: false },
 ];
 
 export function AppNav() {

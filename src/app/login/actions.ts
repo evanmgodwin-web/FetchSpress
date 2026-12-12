@@ -28,6 +28,7 @@ export async function signIn(formData: FormData) {
     }
     back("error", "Email or password is incorrect.");
   }
+  await supabase.rpc("claim_my_invites"); // joins any workspace that invited this email (decision 74); a failure here must not block sign-in
   redirect("/");
 }
 
@@ -60,6 +61,7 @@ export async function signUp(formData: FormData) {
   }
   // With email confirmation turned on there is no session yet.
   if (!data.session) back("notice", "Check your email for a link to confirm your account, then sign in.");
+  await supabase.rpc("claim_my_invites");
   redirect("/");
 }
 
