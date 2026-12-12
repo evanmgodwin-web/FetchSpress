@@ -33,7 +33,8 @@ export async function middleware(request: NextRequest) {
   }
 
   const path = request.nextUrl.pathname;
-  const isPublic = path === "/login" || path.startsWith("/auth/");
+  // /capture/<link> is the phone page behind a carton-photo QR code: it works without signing in (decision 69).
+  const isPublic = path === "/login" || path.startsWith("/auth/") || path.startsWith("/capture/");
   const redirectTo = (to: string) => {
     const url = request.nextUrl.clone();
     url.pathname = to;

@@ -44,3 +44,10 @@ export function documentTypeLabel(v: string | null): string {
 export function fileSizeLabel(bytes: number): string {
   return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
+
+/** Carton photos: file extension for a photo's content type (the database only accepts these four). */
+export const PHOTO_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
+export function photoPath(workspaceId: string, receiptId: string, photoId: string, contentType: string, linkId?: string): string {
+  const ext = PHOTO_EXT[contentType] ?? "jpg";
+  return linkId ? `${workspaceId}/receipts/${receiptId}/${linkId}/${photoId}.${ext}` : `${workspaceId}/receipts/${receiptId}/${photoId}.${ext}`;
+}

@@ -46,7 +46,7 @@ export default async function ReceivePage({ params, searchParams }: { params: Pr
             <input name={`qty_${l.product_id}`} inputMode="numeric" pattern="[0-9]*" placeholder="0" autoComplete="off" aria-label={`Cartons received for ${l.product_name_snapshot}`} />
           </label>
         ))}
-        <p className="muted small">Carton photos are added in a later slice. A receipt can only be saved once per order.</p>
+        <p className="muted small">After you save, the receipt page lets you add carton photos from this computer or with a phone. A receipt can only be saved once per order.</p>
         <button type="submit" className="primary">Save receipt</button>
       </form>
     </>

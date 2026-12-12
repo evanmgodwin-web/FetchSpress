@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/lib/workspace";
 import { UUID_RE, fmtDate } from "@/lib/format";
+import { CartonPhotos } from "@/components/CartonPhotos";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,11 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const lines = (linesRes.data ?? []) as Line[];
   const productsRes = await supabase.from("products").select("id, name, sku").eq("workspace_id", ws).in("id", lines.map((l) => l.product_id));
   const products = new Map<string, { name: string; sku: string }>(((productsRes.data ?? []) as { id: string; name: string; sku: string }[]).map((p): [string, { name: string; sku: string }] => [p.id, p]));
+  const photosRes = await supabase.from("inventory_receipt_photos").select("id, receipt_line_id, storage_path, created_at").eq("workspace_id", ws).in("receipt_line_id", lines.map((l) => l.id)).order("created_at");
+  const photoRows = (photosRes.data ?? []) as { id: string; receipt_line_id: string; storage_path: string }[];
+  const signed = photoRows.length ? await supabase.storage.from("workspace-files").createSignedUrls(photoRows.map((p) => p.storage_path), 3600) : { data: [] as { path: string | null; signedUrl: string }[] };
+  const urlOf = new Map<string, string>();
+  for (const r of signed.data ?? []) if (r.path && r.signedUrl) urlOf.set(r.path, r.signedUrl);
   const orderNumber = (orderRes.data as { order_number: string } | null)?.order_number ?? "";
 
   return (
@@ -39,20 +45,21 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         </div>
         <Link className="btn" href="/inventory/received">Back to received</Link>
       </div>
-      <div className="tablewrap">
-        <table>
-          <thead><tr><th>Product</th><th className="num">Cartons</th></tr></thead>
-          <tbody>
-            {lines.map((l) => (
-              <tr key={l.id}>
-                <td><b>{products.get(l.product_id)?.name ?? "Product"}</b><div className="mono muted small">{products.get(l.product_id)?.sku}</div></td>
-                <td className="num"><b>{l.cartons}</b></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="stack">
+        {lines.map((l) => (
+          <section key={l.id} className="card">
+            <header>
+              <h3>{products.get(l.product_id)?.name ?? "Product"}</h3>
+              <span className="muted small"><span className="mono">{products.get(l.product_id)?.sku}</span> · <b>{l.cartons}</b> carton{l.cartons === 1 ? "" : "s"}</span>
+            </header>
+            <CartonPhotos
+              workspaceId={ws} receiptId={id} lineId={l.id} productName={products.get(l.product_id)?.name ?? "product"} cartons={l.cartons}
+              photos={photoRows.filter((p) => p.receipt_line_id === l.id).map((p) => ({ id: p.id, url: urlOf.get(p.storage_path) ?? null }))}
+            />
+          </section>
+        ))}
       </div>
-      <p className="muted small">Carton photos are added in a later slice.</p>
+      <p className="muted small">Photos are optional: one per carton is the goal, and the receipt shows how many are missing.</p>
     </>
   );
 }
