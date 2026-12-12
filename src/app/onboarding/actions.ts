@@ -1,6 +1,8 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { WORKSPACE_COOKIE } from "@/lib/workspace";
 import { createClient } from "@/lib/supabase/server";
 
 export async function createWorkspace(formData: FormData) {
@@ -10,7 +12,9 @@ export async function createWorkspace(formData: FormData) {
   if (!name) redirect(`/onboarding?error=${encodeURIComponent("Give your workspace a name.")}`);
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("create_workspace", { p_name: name, p_currency: currency, p_timezone: timezone });
+  const { data, error } = await supabase.rpc("create_workspace", { p_name: name, p_currency: currency, p_timezone: timezone });
   if (error) redirect(`/onboarding?error=${encodeURIComponent(error.message)}`);
+  // The new workspace becomes the one the person is working in.
+  if (typeof data === "string") (await cookies()).set(WORKSPACE_COOKIE, data, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 });
   redirect("/catalogue");
 }

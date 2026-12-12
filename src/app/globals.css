@@ -524,3 +524,16 @@ button.linkbtn{background:none;border:0;padding:4px 0;min-height:0;color:var(--m
 .rmconfirm summary{cursor:pointer;list-style:none}.rmconfirm summary::-webkit-details-marker{display:none}
 .rmconfirm[open]{flex-basis:100%}
 input.readonly{background:transparent;border-color:transparent;padding-left:0;box-shadow:none;cursor:default}input.readonly:focus{outline:none}
+/* workspace switcher in the app bar */
+.wsswitch{position:relative;flex:1;min-width:0}
+.wsswitch>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer;min-width:0;border-radius:8px;padding:2px 4px;margin:-2px -4px}
+.wsswitch>summary::-webkit-details-marker{display:none}
+.wsswitch>summary:hover{background:var(--surface2)}
+.wsswitch .wscaret{color:var(--muted);font-size:12px;flex:none}
+.wsmenu{position:absolute;z-index:30;left:0;top:calc(100% + 6px);min-width:min(280px,86vw);background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px rgba(36,48,42,.18);padding:6px;display:flex;flex-direction:column;gap:2px}
+.wsmenu form{margin:0}
+.wsmenu button,.wsmenu .wsnew{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:none;border:0;border-radius:8px;padding:10px 12px;min-height:40px;font-weight:600;color:var(--ink);text-decoration:none;font-size:14px}
+.wsmenu button:hover:not(:disabled),.wsmenu .wsnew:hover{background:var(--surface2)}
+.wsmenu button:disabled{opacity:1;cursor:default;background:var(--surface2)}
+.wsmenu small{color:var(--muted);font-weight:600;white-space:nowrap}
+.wsmenu .wsnew{color:var(--accent);border-top:1px solid var(--line);border-radius:0 0 8px 8px;margin-top:4px}

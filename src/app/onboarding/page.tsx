@@ -20,8 +20,8 @@ const TIMEZONES = [
 // Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
 export const dynamic = "force-dynamic";
 
-export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ error?: string; new?: string }> }) {
+  const { error, new: another } = await searchParams;
   if (!getSupabaseConfig()) redirect("/login");
   const supabase = await createClient();
   const {
@@ -29,13 +29,13 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   const { data } = await supabase.from("workspaces").select("id").limit(1);
-  if ((data ?? []).length > 0) redirect("/catalogue");
+  if ((data ?? []).length > 0 && another !== "1") redirect("/catalogue");
 
   return (
     <main className="auth">
       <div className="auth-card">
-        <h1 className="brand">Set up your workspace</h1>
-        <p className="muted">A workspace holds your products, orders and inventory. You can invite teammates later.</p>
+        <h1 className="brand">{another === "1" ? "Add another workspace" : "Set up your workspace"}</h1>
+        <p className="muted">A workspace holds your products, orders and inventory. You can invite teammates later.{another === "1" && " It is separate from your other workspaces: nothing is shared between them."}</p>
         {error && (
           <p className="alert" role="alert">
             {error}
