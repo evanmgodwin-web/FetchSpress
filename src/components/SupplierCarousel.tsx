@@ -28,7 +28,7 @@ export function SupplierCarousel({ children, count }: { children?: ReactNode; co
           // (saving is still what stores the choice).
           const t = e.target as HTMLInputElement;
           if (t.name !== "use_for_margin" || !t.checked) return;
-          scroller.current?.querySelectorAll<HTMLInputElement>('input[name="use_for_margin"]').forEach((box) => { if (box !== t && !box.disabled) box.checked = false; });
+          (scroller.current?.querySelectorAll('input[name="use_for_margin"]') as NodeListOf<HTMLInputElement> | undefined)?.forEach((box) => { if (box !== t && !box.disabled) box.checked = false; });
         }}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return; // arrow keys inside a field keep their normal meaning
