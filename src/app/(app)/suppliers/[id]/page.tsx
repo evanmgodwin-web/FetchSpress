@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ImageUpload } from "@/components/ImageUpload";
 import { SupplierForm, type SupplierValues } from "@/components/SupplierForm";
 import { UUID_RE } from "@/lib/format";
+import { supplierPhotoUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 import { saveSupplier, setSupplierArchived } from "../actions";
+import { clearSupplierPhoto, setSupplierPhoto } from "../photo-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +15,14 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const { error } = await searchParams;
   if (!UUID_RE.test(id)) notFound();
   const { supabase, workspace } = await requireWorkspace();
-  const { data } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, whatsapp, address, notes, archived_at").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
-  const supplier = data as (SupplierValues & { id: string; name: string; archived_at: string | null }) | null;
+  const { data } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, whatsapp, address, notes, archived_at, contact_photo_file_id").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const supplier = data as (SupplierValues & { id: string; name: string; archived_at: string | null; contact_photo_file_id: string | null }) | null;
   if (!supplier) notFound();
+  const photoUrl = (await supplierPhotoUrls(supabase, workspace.id, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }])).get(supplier.id) ?? null;
+  const removePhoto = async () => {
+    "use server";
+    await clearSupplierPhoto(id);
+  };
   const { count } = await supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("supplier_id", id);
 
   return (
@@ -27,6 +35,18 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         <Link className="btn" href="/suppliers">Back to suppliers</Link>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
+      <section className="card phero narrow" style={{ marginBottom: 16 }}>
+        {photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photoUrl} alt={`Contact photo for ${supplier.name}`} />
+        ) : (
+          <div className="noimg"><span>No contact photo yet. A photo of the person or their business card helps at the dock.</span></div>
+        )}
+        <div className="row pheroctl">
+          <ImageUpload workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
+          {photoUrl && <form action={removePhoto}><button type="submit" className="linkbtn">Remove</button></form>}
+        </div>
+      </section>
       <div className="card narrow stack">
         <SupplierForm action={saveSupplier} supplier={supplier} submitLabel="Save changes" />
         <hr />

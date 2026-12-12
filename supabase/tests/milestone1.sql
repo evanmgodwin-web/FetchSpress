@@ -698,5 +698,15 @@ select tap.affects($q$update public.files set removed_at = null where storage_pa
 select tap.count_is($q$select 1 from public.files where storage_path like '%/spec.pdf'$q$, 0, 'another workspace cannot see my product attachment');
 select tap.logout();
 
+\echo '== supplier contact photos'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.affects($q$insert into public.files (id, workspace_id, purpose, storage_path, original_name, content_type, size_bytes, supplier_id) values ('5a5a5a5a-0000-4000-8000-000000000001', current_setting('tap.ws_a')::uuid, 'supplier_contact_photo', current_setting('tap.ws_a') || '/5a5a5a5a-0000-4000-8000-000000000001/card.jpg', 'card.jpg', 'image/jpeg', 900, current_setting('tap.a_supplier')::uuid)$q$, 1, 'a member can add a contact photo file for a supplier');
+select tap.affects($q$update public.suppliers set contact_photo_file_id = '5a5a5a5a-0000-4000-8000-000000000001' where id = current_setting('tap.a_supplier')::uuid$q$, 1, 'a member can set the supplier contact photo');
+select tap.affects($q$update public.suppliers set contact_photo_file_id = null where id = current_setting('tap.a_supplier')::uuid$q$, 1, 'a member can clear the supplier contact photo');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.affects($q$update public.suppliers set contact_photo_file_id = '5a5a5a5a-0000-4000-8000-000000000001' where id = current_setting('tap.a_supplier')::uuid$q$, 0, 'another workspace cannot set my supplier''s photo');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

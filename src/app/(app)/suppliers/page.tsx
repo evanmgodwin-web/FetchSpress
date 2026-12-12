@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
+import { supplierPhotoUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
 
-type Row = { id: string; name: string; contact_name: string | null; email: string | null; phone: string | null; archived_at: string | null };
+type Row = { id: string; name: string; contact_name: string | null; email: string | null; phone: string | null; archived_at: string | null; contact_photo_file_id: string | null };
 
 export default async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archived?: string }> }) {
   const { archived } = await searchParams;
   const showArchived = archived === "1";
   const { supabase, workspace } = await requireWorkspace();
-  const { data, error } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, archived_at").eq("workspace_id", workspace.id).order("name").limit(500);
+  const { data, error } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, archived_at, contact_photo_file_id").eq("workspace_id", workspace.id).order("name").limit(500);
   if (error) throw new Error(`Could not load suppliers: ${error.message}`);
   const [ordersRes, pricesRes] = await Promise.all([
     supabase.from("orders").select("supplier_id").eq("workspace_id", workspace.id).limit(5000),
@@ -24,6 +25,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   const orderCount = tally(ordersRes.data as { supplier_id: string }[] | null);
   const productCount = tally(pricesRes.data as { supplier_id: string }[] | null);
   const all = (data ?? []) as Row[];
+  const photos = await supplierPhotoUrls(supabase, workspace.id, all);
   const rows = all.filter((s) => (showArchived ? true : !s.archived_at));
 
   return (
@@ -44,7 +46,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
           {rows.map((s) => (
             <Link key={s.id} className="scard" href={`/suppliers/${s.id}`}>
               <div className="ptop">
-                <Avatar name={s.name} round />
+                {photos.get(s.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb round" src={photos.get(s.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={s.name} round />}
                 <div className="pname"><b>{s.name}</b><span className="small muted">{s.contact_name ?? "No contact yet"}</span></div>
                 {s.archived_at && <span className="pill s-archived">Archived</span>}
               </div>
