@@ -1,0 +1,240 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createOrderDraft } from "@/app/(app)/orders/actions";
+import { addOrderDocument } from "@/app/(app)/orders/document-actions";
+import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } from "@/lib/files";
+import { createBrowserSupabase } from "@/lib/supabase/client";
+import { addBizDays } from "@/lib/forecast";
+import { subtotalCents } from "@/lib/totals";
+import { costPrompt, parseCost, parseQty, searchCatalogue, type DraftLine, type DraftLink, type DraftProduct } from "@/lib/orderDraft";
+
+type Supplier = { id: string; name: string };
+type Props = {
+  workspaceId: string; currency: string; today: string;
+  suppliers: Supplier[]; products: DraftProduct[]; links: DraftLink[];
+  statuses: { value: string; label: string }[];
+};
+type Staged = { file: File; type: string; docType: string };
+
+const moneyFmt = (n: number, cur: string) => new Intl.NumberFormat("en-US", { style: "currency", currency: cur }).format(n);
+const costFmt = (n: number) => n.toFixed(4).replace(/0{1,2}$/, "");
+const fmtDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+export function NewOrderForm({ workspaceId, currency, today, suppliers, products, links, statuses }: Props) {
+  const router = useRouter();
+  const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
+  const [pendingSupplier, setPendingSupplier] = useState<string | null>(null);
+  const [date, setDate] = useState(today);
+  const [invoice, setInvoice] = useState("");
+  const [status, setStatus] = useState("pending");
+  const [days, setDays] = useState("");
+  const [lines, setLines] = useState<DraftLine[]>([]);
+  const [q, setQ] = useState("");
+  const [staged, setStaged] = useState<Staged[]>([]);
+  const [docType, setDocType] = useState("invoice");
+  const [docMsg, setDocMsg] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const key = useRef(crypto.randomUUID());
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const taken = useMemo(() => new Set(lines.map((l) => l.productId)), [lines]);
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const hits = useMemo(() => searchCatalogue(products, links, supplierId, q, taken), [products, links, supplierId, q, taken]);
+  const priceOf = (sid: string, pid: string) => links.find((l) => l.supplier_id === sid && l.product_id === pid)?.cost ?? null;
+
+  const sub = subtotalCents(lines.flatMap((l) => {
+    const qty = parseQty(l.qty), c = parseCost(l.cost);
+    return qty !== null && c.value !== undefined ? [{ quantity: qty, unit_cost: c.value }] : [];
+  }));
+  const dn = days.trim();
+  const dayOk = /^[1-9]\d{0,2}$/.test(dn) && Number(dn) <= 365;
+
+  function addLine(productId: string) {
+    const def = priceOf(supplierId, productId);
+    setLines((ls) => ls.some((l) => l.productId === productId) ? ls : [...ls, { productId, qty: "", cost: def === null ? "" : costFmt(def), defaultCost: def, update: false }]);
+    setQ("");
+  }
+  const patch = (i: number, p: Partial<DraftLine>) => setLines((ls) => ls.map((l, n) => (n === i ? { ...l, ...p } : l)));
+
+  function changeSupplier(id: string) {
+    if (id === supplierId) return;
+    if (lines.length === 0) { setSupplierId(id); return; }
+    setPendingSupplier(id);
+  }
+  function confirmSupplier() {
+    const id = pendingSupplier!;
+    // Costs are reset to the new supplier's catalogue prices; pending catalogue updates are dropped.
+    setLines((ls) => ls.map((l) => { const d = priceOf(id, l.productId); return { ...l, defaultCost: d, cost: d === null ? "" : costFmt(d), update: false }; }));
+    setSupplierId(id); setPendingSupplier(null);
+  }
+
+  function stage(file: File | undefined) {
+    if (!file) return;
+    setDocMsg(null);
+    const type = docMimeType(file.name, file.type);
+    if (fileInput.current) fileInput.current.value = "";
+    if (!type) return setDocMsg("That file type is not supported. Use a PDF, image, spreadsheet (xlsx or csv), Word file or text file.");
+    if (file.size > MAX_FILE_BYTES) return setDocMsg("That file is larger than 25 MB.");
+    setStaged((s) => [...s, { file, type, docType }]);
+  }
+
+  async function save() {
+    const errs: string[] = [];
+    if (!supplierId) errs.push("Choose a supplier.");
+    if (!date) errs.push("Order date is required.");
+    if (!dayOk) errs.push("Production days: enter whole business days from 1 to 365.");
+    if (lines.length === 0) errs.push("Add at least one product line.");
+    lines.forEach((l, i) => {
+      const name = byId.get(l.productId)?.sku ?? `line ${i + 1}`;
+      if (parseQty(l.qty) === null) errs.push(`${name}: quantity must be a whole number of 1 or more.`);
+      const c = parseCost(l.cost);
+      if (c.error) errs.push(`${name}: unit cost. ${c.error}.`);
+    });
+    setErrors(errs);
+    if (errs.length) return;
+    setBusy(true);
+    try {
+      const res = await createOrderDraft({
+        supplier_id: supplierId, order_date: date, production_days: dn, status, invoice, idempotency_key: key.current,
+        lines: lines.map((l) => ({ product_id: l.productId, quantity: l.qty, unit_cost: l.cost, update_catalogue: l.update && costPrompt(l) !== "none" })),
+      });
+      if (!res.ok) { setErrors([res.error]); return; }
+      // The order is saved. Attach the staged files; a failed upload never undoes the order.
+      const failed: string[] = [];
+      if (staged.length) {
+        const supabase = createBrowserSupabase();
+        for (const s of staged) {
+          const id = crypto.randomUUID();
+          const path = storagePath(workspaceId, id, s.file.name);
+          const up = await supabase.storage.from("workspace-files").upload(path, s.file, { contentType: s.type, upsert: false });
+          const problem = up.error ? "upload failed" : await addOrderDocument(res.orderId, s.docType, { id, path, name: s.file.name, type: s.type, size: s.file.size });
+          if (problem) failed.push(s.file.name);
+        }
+      }
+      const notes = [...res.warnings, ...(failed.length ? [`These files did not attach, so add them on the order page: ${failed.join(", ")}.`] : [])];
+      router.push(`/orders/${res.orderId}${notes.length ? `?error=${encodeURIComponent(notes.join(" "))}` : ""}`);
+    } catch {
+      setErrors(["The order could not be saved. Check your connection and try again. Retrying will not create a duplicate."]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="cols">
+      <div className="stack">
+        <section className="card">
+          <header><h3>Order details</h3></header>
+          <div className="grid2">
+            <label className="field"><span>Supplier</span>
+              <select value={supplierId} onChange={(e) => changeSupplier(e.target.value)}>
+                {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select></label>
+            <label className="field"><span>Order date</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+            <label className="field"><span>Supplier invoice number (optional)</span><input value={invoice} onChange={(e) => setInvoice(e.target.value)} /></label>
+            <label className="field"><span>Status</span>
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                {statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select></label>
+            <label className="field"><span>Production days (business days)</span>
+              <input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} placeholder="e.g. 20" /></label>
+          </div>
+          <div className="small muted" style={{ marginTop: 8 }}>
+            {dayOk && date
+              ? `Estimated ready ${fmtDate(addBizDays(date, Number(dn)))}, ${dn} business day${dn === "1" ? "" : "s"} after the order date. Any unpaid product balance is projected due that day.`
+              : "Required. Counted in business days from the order date; sets the estimated ready date and when any balance comes due."}
+          </div>
+          {pendingSupplier && (
+            <div className="note">Changing supplier clears line costs and any pending price updates.
+              <div className="row" style={{ marginTop: 6 }}>
+                <button type="button" onClick={confirmSupplier}>Change supplier</button>
+                <button type="button" onClick={() => setPendingSupplier(null)}>Keep current supplier</button>
+              </div></div>
+          )}
+        </section>
+
+        <section className="card">
+          <header><h3>Products</h3></header>
+          <label className="field"><span>Search the catalogue by name, SKU or GTIN</span>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Start typing…" /></label>
+          <div className="picklist">
+            {q.trim() && hits.length === 0 && <div className="muted small" style={{ padding: 10 }}>No products match.</div>}
+            {hits.map((h) => (
+              <button type="button" className="pick" key={h.product.id} disabled={h.taken} onClick={() => addLine(h.product.id)}>
+                <span style={{ minWidth: 0 }}><b>{h.product.name}</b> <span className="mono muted">{h.product.sku}</span></span>
+                <span className={`small ${h.linked ? "pass" : "muted"}`} style={{ whiteSpace: "nowrap" }}>
+                  {h.taken ? "Already added" : h.linked ? `Linked · ${moneyFmt(h.cost ?? 0, currency)}` : "Not linked"}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div style={{ marginTop: 14 }}>
+            {lines.length === 0 && <div className="muted">No products added yet. Search above to add one.</div>}
+            {lines.map((l, i) => {
+              const p = byId.get(l.productId);
+              const qty = parseQty(l.qty), c = parseCost(l.cost);
+              const prompt = costPrompt(l);
+              return (
+                <div className="card" key={l.productId} style={{ marginBottom: 10, padding: 10 }}>
+                  <div className="row" style={{ justifyContent: "space-between" }}>
+                    <div style={{ minWidth: 0 }}><b>{p?.name}</b><div className="mono muted">{p?.sku}</div></div>
+                    <button type="button" onClick={() => setLines((ls) => ls.filter((_, n) => n !== i))} aria-label={`Remove ${p?.name}`}>Remove</button>
+                  </div>
+                  <div className="grid3" style={{ marginTop: 8 }}>
+                    <label className="field"><span>Quantity</span><input inputMode="numeric" value={l.qty} onChange={(e) => patch(i, { qty: e.target.value })} /></label>
+                    <label className="field"><span>Unit cost {l.defaultCost !== null ? <span className="muted">(default {costFmt(l.defaultCost)})</span> : <span className="muted">(not linked: enter manually)</span>}</span>
+                      <input inputMode="decimal" value={l.cost} onChange={(e) => patch(i, { cost: e.target.value })} /></label>
+                    <div className="field"><span>Line total</span>
+                      <div className="num" style={{ textAlign: "left", padding: "7px 0" }}>{qty !== null && c.value !== undefined ? moneyFmt(subtotalCents([{ quantity: qty, unit_cost: c.value }]) / 100, currency) : "—"}</div></div>
+                  </div>
+                  {prompt !== "none" && (
+                    <label className="note" style={{ display: "block" }}>
+                      <span>{prompt === "change" ? "Update this supplier's catalogue cost for this product?" : "Save this cost for future orders?"}</span><br />
+                      <input type="checkbox" checked={l.update} onChange={(e) => patch(i, { update: e.target.checked })} />{" "}
+                      <span>{prompt === "change"
+                        ? `Yes, change the default from ${costFmt(l.defaultCost ?? 0)} to ${costFmt(c.value ?? 0)}. Otherwise this applies to this order only.`
+                        : `Yes, link this product to the supplier at ${costFmt(c.value ?? 0)}. Otherwise this applies to this order only.`}</span>
+                    </label>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      <div className="stack">
+        <section className="card">
+          <header><h3>Summary</h3></header>
+          <dl className="sum"><dt>Products</dt><dd>{lines.length}</dd><dt>Product subtotal</dt><dd className="big">{moneyFmt(sub / 100, currency)}</dd></dl>
+          {errors.length > 0 && <div className="errs" role="alert"><ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul></div>}
+          <div className="row" style={{ marginTop: 12 }}><button type="button" className="primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save order"}</button></div>
+          <p className="muted small">Needs at least one line. Freight and payments are entered after saving.</p>
+        </section>
+
+        <section className="card">
+          <header><h3>Documents</h3></header>
+          {staged.length > 0 && (
+            <ul style={{ listStyle: "none", padding: 0, margin: "0 0 10px" }}>
+              {staged.map((s, i) => (
+                <li key={i} className="row" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
+                  <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{s.file.name} <span className="muted small">({DOCUMENT_TYPES.find((d) => d.value === s.docType)?.label})</span></span>
+                  <button type="button" onClick={() => setStaged((x) => x.filter((_, n) => n !== i))}>Remove</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className="field"><span>Kind of document</span>
+            <select value={docType} onChange={(e) => setDocType(e.target.value)}>{DOCUMENT_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}</select></label>
+          <input ref={fileInput} type="file" accept={DOC_ACCEPT} hidden onChange={(e) => stage(e.target.files?.[0])} />
+          <button type="button" onClick={() => fileInput.current?.click()}>Add a file</button>
+          <p className="muted small" style={{ margin: "8px 0 0" }}>PDF, image, spreadsheet, Word or text file, up to 25 MB. Attached when the order is saved.</p>
+          {docMsg && <p className="alert" role="alert" style={{ margin: "8px 0 0" }}>{docMsg}</p>}
+        </section>
+      </div>
+    </div>
+  );
+}
