@@ -516,3 +516,7 @@ button.linkbtn{background:none;border:0;padding:4px 0;min-height:0;color:var(--m
 @keyframes bsfade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.bsheet,.bsheet-back{animation:none}}
 .thumb.round{border-radius:50%}
+.pcell .px{position:absolute;top:4px;right:4px;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.pcell .pconfirm{position:absolute;inset:auto 4px 4px 4px;display:flex;gap:4px;justify-content:center}
+.pcell .pconfirm button{flex:1;padding:4px 6px;font-size:12px;min-height:0;border-radius:999px}
+.pcell .pconfirm .bad{background:#a33;color:#fff;border-color:#a33}

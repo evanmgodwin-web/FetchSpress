@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { MAX_FILE_BYTES, PHOTO_EXT, photoPath } from "@/lib/files";
 import { shrink } from "@/lib/shrink";
 import { createBrowserSupabase } from "@/lib/supabase/client";
-import { addReceiptPhoto, endCapture, startCapture } from "@/app/(app)/inventory/photo-actions";
+import { addReceiptPhoto, endCapture, removeReceiptPhoto, startCapture } from "@/app/(app)/inventory/photo-actions";
 import { QrCode } from "@/components/QrCode";
 
 type Props = {
@@ -23,6 +23,7 @@ export function CartonPhotos({ workspaceId, receiptId, lineId, productName, cart
   const cam = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [qr, setQr] = useState<{ url: string; expiresAt: string } | null>(null);
   const missing = Math.max(0, cartons - photos.length);
 
@@ -65,6 +66,14 @@ export function CartonPhotos({ workspaceId, receiptId, lineId, productName, cart
     }
   }
 
+  async function remove(photoId: string) {
+    setMessage(null);
+    setConfirmId(null);
+    const problem = await removeReceiptPhoto(receiptId, photoId);
+    if (problem) setMessage(problem);
+    router.refresh();
+  }
+
   async function openQr() {
     setMessage(null);
     const r = await startCapture(lineId);
@@ -86,10 +95,22 @@ export function CartonPhotos({ workspaceId, receiptId, lineId, productName, cart
 
       {photos.length > 0 && (
         <div className="phgrid">
-          {photos.map((p) => (p.url
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer"><img src={p.url} alt={`Carton photo of ${productName}`} loading="lazy" /></a>
-            : <span key={p.id} className="pgone">Photo</span>))}
+          {photos.map((p) => (
+            <div key={p.id} className="pcell">
+              {p.url
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <a href={p.url} target="_blank" rel="noopener noreferrer"><img src={p.url} alt={`Carton photo of ${productName}`} loading="lazy" /></a>
+                : <span className="pgone">Photo</span>}
+              {confirmId === p.id ? (
+                <span className="pconfirm" role="group" aria-label="Remove this photo?">
+                  <button type="button" className="bad" onClick={() => remove(p.id)}>Remove</button>
+                  <button type="button" onClick={() => setConfirmId(null)}>Keep</button>
+                </span>
+              ) : (
+                <button type="button" className="px" aria-label="Remove this photo" onClick={() => setConfirmId(p.id)}>×</button>
+              )}
+            </div>
+          ))}
         </div>
       )}
 

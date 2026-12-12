@@ -26,7 +26,11 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const lines = (linesRes.data ?? []) as Line[];
   const productsRes = await supabase.from("products").select("id, name, sku").eq("workspace_id", ws).in("id", lines.map((l) => l.product_id));
   const products = new Map<string, { name: string; sku: string }>(((productsRes.data ?? []) as { id: string; name: string; sku: string }[]).map((p): [string, { name: string; sku: string }] => [p.id, p]));
-  const photosRes = await supabase.from("inventory_receipt_photos").select("id, receipt_line_id, storage_path, created_at").eq("workspace_id", ws).in("receipt_line_id", lines.map((l) => l.id)).order("created_at");
+  // Photos that were not removed (migration 20261212000400). If it is not applied yet, fall back to every photo.
+  const photoCols = "id, receipt_line_id, storage_path, created_at";
+  const lineIds = lines.map((l) => l.id);
+  let photosRes = await supabase.from("inventory_receipt_photos").select(photoCols).eq("workspace_id", ws).in("receipt_line_id", lineIds).is("removed_at", null).order("created_at");
+  if (photosRes.error) photosRes = await supabase.from("inventory_receipt_photos").select(photoCols).eq("workspace_id", ws).in("receipt_line_id", lineIds).order("created_at");
   const photoRows = (photosRes.data ?? []) as { id: string; receipt_line_id: string; storage_path: string }[];
   const signed = photoRows.length ? await supabase.storage.from("workspace-files").createSignedUrls(photoRows.map((p) => p.storage_path), 3600) : { data: [] as { path: string | null; signedUrl: string }[] };
   const urlOf = new Map<string, string>();

@@ -48,3 +48,14 @@ export async function addReceiptPhoto(receiptId: string, lineId: string, file: U
 export async function refreshReceipt(receiptId: string): Promise<void> {
   if (UUID_RE.test(receiptId)) revalidatePath(`/inventory/receipts/${receiptId}`);
 }
+
+/** Removes one photo from a receipt's list. The stored file is kept. Returns a message on failure, null on success. */
+export async function removeReceiptPhoto(receiptId: string, photoId: string): Promise<string | null> {
+  if (!UUID_RE.test(receiptId) || !UUID_RE.test(photoId)) return "That photo could not be found.";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_receipt_photo", { p_photo_id: photoId });
+  if (error) return friendlyDbError(error, "This photo");
+  revalidatePath(`/inventory/receipts/${receiptId}`);
+  revalidatePath("/inventory", "layout");
+  return null;
+}
