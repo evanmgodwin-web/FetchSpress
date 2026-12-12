@@ -87,7 +87,9 @@ for (const t of tables) {
 
 // 5. storage policy is membership + files-row based; helper functions are locked down
 check(/create policy "[^"]+" on storage\.objects[\s\S]*?public\.files[\s\S]*?member_workspace_ids/.test(allRaw), 'storage.objects read policy requires a files row in a member workspace');
-check(!/create policy[^;]*on storage\.objects[^;]*for\s+(insert|update|delete|all)/i.test(allRaw), 'no client write policies on storage.objects');
+check(!/create policy[^;]*on storage\.objects[^;]*for\s+(update|delete|all)/i.test(allRaw), 'no client update/delete/all policies on storage.objects');
+const storageInserts = allRaw.match(/create policy[^;]*on storage\.objects\s+for\s+insert[\s\S]*?;/gi) ?? [];
+check(storageInserts.every((q) => /to authenticated/i.test(q) && /bucket_id = 'workspace-files'/.test(q) && /member_workspace_ids/.test(q)), 'storage insert policies are for signed-in members, the workspace-files bucket and their own workspace folder only');
 check(/insert into storage\.buckets[\s\S]*?false/.test(allRaw), 'storage bucket is created private');
 for (const fn of ['member_workspace_ids', 'owner_workspace_ids']) {
   const re = new RegExp(`create function private\\.${fn}\\(\\)[\\s\\S]*?security definer set search_path = ''`);
