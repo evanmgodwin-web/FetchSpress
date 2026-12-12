@@ -26,8 +26,8 @@ jobs:
         run: node scripts/static-check.mjs
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
-      - name: Show the Supabase CLI version in use (so it can be pinned)
+          version: 3.6.0
+      - name: Show the Supabase CLI version in use (pinned above; update both together)
         run: supabase --version
       - name: Start local Supabase (applies migrations and seed.sql)
         run: supabase start
