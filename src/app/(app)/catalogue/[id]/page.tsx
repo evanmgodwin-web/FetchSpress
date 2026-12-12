@@ -172,40 +172,10 @@ export default async function ProductPage({ params, searchParams }: {
 
       <div className="cols rev">
         <div className="stack">
-          <section className="card prodhero" aria-label="Product image">
-            <Avatar name={product.name} />
-            <p className="muted small" style={{ margin: 0 }}>Photos come with the storage update.</p>
-          </section>
-
           <section className="card">
-            <h2>Margin</h2>
-            <div className="marginnum">{margin === null ? "—" : `${margin.toFixed(1)}%`}</div>
-            <p className="muted small" style={{ marginBottom: 6 }}>
-              {margin === null ? (msrp === null ? "Add an MSRP to see a margin. " : "") : <>MSRP {money(msrp, cur)} − cost {basis.cost === null ? "—" : cost4.format(basis.cost)}, divided by MSRP. </>}
-              {basisNote}
-            </p>
-            <p className="muted small" style={{ margin: 0 }}>Freight is not counted in margin.</p>
-          </section>
-
-          <section className="card">
-            <h2>Details</h2>
-            <dl className="kv">
-              <dt>MSRP</dt><dd>{msrp === null ? "—" : money(msrp, cur)}</dd>
-              <dt>Brand</dt><dd>{brand?.name ?? "—"}</dd>
-              <dt>System</dt><dd>{system?.name ?? "—"}</dd>
-              <dt>GTIN</dt><dd className="mono">{product.gtin ?? "—"}</dd>
-              <dt>Cartons on hand</dt><dd>{level ? level.cartons_on_hand : "—"}</dd>
-              <dt>Size (L × W × H)</dt><dd>{dimText ? <>{dimText}{dimMm && <span className="muted small"> ({dimMm})</span>}</> : "—"}</dd>
-              <dt>Notes</dt><dd>{product.notes ?? "—"}</dd>
-            </dl>
-          </section>
-        </div>
-
-        <div className="stack">
-          <section className="card">
-            <h2>Supplier prices</h2>
+            <header><h3>Supplier prices</h3></header>
             {prices.length === 0 ? <p className="muted">No supplier prices yet.</p> : (
-              <div className="spgrid">
+              <div className="spgrid" role="region" aria-label="Supplier prices" tabIndex={0}>
                 {prices.map((p) => {
                   const ticked = basis.flagId === p.id;
                   const name = supplierName.get(p.supplier_id) ?? "Supplier";
@@ -218,7 +188,7 @@ export default async function ProductPage({ params, searchParams }: {
                         <label>Current cost<input name="unit_cost" inputMode="decimal" required defaultValue={Number(p.current_unit_cost).toFixed(4)} className="mono" /></label>
                         <label className="check"><input type="checkbox" name="use_for_margin" defaultChecked={ticked} disabled={basis.locked && ticked} /> Use for margin</label>
                         <p className="muted small" style={{ margin: 0 }}>{hint(p)}</p>
-                        <button type="submit">Save</button>
+                        <button type="submit" className="primary">Save</button>
                       </form>
                       <form action={archiveSupplierPrice}>
                         <input type="hidden" name="product_id" value={id} />
@@ -268,7 +238,7 @@ export default async function ProductPage({ params, searchParams }: {
           </section>
 
           <section className="card">
-            <h2>Order history</h2>
+            <header><h3>Order history</h3></header>
             {history.length === 0 ? <p className="empty">This product has not been ordered yet.</p> : (
               <div className="histwrap">
                 <table className="otable hist">
@@ -288,6 +258,36 @@ export default async function ProductPage({ params, searchParams }: {
                 </table>
               </div>
             )}
+          </section>
+        </div>
+        <div className="stack">
+          <section className="card prodhero" aria-label="Product image">
+            <Avatar name={product.name} />
+            <p className="muted small" style={{ margin: 0 }}>Photos come with the storage update.</p>
+          </section>
+
+          <section className="card">
+            <header><h3>Margin</h3></header>
+            <div className="marginnum">{margin === null ? "—" : `${margin.toFixed(1)}%`}</div>
+            <p className="muted small" style={{ marginBottom: 6 }}>
+              {margin === null ? (msrp === null ? "Add an MSRP to see a margin. " : "") : <>MSRP {money(msrp, cur)} − cost {basis.cost === null ? "—" : cost4.format(basis.cost)}, divided by MSRP. </>}
+              {basisNote}
+            </p>
+            <p className="muted small" style={{ margin: 0 }}>Freight is not counted in margin.</p>
+          </section>
+
+          <section className="card">
+            <header><h3>Details</h3></header>
+            <dl className="kv">
+              <dt>MSRP</dt><dd>{msrp === null ? "—" : money(msrp, cur)}</dd>
+              <dt>Margin</dt><dd>{margin === null ? "—" : `${margin.toFixed(1)}%`}</dd>
+              <dt>Brand</dt><dd>{brand?.name ?? "—"}</dd>
+              <dt>System</dt><dd>{system?.name ?? "—"}</dd>
+              <dt>GTIN</dt><dd className="mono">{product.gtin ?? "—"}</dd>
+              <dt>Cartons on hand</dt><dd>{level ? level.cartons_on_hand : "—"}</dd>
+              <dt>Size (L × W × H)</dt><dd>{dimText ? <>{dimText}{dimMm && <span className="muted small"> ({dimMm})</span>}</> : "—"}</dd>
+              <dt>Notes</dt><dd>{product.notes ?? "—"}</dd>
+            </dl>
           </section>
         </div>
       </div>
