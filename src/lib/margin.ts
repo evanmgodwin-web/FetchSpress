@@ -31,3 +31,6 @@ export function marginPct(msrp: number | null, cost: number | null): number | nu
   if (cost === null || msrp === null || !(msrp > 0)) return null;
   return ((msrp - cost) / msrp) * 100;
 }
+
+/** Help text for the "Use for margin" tick (from the prototype). */
+export const MARGIN_TIP = "Margin uses the unit cost from this product's latest order (canceled orders are left out), and that order's supplier is ticked. With two or more suppliers you can tick a different one; your choice holds until the next order, then the tick moves to that order's supplier. With no orders yet, the ticked supplier's current cost is used. A sole supplier is ticked by default. Freight is excluded.";

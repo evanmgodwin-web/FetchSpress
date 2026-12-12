@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
+import { AddSupplierPriceDialog } from "@/components/AddSupplierPriceDialog";
+import { SupplierCarousel } from "@/components/SupplierCarousel";
+import { SupplierPriceCard } from "@/components/SupplierPriceCard";
 import { LineChart, type LinePoint } from "@/components/LineChart";
 import { BarChart } from "@/components/BarChart";
 import { StatusPill } from "@/components/StatusPill";
@@ -10,11 +13,11 @@ import { ImageUpload } from "@/components/ImageUpload";
 import { fileSizeLabel } from "@/lib/files";
 import { UUID_RE, fmtDate, isStatus, money, type OrderStatus } from "@/lib/format";
 import { ms, todayIn } from "@/lib/forecast";
-import { marginBasis, marginPct, type LatestOrderLine, type PriceIn } from "@/lib/margin";
+import { MARGIN_TIP, marginBasis, marginPct, type LatestOrderLine, type PriceIn } from "@/lib/margin";
 import { TREND_RANGES, trendWindow, unitBuckets, type TrendRow } from "@/lib/trends";
 import { orderTotals } from "@/lib/totals";
 import { requireWorkspace } from "@/lib/workspace";
-import { addSupplierPrice, archiveSupplierPrice, reactivateSupplierPrice, saveSupplierPrice } from "../actions";
+import { addSupplierPrice, archiveSupplierPrice, reactivateSupplierPrice, saveSupplierPrice, setSupplierMargin } from "../actions";
 import { clearProductImage, setProductImage } from "../image-actions";
 import { addProductAttachment, removeProductAttachment } from "../attachment-actions";
 
@@ -204,32 +207,45 @@ export default async function ProductPage({ params, searchParams }: {
       <div className="cols rev">
         <div className="stack">
           <section className="card">
-            <header><h3>Supplier prices</h3></header>
+            <header><h3>Supplier prices</h3>
+              <AddSupplierPriceDialog>
+                <form action={addSupplierPrice} className="stack">
+                  <input type="hidden" name="product_id" value={id} />
+                  {available.length > 0 && (
+                    <label>Existing supplier
+                      <select name="supplier_id" defaultValue="">
+                        <option value="">Choose supplier</option>
+                        {available.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  <label>{available.length > 0 ? "Or a new supplier" : "New supplier name"}<input name="new_supplier" maxLength={200} placeholder="Company name" /></label>
+                  <label>Unit cost<input name="unit_cost" inputMode="decimal" placeholder="e.g. 8.4000" required className="mono" /></label>
+                  <label className="check"><input type="checkbox" name="use_for_margin" /> Use for margin <span className="tip" tabIndex={0} role="note" aria-label={MARGIN_TIP} data-tip={MARGIN_TIP}>i</span></label>
+                  <p className="muted small" style={{ margin: 0 }}>Only one supplier price is used for margin. Ticking this replaces the one in use now.</p>
+                  <button type="submit" className="primary">Add price</button>
+                </form>
+              </AddSupplierPriceDialog>
+            </header>
             {prices.length === 0 ? <p className="muted">No supplier prices yet.</p> : (
-              <div className="spgrid" role="region" aria-label="Supplier prices" tabIndex={0}>
-                {prices.map((p) => {
-                  const ticked = basis.flagId === p.id;
-                  const name = supplierName.get(p.supplier_id) ?? "Supplier";
-                  return (
-                    <div key={p.id} className="spcard">
-                      <div className="who"><Avatar name={name} /><b>{name}</b></div>
-                      <form action={saveSupplierPrice} className="stack">
-                        <input type="hidden" name="product_id" value={id} />
-                        <input type="hidden" name="price_id" value={p.id} />
-                        <label>Current cost<input name="unit_cost" inputMode="decimal" required defaultValue={Number(p.current_unit_cost).toFixed(4)} className="mono" /></label>
-                        <label className="check"><input type="checkbox" name="use_for_margin" defaultChecked={ticked} disabled={basis.locked && ticked} /> Use for margin</label>
-                        <p className="muted small" style={{ margin: 0 }}>{hint(p)}</p>
-                        <button type="submit" className="primary">Save</button>
-                      </form>
-                      <form action={archiveSupplierPrice}>
-                        <input type="hidden" name="product_id" value={id} />
-                        <input type="hidden" name="price_id" value={p.id} />
-                        <button type="submit" className="linkbtn" aria-label={`Archive price from ${name}`}>Archive</button>
-                      </form>
-                    </div>
-                  );
-                })}
-              </div>
+              <SupplierCarousel count={prices.length}>
+                {prices.map((p) => (
+                  <SupplierPriceCard
+                    key={p.id}
+                    productId={id}
+                    priceId={p.id}
+                    supplierId={p.supplier_id}
+                    name={supplierName.get(p.supplier_id) ?? "Supplier"}
+                    cost={Number(p.current_unit_cost).toFixed(4)}
+                    ticked={basis.flagId === p.id}
+                    tickLocked={basis.locked && basis.flagId === p.id}
+                    hint={hint(p)}
+                    saveCost={saveSupplierPrice}
+                    setMargin={setSupplierMargin}
+                    archive={archiveSupplierPrice}
+                  />
+                ))}
+              </SupplierCarousel>
             )}
             {archivedPrices.length > 0 && (
               <details className="more">
@@ -248,24 +264,6 @@ export default async function ProductPage({ params, searchParams }: {
                 </ul>
               </details>
             )}
-            <details className="more">
-              <summary>Add a supplier price</summary>
-              <form action={addSupplierPrice} className="stack">
-                <input type="hidden" name="product_id" value={id} />
-                {available.length > 0 && (
-                  <label>Existing supplier
-                    <select name="supplier_id" defaultValue="">
-                      <option value="">Choose supplier</option>
-                      {available.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                  </label>
-                )}
-                <label>{available.length > 0 ? "Or a new supplier" : "New supplier name"}<input name="new_supplier" maxLength={200} placeholder="Company name" /></label>
-                <label>Unit cost<input name="unit_cost" inputMode="decimal" placeholder="e.g. 8.4000" required className="mono" /></label>
-                <label className="check"><input type="checkbox" name="use_for_margin" /> Use for margin</label>
-                <button type="submit">Add price</button>
-              </form>
-            </details>
           </section>
 
           <section className="card">
