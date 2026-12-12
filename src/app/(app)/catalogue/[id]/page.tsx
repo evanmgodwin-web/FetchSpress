@@ -5,6 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { LineChart, type LinePoint } from "@/components/LineChart";
 import { BarChart } from "@/components/BarChart";
 import { StatusPill } from "@/components/StatusPill";
+import { ImageUpload } from "@/components/ImageUpload";
 import { UUID_RE, fmtDate, isStatus, money, type OrderStatus } from "@/lib/format";
 import { ms, todayIn } from "@/lib/forecast";
 import { marginBasis, marginPct, type LatestOrderLine, type PriceIn } from "@/lib/margin";
@@ -12,6 +13,7 @@ import { TREND_RANGES, trendWindow, unitBuckets, type TrendRow } from "@/lib/tre
 import { orderTotals } from "@/lib/totals";
 import { requireWorkspace } from "@/lib/workspace";
 import { addSupplierPrice, archiveSupplierPrice, reactivateSupplierPrice, saveSupplierPrice } from "../actions";
+import { clearProductImage, setProductImage } from "../image-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +34,8 @@ export default async function ProductPage({ params, searchParams }: {
   const ws = workspace.id;
   const cur = workspace.currency;
 
-  const productRes = await supabase.from("products").select("id, name, sku, brand_id, system_id, gtin, msrp, length_value, width_value, height_value, dimension_unit, notes").eq("workspace_id", ws).eq("id", id).maybeSingle();
-  const product = productRes.data as { id: string; name: string; sku: string; brand_id: string | null; system_id: string | null; gtin: string | null; msrp: number | string | null; length_value: number | string | null; width_value: number | string | null; height_value: number | string | null; dimension_unit: string; notes: string | null } | null;
+  const productRes = await supabase.from("products").select("id, name, sku, brand_id, system_id, gtin, msrp, length_value, width_value, height_value, dimension_unit, notes, primary_image_file_id").eq("workspace_id", ws).eq("id", id).maybeSingle();
+  const product = productRes.data as { id: string; name: string; sku: string; brand_id: string | null; system_id: string | null; gtin: string | null; msrp: number | string | null; length_value: number | string | null; width_value: number | string | null; height_value: number | string | null; dimension_unit: string; notes: string | null; primary_image_file_id: string | null } | null;
   if (!product) notFound();
 
   const [brandsRes, systemsRes, pricesRes, suppliersRes, levelRes, linesRes] = await Promise.all([
@@ -53,6 +55,19 @@ export default async function ProductPage({ params, searchParams }: {
   const available = suppliers.filter((s) => !s.archived_at && !priced.has(s.id));
   const level = levelRes.error ? null : (levelRes.data as { cartons_on_hand: number; stock_status: string } | null);
   const msrp = num(product.msrp);
+  let imageUrl: string | null = null;
+  if (product.primary_image_file_id) {
+    const f = await supabase.from("files").select("storage_path").eq("workspace_id", ws).eq("id", product.primary_image_file_id).maybeSingle();
+    const path = (f.data as { storage_path: string } | null)?.storage_path;
+    if (path) {
+      const signed = await supabase.storage.from("workspace-files").createSignedUrl(path, 3600);
+      imageUrl = signed.data?.signedUrl ?? null;
+    }
+  }
+  const removeImage = async () => {
+    "use server";
+    await clearProductImage(id);
+  };
   const brand = (brandsRes.data ?? []).find((b: { id: string }) => b.id === product.brand_id) as { name: string } | undefined;
   const system = (systemsRes.data ?? []).find((s: { id: string }) => s.id === product.system_id) as { name: string } | undefined;
 
@@ -261,9 +276,17 @@ export default async function ProductPage({ params, searchParams }: {
           </section>
         </div>
         <div className="stack">
-          <section className="card prodhero" aria-label="Product image">
-            <Avatar name={product.name} />
-            <p className="muted small" style={{ margin: 0 }}>Photos come with the storage update.</p>
+          <section className="card phero" aria-label="Product image">
+            {imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={imageUrl} alt={product.name} />
+            ) : (
+              <div className="noimg"><Avatar name={product.name} /><span>No product image yet</span></div>
+            )}
+            <div className="row pheroctl">
+              <ImageUpload workspaceId={ws} onUploaded={setProductImage.bind(null, id)} label={imageUrl ? "Replace image" : "Add image"} />
+              {imageUrl && <form action={removeImage}><button type="submit" className="linkbtn">Remove</button></form>}
+            </div>
           </section>
 
           <section className="card">

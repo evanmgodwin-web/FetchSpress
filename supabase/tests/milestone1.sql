@@ -169,7 +169,7 @@ select tap.throws($q$insert into public.files (workspace_id, purpose, storage_pa
 -- files: the bytes
 select tap.count_is($q$select 1 from storage.objects where bucket_id = 'workspace-files'$q$, 0, 'B cannot list any workspace-files object (even by exact path)');
 select tap.count_is($q$select 1 from storage.objects where name like 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/%'$q$, 0, 'B cannot see A''s storage paths');
-select tap.throws($q$insert into storage.objects (bucket_id, name) values ('workspace-files', current_setting('tap.ws_b') || '/direct.pdf')$q$, '42501', 'clients cannot write storage objects directly');
+select tap.throws($q$insert into storage.objects (bucket_id, name) values ('workspace-files', current_setting('tap.ws_a') || '/direct.pdf')$q$, '42501', 'clients cannot write storage objects into another workspace''s folder');
 -- Real Supabase refuses any direct delete on storage tables (even a delete that matches no rows); plain Postgres
 -- would simply delete 0 rows under RLS. Either outcome means "nothing was deleted", which is what matters.
 do $$
@@ -606,6 +606,17 @@ select tap.throws($q$select public.create_order(current_setting('tap.a_supplier'
 select tap.logout();
 select tap.login_anon();
 select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-01', 30, '[]'::jsonb)$q$, '42501', 'anon cannot create orders');
+select tap.logout();
+
+\echo '== storage upload policy'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.affects($q$insert into storage.objects (bucket_id, name) values ('workspace-files', current_setting('tap.ws_a') || '/' || gen_random_uuid() || '/photo.jpg')$q$, 1, 'a member can upload into their own workspace folder');
+select tap.throws($q$insert into storage.objects (bucket_id, name) values ('workspace-files', current_setting('tap.ws_b') || '/' || gen_random_uuid() || '/photo.jpg')$q$, '42501', 'a member cannot upload into another workspace''s folder');
+select tap.throws($q$insert into storage.objects (bucket_id, name) values ('workspace-files', 'not-a-uuid/' || gen_random_uuid() || '/photo.jpg')$q$, '42501', 'a folder that is not a workspace id is refused');
+select tap.throws($q$insert into storage.objects (bucket_id, name) values ('other-bucket', current_setting('tap.ws_a') || '/x/photo.jpg')$q$, '42501', 'the policy covers only the workspace-files bucket');
+select tap.logout();
+select tap.login_anon();
+select tap.throws($q$insert into storage.objects (bucket_id, name) values ('workspace-files', current_setting('tap.ws_a') || '/' || gen_random_uuid() || '/photo.jpg')$q$, '42501', 'anon cannot upload');
 select tap.logout();
 
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'

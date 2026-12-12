@@ -12,6 +12,8 @@ for (const f of ["totals","forecast","margin","trends"]) {
 fs.writeFileSync(path.join(tmp, "trends.mjs"), fs.readFileSync(path.join(tmp, "trends.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
 const mg = await import(pathToFileURL(path.join(tmp, "margin.mjs")).href); const tr = await import(pathToFileURL(path.join(tmp, "trends.mjs")).href);
 fs.writeFileSync(path.join(tmp, "config.mjs"), ts.transpileModule(fs.readFileSync("src/lib/supabase/config.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+fs.writeFileSync(path.join(tmp, "files.mjs"), ts.transpileModule(fs.readFileSync("src/lib/files.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const fl = await import(pathToFileURL(path.join(tmp, "files.mjs")).href);
 const cfg = await import(pathToFileURL(path.join(tmp, "config.mjs")).href);
 const t = await import(pathToFileURL(path.join(tmp, "totals.mjs")).href); const f = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
@@ -66,3 +68,9 @@ setEnv("the staging Project URL",KEY); eq(/not a web address/.test(cfg.getSupaba
 setEnv("https://abcd.supabase.co/rest/v1/",KEY); eq(/extra text/.test(cfg.getSupabaseConfigProblem()),true,"address with /rest/v1/");
 setEnv("https://abcd.supabase.co","the staging anon key"); eq(/does not look like a key/.test(cfg.getSupabaseConfigProblem()),true,"placeholder text as key");
 eq(cfg.getSupabaseConfig(),null,"bad settings give no client config");
+
+// file names for storage paths
+eq(fl.safeFileName("My Photo (1).JPG"),"My-Photo-1-.JPG","file name is made storage-safe");
+eq(fl.safeFileName("../../etc/passwd"),"etc-passwd","path tricks are removed");
+eq(fl.safeFileName("日本語"),"file","an all-symbol name becomes 'file'");
+eq(fl.storagePath("w","f","a b.jpg"),"w/f/a-b.jpg","storage path layout");
