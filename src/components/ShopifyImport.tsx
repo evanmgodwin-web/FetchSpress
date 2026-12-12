@@ -1,0 +1,236 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useRef, useState } from "react";
+import { importBatch, type ImportResult } from "@/app/(app)/catalogue/import/actions";
+import {
+  DEFAULT_MAP, SOURCES, TARGETS, buildReview, mapErrors, readShopifyCsv, willImport,
+  type Existing, type FeedProduct, type Lookups, type SourceKey, type TargetKey,
+} from "@/lib/shopifyImport";
+
+const MAX_BYTES = 15 * 1024 * 1024;
+const BATCH = 100;
+const SHOW = 300;
+type Step = 1 | 2 | 3 | 4;
+type Filter = "all" | "new" | "update" | "att";
+
+export function ShopifyImport({ existing, lookups, currency }: { existing: Existing[]; lookups: Lookups; currency: string }) {
+  const [step, setStep] = useState<Step>(1);
+  const [feed, setFeed] = useState<FeedProduct[]>([]);
+  const [fileName, setFileName] = useState("");
+  const [error, setError] = useState("");
+  const [map, setMap] = useState<Record<SourceKey, TargetKey>>({ ...DEFAULT_MAP });
+  const [variants, setVariants] = useState<"each" | "first">("each");
+  const [create, setCreate] = useState(true);
+  const [update, setUpdate] = useState(true);
+  const [drafts, setDrafts] = useState(false);
+  const [excluded, setExcluded] = useState<Record<string, true>>({});
+  const [filter, setFilter] = useState<Filter>("all");
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  const errs = mapErrors(map);
+  const rows = useMemo(
+    () => (step >= 3 ? buildReview(feed, { map, variants, create, update, drafts }, existing, lookups) : []),
+    [step, feed, map, variants, create, update, drafts, existing, lookups],
+  );
+  const count = (s: string) => rows.filter((r) => r.status === s).length;
+  const attention = rows.filter((r) => r.status === "err" || r.issues.some((i) => i.level === "warn"));
+  const chosen = rows.filter((r) => willImport(r, excluded));
+  const shown = rows.filter((r) => filter === "all" || (filter === "new" && r.status === "new") || (filter === "update" && r.status === "update") || (filter === "att" && attention.includes(r)));
+  const money = (n: number | null) => (n === null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n));
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setError("");
+    if (file.size > MAX_BYTES) { setError("That file is larger than 15 MB. Split it into smaller files."); return; }
+    if (!/\.csv$/i.test(file.name) && file.type !== "text/csv") { setError("Choose the .csv file that Shopify exported."); return; }
+    const text = await file.text();
+    const read = readShopifyCsv(text);
+    if (read.error) { setError(read.error); return; }
+    setFeed(read.products);
+    setFileName(file.name);
+    setStep(2);
+  }
+
+  async function run() {
+    const todo = chosen;
+    setProgress({ done: 0, total: todo.length });
+    const total: ImportResult = { ok: true, created: 0, updated: 0, same: 0, skipped: 0, categories: 0, subcategories: 0, failed: [] };
+    for (let i = 0; i < todo.length; i += BATCH) {
+      const slice = todo.slice(i, i + BATCH);
+      let res: ImportResult;
+      try {
+        res = await importBatch({
+          create, update,
+          rows: slice.map((r) => ({ sku: r.sku, name: r.name, gtin: r.gtin, msrp: r.msrp, category: r.category, subcategory: r.subcategory })),
+        });
+      } catch {
+        res = { ok: false, message: "The connection was interrupted.", created: 0, updated: 0, same: 0, skipped: 0, categories: 0, subcategories: 0, failed: [] };
+      }
+      if (!res.ok && res.message) {
+        total.ok = false; total.message = `${res.message} Rows before this point were saved; run the import again to finish. It will not create duplicates.`;
+        break;
+      }
+      total.created += res.created; total.updated += res.updated; total.same += res.same; total.skipped += res.skipped;
+      total.categories += res.categories; total.subcategories += res.subcategories; total.failed.push(...res.failed);
+      setProgress({ done: Math.min(i + BATCH, todo.length), total: todo.length });
+    }
+    setResult(total);
+    setProgress(null);
+    setStep(4);
+  }
+
+  function again() {
+    setStep(1); setFeed([]); setFileName(""); setExcluded({}); setFilter("all"); setResult(null); setError("");
+    if (input.current) input.current.value = "";
+  }
+
+  const steps = ["Upload", "Map fields", "Review", "Done"];
+  const example = (k: SourceKey): string => {
+    const p = feed[0]; const v = p?.variants[0];
+    if (!p || !v) return "";
+    return ({ title: p.title, sku: v.sku, barcode: v.barcode, price: v.price, vendor: p.vendor, type: p.type } as Record<SourceKey, string>)[k];
+  };
+
+  return (
+    <>
+      <ol className="isteps" aria-label="Import steps">
+        {steps.map((t, i) => (
+          <li key={t} aria-current={i + 1 === step ? "step" : undefined} className={i + 1 < step ? "past" : ""}>
+            <span>{i + 1 < step ? "✓" : i + 1}</span>{t}
+          </li>
+        ))}
+      </ol>
+
+      {step === 1 && (
+        <section className="card istep">
+          <h3>Upload your Shopify products file</h3>
+          <p className="muted">The file stays in your browser until you confirm the import. Nothing in Shopify is changed, and no store password is needed.</p>
+          <ol className="small muted ihow">
+            <li>In Shopify, open <b>Products</b> and choose <b>Export</b>.</li>
+            <li>Pick <b>All products</b> and <b>CSV for Excel, Numbers, or other spreadsheet programs</b>, then export.</li>
+            <li>Upload the file you receive by email or download.</li>
+          </ol>
+          {error && <div className="errs" role="alert">{error}</div>}
+          <div>
+            <input ref={input} type="file" accept=".csv,text/csv" aria-label="Shopify products CSV file" onChange={(e) => void pick(e.target.files?.[0])} />
+          </div>
+        </section>
+      )}
+
+      {step === 2 && (
+        <section className="card istep">
+          <div className="conn small"><span className="dot" />File <b>{fileName}</b> · {feed.length} product{feed.length === 1 ? "" : "s"} found</div>
+          <h3>Map fields</h3>
+          <p className="muted">Choose where each Shopify field goes. The defaults suit most stores.</p>
+          <div className="tw">
+            <table className="mapt">
+              <thead><tr><th>Shopify field</th><th>Example</th><th>Our field</th></tr></thead>
+              <tbody>
+                {SOURCES.map((s) => (
+                  <tr key={s.key}>
+                    <td><b>{s.label}</b></td>
+                    <td className="mono small muted">{example(s.key) || "—"}</td>
+                    <td>
+                      <select value={map[s.key]} aria-label={`Our field for ${s.label}`} onChange={(e) => setMap({ ...map, [s.key]: e.target.value as TargetKey })}>
+                        {TARGETS.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {errs.length > 0 && <div className="errs" role="alert">{errs.join(" ")}</div>}
+          <fieldset className="opts">
+            <legend>Variants</legend>
+            <label className="row" style={{ gap: 8 }}><input type="radio" name="vm" checked={variants === "each"} onChange={() => setVariants("each")} /><span>Import every variant as its own product <span className="muted small">(recommended: each SKU is tracked separately)</span></span></label>
+            <label className="row" style={{ gap: 8 }}><input type="radio" name="vm" checked={variants === "first"} onChange={() => setVariants("first")} /><span>Import only the first variant of each product</span></label>
+          </fieldset>
+          <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={create} onChange={(e) => setCreate(e.target.checked)} /><span>Create missing categories and subcategories</span></label>
+          <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={update} onChange={(e) => setUpdate(e.target.checked)} /><span>Update products already in the catalogue <span className="muted small">(matched by SKU; never blanks out a value you already have)</span></span></label>
+          <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={drafts} onChange={(e) => setDrafts(e.target.checked)} /><span>Include draft and archived Shopify products</span></label>
+          <div className="small muted notes-i"><b>Not imported automatically:</b> dimensions (Shopify has no standard size field), cost per item (shown in the review as a suggestion, since a cost belongs to a supplier), and images.</div>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <button type="button" onClick={again}>Choose another file</button>
+            <button type="button" className="primary" disabled={errs.length > 0} onClick={() => { setExcluded({}); setFilter("all"); setStep(3); }}>Review import</button>
+          </div>
+        </section>
+      )}
+
+      {step === 3 && (
+        <section className="card istep">
+          <h3>Review before importing</h3>
+          <p className="muted">Nothing is saved until you press Import. Rows with errors are skipped.</p>
+          <div className="istats">
+            <div><b>{count("new")}</b><span>New</span></div>
+            <div><b>{count("update")}</b><span>Updated</span></div>
+            <div><b>{count("same")}</b><span>Unchanged</span></div>
+            <div className={count("err") ? "bad" : ""}><b>{count("err")}</b><span>Skipped (errors)</span></div>
+          </div>
+          <div className="chips scroll" role="group" aria-label="Show">
+            {([["all", `All ${rows.length}`], ["new", "New"], ["update", "Updated"], ["att", `Needs attention ${attention.length}`]] as [Filter, string][]).map(([k, l]) => (
+              <button key={k} type="button" className="chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>
+            ))}
+          </div>
+          <div className="tw">
+            <table className="impt">
+              <thead><tr><th><span className="sr">Include</span></th><th>Product</th><th>SKU</th><th>Result</th><th className="num">MSRP</th><th className="num">Suggested cost</th><th>Notes</th></tr></thead>
+              <tbody>
+                {shown.slice(0, SHOW).map((x) => {
+                  const canInclude = x.status === "new" || x.status === "update";
+                  const tag = ({ new: ["New", "t-new"], update: ["Update", "t-upd"], same: ["Unchanged", "t-same"], err: ["Skipped", "t-err"], skip: ["Skipped", "t-same"] } as Record<string, [string, string]>)[x.status];
+                  return (
+                    <tr key={x.key} className={x.status === "err" ? "rerr" : ""}>
+                      <td>{canInclude && (
+                        <input type="checkbox" checked={!excluded[x.key]} aria-label={`Include ${x.sku || x.name}`}
+                          onChange={(e) => { const n = { ...excluded }; if (e.target.checked) delete n[x.key]; else n[x.key] = true; setExcluded(n); }} />
+                      )}</td>
+                      <td><b>{x.name || "(no name)"}</b>{x.category && <span className="muted small"> {x.category}{x.subcategory ? " · " + x.subcategory : ""}</span>}</td>
+                      <td className="mono small">{x.sku || "—"}</td>
+                      <td><span className={`itag ${tag[1]}`}>{tag[0]}</span>{x.status === "update" && <span className="small muted"> {x.changes.join(", ")}</span>}</td>
+                      <td className="num">{money(x.msrp)}</td>
+                      <td className="num muted">{x.cost ? money(Number(x.cost)) : "—"}</td>
+                      <td className="small">{x.issues.map((i, n) => <div key={n} className={`iss ${i.level}`}>{i.text}</div>)}</td>
+                    </tr>
+                  );
+                })}
+                {shown.length === 0 && <tr><td colSpan={7} className="muted">Nothing in this view.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {shown.length > SHOW && <p className="small muted">Showing the first {SHOW} of {shown.length} rows. All of them are still imported.</p>}
+          {progress && <p role="status" className="small">Importing {progress.done} of {progress.total}…</p>}
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <button type="button" disabled={!!progress} onClick={() => setStep(2)}>Back</button>
+            <button type="button" className="primary" disabled={chosen.length === 0 || !!progress} onClick={() => void run()}>
+              {progress ? "Importing…" : `Import ${chosen.length} product${chosen.length === 1 ? "" : "s"}`}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {step === 4 && result && (
+        <section className="card istep idone">
+          <div className="bigicon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></div>
+          <h3>{result.ok && result.failed.length === 0 ? "Import complete" : "Import finished with problems"}</h3>
+          <p className="muted">
+            {result.created} created, {result.updated} updated, {result.same} unchanged, {result.skipped + rows.filter((r) => r.status === "err" || r.status === "skip").length} skipped
+            {result.categories + result.subcategories > 0 && `. Also created ${result.categories} categor${result.categories === 1 ? "y" : "ies"} and ${result.subcategories} subcategor${result.subcategories === 1 ? "y" : "ies"}`}.
+          </p>
+          {result.message && <div className="errs" role="alert">{result.message}</div>}
+          {result.failed.length > 0 && (
+            <div className="errs" role="alert">
+              <b>{result.failed.length} row{result.failed.length === 1 ? "" : "s"} could not be saved:</b>
+              <ul>{result.failed.slice(0, 20).map((f) => <li key={f.sku}>{f.sku}: {f.message}</li>)}</ul>
+            </div>
+          )}
+          <p className="small muted">Run it again any time. Products are matched by SKU, so nothing is duplicated.</p>
+          <div className="row"><Link className="btn primary" href="/catalogue">View catalogue</Link><button type="button" onClick={again}>Import another file</button></div>
+        </section>
+      )}
+    </>
+  );
+}
