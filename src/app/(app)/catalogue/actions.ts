@@ -98,10 +98,19 @@ export async function saveSupplierPrice(formData: FormData): Promise<void> {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.from("supplier_products").update({ current_unit_cost: cost.value }).eq("id", priceId);
   if (error) return failTo(here, friendlyDbError(error, "This price"));
-  if (formData.get("use_for_margin") === "on") {
-    const flag = await supabase.from("supplier_products").update({ use_for_margin: true }).eq("id", priceId).eq("use_for_margin", false);
-    if (flag.error) return failTo(here, friendlyDbError(flag.error, "This price"));
-  }
+  revalidatePath(here);
+  return redirect(here);
+}
+
+/** Makes this supplier price the one margin uses (the Use for margin tick on a card). Saves at once; the margin then recalculates. */
+export async function setSupplierMargin(formData: FormData): Promise<void> {
+  const productId = text(formData, "product_id");
+  const priceId = text(formData, "price_id");
+  if (!UUID_RE.test(productId) || !UUID_RE.test(priceId)) return redirect("/catalogue");
+  const here = `/catalogue/${productId}`;
+  const { supabase } = await requireWorkspace();
+  const flag = await supabase.from("supplier_products").update({ use_for_margin: true }).eq("id", priceId).eq("product_id", productId).eq("use_for_margin", false);
+  if (flag.error) return failTo(here, friendlyDbError(flag.error, "This price"));
   revalidatePath(here);
   return redirect(here);
 }

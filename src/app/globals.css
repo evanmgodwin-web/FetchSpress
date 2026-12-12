@@ -523,3 +523,4 @@ button.linkbtn{background:none;border:0;padding:4px 0;min-height:0;color:var(--m
 .okmsg{background:var(--accent-soft);color:var(--accent);border-radius:8px;padding:10px 14px;font-size:14px;margin:10px 0;font-weight:600}
 .rmconfirm summary{cursor:pointer;list-style:none}.rmconfirm summary::-webkit-details-marker{display:none}
 .rmconfirm[open]{flex-basis:100%}
+input.readonly{background:transparent;border-color:transparent;padding-left:0;box-shadow:none;cursor:default}input.readonly:focus{outline:none}

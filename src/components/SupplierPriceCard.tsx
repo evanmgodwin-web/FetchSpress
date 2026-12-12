@@ -1,0 +1,80 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Avatar } from "@/components/Avatar";
+import { MARGIN_TIP } from "@/lib/margin";
+
+type Props = {
+  productId: string;
+  priceId: string;
+  supplierId: string;
+  name: string;
+  cost: string;           // current cost, already formatted to 4 decimals
+  ticked: boolean;        // this price is the one margin uses
+  tickLocked: boolean;    // the only price: nothing to choose
+  hint: string;
+  saveCost: (formData: FormData) => Promise<void>;
+  setMargin: (formData: FormData) => Promise<void>;
+  archive: (formData: FormData) => Promise<void>;
+};
+
+/**
+ * One supplier price. The cost is read-only until Edit is pressed (the same button then becomes Save).
+ * Use for margin saves by itself as soon as it is ticked, and the margin recalculates.
+ */
+export function SupplierPriceCard({ productId, priceId, supplierId, name, cost, ticked, tickLocked, hint, saveCost, setMargin, archive }: Props) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const costInput = useRef<HTMLInputElement>(null);
+  const marginForm = useRef<HTMLFormElement>(null);
+
+  useEffect(() => { if (editing) costInput.current?.focus(); }, [editing]);
+
+  return (
+    <div className="spcard">
+      <div className="who"><Avatar name={name} /><Link href={`/suppliers/${supplierId}`}><b>{name}</b></Link></div>
+
+      <form action={saveCost} className="stack" onKeyDown={(e) => { if (e.key === "Escape" && editing) { e.preventDefault(); setEditing(false); } }}>
+        <input type="hidden" name="product_id" value={productId} />
+        <input type="hidden" name="price_id" value={priceId} />
+        <label>Current cost
+          <input ref={costInput} name="unit_cost" inputMode="decimal" required readOnly={!editing} defaultValue={cost} className={editing ? "mono" : "mono readonly"} aria-readonly={!editing} />
+        </label>
+        {editing ? (
+          <span className="row" style={{ gap: 8 }}>
+            <button key="save" type="submit" className="primary">Save</button>
+            <button key="cancel" type="button" onClick={() => setEditing(false)}>Cancel</button>
+          </span>
+        ) : (
+          <button key="edit" type="button" onClick={() => setEditing(true)}>Edit</button>
+        )}
+      </form>
+
+      <form ref={marginForm} action={setMargin}>
+        <input type="hidden" name="product_id" value={productId} />
+        <input type="hidden" name="price_id" value={priceId} />
+        <label className="check">
+          <input
+            type="checkbox"
+            defaultChecked={ticked}
+            disabled={tickLocked || saving}
+            onChange={(e) => {
+              if (!e.target.checked) { e.target.checked = true; return; } // one price is always the one in use; pick another to move it
+              setSaving(true);
+              marginForm.current?.requestSubmit();
+            }}
+          /> Use for margin
+          <span className="tip" tabIndex={0} role="note" aria-label={MARGIN_TIP} data-tip={MARGIN_TIP}>i</span>
+        </label>
+      </form>
+      <p className="muted small" style={{ margin: 0 }}>{saving ? "Saving…" : hint}</p>
+
+      <form action={archive}>
+        <input type="hidden" name="product_id" value={productId} />
+        <input type="hidden" name="price_id" value={priceId} />
+        <button type="submit" className="linkbtn" aria-label={`Archive price from ${name}`}>Archive</button>
+      </form>
+    </div>
+  );
+}
