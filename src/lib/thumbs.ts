@@ -7,16 +7,16 @@ const chunk = <T,>(list: T[], n: number): T[][] => {
 };
 
 /**
- * One-hour signed addresses for the main image of each product that has one, keyed by product id.
- * Looks files up in small batches so a long catalogue never makes an address too long.
+ * One-hour signed addresses for the picture of each owner (product or supplier) that has one, keyed by owner id.
+ * Looks files up in small batches so a long list never makes an address too long.
  */
-export async function productImageUrls(
+export async function imageUrlsByOwner(
   supabase: SupabaseClient,
   workspaceId: string,
-  products: { id: string; primary_image_file_id: string | null }[],
+  owners: { id: string; fileId: string | null }[],
 ): Promise<Map<string, string>> {
   const fileToProduct = new Map<string, string>();
-  for (const p of products) if (p.primary_image_file_id) fileToProduct.set(p.primary_image_file_id, p.id);
+  for (const p of owners) if (p.fileId) fileToProduct.set(p.fileId, p.id);
   const result = new Map<string, string>();
   if (fileToProduct.size === 0) return result;
 
@@ -36,4 +36,14 @@ export async function productImageUrls(
     }
   }
   return result;
+}
+
+/** Main image addresses for products, keyed by product id. */
+export function productImageUrls(supabase: SupabaseClient, workspaceId: string, products: { id: string; primary_image_file_id: string | null }[]) {
+  return imageUrlsByOwner(supabase, workspaceId, products.map((p) => ({ id: p.id, fileId: p.primary_image_file_id })));
+}
+
+/** Contact photo addresses for suppliers, keyed by supplier id. */
+export function supplierPhotoUrls(supabase: SupabaseClient, workspaceId: string, suppliers: { id: string; contact_photo_file_id: string | null }[]) {
+  return imageUrlsByOwner(supabase, workspaceId, suppliers.map((s) => ({ id: s.id, fileId: s.contact_photo_file_id })));
 }
