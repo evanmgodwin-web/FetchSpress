@@ -11,6 +11,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { DocumentUpload } from "@/components/DocumentUpload";
 import { ImageUpload } from "@/components/ImageUpload";
 import { fileSizeLabel } from "@/lib/files";
+import { supplierPhotoUrls } from "@/lib/thumbs";
 import { UUID_RE, fmtDate, isStatus, money, type OrderStatus } from "@/lib/format";
 import { ms, todayIn } from "@/lib/forecast";
 import { MARGIN_TIP, marginBasis, marginPct, type LatestOrderLine, type PriceIn } from "@/lib/margin";
@@ -48,14 +49,17 @@ export default async function ProductPage({ params, searchParams }: {
     supabase.from("categories").select("id, name").eq("workspace_id", ws),
     supabase.from("subcategories").select("id, name").eq("workspace_id", ws),
     supabase.from("supplier_products").select("id, supplier_id, current_unit_cost, use_for_margin, margin_flagged_at, archived_at").eq("workspace_id", ws).eq("product_id", id).order("created_at"),
-    supabase.from("suppliers").select("id, name, archived_at").eq("workspace_id", ws).order("name"),
+    supabase.from("suppliers").select("id, name, archived_at, contact_photo_file_id").eq("workspace_id", ws).order("name"),
     supabase.from("inventory_levels").select("cartons_on_hand, stock_status").eq("workspace_id", ws).eq("product_id", id).maybeSingle(),
     supabase.from("order_lines").select("order_id, quantity, unit_cost").eq("workspace_id", ws).eq("product_id", id).limit(2000),
   ]);
   const allPrices = (pricesRes.data ?? []) as PriceRow[];
   const prices = allPrices.filter((p) => !p.archived_at);
   const archivedPrices = allPrices.filter((p) => p.archived_at);
-  const suppliers = (suppliersRes.data ?? []) as { id: string; name: string; archived_at: string | null }[];
+  const suppliers = (suppliersRes.data ?? []) as { id: string; name: string; archived_at: string | null; contact_photo_file_id: string | null }[];
+  // contact photos of the suppliers that price this product, as on the supplier list
+  const pricedIds = new Set(prices.map((p) => p.supplier_id));
+  const photos = await supplierPhotoUrls(supabase, ws, suppliers.filter((x) => pricedIds.has(x.id)));
   const supplierName = new Map<string, string>(suppliers.map((s): [string, string] => [s.id, s.name]));
   const priced = new Set(allPrices.map((p) => p.supplier_id));
   const available = suppliers.filter((s) => !s.archived_at && !priced.has(s.id));
@@ -235,6 +239,7 @@ export default async function ProductPage({ params, searchParams }: {
                     productId={id}
                     priceId={p.id}
                     supplierId={p.supplier_id}
+                    photoUrl={photos.get(p.supplier_id) ?? null}
                     name={supplierName.get(p.supplier_id) ?? "Supplier"}
                     cost={Number(p.current_unit_cost).toFixed(4)}
                     ticked={basis.flagId === p.id}

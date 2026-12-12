@@ -9,6 +9,7 @@ type Props = {
   productId: string;
   priceId: string;
   supplierId: string;
+  photoUrl: string | null; // the supplier's contact photo, if they have one
   name: string;
   cost: string;           // current cost, already formatted to 4 decimals
   ticked: boolean;        // this price is the one margin uses
@@ -23,7 +24,7 @@ type Props = {
  * One supplier price. The cost is read-only until Edit is pressed (the same button then becomes Save).
  * Use for margin saves by itself as soon as it is ticked, and the margin recalculates.
  */
-export function SupplierPriceCard({ productId, priceId, supplierId, name, cost, ticked, tickLocked, hint, saveCost, setMargin, archive }: Props) {
+export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, name, cost, ticked, tickLocked, hint, saveCost, setMargin, archive }: Props) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const costInput = useRef<HTMLInputElement>(null);
@@ -33,7 +34,7 @@ export function SupplierPriceCard({ productId, priceId, supplierId, name, cost, 
 
   return (
     <div className="spcard">
-      <div className="who"><Avatar name={name} /><Link href={`/suppliers/${supplierId}`}><b>{name}</b></Link></div>
+      <div className="who">{photoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb round" src={photoUrl} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} round />}<Link href={`/suppliers/${supplierId}`}><b>{name}</b></Link></div>
 
       <form action={saveCost} className="stack" onKeyDown={(e) => { if (e.key === "Escape" && editing) { e.preventDefault(); setEditing(false); } }}>
         <input type="hidden" name="product_id" value={productId} />
