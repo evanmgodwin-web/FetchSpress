@@ -1,0 +1,1629 @@
+-- FetchSpress: all migrations in order, for a brand-new EMPTY Supabase project (staging).
+-- Generated from supabase/migrations. Run once, in the SQL editor, on a project with no FetchSpress tables yet.
+-- Do NOT run this on production (it already has these).
+
+begin;
+
+-- ===== 20261203000100_foundations.sql =====
+-- Milestone 1 / 01: foundations (private schema, enums, money domains, shared helpers).
+-- Requires Postgres 15+ (ON DELETE SET NULL (column list) is used later).
+
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to authenticated, service_role;
+
+create type public.workspace_role as enum ('owner', 'member');
+create type public.order_status   as enum ('pending', 'in_production', 'shipped', 'delivered', 'canceled');
+create type public.payment_type   as enum ('deposit', 'balance', 'shipping');
+create type public.freight_method as enum ('express', 'ocean_freight');
+create type public.file_purpose   as enum ('product_image', 'product_attachment', 'supplier_contact_photo', 'order_document');
+
+-- Money is stored as fixed-precision decimals. Extra precision is REJECTED, never silently rounded.
+-- Phase 1 assumes a 2-decimal currency (see docs/Phase-1-Requirements.md change log).
+create domain public.money_amt as numeric
+  check (value = round(value, 2) and value >= 0 and value < 1000000000000);
+-- Merchandise unit costs allow up to four decimal places.
+create domain public.unit_cost_amt as numeric
+  check (value = round(value, 4) and value >= 0 and value < 1000000000);
+
+-- Valid IANA time zone name?
+create function private.is_valid_timezone(tz text) returns boolean
+language plpgsql stable set search_path = '' as $$
+begin
+  perform now() at time zone tz;
+  return true;
+exception when others then
+  return false;
+end $$;
+
+-- GTIN-8/12/13/14 format and GS1 mod-10 check digit. NULL passes (optional field).
+create function private.is_valid_gtin(g text) returns boolean
+language plpgsql immutable set search_path = '' as $$
+declare
+  n int;
+  i int;
+  total int := 0;
+begin
+  if g is null then return null; end if;
+  if g !~ '^[0-9]+$' then return false; end if;
+  n := length(g);
+  if n not in (8, 12, 13, 14) then return false; end if;
+  for i in 1 .. n - 1 loop
+    total := total + substr(g, n - i, 1)::int * case when i % 2 = 1 then 3 else 1 end;
+  end loop;
+  return ((10 - total % 10) % 10) = substr(g, n, 1)::int;
+end $$;
+
+-- Who is acting? The signed-in user, or app.actor_id when the server uses the service role.
+create function private.current_actor() returns uuid
+language sql stable set search_path = '' as $$
+  select coalesce(auth.uid(), nullif(current_setting('app.actor_id', true), '')::uuid)
+$$;
+
+-- Generic trigger: bump updated_at and row_version (optimistic concurrency token).
+-- Clients cannot choose their own row_version: it is always old + 1.
+create function private.touch_row() returns trigger language plpgsql as $$
+begin
+  new.updated_at := now();
+  new.row_version := old.row_version + 1;
+  return new;
+end $$;
+
+-- Same, plus: a business record can never move to another workspace.
+create function private.touch_business_row() returns trigger language plpgsql as $$
+begin
+  if new.workspace_id is distinct from old.workspace_id then
+    raise exception 'workspace_id cannot be changed' using errcode = 'check_violation';
+  end if;
+  new.updated_at := now();
+  new.row_version := old.row_version + 1;
+  return new;
+end $$;
+
+revoke all on function private.is_valid_timezone(text), private.is_valid_gtin(text), private.current_actor() from public;
+grant execute on function private.is_valid_timezone(text), private.is_valid_gtin(text), private.current_actor()
+  to authenticated, service_role;
+
+
+-- ===== 20261203000200_workspaces.sql =====
+-- Milestone 1 / 02: workspaces, memberships, tenancy helpers.
+
+create table public.workspaces (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (btrim(name) <> ''),
+  currency    text not null default 'USD' check (currency ~ '^[A-Z]{3}$'),
+  timezone    text not null default 'UTC' check (private.is_valid_timezone(timezone)),
+  created_by  uuid references auth.users (id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  row_version bigint not null default 1
+);
+
+create function private.workspaces_guard() returns trigger language plpgsql as $$
+begin
+  if new.currency is distinct from old.currency then
+    raise exception 'workspace currency cannot be changed in Phase 1' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+create trigger workspaces_guard before update on public.workspaces
+  for each row execute function private.workspaces_guard();
+create trigger workspaces_touch before update on public.workspaces
+  for each row execute function private.touch_row();
+
+create table public.workspace_members (
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  user_id      uuid not null references auth.users (id) on delete cascade,
+  role         public.workspace_role not null default 'member',
+  created_at   timestamptz not null default now(),
+  primary key (workspace_id, user_id)
+);
+create index workspace_members_user_idx on public.workspace_members (user_id);
+
+-- A workspace must always keep at least one Owner.
+create function private.protect_last_owner() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_leaving boolean := false;
+begin
+  if old.role = 'owner' then
+    if tg_op = 'DELETE' then
+      v_leaving := true;
+    else
+      v_leaving := new.role <> 'owner' or new.workspace_id <> old.workspace_id or new.user_id <> old.user_id;
+    end if;
+    -- If the workspace itself is being deleted (cascade) the parent row is already gone: allow.
+    if v_leaving
+       and exists (select 1 from public.workspaces w where w.id = old.workspace_id)
+       and not exists (select 1 from public.workspace_members m
+                        where m.workspace_id = old.workspace_id and m.role = 'owner' and m.user_id <> old.user_id) then
+      raise exception 'a workspace must keep at least one owner' using errcode = 'check_violation';
+    end if;
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $$;
+create trigger workspace_members_protect_last_owner before update or delete on public.workspace_members
+  for each row execute function private.protect_last_owner();
+
+-- Tenancy helpers. SECURITY DEFINER so policies on workspace_members itself cannot recurse.
+-- Returned as sets so policies can use "workspace_id in (select ...)", which Postgres evaluates once per query.
+create function private.member_workspace_ids() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select m.workspace_id from public.workspace_members m where m.user_id = (select auth.uid())
+$$;
+
+create function private.owner_workspace_ids() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select m.workspace_id from public.workspace_members m
+   where m.user_id = (select auth.uid()) and m.role = 'owner'
+$$;
+
+revoke all on function private.member_workspace_ids(), private.owner_workspace_ids() from public;
+grant execute on function private.member_workspace_ids(), private.owner_workspace_ids()
+  to authenticated, service_role;
+
+
+-- ===== 20261203000300_catalogue.sql =====
+-- Milestone 1 / 03: suppliers, brands, systems, products, supplier prices.
+-- Every business table has workspace_id and UNIQUE (workspace_id, id) so children can use
+-- composite foreign keys (workspace_id, parent_id): a cross-workspace link is impossible.
+-- Composite FKs use NO ACTION (not RESTRICT) so deleting a whole workspace can cascade cleanly.
+
+create table public.suppliers (
+  id                    uuid primary key default gen_random_uuid(),
+  workspace_id          uuid not null references public.workspaces (id) on delete cascade,
+  name                  text not null check (btrim(name) <> ''),
+  address               text,
+  contact_name          text,
+  phone                 text,          -- strings: keep '+', leading zeros, spaces
+  whatsapp              text,
+  email                 text,
+  contact_photo_file_id uuid,          -- FK added in the files migration
+  notes                 text,
+  archived_at           timestamptz,   -- archive, never delete: history stays reachable
+  created_by            uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at            timestamptz not null default now(),
+  updated_at            timestamptz not null default now(),
+  row_version           bigint not null default 1,
+  unique (workspace_id, id)
+);
+create index suppliers_workspace_name_idx on public.suppliers (workspace_id, lower(name));
+
+create table public.brands (
+  id           uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  name         text not null check (btrim(name) <> ''),
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  row_version  bigint not null default 1,
+  unique (workspace_id, id)
+);
+create unique index brands_workspace_name_uidx on public.brands (workspace_id, lower(name));
+
+create table public.systems (
+  id           uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  brand_id     uuid not null,
+  name         text not null check (btrim(name) <> ''),
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  row_version  bigint not null default 1,
+  unique (workspace_id, id),
+  unique (workspace_id, brand_id, id),   -- target for products' brand/system consistency FK
+  foreign key (workspace_id, brand_id) references public.brands (workspace_id, id)
+);
+create unique index systems_brand_name_uidx on public.systems (workspace_id, brand_id, lower(name));
+
+create table public.products (
+  id                    uuid primary key default gen_random_uuid(),
+  workspace_id          uuid not null references public.workspaces (id) on delete cascade,
+  name                  text not null check (btrim(name) <> ''),
+  sku                   text not null check (btrim(sku) <> '' and sku = btrim(sku)),
+  primary_image_file_id uuid,          -- FK added in the files migration
+  brand_id              uuid,
+  system_id             uuid,
+  -- Dimensions are length x width x height, stored as entered with the entry unit, and normalised to mm.
+  length_value          numeric(12,4) check (length_value > 0),
+  width_value           numeric(12,4) check (width_value > 0),
+  height_value          numeric(12,4) check (height_value > 0),
+  dimension_unit        text not null default 'mm' check (dimension_unit in ('mm', 'cm', 'in')),
+  length_mm numeric generated always as
+    (length_value * case dimension_unit when 'cm' then 10 when 'in' then 25.4 else 1 end) stored,
+  width_mm numeric generated always as
+    (width_value * case dimension_unit when 'cm' then 10 when 'in' then 25.4 else 1 end) stored,
+  height_mm numeric generated always as
+    (height_value * case dimension_unit when 'cm' then 10 when 'in' then 25.4 else 1 end) stored,
+  gtin                  text check (gtin is null or private.is_valid_gtin(gtin)),
+  msrp                  public.money_amt,       -- workspace currency
+  notes                 text,
+  created_by            uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at            timestamptz not null default now(),
+  updated_at            timestamptz not null default now(),
+  row_version           bigint not null default 1,
+  unique (workspace_id, id),
+  constraint products_dimensions_all_or_none check (num_nonnulls(length_value, width_value, height_value) in (0, 3)),
+  constraint products_system_requires_brand check (system_id is null or brand_id is not null),
+  constraint products_brand_fk foreign key (workspace_id, brand_id) references public.brands (workspace_id, id),
+  -- A selected system must belong to the selected brand (and the same workspace).
+  constraint products_system_fk foreign key (workspace_id, brand_id, system_id)
+    references public.systems (workspace_id, brand_id, id)
+);
+create unique index products_workspace_sku_uidx on public.products (workspace_id, lower(sku));
+create index products_workspace_brand_idx on public.products (workspace_id, brand_id);
+create index products_workspace_system_idx on public.products (workspace_id, system_id);
+
+create table public.supplier_products (
+  id                uuid primary key default gen_random_uuid(),
+  workspace_id      uuid not null references public.workspaces (id) on delete cascade,
+  product_id        uuid not null,
+  supplier_id       uuid not null,
+  current_unit_cost public.unit_cost_amt not null,   -- workspace currency, <= 4 decimals
+  archived_at       timestamptz,
+  created_by        uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  row_version       bigint not null default 1,
+  unique (workspace_id, id),
+  unique (workspace_id, product_id, supplier_id),
+  foreign key (workspace_id, product_id)  references public.products (workspace_id, id),
+  foreign key (workspace_id, supplier_id) references public.suppliers (workspace_id, id)
+);
+create index supplier_products_supplier_idx on public.supplier_products (workspace_id, supplier_id);
+
+create trigger suppliers_touch         before update on public.suppliers         for each row execute function private.touch_business_row();
+create trigger brands_touch            before update on public.brands            for each row execute function private.touch_business_row();
+create trigger systems_touch           before update on public.systems           for each row execute function private.touch_business_row();
+create trigger products_touch          before update on public.products          for each row execute function private.touch_business_row();
+create trigger supplier_products_touch before update on public.supplier_products for each row execute function private.touch_business_row();
+
+
+-- ===== 20261203000400_orders_payments.sql =====
+-- Milestone 1 / 04: purchase orders, order lines, payments, and their database-level rules.
+
+create table public.order_counters (
+  workspace_id uuid primary key references public.workspaces (id) on delete cascade,
+  last_number  bigint not null default 0
+);   -- touched only by the order-number trigger; no client policies
+
+create table public.orders (
+  id                     uuid primary key default gen_random_uuid(),
+  workspace_id           uuid not null references public.workspaces (id) on delete cascade,
+  order_number           text not null,       -- assigned by trigger; immutable
+  supplier_invoice_number text,
+  order_date             date not null,
+  supplier_id            uuid not null,       -- fixed after creation
+  status                 public.order_status not null default 'in_production',
+  -- NULL = freight charge not entered (inferred from shipping payments); 0 = explicit zero charge.
+  quoted_shipping_charge public.money_amt,
+  freight_method         public.freight_method,
+  idempotency_key        text check (idempotency_key is null or btrim(idempotency_key) <> ''),
+  created_by             uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at             timestamptz not null default now(),
+  updated_at             timestamptz not null default now(),
+  row_version            bigint not null default 1,
+  unique (workspace_id, id),
+  unique (workspace_id, order_number),
+  foreign key (workspace_id, supplier_id) references public.suppliers (workspace_id, id)
+);
+create unique index orders_idempotency_uidx on public.orders (workspace_id, idempotency_key)
+  where idempotency_key is not null;
+create index orders_status_date_idx   on public.orders (workspace_id, status, order_date desc);
+create index orders_supplier_idx      on public.orders (workspace_id, supplier_id, order_date desc);
+
+-- Server-generated, per-workspace, gap-free (the counter increment rolls back with the order).
+create function private.assign_order_number() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_n bigint;
+begin
+  insert into public.order_counters as c (workspace_id, last_number) values (new.workspace_id, 1)
+  on conflict (workspace_id) do update set last_number = c.last_number + 1
+  returning c.last_number into v_n;
+  new.order_number := 'PO-' || lpad(v_n::text, 5, '0');
+  return new;
+end $$;
+create trigger orders_assign_number before insert on public.orders
+  for each row execute function private.assign_order_number();
+
+create function private.orders_guard() returns trigger language plpgsql as $$
+begin
+  if new.order_number is distinct from old.order_number then
+    raise exception 'order number is immutable' using errcode = 'check_violation';
+  end if;
+  if new.supplier_id is distinct from old.supplier_id then
+    raise exception 'order supplier is fixed after creation' using errcode = 'check_violation';
+  end if;
+  if new.created_at is distinct from old.created_at or new.created_by is distinct from old.created_by
+     or new.idempotency_key is distinct from old.idempotency_key then
+    raise exception 'order creation metadata is immutable' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+create trigger orders_guard before update on public.orders for each row execute function private.orders_guard();
+create trigger orders_touch before update on public.orders for each row execute function private.touch_business_row();
+
+create table public.order_lines (
+  id                    uuid primary key default gen_random_uuid(),
+  workspace_id          uuid not null references public.workspaces (id) on delete cascade,
+  order_id              uuid not null,
+  product_id            uuid not null,
+  product_name_snapshot text not null,     -- filled from the product by trigger; keeps history readable
+  sku_snapshot          text not null,
+  quantity              integer not null check (quantity > 0),
+  unit_cost             public.unit_cost_amt not null,   -- snapshot; never follows catalogue price changes
+  created_at            timestamptz not null default now(),
+  updated_at            timestamptz not null default now(),
+  row_version           bigint not null default 1,
+  unique (workspace_id, id),
+  unique (workspace_id, order_id, product_id),
+  foreign key (workspace_id, order_id)   references public.orders (workspace_id, id),
+  foreign key (workspace_id, product_id) references public.products (workspace_id, id)
+);
+create index order_lines_order_idx   on public.order_lines (workspace_id, order_id);
+create index order_lines_product_idx on public.order_lines (workspace_id, product_id);
+
+-- Snapshot name and SKU from the product at insert time (client-supplied values are ignored).
+create function private.order_lines_snapshot() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_name text; v_sku text;
+begin
+  select p.name, p.sku into v_name, v_sku
+    from public.products p where p.id = new.product_id and p.workspace_id = new.workspace_id;
+  if not found then
+    raise exception 'product % not found in workspace', new.product_id using errcode = 'foreign_key_violation';
+  end if;
+  new.product_name_snapshot := v_name;
+  new.sku_snapshot := v_sku;
+  return new;
+end $$;
+create trigger order_lines_snapshot before insert on public.order_lines
+  for each row execute function private.order_lines_snapshot();
+
+-- Lines are locked once the order has an active (non-voided) payment; identity/snapshots never change.
+create function private.order_lines_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_order uuid;
+begin
+  if tg_op = 'INSERT' then v_order := new.order_id; else v_order := old.order_id; end if;
+
+  if exists (select 1 from public.payments p where p.order_id = v_order and p.voided_at is null) then
+    raise exception 'order lines are locked: the order has an active payment' using errcode = 'check_violation';
+  end if;
+
+  if tg_op = 'UPDATE' then
+    if (new.workspace_id, new.order_id, new.product_id, new.product_name_snapshot, new.sku_snapshot)
+       is distinct from (old.workspace_id, old.order_id, old.product_id, old.product_name_snapshot, old.sku_snapshot) then
+      raise exception 'order line identity and snapshots are immutable' using errcode = 'check_violation';
+    end if;
+  end if;
+
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $$;
+create trigger order_lines_guard before insert or update or delete on public.order_lines
+  for each row execute function private.order_lines_guard();
+create trigger order_lines_touch before update on public.order_lines
+  for each row execute function private.touch_business_row();
+
+-- An order must have at least one line. Deferred so order + lines can be written in one transaction.
+create function private.require_order_line() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_order uuid;
+begin
+  if tg_table_name = 'orders' then v_order := new.id; else v_order := old.order_id; end if;
+  if exists (select 1 from public.orders o where o.id = v_order)
+     and not exists (select 1 from public.order_lines l where l.order_id = v_order) then
+    raise exception 'order % must have at least one line', v_order using errcode = 'check_violation';
+  end if;
+  return null;
+end $$;
+create constraint trigger orders_require_line after insert on public.orders
+  deferrable initially deferred for each row execute function private.require_order_line();
+create constraint trigger order_lines_require_line after delete on public.order_lines
+  deferrable initially deferred for each row execute function private.require_order_line();
+
+create table public.payments (
+  id                  uuid primary key default gen_random_uuid(),
+  workspace_id        uuid not null references public.workspaces (id) on delete cascade,
+  order_id            uuid not null,
+  type                public.payment_type not null,
+  amount              public.money_amt not null check (amount > 0),
+  payment_date        date not null,
+  confirmation_number text,
+  freight_method      public.freight_method,
+  idempotency_key     text check (idempotency_key is null or btrim(idempotency_key) <> ''),
+  created_by          uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at          timestamptz not null default now(),
+  voided_at           timestamptz,
+  voided_by           uuid references auth.users (id) on delete set null,
+  void_reason         text,
+  updated_at          timestamptz not null default now(),
+  row_version         bigint not null default 1,
+  unique (workspace_id, id),
+  foreign key (workspace_id, order_id) references public.orders (workspace_id, id),
+  -- Shipping payments require Express or Ocean Freight; other types must not carry one.
+  constraint payments_shipping_method check ((type = 'shipping') = (freight_method is not null)),
+  constraint payments_void_consistent check (
+    (voided_at is null and voided_by is null and void_reason is null)
+    or (voided_at is not null and void_reason is not null and btrim(void_reason) <> ''))
+);
+create unique index payments_idempotency_uidx on public.payments (workspace_id, idempotency_key)
+  where idempotency_key is not null;
+create index payments_order_idx on public.payments (workspace_id, order_id);
+
+-- Payments are append-only except for voiding. Setting void_reason voids the payment; the server
+-- stamps who/when so clients cannot spoof it.
+create function private.payments_guard() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'DELETE' then
+    raise exception 'payments cannot be deleted; void them instead' using errcode = 'restrict_violation';
+  end if;
+  if (new.workspace_id, new.order_id, new.type, new.amount, new.payment_date, new.confirmation_number,
+      new.freight_method, new.idempotency_key, new.created_by, new.created_at)
+     is distinct from
+     (old.workspace_id, old.order_id, old.type, old.amount, old.payment_date, old.confirmation_number,
+      old.freight_method, old.idempotency_key, old.created_by, old.created_at) then
+    raise exception 'payments are immutable; void and re-enter instead' using errcode = 'check_violation';
+  end if;
+  if old.voided_at is not null then
+    raise exception 'payment is already voided' using errcode = 'check_violation';
+  end if;
+  if new.void_reason is not null then
+    new.voided_at := now();
+    new.voided_by := private.current_actor();
+  end if;
+  return new;
+end $$;
+create trigger payments_guard before update or delete on public.payments
+  for each row execute function private.payments_guard();
+create trigger payments_touch before update on public.payments
+  for each row execute function private.touch_business_row();
+
+
+-- ===== 20261203000500_files.sql =====
+-- Milestone 1 / 05: private file metadata. Bytes live in the private 'workspace-files' bucket.
+-- Convention: storage_path = '<workspace_id>/<file_id>/<sanitised name>'.
+
+create table public.files (
+  id            uuid primary key default gen_random_uuid(),
+  workspace_id  uuid not null references public.workspaces (id) on delete cascade,
+  purpose       public.file_purpose not null,
+  storage_path  text not null unique,
+  original_name text not null check (btrim(original_name) <> ''),
+  content_type  text not null check (btrim(content_type) <> ''),
+  size_bytes    bigint not null check (size_bytes > 0 and size_bytes <= 26214400),   -- 25 MiB
+  uploaded_by   uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at    timestamptz not null default now(),
+  product_id    uuid,
+  supplier_id   uuid,
+  order_id      uuid,
+  unique (workspace_id, id),
+  unique (workspace_id, id, product_id),    -- targets for primary image / contact photo FKs
+  unique (workspace_id, id, supplier_id),
+  constraint files_path_in_workspace check (storage_path like (workspace_id::text || '/%')),
+  constraint files_single_parent check (num_nonnulls(product_id, supplier_id, order_id) = 1),
+  constraint files_purpose_matches_parent check (
+    (purpose in ('product_image', 'product_attachment') and product_id is not null)
+    or (purpose = 'supplier_contact_photo' and supplier_id is not null)
+    or (purpose = 'order_document' and order_id is not null)),
+  foreign key (workspace_id, product_id)  references public.products  (workspace_id, id),
+  foreign key (workspace_id, supplier_id) references public.suppliers (workspace_id, id),
+  foreign key (workspace_id, order_id)    references public.orders    (workspace_id, id)
+);
+create index files_product_idx  on public.files (workspace_id, product_id)  where product_id  is not null;
+create index files_supplier_idx on public.files (workspace_id, supplier_id) where supplier_id is not null;
+create index files_order_idx    on public.files (workspace_id, order_id)    where order_id    is not null;
+
+-- The primary image must be a file that belongs to THAT product; likewise the contact photo.
+alter table public.products add constraint products_primary_image_fk
+  foreign key (workspace_id, primary_image_file_id, id)
+  references public.files (workspace_id, id, product_id)
+  on delete set null (primary_image_file_id);
+
+alter table public.suppliers add constraint suppliers_contact_photo_fk
+  foreign key (workspace_id, contact_photo_file_id, id)
+  references public.files (workspace_id, id, supplier_id)
+  on delete set null (contact_photo_file_id);
+
+
+-- ===== 20261203000600_audit.sql =====
+-- Milestone 1 / 06: append-only audit trail written by triggers (not by clients).
+
+create table public.audit_events (
+  id              uuid primary key default gen_random_uuid(),
+  workspace_id    uuid not null references public.workspaces (id) on delete cascade,
+  actor_id        uuid,                                  -- no FK: history outlives user deletion
+  occurred_at     timestamptz not null default now(),    -- timestamptz is stored as UTC
+  table_name      text not null,
+  record_id       uuid not null,
+  action          text not null,
+  previous_values jsonb,
+  new_values      jsonb,
+  unique (workspace_id, id)
+);
+create index audit_events_record_idx on public.audit_events (workspace_id, table_name, record_id, occurred_at);
+create index audit_events_time_idx   on public.audit_events (workspace_id, occurred_at desc);
+
+create function private.audit_events_append_only() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' and not exists (select 1 from public.workspaces w where w.id = old.workspace_id) then
+    return old;   -- whole workspace is being deleted
+  end if;
+  raise exception 'audit events are append-only' using errcode = 'restrict_violation';
+end $$;
+create trigger audit_events_append_only before update or delete on public.audit_events
+  for each row execute function private.audit_events_append_only();
+
+create function private.log_audit(p_ws uuid, p_table text, p_record uuid, p_action text, p_prev jsonb, p_new jsonb)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.audit_events (workspace_id, actor_id, table_name, record_id, action, previous_values, new_values)
+  values (p_ws, private.current_actor(), p_table, p_record, p_action, p_prev, p_new);
+$$;
+
+-- Payment voids.
+create function private.audit_payment_void() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if old.voided_at is null and new.voided_at is not null then
+    perform private.log_audit(new.workspace_id, 'payments', new.id, 'payment_void',
+      jsonb_build_object('order_id', old.order_id, 'type', old.type, 'amount', old.amount,
+                         'payment_date', old.payment_date, 'confirmation_number', old.confirmation_number),
+      jsonb_build_object('voided_at', new.voided_at, 'void_reason', new.void_reason));
+  end if;
+  return null;
+end $$;
+create trigger payments_audit after update on public.payments
+  for each row execute function private.audit_payment_void();
+
+-- Supplier price (catalogue cost) updates.
+create function private.audit_supplier_cost() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.current_unit_cost is distinct from old.current_unit_cost then
+    perform private.log_audit(new.workspace_id, 'supplier_products', new.id, 'supplier_cost_update',
+      jsonb_build_object('supplier_id', old.supplier_id, 'product_id', old.product_id, 'current_unit_cost', old.current_unit_cost),
+      jsonb_build_object('current_unit_cost', new.current_unit_cost));
+  end if;
+  return null;
+end $$;
+create trigger supplier_products_audit after update on public.supplier_products
+  for each row execute function private.audit_supplier_cost();
+
+-- Freight adjustments (quoted charge or method).
+create function private.audit_freight() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.quoted_shipping_charge is distinct from old.quoted_shipping_charge
+     or new.freight_method is distinct from old.freight_method then
+    perform private.log_audit(new.workspace_id, 'orders', new.id, 'freight_adjustment',
+      jsonb_build_object('quoted_shipping_charge', old.quoted_shipping_charge, 'freight_method', old.freight_method),
+      jsonb_build_object('quoted_shipping_charge', new.quoted_shipping_charge, 'freight_method', new.freight_method));
+  end if;
+  return null;
+end $$;
+create trigger orders_audit after update on public.orders
+  for each row execute function private.audit_freight();
+
+-- Order line price/quantity changes on an order that already existed before this transaction.
+-- ("Submitted" is undefined in the spec because there is no draft status; see change log.)
+create function private.audit_order_lines() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_order uuid; v_ws uuid;
+begin
+  if tg_op = 'DELETE' then v_order := old.order_id; v_ws := old.workspace_id;
+  else v_order := new.order_id; v_ws := new.workspace_id; end if;
+
+  if not exists (select 1 from public.orders o where o.id = v_order and o.created_at < now()) then
+    return null;   -- order is being created in this very transaction
+  end if;
+
+  if tg_op = 'INSERT' then
+    perform private.log_audit(v_ws, 'order_lines', new.id, 'order_line_added', null,
+      jsonb_build_object('order_id', new.order_id, 'product_id', new.product_id, 'sku', new.sku_snapshot,
+                         'quantity', new.quantity, 'unit_cost', new.unit_cost));
+  elsif tg_op = 'UPDATE' then
+    if new.quantity is distinct from old.quantity or new.unit_cost is distinct from old.unit_cost then
+      perform private.log_audit(v_ws, 'order_lines', new.id, 'order_line_changed',
+        jsonb_build_object('quantity', old.quantity, 'unit_cost', old.unit_cost),
+        jsonb_build_object('quantity', new.quantity, 'unit_cost', new.unit_cost));
+    end if;
+  else
+    perform private.log_audit(v_ws, 'order_lines', old.id, 'order_line_removed',
+      jsonb_build_object('order_id', old.order_id, 'product_id', old.product_id, 'sku', old.sku_snapshot,
+                         'quantity', old.quantity, 'unit_cost', old.unit_cost), null);
+  end if;
+  return null;
+end $$;
+create trigger order_lines_audit after insert or update or delete on public.order_lines
+  for each row execute function private.audit_order_lines();
+
+
+-- ===== 20261203000700_rls.sql =====
+-- Milestone 1 / 07: row level security. GENERATED PATTERN: every business table is readable and writable
+-- only by members of the row's workspace; writes also re-check the workspace (WITH CHECK).
+-- Privileges are granted explicitly and minimally; anon gets nothing.
+
+alter table public.workspaces        enable row level security;
+alter table public.workspace_members enable row level security;
+alter table public.order_counters    enable row level security;   -- no policies: server triggers only
+alter table public.suppliers enable row level security;
+alter table public.brands enable row level security;
+alter table public.systems enable row level security;
+alter table public.products enable row level security;
+alter table public.supplier_products enable row level security;
+alter table public.orders enable row level security;
+alter table public.order_lines enable row level security;
+alter table public.payments enable row level security;
+alter table public.files enable row level security;
+alter table public.audit_events enable row level security;
+
+revoke all on all tables in schema public from anon, authenticated;
+alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
+grant all on all tables in schema public to service_role;
+
+-- workspaces: members read; owners may rename / change time zone (currency is locked by trigger).
+grant select on public.workspaces to authenticated;
+grant update (name, timezone) on public.workspaces to authenticated;
+create policy workspaces_select on public.workspaces for select to authenticated
+  using (id in (select private.member_workspace_ids()));
+create policy workspaces_update on public.workspaces for update to authenticated
+  using (id in (select private.owner_workspace_ids()))
+  with check (id in (select private.owner_workspace_ids()));
+
+-- workspace_members: members see the roster; only owners manage it. Creating a workspace is service-role only.
+grant select, insert, delete on public.workspace_members to authenticated;
+grant update (role) on public.workspace_members to authenticated;
+create policy workspace_members_select on public.workspace_members for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy workspace_members_insert on public.workspace_members for insert to authenticated
+  with check (workspace_id in (select private.owner_workspace_ids()));
+create policy workspace_members_update on public.workspace_members for update to authenticated
+  using (workspace_id in (select private.owner_workspace_ids()))
+  with check (workspace_id in (select private.owner_workspace_ids()));
+create policy workspace_members_delete on public.workspace_members for delete to authenticated
+  using (workspace_id in (select private.owner_workspace_ids()));
+
+-- suppliers
+grant select, insert, update on public.suppliers to authenticated;
+create policy suppliers_select on public.suppliers for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy suppliers_insert on public.suppliers for insert to authenticated
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy suppliers_update on public.suppliers for update to authenticated
+  using (workspace_id in (select private.member_workspace_ids()))
+  with check (workspace_id in (select private.member_workspace_ids()));
+
+-- brands
+grant select, insert, update, delete on public.brands to authenticated;
+create policy brands_select on public.brands for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy brands_insert on public.brands for insert to authenticated
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy brands_update on public.brands for update to authenticated
+  using (workspace_id in (select private.member_workspace_ids()))
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy brands_delete on public.brands for delete to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+
+-- systems
+grant select, insert, update, delete on public.systems to authenticated;
+create policy systems_select on public.systems for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy systems_insert on public.systems for insert to authenticated
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy systems_update on public.systems for update to authenticated
+  using (workspace_id in (select private.member_workspace_ids()))
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy systems_delete on public.systems for delete to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+
+-- products
+grant select, insert, update, delete on public.products to authenticated;
+create policy products_select on public.products for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy products_insert on public.products for insert to authenticated
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy products_update on public.products for update to authenticated
+  using (workspace_id in (select private.member_workspace_ids()))
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy products_delete on public.products for delete to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+
+-- supplier_products
+grant select, insert, update on public.supplier_products to authenticated;
+create policy supplier_products_select on public.supplier_products for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy supplier_products_insert on public.supplier_products for insert to authenticated
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy supplier_products_update on public.supplier_products for update to authenticated
+  using (workspace_id in (select private.member_workspace_ids()))
+  with check (workspace_id in (select private.member_workspace_ids()));
+
+-- orders
+grant select, insert, update on public.orders to authenticated;
+create policy orders_select on public.orders for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy orders_insert on public.orders for insert to authenticated
+  with check (workspace_id in (select private.member_workspace_ids())
+    and created_by = (select auth.uid()));
+create policy orders_update on public.orders for update to authenticated
+  using (workspace_id in (select private.member_workspace_ids()))
+  with check (workspace_id in (select private.member_workspace_ids()));
+
+-- order_lines
+grant select, insert, update, delete on public.order_lines to authenticated;
+create policy order_lines_select on public.order_lines for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy order_lines_insert on public.order_lines for insert to authenticated
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy order_lines_update on public.order_lines for update to authenticated
+  using (workspace_id in (select private.member_workspace_ids()))
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy order_lines_delete on public.order_lines for delete to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+
+-- payments
+grant select, insert, update on public.payments to authenticated;
+create policy payments_select on public.payments for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy payments_insert on public.payments for insert to authenticated
+  with check (workspace_id in (select private.member_workspace_ids())
+    and created_by = (select auth.uid()));
+create policy payments_update on public.payments for update to authenticated
+  using (workspace_id in (select private.member_workspace_ids()))
+  with check (workspace_id in (select private.member_workspace_ids()));
+
+-- files
+grant select, insert on public.files to authenticated;
+create policy files_select on public.files for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy files_insert on public.files for insert to authenticated
+  with check (workspace_id in (select private.member_workspace_ids())
+    and uploaded_by = (select auth.uid()));
+
+-- audit_events
+grant select on public.audit_events to authenticated;
+create policy audit_events_select on public.audit_events for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+
+-- Sanity: the helper functions used by policies must be callable by signed-in users.
+
+
+-- ===== 20261203000800_storage.sql =====
+-- Milestone 1 / 08: private storage bucket and read policy.
+-- Clients get NO direct write access to storage.objects. The API authorises the parent record, inserts the
+-- public.files row, then issues a short-lived signed upload URL with the service role.
+-- Reads: a signed-in member may read an object only if a public.files row for it exists in a workspace
+-- they belong to. Bare objects without a files row (orphans) are invisible to every client.
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('workspace-files', 'workspace-files', false, 26214400, array[
+  'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf',
+  'text/csv', 'text/plain',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+create policy "workspace members read their files" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'workspace-files'
+    and exists (
+      select 1 from public.files f
+       where f.storage_path = name
+         and f.workspace_id in (select private.member_workspace_ids())
+    )
+  );
+
+
+-- ===== 20261203000900_provisioning.sql =====
+-- Milestone 1 / 09: workspace provisioning (service role / SQL editor only) and default lookup values.
+
+create function private.seed_default_lookups(p_workspace uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  with b as (
+    insert into public.brands (workspace_id, name)
+    values (p_workspace, 'Nintendo'), (p_workspace, 'Sega'), (p_workspace, 'Sony')
+    returning id, name
+  )
+  insert into public.systems (workspace_id, brand_id, name)
+  select p_workspace, b.id, s.system_name
+    from b
+    join (values
+      ('Nintendo', 'NES'), ('Nintendo', 'Super Nintendo'), ('Nintendo', 'Nintendo 64'),
+      ('Nintendo', 'GameCube'), ('Nintendo', 'Game Boy'),
+      ('Sega', 'Master System'), ('Sega', 'Genesis / Mega Drive'), ('Sega', 'Saturn'), ('Sega', 'Dreamcast'),
+      ('Sony', 'PlayStation'), ('Sony', 'PlayStation 2'), ('Sony', 'PSP')
+    ) as s(brand_name, system_name) on s.brand_name = b.name;
+end $$;
+
+-- Creates a workspace, makes p_owner its Owner, and seeds editable example brands/systems.
+create function private.provision_workspace(
+  p_owner uuid, p_name text, p_currency text default 'USD', p_timezone text default 'UTC',
+  p_workspace_id uuid default null)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_ws uuid;
+begin
+  insert into public.workspaces (id, name, currency, timezone, created_by)
+  values (coalesce(p_workspace_id, gen_random_uuid()), p_name, p_currency, p_timezone, p_owner)
+  returning id into v_ws;
+  insert into public.workspace_members (workspace_id, user_id, role) values (v_ws, p_owner, 'owner');
+  perform private.seed_default_lookups(v_ws);
+  return v_ws;
+end $$;
+
+revoke all on function private.seed_default_lookups(uuid), private.provision_workspace(uuid, text, text, text, uuid) from public;
+grant execute on function private.provision_workspace(uuid, text, text, text, uuid) to service_role;
+
+
+-- ===== 20261204000100_freight_charges_cycle_time.sql =====
+-- Change 2026-12-03 (evening): several freight charges per order, and order cycle time.
+-- See docs/Phase-1-Requirements.md, decisions 13-15.
+
+-- ---------------------------------------------------------------- freight charges
+create table public.order_freight_charges (
+  id           uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  order_id     uuid not null,
+  method       public.freight_method,          -- optional: Express or Ocean Freight
+  amount       public.money_amt not null,      -- 0 is allowed: an explicit "no freight charge"
+  created_by   uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  row_version  bigint not null default 1,
+  unique (workspace_id, id),
+  foreign key (workspace_id, order_id) references public.orders (workspace_id, id)
+);
+create index order_freight_charges_order_idx on public.order_freight_charges (workspace_id, order_id);
+create trigger order_freight_charges_touch before update on public.order_freight_charges
+  for each row execute function private.touch_business_row();
+
+-- Keep what was already entered: one charge per order that had a quoted amount.
+insert into public.order_freight_charges (workspace_id, order_id, method, amount, created_by)
+select workspace_id, id, freight_method, quoted_shipping_charge, created_by
+  from public.orders
+ where quoted_shipping_charge is not null;
+
+drop trigger orders_audit on public.orders;
+drop function private.audit_freight();
+alter table public.orders drop column quoted_shipping_charge;
+alter table public.orders drop column freight_method;
+
+-- Audit trail, recorded against the order whose total changes.
+create function private.audit_freight_charges() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    perform private.log_audit(new.workspace_id, 'orders', new.order_id, 'freight_charge_added', null,
+      jsonb_build_object('method', new.method, 'amount', new.amount));
+  elsif tg_op = 'UPDATE' then
+    if new.amount is distinct from old.amount or new.method is distinct from old.method then
+      perform private.log_audit(new.workspace_id, 'orders', new.order_id, 'freight_adjustment',
+        jsonb_build_object('method', old.method, 'amount', old.amount),
+        jsonb_build_object('method', new.method, 'amount', new.amount));
+    end if;
+  else
+    -- Skip when the whole workspace is being deleted (cascade): the audit row would have no parent.
+    if exists (select 1 from public.workspaces w where w.id = old.workspace_id) then
+      perform private.log_audit(old.workspace_id, 'orders', old.order_id, 'freight_charge_removed',
+        jsonb_build_object('method', old.method, 'amount', old.amount), null);
+    end if;
+  end if;
+  return null;
+end $$;
+create trigger order_freight_charges_audit after insert or update or delete on public.order_freight_charges
+  for each row execute function private.audit_freight_charges();
+
+-- Row level security: same pattern as every other business table.
+alter table public.order_freight_charges enable row level security;
+grant select, insert, update, delete on public.order_freight_charges to authenticated;
+grant all on public.order_freight_charges to service_role;
+create policy order_freight_charges_select on public.order_freight_charges for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy order_freight_charges_insert on public.order_freight_charges for insert to authenticated
+  with check (workspace_id in (select private.member_workspace_ids()) and created_by = (select auth.uid()));
+create policy order_freight_charges_update on public.order_freight_charges for update to authenticated
+  using (workspace_id in (select private.member_workspace_ids()))
+  with check (workspace_id in (select private.member_workspace_ids()));
+create policy order_freight_charges_delete on public.order_freight_charges for delete to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+
+-- ---------------------------------------------------------------- cycle time
+alter table public.orders add column delivered_on date;
+
+-- Set by the system when status becomes Delivered (date in the workspace time zone); cleared when it leaves Delivered.
+-- Named so it fires after orders_assign_number and before orders_guard / orders_touch.
+create function private.orders_delivered_on() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare tz text;
+begin
+  if new.status = 'delivered' then
+    if tg_op = 'INSERT' or old.status is distinct from 'delivered' then
+      select w.timezone into tz from public.workspaces w where w.id = new.workspace_id;
+      new.delivered_on := (now() at time zone coalesce(tz, 'UTC'))::date;
+    else
+      new.delivered_on := old.delivered_on;      -- clients cannot edit it
+    end if;
+  else
+    new.delivered_on := null;
+  end if;
+  return new;
+end $$;
+create trigger orders_delivered_on before insert or update on public.orders
+  for each row execute function private.orders_delivered_on();
+
+-- Days from order date to delivery; NULL until the order is delivered.
+alter table public.orders add column cycle_time_days integer generated always as (delivered_on - order_date) stored;
+
+
+-- ===== 20261208000100_use_for_margin.sql =====
+-- "Use for margin" flag on supplier prices (requirements decision 17).
+-- The flag records which supplier price a product's margin should use when no qualifying order exists.
+-- Once a non-canceled order exists, margin uses that order's snapshot unit cost, a rule applied when reading
+-- (the app or a later view), so the stored flag is not rewritten by order activity.
+
+alter table public.supplier_products
+  add column use_for_margin boolean not null default false;
+
+-- Never flagged once archived. At most one active flagged price per product.
+alter table public.supplier_products
+  add constraint supplier_products_margin_flag_active check (not (use_for_margin and archived_at is not null));
+
+create unique index supplier_products_one_margin_flag_idx
+  on public.supplier_products (workspace_id, product_id)
+  where use_for_margin and archived_at is null;
+
+-- Keeps the flag consistent without client cooperation:
+--  * a product's first active price is flagged by default
+--  * flagging a price clears the flag on the product's other prices (one atomic swap)
+--  * archiving a price clears its flag
+-- Security definer so the swap can touch sibling rows; it only ever touches the same workspace and product.
+create function private.supplier_products_margin_flag() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.archived_at is not null then
+    new.use_for_margin := false;
+    return new;
+  end if;
+  if tg_op = 'INSERT' and not new.use_for_margin then
+    if not exists (select 1 from public.supplier_products sp
+                   where sp.workspace_id = new.workspace_id and sp.product_id = new.product_id and sp.archived_at is null) then
+      new.use_for_margin := true;
+    end if;
+  end if;
+  if new.use_for_margin then
+    update public.supplier_products sp set use_for_margin = false
+     where sp.workspace_id = new.workspace_id and sp.product_id = new.product_id
+       and sp.id is distinct from new.id and sp.use_for_margin;
+  end if;
+  return new;
+end $$;
+
+create trigger supplier_products_margin_flag
+  before insert or update on public.supplier_products
+  for each row execute function private.supplier_products_margin_flag();
+
+-- Audit flag changes next to cost updates.
+create or replace function private.audit_supplier_cost() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.current_unit_cost is distinct from old.current_unit_cost then
+    perform private.log_audit(new.workspace_id, 'supplier_products', new.id, 'supplier_cost_update',
+      jsonb_build_object('supplier_id', old.supplier_id, 'product_id', old.product_id, 'current_unit_cost', old.current_unit_cost),
+      jsonb_build_object('current_unit_cost', new.current_unit_cost));
+  end if;
+  if new.use_for_margin is distinct from old.use_for_margin then
+    perform private.log_audit(new.workspace_id, 'supplier_products', new.id, 'margin_flag_change',
+      jsonb_build_object('supplier_id', old.supplier_id, 'product_id', old.product_id, 'use_for_margin', old.use_for_margin),
+      jsonb_build_object('use_for_margin', new.use_for_margin));
+  end if;
+  return null;
+end $$;
+
+
+-- ===== 20261209000100_production_days.sql =====
+-- Production days and the Finances forecast (requirements decisions 22-27).
+-- production_days: required whole business days from the order date to the estimated ready date.
+-- production_ends_on: derived estimated ready date; any unpaid product balance is projected due that day.
+
+-- Business-day arithmetic. Weekends are skipped; holidays are not modeled. Day 1 is the first business day
+-- after the start date. Pure date math, so it is safe to expose and to use in a generated column.
+create function public.add_business_days(p_start date, p_days integer) returns date
+language plpgsql immutable set search_path = '' as $$
+declare r date := p_start; i integer := 0;
+begin
+  if p_start is null or p_days is null then return null; end if;
+  if p_days < 0 then raise exception 'p_days must not be negative' using errcode = '22023'; end if;
+  while i < p_days loop
+    r := r + 1;
+    if extract(isodow from r) < 6 then i := i + 1; end if;
+  end loop;
+  return r;
+end $$;
+revoke all on function public.add_business_days(date, integer) from public;
+grant execute on function public.add_business_days(date, integer) to authenticated, service_role;
+
+-- Existing orders have no recorded value. They are backfilled with 30 so the column can be required; review them.
+alter table public.orders add column production_days integer;
+update public.orders set production_days = 30 where production_days is null;
+alter table public.orders alter column production_days set not null;
+alter table public.orders add constraint orders_production_days_range check (production_days between 1 and 365);
+
+alter table public.orders add column production_ends_on date
+  generated always as (public.add_business_days(order_date, production_days)) stored;
+
+create index orders_production_ends_idx on public.orders (workspace_id, production_ends_on)
+  where status in ('pending', 'in_production', 'shipped', 'delivered');
+
+-- Audit production-day changes (they move the projected due date).
+create function private.audit_production_days() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.production_days is distinct from old.production_days then
+    perform private.log_audit(new.workspace_id, 'orders', new.id, 'production_days_change',
+      jsonb_build_object('production_days', old.production_days), jsonb_build_object('production_days', new.production_days));
+  end if;
+  return null;
+end $$;
+create trigger orders_audit_production_days after update of production_days on public.orders
+  for each row execute function private.audit_production_days();
+
+-- Projection of unpaid product balances, one row per order. RLS applies through security_invoker.
+-- balance_due = product subtotal minus active deposit and balance payments (freight and shipping payments excluded).
+-- Canceled orders and fully paid orders are omitted.
+create view public.projected_payments with (security_invoker = true) as
+select o.workspace_id, o.id as order_id, o.order_number, o.supplier_id, o.status, o.order_date, o.production_days,
+       o.production_ends_on as due_on, t.product_subtotal,
+       t.product_paid, greatest(t.product_subtotal - t.product_paid, 0)::numeric(14,2) as balance_due
+from public.orders o
+cross join lateral (
+  select coalesce((select sum(round(l.quantity * l.unit_cost, 2)) from public.order_lines l where l.order_id = o.id and l.workspace_id = o.workspace_id), 0)::numeric(14,2) as product_subtotal,
+         coalesce((select sum(p.amount) from public.payments p
+                   where p.order_id = o.id and p.workspace_id = o.workspace_id and p.voided_at is null and p.type <> 'shipping'), 0)::numeric(14,2) as product_paid
+) t
+where o.status <> 'canceled' and t.product_subtotal - t.product_paid > 0;
+grant select on public.projected_payments to authenticated;
+
+
+-- ===== 20261210000100_tracking_url.sql =====
+-- Carrier tracking link per order. Web links only, so the Track button can never open a script or file URL.
+alter table public.orders add column tracking_url text;
+alter table public.orders add constraint orders_tracking_url_web check (
+  tracking_url is null or (length(tracking_url) <= 2048 and tracking_url ~* '^https?://[^[:space:]]+$')
+);
+
+-- Audit changes (set, replaced, removed).
+create function private.audit_tracking_url() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.tracking_url is distinct from old.tracking_url then
+    perform private.log_audit(new.workspace_id, 'orders', new.id, 'tracking_url_change',
+      jsonb_build_object('tracking_url', old.tracking_url), jsonb_build_object('tracking_url', new.tracking_url));
+  end if;
+  return null;
+end $$;
+create trigger orders_audit_tracking_url after update of tracking_url on public.orders
+  for each row execute function private.audit_tracking_url();
+
+
+-- ===== 20261211000100_inventory.sql =====
+-- Inventory receiving (requirements decisions 44-49).
+-- A delivered order is received into inventory ONCE, by carton, with optional per-carton photos.
+-- Cartons on hand = received cartons - broken cartons. Break Carton removes one carton; a break that leaves
+-- one carton or none flags the product to reorder until new cartons are received.
+--
+-- Writes go through three functions (receive_inventory, break_carton, undo_carton_break) so each action is
+-- atomic and validated. Clients get SELECT only. Photo rows are created by the server (service role) after it
+-- has issued a signed upload URL, exactly like public.files.
+
+create type public.inventory_event_type as enum ('receive', 'break');
+
+create table public.inventory_counters (
+  workspace_id uuid primary key references public.workspaces (id) on delete cascade,
+  last_number  bigint not null default 0
+);   -- touched only by the receipt-number trigger; no client policies
+
+-- ------------------------------------------------------------------ receipts
+create table public.inventory_receipts (
+  id             uuid primary key default gen_random_uuid(),
+  workspace_id   uuid not null references public.workspaces (id) on delete cascade,
+  receipt_number text not null,                  -- assigned by trigger, e.g. RCV-00001
+  order_id       uuid not null,
+  received_by    uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at     timestamptz not null default now(),
+  unique (workspace_id, id),
+  unique (workspace_id, receipt_number),
+  unique (workspace_id, order_id),               -- one receipt per order (decision 44)
+  foreign key (workspace_id, order_id) references public.orders (workspace_id, id)
+);
+
+create function private.assign_receipt_number() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_n bigint;
+begin
+  insert into public.inventory_counters as c (workspace_id, last_number) values (new.workspace_id, 1)
+  on conflict (workspace_id) do update set last_number = c.last_number + 1
+  returning c.last_number into v_n;
+  new.receipt_number := 'RCV-' || lpad(v_n::text, 5, '0');
+  return new;
+end $$;
+create trigger inventory_receipts_number before insert on public.inventory_receipts
+  for each row execute function private.assign_receipt_number();
+
+-- Only a delivered order can be received.
+create function private.receipt_order_check() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.orders o
+                  where o.workspace_id = new.workspace_id and o.id = new.order_id and o.status = 'delivered') then
+    raise exception 'only a delivered order can be received into inventory' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+create trigger inventory_receipts_order_check before insert on public.inventory_receipts
+  for each row execute function private.receipt_order_check();
+
+-- ------------------------------------------------------------------ receipt lines (cartons per product)
+create table public.inventory_receipt_lines (
+  id           uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  receipt_id   uuid not null,
+  product_id   uuid not null,
+  cartons      integer not null check (cartons between 1 and 9999),
+  created_at   timestamptz not null default now(),
+  unique (workspace_id, id),
+  unique (workspace_id, receipt_id, product_id),
+  unique (workspace_id, id, product_id, cartons),    -- target for the receive event's foreign key
+  foreign key (workspace_id, receipt_id) references public.inventory_receipts (workspace_id, id),
+  foreign key (workspace_id, product_id) references public.products (workspace_id, id)
+);
+create index inventory_receipt_lines_product_idx on public.inventory_receipt_lines (workspace_id, product_id);
+
+-- A product can only be received on a receipt if it is on that receipt's order.
+create function private.receipt_line_check() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (
+    select 1
+      from public.inventory_receipts r
+      join public.order_lines l on l.workspace_id = r.workspace_id and l.order_id = r.order_id
+     where r.workspace_id = new.workspace_id and r.id = new.receipt_id and l.product_id = new.product_id) then
+    raise exception 'product is not on the order being received' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+create trigger inventory_receipt_lines_check before insert on public.inventory_receipt_lines
+  for each row execute function private.receipt_line_check();
+
+-- ------------------------------------------------------------------ carton photos (bytes in private storage)
+-- Convention: storage_path = '<workspace_id>/receipts/<receipt_id>/<photo_id>.<ext>' in bucket 'workspace-files'.
+create table public.inventory_receipt_photos (
+  id              uuid primary key default gen_random_uuid(),
+  workspace_id    uuid not null references public.workspaces (id) on delete cascade,
+  receipt_line_id uuid not null,
+  storage_path    text not null unique,
+  content_type    text not null check (content_type in ('image/jpeg', 'image/png', 'image/webp', 'image/heic')),
+  size_bytes      bigint not null check (size_bytes > 0 and size_bytes <= 26214400),
+  created_by      uuid references auth.users (id) on delete set null,
+  created_at      timestamptz not null default now(),
+  unique (workspace_id, id),
+  constraint inventory_receipt_photos_path_in_workspace check (storage_path like (workspace_id::text || '/receipts/%')),
+  foreign key (workspace_id, receipt_line_id) references public.inventory_receipt_lines (workspace_id, id)
+);
+create index inventory_receipt_photos_line_idx on public.inventory_receipt_photos (workspace_id, receipt_line_id);
+
+-- At most 40 photos per product line (same limit as the prototype).
+create function private.receipt_photo_limit() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from public.inventory_receipt_photos p
+       where p.workspace_id = new.workspace_id and p.receipt_line_id = new.receipt_line_id) >= 40 then
+    raise exception 'at most 40 photos per product on a receipt' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+create trigger inventory_receipt_photos_limit before insert on public.inventory_receipt_photos
+  for each row execute function private.receipt_photo_limit();
+
+-- ------------------------------------------------------------------ carton events (the running log)
+create table public.inventory_events (
+  id              uuid primary key default gen_random_uuid(),
+  seq             bigint generated always as identity,      -- strict ordering, independent of clocks
+  workspace_id    uuid not null references public.workspaces (id) on delete cascade,
+  product_id      uuid not null,
+  event_type      public.inventory_event_type not null,
+  cartons         integer not null check (cartons between 1 and 9999),
+  receipt_line_id uuid,
+  created_by      uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at      timestamptz not null default now(),
+  voided_at       timestamptz,                               -- set only by undo_carton_break
+  voided_by       uuid references auth.users (id) on delete set null,
+  unique (workspace_id, id),
+  constraint inventory_events_receive_has_line check ((event_type = 'receive') = (receipt_line_id is not null)),
+  constraint inventory_events_break_is_one check (event_type <> 'break' or cartons = 1),
+  constraint inventory_events_void_only_breaks check (voided_at is null or event_type = 'break'),
+  constraint inventory_events_voided_by_needs_time check (voided_by is null or voided_at is not null),
+  foreign key (workspace_id, product_id) references public.products (workspace_id, id),
+  -- A receive event must match its receipt line exactly (same product, same carton count).
+  foreign key (workspace_id, receipt_line_id, product_id, cartons)
+    references public.inventory_receipt_lines (workspace_id, id, product_id, cartons)
+);
+create unique index inventory_events_line_uidx on public.inventory_events (workspace_id, receipt_line_id)
+  where receipt_line_id is not null;
+create index inventory_events_product_idx on public.inventory_events (workspace_id, product_id, seq);
+
+-- Receipts and lines are never edited or removed by anyone (a deleted workspace cascades away).
+create function private.inventory_immutable() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' and not exists (select 1 from public.workspaces w where w.id = old.workspace_id) then
+    return old;   -- whole workspace is being deleted
+  end if;
+  raise exception '% rows cannot be edited or deleted', tg_table_name using errcode = 'restrict_violation';
+end $$;
+create trigger inventory_receipts_immutable before update or delete on public.inventory_receipts
+  for each row execute function private.inventory_immutable();
+create trigger inventory_receipt_lines_immutable before update or delete on public.inventory_receipt_lines
+  for each row execute function private.inventory_immutable();
+
+-- Events are append-only too. The single allowed change is voiding a break (undo): it may set voided_at once
+-- and must leave every other column untouched. (Separate function: it reads columns only events have.)
+create function private.inventory_events_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    if not exists (select 1 from public.workspaces w where w.id = old.workspace_id) then
+      return old;   -- whole workspace is being deleted
+    end if;
+    raise exception 'inventory events cannot be deleted' using errcode = 'restrict_violation';
+  end if;
+  if old.voided_at is null and new.voided_at is not null and new.event_type = 'break'
+     and (new.id, new.seq, new.workspace_id, new.product_id, new.event_type, new.cartons,
+          new.receipt_line_id, new.created_by, new.created_at)
+         is not distinct from
+         (old.id, old.seq, old.workspace_id, old.product_id, old.event_type, old.cartons,
+          old.receipt_line_id, old.created_by, old.created_at) then
+    return new;
+  end if;
+  raise exception 'inventory events are append-only' using errcode = 'restrict_violation';
+end $$;
+create trigger inventory_events_immutable before update or delete on public.inventory_events
+  for each row execute function private.inventory_events_guard();
+
+-- ------------------------------------------------------------------ read models (RLS applies via security_invoker)
+-- One row per product: cartons on hand, whether it needs reordering, and a status the UI can show.
+--   needs_reorder = the latest (non-undone) event is a break AND 1 or fewer cartons remain.
+--   stock_status  = none (never stocked) | out | reorder | ok
+create view public.inventory_levels with (security_invoker = true) as
+select p.workspace_id, p.id as product_id,
+       coalesce(s.on_hand, 0)::integer as cartons_on_hand,
+       coalesce(l.last_type = 'break' and coalesce(s.on_hand, 0) <= 1, false) as needs_reorder,
+       case when l.last_type is null then 'none'
+            when coalesce(s.on_hand, 0) <= 0 then 'out'
+            when l.last_type = 'break' and s.on_hand <= 1 then 'reorder'
+            else 'ok' end as stock_status
+from public.products p
+left join lateral (
+  select sum(case e.event_type when 'receive' then e.cartons else -e.cartons end) as on_hand
+    from public.inventory_events e
+   where e.workspace_id = p.workspace_id and e.product_id = p.id and e.voided_at is null) s on true
+left join lateral (
+  select e.event_type as last_type
+    from public.inventory_events e
+   where e.workspace_id = p.workspace_id and e.product_id = p.id and e.voided_at is null
+   order by e.seq desc limit 1) l on true;
+
+-- One row per receipt: totals and how many carton photos are still missing (decision 46).
+create view public.inventory_receipt_summaries with (security_invoker = true) as
+select r.workspace_id, r.id as receipt_id, r.receipt_number, r.order_id, r.received_by, r.created_at,
+       t.product_count, t.total_cartons, t.photos_missing
+from public.inventory_receipts r
+cross join lateral (
+  select count(*)::integer as product_count,
+         coalesce(sum(l.cartons), 0)::integer as total_cartons,
+         coalesce(sum(greatest(l.cartons - ph.n, 0)), 0)::integer as photos_missing
+    from public.inventory_receipt_lines l
+    cross join lateral (select count(*)::integer as n from public.inventory_receipt_photos p
+                         where p.workspace_id = l.workspace_id and p.receipt_line_id = l.id) ph
+   where l.workspace_id = r.workspace_id and l.receipt_id = r.id) t;
+
+-- ------------------------------------------------------------------ row level security (read only for clients)
+alter table public.inventory_counters       enable row level security;   -- no policies: server triggers only
+alter table public.inventory_receipts       enable row level security;
+alter table public.inventory_receipt_lines  enable row level security;
+alter table public.inventory_receipt_photos enable row level security;
+alter table public.inventory_events         enable row level security;
+
+grant all on public.inventory_counters, public.inventory_receipts, public.inventory_receipt_lines,
+             public.inventory_receipt_photos, public.inventory_events to service_role;
+grant select on public.inventory_receipts, public.inventory_receipt_lines,
+                public.inventory_receipt_photos, public.inventory_events to authenticated;
+grant select on public.inventory_levels, public.inventory_receipt_summaries to authenticated, service_role;
+
+create policy inventory_receipts_select on public.inventory_receipts for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy inventory_receipt_lines_select on public.inventory_receipt_lines for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy inventory_receipt_photos_select on public.inventory_receipt_photos for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+create policy inventory_events_select on public.inventory_events for select to authenticated
+  using (workspace_id in (select private.member_workspace_ids()));
+
+-- Photo bytes: a member may read an object only if a photo row for it exists in their workspace.
+create policy "workspace members read receipt photos" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'workspace-files'
+    and exists (
+      select 1 from public.inventory_receipt_photos ph
+       where ph.storage_path = name
+         and ph.workspace_id in (select private.member_workspace_ids())
+    )
+  );
+
+-- ------------------------------------------------------------------ actions
+-- receive_inventory: p_lines = [{"product_id": "<uuid>", "cartons": 3}, ...]. Returns the new receipt id.
+create function public.receive_inventory(p_order_id uuid, p_lines jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_ws uuid; v_status public.order_status; v_receipt uuid; v_line uuid; v_item jsonb;
+  v_prod uuid; v_n integer; v_seen uuid[] := '{}'; v_total integer := 0;
+begin
+  if auth.uid() is null then
+    raise exception 'sign in required' using errcode = '42501';
+  end if;
+  -- Lock the order so a double-tap cannot create two receipts.
+  select o.workspace_id, o.status into v_ws, v_status from public.orders o where o.id = p_order_id for update;
+  if not found or v_ws not in (select private.member_workspace_ids()) then
+    raise exception 'order not found' using errcode = 'P0002';
+  end if;
+  if v_status <> 'delivered' then
+    raise exception 'only a delivered order can be received into inventory' using errcode = 'check_violation';
+  end if;
+  if exists (select 1 from public.inventory_receipts r where r.workspace_id = v_ws and r.order_id = p_order_id) then
+    raise exception 'this order has already been received' using errcode = 'unique_violation';
+  end if;
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then
+    raise exception 'enter cartons for at least one product' using errcode = 'check_violation';
+  end if;
+
+  insert into public.inventory_receipts (workspace_id, order_id) values (v_ws, p_order_id) returning id into v_receipt;
+
+  for v_item in select value from jsonb_array_elements(p_lines) loop
+    if jsonb_typeof(v_item) <> 'object'
+       or coalesce(v_item->>'product_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       or coalesce(v_item->>'cartons', '') !~ '^[0-9]{1,4}$' then
+      raise exception 'each line needs a product_id and whole-number cartons from 1 to 9999' using errcode = 'check_violation';
+    end if;
+    v_prod := (v_item->>'product_id')::uuid;
+    v_n := (v_item->>'cartons')::integer;
+    if v_n not between 1 and 9999 then
+      raise exception 'cartons must be from 1 to 9999' using errcode = 'check_violation';
+    end if;
+    if v_prod = any (v_seen) then
+      raise exception 'a product can appear only once per receipt' using errcode = 'check_violation';
+    end if;
+    v_seen := v_seen || v_prod;
+    insert into public.inventory_receipt_lines (workspace_id, receipt_id, product_id, cartons)
+      values (v_ws, v_receipt, v_prod, v_n) returning id into v_line;
+    insert into public.inventory_events (workspace_id, product_id, event_type, cartons, receipt_line_id)
+      values (v_ws, v_prod, 'receive', v_n, v_line);
+    v_total := v_total + v_n;
+  end loop;
+
+  perform private.log_audit(v_ws, 'inventory_receipts', v_receipt, 'inventory_receive', null,
+    jsonb_build_object('order_id', p_order_id, 'products', array_length(v_seen, 1), 'cartons', v_total));
+  return v_receipt;
+end $$;
+
+-- break_carton: removes one carton. Returns {event_id, cartons_on_hand, needs_reorder}.
+create function public.break_carton(p_product_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_ws uuid; v_on_hand integer; v_event uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'sign in required' using errcode = '42501';
+  end if;
+  -- Locking the product row serialises concurrent breaks, so the count can never go below zero.
+  select p.workspace_id into v_ws from public.products p where p.id = p_product_id for update;
+  if not found or v_ws not in (select private.member_workspace_ids()) then
+    raise exception 'product not found' using errcode = 'P0002';
+  end if;
+  select coalesce(sum(case e.event_type when 'receive' then e.cartons else -e.cartons end), 0) into v_on_hand
+    from public.inventory_events e
+   where e.workspace_id = v_ws and e.product_id = p_product_id and e.voided_at is null;
+  if v_on_hand <= 0 then
+    raise exception 'no cartons on hand to break' using errcode = 'check_violation';
+  end if;
+  insert into public.inventory_events (workspace_id, product_id, event_type, cartons)
+    values (v_ws, p_product_id, 'break', 1) returning id into v_event;
+  perform private.log_audit(v_ws, 'products', p_product_id, 'carton_break',
+    jsonb_build_object('cartons_on_hand', v_on_hand), jsonb_build_object('cartons_on_hand', v_on_hand - 1));
+  return jsonb_build_object('event_id', v_event, 'cartons_on_hand', v_on_hand - 1, 'needs_reorder', (v_on_hand - 1) <= 1);
+end $$;
+
+-- undo_carton_break: take back your own most recent break, within 15 minutes.
+create function public.undo_carton_break(p_event_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_ws uuid; v_prod uuid; v_on_hand integer; v_last_type public.inventory_event_type; ev public.inventory_events;
+begin
+  if auth.uid() is null then
+    raise exception 'sign in required' using errcode = '42501';
+  end if;
+  select e.workspace_id, e.product_id into v_ws, v_prod from public.inventory_events e where e.id = p_event_id;
+  if not found or v_ws not in (select private.member_workspace_ids()) then
+    raise exception 'carton break not found' using errcode = 'P0002';
+  end if;
+  perform 1 from public.products p where p.id = v_prod for update;   -- same lock order as break_carton
+  select * into ev from public.inventory_events e where e.id = p_event_id for update;
+  if ev.event_type <> 'break' or ev.voided_at is not null then
+    raise exception 'only a break that has not been undone can be undone' using errcode = 'check_violation';
+  end if;
+  if ev.created_by is distinct from auth.uid() or ev.created_at < now() - interval '15 minutes' then
+    raise exception 'you can only undo your own break, within 15 minutes' using errcode = 'check_violation';
+  end if;
+  if ev.seq <> (select max(e.seq) from public.inventory_events e
+                 where e.workspace_id = v_ws and e.product_id = v_prod and e.voided_at is null) then
+    raise exception 'a newer inventory change exists for this product' using errcode = 'check_violation';
+  end if;
+  update public.inventory_events set voided_at = now(), voided_by = auth.uid() where id = p_event_id;
+  select coalesce(sum(case e.event_type when 'receive' then e.cartons else -e.cartons end), 0) into v_on_hand
+    from public.inventory_events e where e.workspace_id = v_ws and e.product_id = v_prod and e.voided_at is null;
+  select e.event_type into v_last_type from public.inventory_events e
+   where e.workspace_id = v_ws and e.product_id = v_prod and e.voided_at is null order by e.seq desc limit 1;
+  perform private.log_audit(v_ws, 'products', v_prod, 'carton_break_undo',
+    jsonb_build_object('cartons_on_hand', v_on_hand - 1), jsonb_build_object('cartons_on_hand', v_on_hand));
+  return jsonb_build_object('cartons_on_hand', v_on_hand,
+                            'needs_reorder', coalesce(v_last_type = 'break' and v_on_hand <= 1, false));
+end $$;
+
+revoke all on function public.receive_inventory(uuid, jsonb), public.break_carton(uuid), public.undo_carton_break(uuid) from public, anon;
+grant execute on function public.receive_inventory(uuid, jsonb), public.break_carton(uuid), public.undo_carton_break(uuid)
+  to authenticated, service_role;
+
+
+-- ===== 20261211000200_create_workspace.sql =====
+-- Self-service workspace creation for a signed-in user (used by the app's first-run screen).
+-- Workspace rows still cannot be inserted directly by clients; this function is the one sanctioned path.
+-- It makes the caller the Owner and seeds the default brands and systems.
+
+create function public.create_workspace(p_name text, p_currency text default 'USD', p_timezone text default 'UTC')
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_name text := btrim(coalesce(p_name, ''));
+begin
+  if auth.uid() is null then
+    raise exception 'sign in required' using errcode = '42501';
+  end if;
+  if v_name = '' or char_length(v_name) > 80 then
+    raise exception 'workspace name must be 1 to 80 characters' using errcode = 'check_violation';
+  end if;
+  if p_currency is null or p_currency !~ '^[A-Z]{3}$' then
+    raise exception 'currency must be a 3-letter code such as USD' using errcode = 'check_violation';
+  end if;
+  if p_timezone is null or not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = p_timezone) then
+    raise exception 'unknown time zone' using errcode = 'check_violation';
+  end if;
+  -- Guard against runaway creation: at most 5 workspaces created by one person.
+  if (select count(*) from public.workspaces w where w.created_by = auth.uid()) >= 5 then
+    raise exception 'workspace limit reached' using errcode = 'check_violation';
+  end if;
+  return private.provision_workspace(auth.uid(), v_name, p_currency, p_timezone);
+end $$;
+
+revoke all on function public.create_workspace(text, text, text) from public, anon;
+grant execute on function public.create_workspace(text, text, text) to authenticated, service_role;
+
+
+-- ===== 20261211000300_create_order.sql =====
+-- Create a purchase order together with its lines and freight charges in one step.
+-- The database requires every order to have at least one line (checked when the transaction commits), so the
+-- app cannot save an order and its lines in separate requests. This function runs as the caller (SECURITY
+-- INVOKER), so row level security and every existing rule still apply; it only bundles the writes.
+--   p_lines   = [{"product_id": "<uuid>", "quantity": 300, "unit_cost": 8.4}, ...]
+--   p_freight = [{"method": "express" | "ocean_freight" | null, "amount": 120.00}, ...]   (optional)
+-- Sending the same p_idempotency_key again returns the order created the first time (safe double-submit).
+
+create function public.create_order(
+  p_supplier_id uuid, p_order_date date, p_production_days integer, p_lines jsonb,
+  p_freight jsonb default '[]'::jsonb, p_supplier_invoice_number text default null, p_idempotency_key text default null
+) returns uuid
+language plpgsql security invoker set search_path = '' as $$
+declare
+  v_ws uuid; v_order uuid; v_item jsonb; v_prod uuid; v_qty integer; v_cost numeric; v_amt numeric; v_method text;
+  v_seen uuid[] := '{}'; v_key text := nullif(btrim(coalesce(p_idempotency_key, '')), '');
+begin
+  if auth.uid() is null then
+    raise exception 'sign in required' using errcode = '42501';
+  end if;
+  -- Row level security limits this to suppliers in the caller's workspaces.
+  select s.workspace_id into v_ws from public.suppliers s where s.id = p_supplier_id and s.archived_at is null;
+  if not found then
+    raise exception 'supplier not found' using errcode = 'P0002';
+  end if;
+  if v_key is not null then
+    select o.id into v_order from public.orders o where o.workspace_id = v_ws and o.idempotency_key = v_key;
+    if found then return v_order; end if;
+  end if;
+  if p_order_date is null then
+    raise exception 'order date is required' using errcode = 'check_violation';
+  end if;
+  if p_production_days is null or p_production_days not between 1 and 365 then
+    raise exception 'production days must be from 1 to 365' using errcode = 'check_violation';
+  end if;
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then
+    raise exception 'add at least one product to the order' using errcode = 'check_violation';
+  end if;
+  if p_freight is not null and jsonb_typeof(p_freight) <> 'array' then
+    raise exception 'freight must be a list' using errcode = 'check_violation';
+  end if;
+
+  insert into public.orders (workspace_id, order_date, supplier_id, production_days, supplier_invoice_number, idempotency_key)
+    values (v_ws, p_order_date, p_supplier_id, p_production_days, nullif(btrim(coalesce(p_supplier_invoice_number, '')), ''), v_key)
+    returning id into v_order;
+
+  for v_item in select value from jsonb_array_elements(p_lines) loop
+    if jsonb_typeof(v_item) <> 'object'
+       or coalesce(v_item->>'product_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       or coalesce(v_item->>'quantity', '') !~ '^[0-9]{1,7}$'
+       or coalesce(v_item->>'unit_cost', '') !~ '^[0-9]{1,9}(\.[0-9]{1,4})?$' then
+      raise exception 'each line needs a product, a whole-number quantity and a unit cost (up to 4 decimals)' using errcode = 'check_violation';
+    end if;
+    v_prod := (v_item->>'product_id')::uuid;
+    v_qty := (v_item->>'quantity')::integer;
+    v_cost := (v_item->>'unit_cost')::numeric;
+    if v_qty < 1 then
+      raise exception 'quantity must be at least 1' using errcode = 'check_violation';
+    end if;
+    if v_prod = any (v_seen) then
+      raise exception 'a product can appear only once per order' using errcode = 'check_violation';
+    end if;
+    v_seen := v_seen || v_prod;
+    insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost) values (v_ws, v_order, v_prod, v_qty, v_cost);
+  end loop;
+
+  for v_item in select value from jsonb_array_elements(coalesce(p_freight, '[]'::jsonb)) loop
+    v_method := v_item->>'method';
+    if jsonb_typeof(v_item) <> 'object'
+       or coalesce(v_item->>'amount', '') !~ '^[0-9]{1,9}(\.[0-9]{1,2})?$'
+       or (v_method is not null and v_method not in ('express', 'ocean_freight')) then
+      raise exception 'each freight charge needs an amount (up to 2 decimals) and an optional method of express or ocean_freight' using errcode = 'check_violation';
+    end if;
+    v_amt := (v_item->>'amount')::numeric;
+    insert into public.order_freight_charges (workspace_id, order_id, method, amount)
+      values (v_ws, v_order, v_method::public.freight_method, v_amt);
+  end loop;
+  return v_order;
+end $$;
+
+revoke all on function public.create_order(uuid, date, integer, jsonb, jsonb, text, text) from public, anon;
+grant execute on function public.create_order(uuid, date, integer, jsonb, jsonb, text, text) to authenticated, service_role;
+
+
+-- ===== 20261211000400_margin_flagged_at.sql =====
+-- When a person explicitly ticks "Use for margin" on a supplier price, remember when.
+-- Margin normally follows the latest non-canceled order's cost (decision 17). A tick made after that order,
+-- on a different supplier's price, is the person's own choice and applies until the next order is placed.
+-- Default flags (first price on a product) do not set this, so they never override an order.
+alter table public.supplier_products
+  add column margin_flagged_at timestamptz;
+
+create function private.supplier_products_margin_flagged_at() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.use_for_margin and not old.use_for_margin then
+    new.margin_flagged_at := now();
+  elsif not new.use_for_margin then
+    new.margin_flagged_at := null;
+  end if;
+  return new;
+end $$;
+
+create trigger supplier_products_margin_flagged_at
+  before update on public.supplier_products
+  for each row execute function private.supplier_products_margin_flagged_at();
+
+commit;
