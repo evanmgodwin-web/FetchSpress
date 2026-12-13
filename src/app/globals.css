@@ -590,3 +590,16 @@ div.pcard{cursor:pointer}
 .imgup .fun{min-width:240px}
 
 .ihelp{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--surface2);margin:8px 0}.ihelp summary{cursor:pointer;font-weight:700;font-size:14px}.ihelp .ihow{margin:8px 0 0;padding-left:20px;display:grid;gap:4px}
+
+/* drag to reorder (decision 93) */
+.sortitem{display:flex;gap:8px;align-items:flex-start;min-width:0;border-radius:10px;transition:opacity .15s ease,box-shadow .15s ease}
+.sortbody{flex:1;min-width:0}
+ul.sortable .sortbody{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.sortctl{display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:6px;flex:none}
+.sortgrip,.sortarrow{border:0;background:transparent;color:var(--muted);padding:0 4px;line-height:1.2;cursor:pointer;min-height:0;border-radius:6px}
+.sortgrip{cursor:grab;font-size:18px}.sortgrip:active{cursor:grabbing}
+.sortarrow{font-size:10px}
+.sortgrip:hover,.sortarrow:hover:not(:disabled){color:var(--fg);background:var(--surface2)}
+.sortarrow:disabled{opacity:.3;cursor:default}
+.sortitem.dragging{opacity:.45}
+.sortitem.dropbefore{box-shadow:0 -3px 0 var(--accent)}
