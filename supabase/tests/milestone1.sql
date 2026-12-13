@@ -882,5 +882,23 @@ select tap.login_anon();
 select tap.throws($q$select public.reorder_categories(current_setting('tap.ws_a')::uuid, '{}')$q$, '42501', 'a signed-out visitor cannot reorder');
 select tap.logout();
 
+\echo '== paged product search'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.ok((select count(*) = (select count(*) from public.products where workspace_id = current_setting('tap.ws_a')::uuid) from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0)), 'an empty search lists every product');
+select tap.ok((select bool_and(total = (select count(*) from public.products where workspace_id = current_setting('tap.ws_a')::uuid)) from public.search_products(current_setting('tap.ws_a')::uuid, '', 2, 0)), 'every row carries the full total, whatever the page size');
+select tap.ok((select count(*) = 2 from public.search_products(current_setting('tap.ws_a')::uuid, '', 2, 0)), 'a page holds at most the page size');
+select tap.ok((select (select array_agg(id) from public.search_products(current_setting('tap.ws_a')::uuid, '', 2, 0)) is distinct from (select array_agg(id) from public.search_products(current_setting('tap.ws_a')::uuid, '', 2, 2))), 'the next page is different rows');
+select tap.ok((select array_agg(id order by lower(name), id) = (select array_agg(id) from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0)) from public.products where workspace_id = current_setting('tap.ws_a')::uuid), 'products come back in name order');
+select tap.ok((select count(*) > 0 from public.search_products(current_setting('tap.ws_a')::uuid, (select upper(name) from public.products where workspace_id = current_setting('tap.ws_a')::uuid order by id limit 1), 500, 0)), 'search ignores case');
+select tap.ok((select count(*) = 0 from public.search_products(current_setting('tap.ws_a')::uuid, 'zzqxnotaproductzz', 500, 0)), 'a search with no match returns nothing');
+select tap.ok((select count(*) = 0 from public.search_products(current_setting('tap.ws_a')::uuid, '%', 500, 0)), 'a percent sign is searched for literally, not as a wildcard');
+select tap.ok((select count(*) = (select count(distinct sp.product_id) from public.supplier_products sp where sp.supplier_id = current_setting('tap.a_supplier')::uuid and sp.archived_at is null) from public.search_products(current_setting('tap.ws_a')::uuid, 'shenzhen', 500, 0)), 'searching a supplier name finds the products it has an active price for');
+select tap.ok((select count(*) = (select count(*) from public.products p where p.workspace_id = current_setting('tap.ws_a')::uuid and p.category_id is not null and exists (select 1 from public.categories c where c.id = p.category_id and lower(c.name) like '%nintendo%')) from public.search_products(current_setting('tap.ws_a')::uuid, 'nintendo', 500, 0) r where exists (select 1 from public.categories c join public.products p on p.category_id = c.id where p.id = r.id and lower(c.name) like '%nintendo%')) , 'searching a category name finds its products');
+select tap.ok((select count(*) <= 500 from public.search_products(current_setting('tap.ws_a')::uuid, '', 100000, 0)), 'the page size is capped');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.ok((select count(*) = 0 from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0)), 'a person outside the workspace gets no products from the search');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

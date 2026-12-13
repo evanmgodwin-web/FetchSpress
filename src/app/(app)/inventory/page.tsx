@@ -1,8 +1,12 @@
+import { redirect } from "next/navigation";
 import { InventoryTabs } from "@/components/InventoryTabs";
 import { requireWorkspace } from "@/lib/workspace";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { BreakCarton } from "@/components/BreakCarton";
+import { Pagination } from "@/components/Pagination";
+import { chunk, pagingHref, parsePaging } from "@/lib/paging";
+import { allRows } from "@/lib/pagedProducts";
 import { undoBreak } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -10,23 +14,30 @@ export const dynamic = "force-dynamic";
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
 type ProductRow = { id: string; name: string; sku: string };
 
-export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: string; note?: string; undo?: string; error?: string }> }) {
-  const { q = "", note, undo, error } = await searchParams;
+export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: string; note?: string; undo?: string; error?: string; page?: string; pp?: string }> }) {
+  const sp = await searchParams;
+  const { q = "", note, undo, error } = sp;
+  const { page: pageNo, pageSize, offset } = parsePaging(sp);
   const { supabase, workspace } = await requireWorkspace();
   const ws = workspace.id;
 
-  const [productsRes, levelsRes] = await Promise.all([
-    supabase.from("products").select("id, name, sku").eq("workspace_id", ws).order("name").limit(1000),
-    supabase.from("inventory_levels").select("product_id, cartons_on_hand, needs_reorder, stock_status").eq("workspace_id", ws),
+  // One page of products (a search looks through every product, decision 99), plus the totals across the whole workspace.
+  const [pageRes, countRes, allLevels] = await Promise.all([
+    supabase.rpc("search_products", { p_workspace: ws, p_query: q.trim(), p_limit: pageSize, p_offset: offset }),
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
+    allRows<Level>(supabase, "inventory_levels", ws, "product_id, cartons_on_hand, needs_reorder, stock_status", "product_id"),
   ]);
-  if (productsRes.error) throw new Error(productsRes.error.message);
-  if (levelsRes.error) throw new Error(`Inventory is not set up in the database yet (${levelsRes.error.message}). Apply the inventory migration.`);
+  if (pageRes.error) return <div className="empty">Products could not be loaded ({pageRes.error.message}). If this is a new database, the latest database change (search_products) may not have been applied yet.</div>;
+  if (allLevels === null) throw new Error("Inventory is not set up in the database yet. Apply the inventory migration.");
 
-  const levels = new Map<string, Level>(((levelsRes.data ?? []) as Level[]).map((l): [string, Level] => [l.product_id, l]));
-  const all = (productsRes.data ?? []) as ProductRow[];
-  const products = all; // the search box filters the list as you type (decision 88)
-  const totalCartons = [...levels.values()].reduce((n, l) => n + l.cartons_on_hand, 0);
-  const reorder = [...levels.values()].filter((l) => l.needs_reorder).length;
+  const levels = new Map<string, Level>(allLevels.map((l): [string, Level] => [l.product_id, l]));
+  const rows = (pageRes.data ?? []) as (ProductRow & { total: number | string })[];
+  const matching = rows.length > 0 ? Number(rows[0].total) : 0;
+  if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/inventory", { q: q.trim() || undefined }, 1, pageSize));
+  const totalAll = countRes.count ?? matching;
+  const products = rows; // the search box filters the rows on screen at once, then searches every product
+  const totalCartons = allLevels.reduce((n, l) => n + l.cartons_on_hand, 0);
+  const reorder = allLevels.filter((l) => l.needs_reorder).length;
 
   return (
     <>
@@ -35,7 +46,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <h1>Inventory</h1>
           <p className="muted">Cartons on hand for every product</p>
         </div>
-        <LiveSearch initial={q} placeholder="Search name or SKU" label="Search products" emptyText="No products match" />
+        <LiveSearch initial={q} server listId="invlist" placeholder="Search name, SKU, barcode, category or supplier" label="Search products" emptyText="No products match" />
       </div>
       <InventoryTabs active="onhand" />
       {error && <p className="alert" role="alert">{error}</p>}
@@ -51,14 +62,14 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         </div>
       )}
       <div className="statrow">
-        <div className="stat t-info"><span>Products</span><b>{all.length}</b></div>
+        <div className="stat t-info"><span>Products</span><b>{totalAll.toLocaleString("en-US")}</b></div>
         <div className="stat t-good"><span>Cartons on hand</span><b>{totalCartons}</b></div>
         <div className="stat t-warn"><span>Reorder soon</span><b>{reorder}</b></div>
       </div>
-      {all.length === 0 ? (
+      {totalAll === 0 ? (
         <div className="empty">No products yet.</div>
       ) : (
-        <div className="tablewrap">
+        <div id="invlist" className="tablewrap">
           <table>
             <thead><tr><th>Product</th><th className="num">Cartons on hand</th><th>Status</th><th className="num">Action</th></tr></thead>
             <tbody>
@@ -86,7 +97,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           </table>
         </div>
       )}
+      {totalAll > 0 && products.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
       <div className="empty" data-live-empty data-hide />
+      {totalAll > 0 && <Pagination base="/inventory" params={{ q: q.trim() || undefined }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
     </>
   );
 }

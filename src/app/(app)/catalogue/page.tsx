@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ImportUndoBanner } from "@/components/ImportUndoBanner";
 import { Avatar, productPalette } from "@/components/Avatar";
 import { ViewToggle } from "@/components/ViewToggle";
@@ -7,7 +8,8 @@ import { ProductQuickView } from "@/components/ProductQuickView";
 import { HoverCard } from "@/components/HoverCard";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { supplierSummary } from "@/lib/hoverPosition";
-import { allRows } from "@/lib/pagedProducts";
+import { Pagination } from "@/components/Pagination";
+import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -44,40 +46,54 @@ function SupplierCell({ names }: { names: string[] }) {
   );
 }
 
-export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string }> }) {
-  const { q = "", view } = await searchParams;
+export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string; page?: string; pp?: string }> }) {
+  const sp = await searchParams;
+  const { q = "", view } = sp;
+  const { page: pageNo, pageSize, offset } = parsePaging(sp);
   const { supabase, workspace } = await requireWorkspace();
 
-  const [productsRes, categoriesRes, subcategoriesRes, levelsRes] = await Promise.all([
-    supabase.from("products").select("id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id").eq("workspace_id", workspace.id).order("name").limit(1000),
+  // One page of products at a time. A search looks through every product (decision 99); the live filter in the browser only
+  // covers the rows already on screen, so it is followed by this.
+  const [pageRes, countRes, categoriesRes, subcategoriesRes] = await Promise.all([
+    supabase.rpc("search_products", { p_workspace: workspace.id, p_query: q.trim(), p_limit: pageSize, p_offset: offset }),
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id),
     supabase.from("categories").select("id, name").eq("workspace_id", workspace.id),
     supabase.from("subcategories").select("id, name").eq("workspace_id", workspace.id),
-    supabase.from("inventory_levels").select("product_id, cartons_on_hand, needs_reorder, stock_status").eq("workspace_id", workspace.id),
   ]);
+  if (pageRes.error) return <div className="empty">Products could not be loaded ({pageRes.error.message}). If this is a new database, the latest database change (search_products) may not have been applied yet.</div>;
+  const rows = (pageRes.data ?? []) as (Product & { total: number | string })[];
+  const matching = rows.length > 0 ? Number(rows[0].total) : 0;
+  // Asked for a page past the end (a stale link, or a search that now has fewer results): go to the first page.
+  if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/catalogue", { q: q.trim() || undefined, view }, 1, pageSize));
+  const totalAll = countRes.count ?? matching;
+  const all: Product[] = rows;
+  const ids = all.map((p) => p.id);
+
+  const [levelChunks, priceChunks] = await Promise.all([
+    Promise.all(chunk(ids, 50).map((c) => supabase.from("inventory_levels").select("product_id, cartons_on_hand, needs_reorder, stock_status").eq("workspace_id", workspace.id).in("product_id", c))),
+    Promise.all(chunk(ids, 50).map((c) => supabase.from("supplier_products").select("id, product_id, supplier_id, created_at").eq("workspace_id", workspace.id).is("archived_at", null).in("product_id", c))),
+  ]);
+  const supplierRes = await supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id);
+
+  const categories = new Map<string, string>((categoriesRes.data ?? []).map((b): [string, string] => [b.id as string, b.name as string]));
+  const subcategories = new Map<string, string>((subcategoriesRes.data ?? []).map((s): [string, string] => [s.id as string, s.name as string]));
+  // inventory_levels comes from the inventory migration; if it is not applied yet the column just shows a dash.
+  const levelRows: Level[] = levelChunks.flatMap((r) => (r.error ? [] : ((r.data ?? []) as Level[])));
+  const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));
+
   // Each product's suppliers, in the order their prices were added (archived prices are left out), for the Supplier column.
-  const [priceRows, supplierRes] = await Promise.all([
-    allRows<{ id: string; product_id: string; supplier_id: string; created_at: string; archived_at: string | null }>(supabase, "supplier_products", workspace.id, "id, product_id, supplier_id, created_at, archived_at"),
-    supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id),
-  ]);
   const supplierNames = new Map<string, string>((supplierRes.data ?? []).map((x): [string, string] => [x.id as string, x.name as string]));
   const suppliersOf = new Map<string, string[]>();
-  for (const r of (priceRows ?? []).filter((x) => !x.archived_at).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
+  const priceRows = priceChunks.flatMap((r) => (r.error ? [] : ((r.data ?? []) as { id: string; product_id: string; supplier_id: string; created_at: string }[])));
+  for (const r of priceRows.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
     const name = supplierNames.get(r.supplier_id);
     if (!name) continue;
     const list = suppliersOf.get(r.product_id) ?? [];
     if (!list.includes(name)) list.push(name);
     suppliersOf.set(r.product_id, list);
   }
-  if (productsRes.error) throw new Error(`Could not load products: ${productsRes.error.message}`);
 
-  const categories = new Map<string, string>((categoriesRes.data ?? []).map((b): [string, string] => [b.id as string, b.name as string]));
-  const subcategories = new Map<string, string>((subcategoriesRes.data ?? []).map((s): [string, string] => [s.id as string, s.name as string]));
-  // inventory_levels comes from the inventory migration; if it is not applied yet the column just shows a dash.
-  const levelRows: Level[] = levelsRes.error ? [] : ((levelsRes.data ?? []) as Level[]);
-  const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));
-
-  const all = (productsRes.data ?? []) as Product[];
-  const products = all; // the search box filters the list as you type (decision 88)
+  const products = all; // the search box filters the rows on screen at once, then searches every product (decision 99)
   const hay = (p: Product) => searchText(p.name, p.sku, p.gtin, ...(suppliersOf.get(p.id) ?? []), p.category_id ? categories.get(p.category_id) : null, p.subcategory_id ? subcategories.get(p.subcategory_id) : null);
   const images = await productImageUrls(supabase, workspace.id, products);
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: workspace.currency });
@@ -89,7 +105,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
         <div>
           <h1>Catalogue</h1>
           <p className="muted">
-            {all.length} product{all.length === 1 ? "" : "s"} in {workspace.name}
+            {totalAll.toLocaleString("en-US")} product{totalAll === 1 ? "" : "s"} in {workspace.name}{q.trim() && <> · {matching.toLocaleString("en-US")} match “{q.trim()}”</>}
           </p>
         </div>
         <div className="row">
@@ -98,10 +114,10 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           <ViewToggle initial={view === "cards" ? "cards" : "table"} targetId="viewroot" />
           <Link className="btn primary" href="/catalogue/new">New product</Link>
         </div>
-        <LiveSearch initial={q} placeholder="Search name, SKU, barcode or category" label="Search products" emptyText="No products match" />
+        <LiveSearch initial={q} server listId="viewroot" placeholder="Search name, SKU, barcode, category or supplier" label="Search products" emptyText="No products match" />
       </div>
 
-      {all.length === 0 ? (
+      {totalAll === 0 ? (
         <div className="empty">No products yet. Use New product to add your first one. The Shopify import comes in a later slice.</div>
       ) : (
         <div id="viewroot" className={view === "cards" ? "cardsview" : undefined}>
@@ -158,7 +174,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           </div>
         </div>
       )}
+      {totalAll > 0 && all.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
       <div className="empty" data-live-empty data-hide />
+      {totalAll > 0 && <Pagination base="/catalogue" params={{ q: q.trim() || undefined, view }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
       <ProductQuickView />
     </>
   );
