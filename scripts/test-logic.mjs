@@ -31,6 +31,8 @@ fs.writeFileSync(path.join(tmp, "redirectDigest.mjs"), ts.transpileModule(fs.rea
 const rdg = await import(pathToFileURL(path.join(tmp, "redirectDigest.mjs")).href);
 fs.writeFileSync(path.join(tmp, "liveSearch.mjs"), ts.transpileModule(fs.readFileSync("src/lib/liveSearch.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const ls = await import(pathToFileURL(path.join(tmp, "liveSearch.mjs")).href);
+fs.writeFileSync(path.join(tmp, "quickView.mjs"), ts.transpileModule(fs.readFileSync("src/lib/quickView.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const qv = await import(pathToFileURL(path.join(tmp, "quickView.mjs")).href);
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -190,3 +192,6 @@ eq(rdg.readRedirect("/suppliers/9","/suppliers/new"),{ok:true,message:null,redir
 const lh=ls.searchText("HDMI Cable","HD-1",null,"Cables");
 eq([ls.matchesSearch(lh,""),ls.matchesSearch(lh,"hdmi"),ls.matchesSearch(lh,"CABLE hd-1"),ls.matchesSearch(lh,"hdmi zzz"),ls.matchesSearch(lh,"  ")],[true,true,true,false,true],"live search: every word must match, any case, blank shows all");
 eq([ls.searchAttrs(lh,"hdmi")["data-hide"],ls.searchAttrs(lh,"nope")["data-hide"],ls.searchAttrs(lh,"nope")["data-search"]===lh],[undefined,"",true],"live search: non-matching items start hidden");
+
+// ---- quick view ----
+eq([qv.sizeLabel(120,"80","40","cm"),qv.sizeLabel(null,null,null,"mm"),qv.sizeLabel(10,20,null,"mm"),qv.sizeLabel("12.5",1,1,"in")],["120 × 80 × 40 cm",null,null,"12.5 × 1 × 1 in"],"quick view: size shown only when all three sides are set");
