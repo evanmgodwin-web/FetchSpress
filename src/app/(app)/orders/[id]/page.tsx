@@ -153,6 +153,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </table>
             </div>
             {!locked && (
+              <details className="addline">
+              <summary><span className="addbtn">+ Add a product</span></summary>
               <ActionForm name="orders.addLine" success="Product added" reset className="stack" style={{ marginTop: 14 }}>
                 <h3>Add a product</h3>
                 <input type="hidden" name="order_id" value={order.id} />
@@ -170,6 +172,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 )}
                 {addable.length > 0 && <div className="row"><button type="submit">Add product</button></div>}
               </ActionForm>
+              </details>
             )}
           </section>
 
