@@ -29,7 +29,7 @@ const fmtDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString
 
 export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses }: Props) {
   const router = useRouter();
-  const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
+  const [supplierId, setSupplierId] = useState("");
   const [pendingSupplier, setPendingSupplier] = useState<string | null>(null);
   const [date, setDate] = useState(today);
   const [invoice, setInvoice] = useState("");
@@ -204,6 +204,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
           <div className="grid2">
             <label className="field"><span>Supplier</span>
               <select className={inv("supplier")} value={supplierId} onChange={(e) => { clr("supplier"); changeSupplier(e.target.value); }}>
+                <option value="" disabled>Choose a supplier</option>
                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>{ferr("supplier")}</label>
             <label className="field"><span>Order date</span><input type="date" className={inv("date")} value={date} onChange={(e) => { clr("date"); setDate(e.target.value); }} />{ferr("date")}</label>
@@ -232,7 +233,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
         <section className="card">
           <header><h3>Products</h3></header>
           <label className="field"><span>Search the catalogue by name, SKU or GTIN</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Start typing…" /></label>
+            <input value={q} onChange={(e) => setQ(e.target.value)} disabled={!supplierId} placeholder={supplierId ? "Start typing…" : "Choose a supplier first"} /></label>
           <div className="picklist">
             {searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
             {searchError && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{searchError}</div>}

@@ -5,6 +5,7 @@ import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { Chip, StatusChip } from "@/components/Chip";
+import { CompletionDate } from "@/components/CompletionDate";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
 import { Pagination } from "@/components/Pagination";
@@ -82,7 +83,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <div className="otablewrap">
             <table className="otable">
               <thead>
-                <tr><th>Order</th><th>Supplier</th><th>Status</th><th>Cycle time</th><th className="num">Total</th><th className="num">Balance</th><th>Tracking</th></tr>
+                <tr><th>Order</th><th>Supplier</th><th>Status</th><th>Cycle time</th><th><span data-tip="Estimated until delivered. A green dot marks a confirmed delivery date." tabIndex={0}>Est. completion</span></th><th className="num">Total</th><th className="num">Balance</th><th>Tracking</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => {
@@ -99,6 +100,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                         {ready?.state === "overdue" && <div><Chip tone="bad">Past ready date</Chip></div>}
                       </td>
                       <td><span className="cyc">{cycleLabel(cycleDays(o, today))}</span></td>
+                      <td><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} /></td>
                       <td className="num">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && <div><Chip tone="warn">Freight?</Chip></div>}</td>
                       <td className="num">
                         {o.status === "canceled" ? "—" : (
@@ -125,6 +127,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       <StatusChip status={o.status} />
                     </div>
                     <div className="osup">{o.supplier_name}</div>
+                    <div className="oest small muted"><span>Est. completion</span><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} /></div>
                     <div className="ostats">
                       <div><span>Subtotal</span><b>{money(t.sub, cur)}</b></div>
                       <div><span>Grand total</span><b>{money(t.grand, cur)}</b></div>

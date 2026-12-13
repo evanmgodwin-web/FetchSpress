@@ -659,3 +659,8 @@ tr.rowin>td{animation:rowin .38s ease-out both;animation-delay:var(--rowin-delay
 input.invalid,select.invalid,textarea.invalid{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}
 .ferr.wide{grid-column:1/-1;margin-top:0}
 .qtyrow{flex-wrap:wrap}.qtyrow .ferr{flex-basis:100%;text-align:right}
+/* Estimated completion (decision 114) */
+.cdate{white-space:nowrap;font-variant-numeric:tabular-nums}
+.cdate.done{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.ddot{width:8px;height:8px;border-radius:50%;background:var(--good);flex:none}
+.oest{display:flex;gap:8px;align-items:center;margin-top:-6px}
