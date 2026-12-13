@@ -143,7 +143,7 @@ export function CapturePhone({ token }: { token: string }) {
               <img src={it.url} alt="A photo you took" />
               {it.status === "sending" && <span className="pbadge">Sending…</span>}
               {it.status === "sent" && <span className="pbadge ok">Sent</span>}
-              {it.status === "failed" && <button type="button" className="pbadge bad" onClick={() => retry(it)} title={it.note}>Retry</button>}
+              {it.status === "failed" && <button type="button" className="pbadge bad" onClick={() => retry(it)} data-tip={it.note}>Retry</button>}
             </div>
           ))}
         </div>

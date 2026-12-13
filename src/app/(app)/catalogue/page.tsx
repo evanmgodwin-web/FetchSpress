@@ -4,7 +4,10 @@ import { Avatar, productPalette } from "@/components/Avatar";
 import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { ProductQuickView } from "@/components/ProductQuickView";
+import { HoverCard } from "@/components/HoverCard";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
+import { supplierSummary } from "@/lib/hoverPosition";
+import { allRows } from "@/lib/pagedProducts";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -22,6 +25,25 @@ function StockTag({ lv }: { lv: Level | undefined }) {
   return <span className="tag ok">In stock</span>;
 }
 
+/** The first supplier added, and "+ N" for the others; hovering the +N lists every supplier. */
+function SupplierCell({ names }: { names: string[] }) {
+  const { first, more } = supplierSummary(names);
+  if (!first) return <span className="muted">—</span>;
+  return (
+    <span className="supcell">
+      <span className="supname">{first}</span>
+      {more > 0 && (
+        <HoverCard label={`${names.length} suppliers. Show all`} content={
+          <>
+            <p className="hctitle">Suppliers ({names.length})</p>
+            <ul className="hclist">{names.map((n, i) => <li key={n}><span>{n}</span>{i === 0 && <small>first added</small>}</li>)}</ul>
+          </>
+        }><span className="supmore">+{more}</span></HoverCard>
+      )}
+    </span>
+  );
+}
+
 export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string }> }) {
   const { q = "", view } = await searchParams;
   const { supabase, workspace } = await requireWorkspace();
@@ -32,6 +54,20 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
     supabase.from("subcategories").select("id, name").eq("workspace_id", workspace.id),
     supabase.from("inventory_levels").select("product_id, cartons_on_hand, needs_reorder, stock_status").eq("workspace_id", workspace.id),
   ]);
+  // Each product's suppliers, in the order their prices were added (archived prices are left out), for the Supplier column.
+  const [priceRows, supplierRes] = await Promise.all([
+    allRows<{ id: string; product_id: string; supplier_id: string; created_at: string; archived_at: string | null }>(supabase, "supplier_products", workspace.id, "id, product_id, supplier_id, created_at, archived_at"),
+    supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id),
+  ]);
+  const supplierNames = new Map<string, string>((supplierRes.data ?? []).map((x): [string, string] => [x.id as string, x.name as string]));
+  const suppliersOf = new Map<string, string[]>();
+  for (const r of (priceRows ?? []).filter((x) => !x.archived_at).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
+    const name = supplierNames.get(r.supplier_id);
+    if (!name) continue;
+    const list = suppliersOf.get(r.product_id) ?? [];
+    if (!list.includes(name)) list.push(name);
+    suppliersOf.set(r.product_id, list);
+  }
   if (productsRes.error) throw new Error(`Could not load products: ${productsRes.error.message}`);
 
   const categories = new Map<string, string>((categoriesRes.data ?? []).map((b): [string, string] => [b.id as string, b.name as string]));
@@ -42,7 +78,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
 
   const all = (productsRes.data ?? []) as Product[];
   const products = all; // the search box filters the list as you type (decision 88)
-  const hay = (p: Product) => searchText(p.name, p.sku, p.gtin, p.category_id ? categories.get(p.category_id) : null, p.subcategory_id ? subcategories.get(p.subcategory_id) : null);
+  const hay = (p: Product) => searchText(p.name, p.sku, p.gtin, ...(suppliersOf.get(p.id) ?? []), p.category_id ? categories.get(p.category_id) : null, p.subcategory_id ? subcategories.get(p.subcategory_id) : null);
   const images = await productImageUrls(supabase, workspace.id, products);
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: workspace.currency });
 
@@ -72,7 +108,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           <div className="otablewrap">
             <table className="otable qvtable">
               <thead>
-                <tr><th>Product</th><th>Category · Subcategory</th><th className="num">MSRP</th><th className="num">Cartons on hand</th><th>Stock</th><th><span className="sr">Open</span></th></tr>
+                <tr><th>Product</th><th>Category · Subcategory</th><th>Supplier</th><th className="num">MSRP</th><th className="num">Cartons on hand</th><th>Stock</th><th><span className="sr">Open</span></th></tr>
               </thead>
               <tbody>
                 {products.map((p) => {
@@ -86,10 +122,11 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                         {p.category_id ? categories.get(p.category_id) ?? "—" : "—"}
                         {p.subcategory_id && <span className="muted small"> · {subcategories.get(p.subcategory_id)}</span>}
                       </td>
+                      <td className="sup"><SupplierCell names={suppliersOf.get(p.id) ?? []} /></td>
                       <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
                       <td className="num">{lv ? lv.cartons_on_hand : "—"}</td>
                       <td><StockTag lv={lv} /></td>
-                      <td className="num"><Link className="pcardopen" href={`/catalogue/${p.id}`} title={`Open the full page for ${p.name}`}>Details ›</Link></td>
+                      <td className="num"><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></td>
                     </tr>
                   );
                 })}
@@ -104,15 +141,16 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                 <div key={p.id} className="pcard" data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
                   <div className="pimg" style={{ background: bg, color: fg }}>{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span>}</div>
                   <div className="pbody">
-                    <div className="pname"><b title={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
+                    <div className="pname"><b data-tip={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
                     <div className="tags">
                       {p.category_id && <span className="tag">{categories.get(p.category_id) ?? ""}</span>}
                       {p.subcategory_id && <span className="tag">{subcategories.get(p.subcategory_id) ?? ""}</span>}
                       {!p.category_id && <span className="tag">No category</span>}
                       <StockTag lv={lv} />
                     </div>
+                    <div className="psup small"><span className="muted">Supplier</span> <SupplierCell names={suppliersOf.get(p.id) ?? []} /></div>
                     <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div></div>
-                    <div style={{ display: "flex" }}><Link className="pcardopen" href={`/catalogue/${p.id}`} title={`Open the full page for ${p.name}`}>Details ›</Link></div>
+                    <div style={{ display: "flex" }}><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></div>
                   </div>
                 </div>
               );
