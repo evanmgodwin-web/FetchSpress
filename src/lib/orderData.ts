@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { orderTotals, type OrderTotals } from "@/lib/totals";
-import type { OrderStatus } from "@/lib/format";
+import { STATUS_LABEL, type OrderStatus } from "@/lib/format";
+import { chunk, searchWords } from "@/lib/paging";
 
 export type OrderFinance = {
   id: string; order_number: string; order_date: string; status: OrderStatus; supplier_id: string; supplier_name: string;
@@ -14,24 +15,68 @@ const group = <T extends Row>(rows: T[]): Map<string, T[]> => {
   return m;
 };
 
-/** Loads a workspace's orders with money totals worked out by the shared rules in totals.ts. */
-export async function loadOrders(supabase: SupabaseClient, ws: string): Promise<OrderFinance[]> {
-  const [ordersRes, suppliersRes, linesRes, freightRes, paymentsRes] = await Promise.all([
-    supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, production_ends_on, delivered_on").eq("workspace_id", ws).order("order_date", { ascending: false }).limit(500),
-    supabase.from("suppliers").select("id, name").eq("workspace_id", ws),
-    supabase.from("order_lines").select("order_id, quantity, unit_cost").eq("workspace_id", ws).limit(10000),
-    supabase.from("order_freight_charges").select("order_id, amount").eq("workspace_id", ws).limit(5000),
-    supabase.from("payments").select("order_id, type, amount, voided_at").eq("workspace_id", ws).limit(10000),
-  ]);
+/** Every row of a table for the given orders, fetched in small groups of order ids and in pages of 1,000 so nothing is cut off. */
+async function rowsForOrders<T>(supabase: SupabaseClient, table: string, columns: string, ws: string, ids: string[]): Promise<T[]> {
+  const out: T[] = [];
+  for (const ids50 of chunk(ids, 50)) {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from(table).select(columns).eq("workspace_id", ws).in("order_id", ids50).order("id").range(from, from + 999);
+      if (error || !data) break;
+      out.push(...(data as unknown as T[]));
+      if (data.length < 1000) break;
+    }
+  }
+  return out;
+}
+
+
+type Opts = { status?: string; search?: string; limit?: number; offset?: number };
+
+/**
+ * Loads orders with money totals worked out by the shared rules in totals.ts. With no options it loads up to 500 of the
+ * newest (for the home page). The Orders list asks for one page at a time (decision 100): `status` and `search` are applied
+ * in the database, every typed word has to match the order number, supplier name, status or date, and the lines, freight
+ * and payments are fetched only for the orders on that page. `total` is the number of orders that match.
+ */
+export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts: Opts = {}): Promise<{ orders: OrderFinance[]; total: number }> {
+  const limit = opts.limit ?? 500, offset = opts.offset ?? 0;
+  const suppliersRes = await supabase.from("suppliers").select("id, name").eq("workspace_id", ws);
+  const suppliers = (suppliersRes.data ?? []) as { id: string; name: string }[];
+  const names = new Map<string, string>(suppliers.map((s): [string, string] => [s.id, s.name]));
+
+  let query = supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, production_ends_on, delivered_on", { count: "exact" }).eq("workspace_id", ws);
+  if (opts.status && opts.status !== "all") query = query.eq("status", opts.status);
+  for (const w of searchWords(opts.search ?? "")) {
+    const parts = [`order_number.ilike.*${w}*`];
+    const sup = suppliers.filter((s) => s.name.toLowerCase().includes(w)).map((s) => s.id);
+    if (sup.length) parts.push(`supplier_id.in.(${sup.join(",")})`);
+    const sts = (Object.keys(STATUS_LABEL) as OrderStatus[]).filter((k) => STATUS_LABEL[k].toLowerCase().includes(w) || k.replace(/_/g, " ").includes(w));
+    if (sts.length) parts.push(`status.in.(${sts.join(",")})`);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(w)) parts.push(`order_date.eq.${w}`);
+    query = query.or(parts.join(",")); // each .or() is ANDed with the others, so every word must match something
+  }
+  const ordersRes = await query.order("order_date", { ascending: false }).order("id").range(offset, offset + limit - 1);
   if (ordersRes.error) throw new Error(`Could not load orders: ${ordersRes.error.message}`);
-  const names = new Map<string, string>(((suppliersRes.data ?? []) as { id: string; name: string }[]).map((s): [string, string] => [s.id, s.name]));
-  const lines = group((linesRes.data ?? []) as (Row & { quantity: number; unit_cost: number | string })[]);
-  const freight = group((freightRes.data ?? []) as (Row & { amount: number | string })[]);
-  const pays = group((paymentsRes.data ?? []) as (Row & { type: string; amount: number | string; voided_at: string | null })[]);
   type O = Omit<OrderFinance, "supplier_name" | "totals">;
-  return ((ordersRes.data ?? []) as O[]).map((o) => ({
-    ...o,
-    supplier_name: names.get(o.supplier_id) ?? "—",
-    totals: orderTotals(lines.get(o.id) ?? [], freight.get(o.id) ?? [], pays.get(o.id) ?? []),
-  }));
+  const rows = (ordersRes.data ?? []) as O[];
+  const ids = rows.map((o) => o.id);
+  const [linesAll, freightAll, paysAll] = await Promise.all([
+    rowsForOrders<Row & { quantity: number; unit_cost: number | string }>(supabase, "order_lines", "id, order_id, quantity, unit_cost", ws, ids),
+    rowsForOrders<Row & { amount: number | string }>(supabase, "order_freight_charges", "id, order_id, amount", ws, ids),
+    rowsForOrders<Row & { type: string; amount: number | string; voided_at: string | null }>(supabase, "payments", "id, order_id, type, amount, voided_at", ws, ids),
+  ]);
+  const lines = group(linesAll), freight = group(freightAll), pays = group(paysAll);
+  return {
+    total: ordersRes.count ?? rows.length,
+    orders: rows.map((o) => ({
+      ...o,
+      supplier_name: names.get(o.supplier_id) ?? "—",
+      totals: orderTotals(lines.get(o.id) ?? [], freight.get(o.id) ?? [], pays.get(o.id) ?? []),
+    })),
+  };
+}
+
+/** The newest orders with their totals, for the home page. */
+export async function loadOrders(supabase: SupabaseClient, ws: string): Promise<OrderFinance[]> {
+  return (await loadOrdersPage(supabase, ws)).orders;
 }

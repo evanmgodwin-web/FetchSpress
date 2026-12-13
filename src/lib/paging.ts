@@ -52,3 +52,7 @@ export function chunk<T>(items: readonly T[], size: number): T[][] {
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
 }
+
+/** Words typed in the search box, made safe to put inside a filter (a few characters have a meaning there). */
+export const searchWords = (q: string): string[] =>
+  [...new Set(q.toLowerCase().replace(/[,()*%_\\"']/g, " ").split(/\s+/).filter(Boolean))].slice(0, 8);

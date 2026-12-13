@@ -1,11 +1,14 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { StatusPill } from "@/components/StatusPill";
 import { requireWorkspace } from "@/lib/workspace";
-import { loadOrders, type OrderFinance } from "@/lib/orderData";
+import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
+import { Pagination } from "@/components/Pagination";
+import { pagingHref, parsePaging } from "@/lib/paging";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
 
@@ -22,15 +25,26 @@ function Track({ url, number, small }: { url: string | null; number: string; sma
   );
 }
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; view?: string; q?: string }> }) {
-  const { status = "all", view, q: search = "" } = await searchParams;
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; view?: string; q?: string; page?: string; pp?: string }> }) {
+  const sp = await searchParams;
+  const { status = "all", view, q: search = "" } = sp;
+  const { page: pageNo, pageSize, offset } = parsePaging(sp);
   const { supabase, workspace } = await requireWorkspace();
   const cur = workspace.currency;
   const today = todayIn(workspace.timezone);
-  const all = await loadOrders(supabase, workspace.id);
-  const orders: OrderFinance[] = status === "all" ? all : all.filter((o) => o.status === status);
   const filters: [string, string][] = [["all", "All"], ["in_production", "In production"], ["shipped", "Shipped"], ["delivered", "Delivered"], ["pending", "Pending"], ["canceled", "Canceled"]];
-  const count = (k: string) => (k === "all" ? all.length : all.filter((o) => o.status === k).length);
+  // One page of orders (the status and search are applied in the database, so they cover every order, decision 100), and the count behind each status chip.
+  const [{ orders, total }, ...counts] = await Promise.all([
+    loadOrdersPage(supabase, workspace.id, { status, search: search.trim(), limit: pageSize, offset }),
+    ...filters.map(([k]) => {
+      const c = supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id);
+      return k === "all" ? c : c.eq("status", k);
+    }),
+  ]);
+  if (orders.length === 0 && pageNo > 1) redirect(pagingHref("/orders", { status: status === "all" ? undefined : status, view, q: search.trim() || undefined }, 1, pageSize));
+  const countOf = new Map<string, number>(filters.map(([k], i): [string, number] => [k, counts[i].count ?? 0]));
+  const allCount = countOf.get("all") ?? 0;
+  const count = (k: string) => countOf.get(k) ?? 0;
   const q = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
     const next = { status: status === "all" ? undefined : status, view, q: search || undefined, ...over };
@@ -45,10 +59,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <div className="pagehead">
         <div>
           <h1>Orders</h1>
-          <p className="muted">{all.length} purchase order{all.length === 1 ? "" : "s"}</p>
+          <p className="muted">{allCount.toLocaleString("en-US")} purchase order{allCount === 1 ? "" : "s"}{search.trim() && <> · {total.toLocaleString("en-US")} match “{search.trim()}”</>}</p>
         </div>
         <div className="row">
-          <LiveSearch initial={search} placeholder="Search order, supplier or status" label="Search orders" emptyText="No orders match" />
+          <LiveSearch initial={search} server listId="viewroot" placeholder="Search order, supplier or status" label="Search orders" emptyText="No orders match" />
           <ViewToggle initial={cardsOnly ? "cards" : "table"} targetId="viewroot" />
           <Link className="btn primary hide-m" href="/orders/new">New order</Link>
         </div>
@@ -62,7 +76,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       </div>
 
       {orders.length === 0 ? (
-        <div className="empty">{all.length === 0 ? "No orders yet. Use New order to create your first one." : "No orders with this status."}</div>
+        <div className="empty">{allCount === 0 ? "No orders yet. Use New order to create your first one." : search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this status."}</div>
       ) : (
         <div id="viewroot" className={cardsOnly ? "cardsview" : undefined}>
           <div className="otablewrap">
@@ -133,6 +147,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </div>
       )}
       <div className="empty" data-live-empty data-hide />
+      {orders.length > 0 && <Pagination base="/orders" params={{ status: status === "all" ? undefined : status, view, q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />}
     </>
   );
 }
