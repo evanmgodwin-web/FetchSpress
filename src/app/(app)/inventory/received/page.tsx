@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Chip } from "@/components/Chip";
 import { InventoryTabs } from "@/components/InventoryTabs";
 import { requireWorkspace } from "@/lib/workspace";
 import { fmtDate } from "@/lib/format";
@@ -47,7 +48,7 @@ export default async function ReceivedPage({ searchParams }: { searchParams: Pro
                   <td><Link href={`/orders/${r.order_id}`} className="mono">{orderNo.get(r.order_id) ?? "—"}</Link></td>
                   <td className="num">{r.product_count}</td>
                   <td className="num"><b>{r.total_cartons}</b></td>
-                  <td>{r.photos_missing > 0 ? <span className="tag warn">{r.photos_missing} missing</span> : <span className="tag ok">Complete</span>}</td>
+                  <td>{r.photos_missing > 0 ? <Chip tone="warn">{r.photos_missing} missing</Chip> : <Chip tone="good">Complete</Chip>}</td>
                 </tr>
               ))}
             </tbody>

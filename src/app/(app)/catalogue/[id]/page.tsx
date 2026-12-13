@@ -9,7 +9,7 @@ import { MarginProvider, MarginCardBody, MarginPct } from "@/components/MarginPr
 import { SupplierPriceCard } from "@/components/SupplierPriceCard";
 import { LineChart, type LinePoint } from "@/components/LineChart";
 import { BarChart } from "@/components/BarChart";
-import { StatusPill } from "@/components/StatusPill";
+import { Chip, StatusChip } from "@/components/Chip";
 import { DocumentUpload } from "@/components/DocumentUpload";
 import { ImageUpload } from "@/components/ImageUpload";
 import { fileSizeLabel } from "@/lib/files";
@@ -254,12 +254,12 @@ export default async function ProductPage({ params, searchParams }: {
                   <tbody>
                     {history.map((h) => (
                       <tr key={h.o.id}>
-                        <td><Link className="rowlink" href={`/orders/${h.o.id}`}><b>{h.o.order_number}</b></Link>{latestH && h.o.id === latestH.o.id && <span className="tag" style={{ marginLeft: 6 }}>Latest</span>}</td>
+                        <td><Link className="rowlink" href={`/orders/${h.o.id}`}><b>{h.o.order_number}</b></Link>{latestH && h.o.id === latestH.o.id && <Chip style={{ marginLeft: 6 }}>Latest</Chip>}</td>
                         <td>{fmtDate(h.o.order_date)}</td>
                         <td>{supplierName.get(h.o.supplier_id) ?? "—"}</td>
                         <td className="num">{h.qty.toLocaleString("en-US")}</td>
                         <td className="num mono">{cost4.format(h.unit_cost)}</td>
-                        <td>{isStatus(h.o.status) && <StatusPill status={h.o.status as OrderStatus} />}</td>
+                        <td>{isStatus(h.o.status) && <StatusChip status={h.o.status as OrderStatus} />}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/lib/workspace";
-import { StatusPill } from "@/components/StatusPill";
+import { Chip, StatusChip } from "@/components/Chip";
 import { STATUSES, STATUS_LABEL, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
 import { orderTotals, subtotalCents } from "@/lib/totals";
 import { randomUUID } from "node:crypto";
@@ -93,7 +93,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     <>
       <div className="pagehead">
         <div>
-          <div className="row"><h1 className="mono" style={{ fontSize: 20 }}>{order.order_number}</h1><StatusPill status={order.status} /></div>
+          <div className="row"><h1 className="mono" style={{ fontSize: 20 }}>{order.order_number}</h1><StatusChip status={order.status} /></div>
           <p className="muted">
             {fmtDate(order.order_date)} · <Link href={`/suppliers/${order.supplier_id}`}>{supplierName}</Link>
             {order.supplier_invoice_number ? ` · Invoice ${order.supplier_invoice_number}` : ""}
@@ -104,7 +104,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           {order.status === "delivered" &&
             (receipt ? (
               <>
-                <span className="tag ok">Inventory received</span>
+                <Chip tone="good">Inventory received</Chip>
                 <Link className="btn" href={`/inventory/receipts/${receipt.id}`}>View receipt</Link>
               </>
             ) : (
@@ -119,7 +119,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       <div className="cols">
         <div className="stack">
           <section className="card" id="lines">
-            <header><h3>Products</h3>{locked ? <span className="pill s-archived">Locked: active payment exists</span> : <span className="muted small">Editable until the first active payment</span>}</header>
+            <header><h3>Products</h3>{locked ? <Chip tone="muted">Locked: active payment exists</Chip> : <span className="muted small">Editable until the first active payment</span>}</header>
             <div className="tw">
               <table>
                 <thead><tr><th>SKU</th><th>Product (snapshot)</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th>{!locked && <th></th>}</tr></thead>
@@ -181,7 +181,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                         <td data-l="Amount" className="num">{money(p.amount, cur0)}</td>
                         <td data-l="Confirmation">{p.confirmation_number ?? "—"}</td>
                         <td data-l="" className="keep">
-                          {p.voided_at ? <span className="pill s-voided">Voided</span> : (
+                          {p.voided_at ? <Chip tone="muted">Voided</Chip> : (
                             <ActionForm name="orders.voidPayment" success="Payment voided" className="row voidrow">
                               <input type="hidden" name="order_id" value={order.id} />
                               <input type="hidden" name="payment_id" value={p.id} />
@@ -247,7 +247,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <section className="card" id="prod-card">
             <header>
               <h3>Production</h3>
-              {ready?.state === "overdue" ? <span className="tag late">{readyText(ready)}</span> : ready?.state === "soon" ? <span className="tag warn">{readyText(ready)}</span> : ready?.state === "ok" ? <span className="tag run">{ready.left} business days left</span> : null}
+              {ready?.state === "overdue" ? <Chip tone="bad">{readyText(ready)}</Chip> : ready?.state === "soon" ? <Chip tone="warn">{readyText(ready)}</Chip> : ready?.state === "ok" ? <Chip tone="info">{ready.left} business days left</Chip> : null}
             </header>
             <dl className="kv">
               <dt>Order date</dt><dd>{fmtDate(order.order_date)}</dd>

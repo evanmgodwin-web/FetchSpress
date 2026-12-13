@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Chip } from "@/components/Chip";
 import type { ReactNode } from "react";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrders } from "@/lib/orderData";
@@ -109,7 +110,7 @@ export default async function HomePage() {
               <ul className="plain">
                 {soon.map(({ o, r }) => (
                   <li key={o.id}>
-                    <span>{link(o)} {r!.state === "overdue" ? <span className="tag late">Past ready date</span> : <span className="tag warn">{readyText(r!)}</span>}<br /><span className="muted small">{o.supplier_name} · ready {fmtDate(r!.end)}</span></span>
+                    <span>{link(o)} {r!.state === "overdue" ? <Chip tone="bad">Past ready date</Chip> : <Chip tone="warn">{readyText(r!)}</Chip>}<br /><span className="muted small">{o.supplier_name} · ready {fmtDate(r!.end)}</span></span>
                   </li>
                 ))}
               </ul>
@@ -129,7 +130,7 @@ export default async function HomePage() {
           <div className="cardhead"><h3>Reorder soon</h3><Link href="/inventory">Open Inventory</Link></div>
           <ul className="plain">
             {reorder.map((l) => (
-              <li key={l.product_id}><span>{productName.get(l.product_id) ?? "A product"}</span><span className={l.cartons_on_hand <= 0 ? "tag late" : "tag warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</span></li>
+              <li key={l.product_id}><span>{productName.get(l.product_id) ?? "A product"}</span><Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip></li>
             ))}
           </ul>
         </section>
