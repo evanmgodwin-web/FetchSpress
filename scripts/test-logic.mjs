@@ -199,6 +199,7 @@ eq(rdg.readRedirect("/suppliers/9","/suppliers/new"),{ok:true,message:null,redir
 // ---- live search ----
 const lh=ls.searchText("HDMI Cable","HD-1",null,"Cables");
 eq([ls.matchesSearch(lh,""),ls.matchesSearch(lh,"hdmi"),ls.matchesSearch(lh,"CABLE hd-1"),ls.matchesSearch(lh,"hdmi zzz"),ls.matchesSearch(lh,"  ")],[true,true,true,false,true],"live search: every word must match, any case, blank shows all");
+eq([ls.matchesSearch("zorbix game boy pocket case","gameboy"),ls.matchesSearch("zorbix gameboy case","game boy"),ls.matchesSearch("bl-cvr-gbcs-001","blcvr"),ls.matchesSearch("game boy color","gameboy colour"),ls.matchesSearch("game boy","---"),ls.squash("Game-Boy 2!")],[true,true,true,false,false,"gameboy2"],"live search: spaces and punctuation are ignored (gameboy finds Game Boy)");
 eq([ls.searchAttrs(lh,"hdmi")["data-hide"],ls.searchAttrs(lh,"nope")["data-hide"],ls.searchAttrs(lh,"nope")["data-search"]===lh],[undefined,"",true],"live search: non-matching items start hidden");
 
 // ---- quick view ----
