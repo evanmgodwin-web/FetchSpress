@@ -41,6 +41,35 @@ export function LiveSearch({ initial, placeholder, label, emptyText = "Nothing m
     return () => clearTimeout(t);
   }, [q, server]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Rows that arrive from the whole-list search slide in; rows already on screen are left alone (decision 105).
+  const watch = useRef<{ obs: MutationObserver; stop?: ReturnType<typeof setTimeout> } | null>(null);
+  useEffect(() => {
+    if (!server) return;
+    if (searching) {
+      if (watch.current?.stop) { clearTimeout(watch.current.stop); watch.current.stop = undefined; }
+      if (!watch.current) {
+        let n = 0;
+        const obs = new MutationObserver((muts) => {
+          for (const m of muts) m.addedNodes.forEach((node) => {
+            if (!(node instanceof HTMLElement)) return;
+            const rows = node.matches("[data-search]") ? [node] : Array.from(node.querySelectorAll<HTMLElement>("[data-search]"));
+            for (const el of rows) {
+              el.style.setProperty("--rowin-delay", `${Math.min(n++, 12) * 35}ms`);
+              el.classList.add("rowin");
+              el.addEventListener("animationend", () => el.classList.remove("rowin"), { once: true });
+            }
+          });
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+        watch.current = { obs };
+      }
+    } else if (watch.current && !watch.current.stop) {
+      const w = watch.current;
+      w.stop = setTimeout(() => { w.obs.disconnect(); if (watch.current === w) watch.current = null; }, 900); // the new rows land just after the wait ends
+    }
+  }, [searching, server]);
+  useEffect(() => () => { watch.current?.obs.disconnect(); }, []);
+
   // Coming back (browser Back) from a detail page: put the search and page back the way they were left.
   useEffect(() => { restoreListState(window.location.pathname, router.replace); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
