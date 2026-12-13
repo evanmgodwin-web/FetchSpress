@@ -1,5 +1,7 @@
 import { InventoryTabs } from "@/components/InventoryTabs";
 import { requireWorkspace } from "@/lib/workspace";
+import { LiveSearch } from "@/components/LiveSearch";
+import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { BreakCarton } from "@/components/BreakCarton";
 import { undoBreak } from "./actions";
 
@@ -21,9 +23,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   if (levelsRes.error) throw new Error(`Inventory is not set up in the database yet (${levelsRes.error.message}). Apply the inventory migration.`);
 
   const levels = new Map<string, Level>(((levelsRes.data ?? []) as Level[]).map((l): [string, Level] => [l.product_id, l]));
-  const term = q.trim().toLowerCase();
   const all = (productsRes.data ?? []) as ProductRow[];
-  const products = term ? all.filter((p) => p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term)) : all;
+  const products = all; // the search box filters the list as you type (decision 88)
   const totalCartons = [...levels.values()].reduce((n, l) => n + l.cartons_on_hand, 0);
   const reorder = [...levels.values()].filter((l) => l.needs_reorder).length;
 
@@ -34,11 +35,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <h1>Inventory</h1>
           <p className="muted">Cartons on hand for every product</p>
         </div>
-        <form method="get" className="search" role="search">
-          <label className="sr">Search products</label>
-          <input name="q" defaultValue={q} placeholder="Search name or SKU" type="search" />
-          <button type="submit">Search</button>
-        </form>
+        <LiveSearch initial={q} placeholder="Search name or SKU" label="Search products" emptyText="No products match" />
       </div>
       <InventoryTabs active="onhand" />
       {error && <p className="alert" role="alert">{error}</p>}
@@ -58,8 +55,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         <div className="stat t-good"><span>Cartons on hand</span><b>{totalCartons}</b></div>
         <div className="stat t-warn"><span>Reorder soon</span><b>{reorder}</b></div>
       </div>
-      {products.length === 0 ? (
-        <div className="empty">{all.length === 0 ? "No products yet." : `No products match “${q}”.`}</div>
+      {all.length === 0 ? (
+        <div className="empty">No products yet.</div>
       ) : (
         <div className="tablewrap">
           <table>
@@ -70,7 +67,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                 const n = lv?.cartons_on_hand ?? 0;
                 const flag = lv?.stock_status === "reorder" || lv?.stock_status === "out";
                 return (
-                  <tr key={p.id} className={flag ? "flag" : undefined}>
+                  <tr key={p.id} className={flag ? "flag" : undefined} {...searchAttrs(searchText(p.name, p.sku), q)}>
                     <td><b>{p.name}</b><div className="mono muted small">{p.sku}</div></td>
                     <td className="num"><b className="bigno">{n}</b></td>
                     <td>
@@ -89,6 +86,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           </table>
         </div>
       )}
+      <div className="empty" data-live-empty data-hide />
     </>
   );
 }

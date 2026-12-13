@@ -29,6 +29,8 @@ const od = await import(pathToFileURL(path.join(tmp, "orderDraft.mjs")).href);
 const fc = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 fs.writeFileSync(path.join(tmp, "redirectDigest.mjs"), ts.transpileModule(fs.readFileSync("src/lib/redirectDigest.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const rdg = await import(pathToFileURL(path.join(tmp, "redirectDigest.mjs")).href);
+fs.writeFileSync(path.join(tmp, "liveSearch.mjs"), ts.transpileModule(fs.readFileSync("src/lib/liveSearch.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const ls = await import(pathToFileURL(path.join(tmp, "liveSearch.mjs")).href);
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -184,3 +186,7 @@ eq(rdg.readRedirect("/orders/abc?error=Enter%20a%20quantity.","/orders/abc"),{ok
 eq(rdg.readRedirect("/orders/abc","/orders/abc"),{ok:true,message:null,redirectTo:null},"redirect result: back to the same page is saved in place");
 eq(rdg.readRedirect("/workspace?ok=Invite%20created.","/workspace"),{ok:true,message:"Invite created.",redirectTo:null},"redirect result: the ok message is passed on");
 eq(rdg.readRedirect("/suppliers/9","/suppliers/new"),{ok:true,message:null,redirectTo:"/suppliers/9"},"redirect result: another page is opened");
+// ---- live search ----
+const lh=ls.searchText("HDMI Cable","HD-1",null,"Cables");
+eq([ls.matchesSearch(lh,""),ls.matchesSearch(lh,"hdmi"),ls.matchesSearch(lh,"CABLE hd-1"),ls.matchesSearch(lh,"hdmi zzz"),ls.matchesSearch(lh,"  ")],[true,true,true,false,true],"live search: every word must match, any case, blank shows all");
+eq([ls.searchAttrs(lh,"hdmi")["data-hide"],ls.searchAttrs(lh,"nope")["data-hide"],ls.searchAttrs(lh,"nope")["data-search"]===lh],[undefined,"",true],"live search: non-matching items start hidden");
