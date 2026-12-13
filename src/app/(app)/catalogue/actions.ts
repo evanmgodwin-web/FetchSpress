@@ -112,8 +112,14 @@ export async function setSupplierMargin(formData: FormData): Promise<void> {
   if (!UUID_RE.test(productId) || !UUID_RE.test(priceId)) return redirect("/catalogue");
   const here = `/catalogue/${productId}`;
   const { supabase } = await requireWorkspace();
-  const flag = await supabase.from("supplier_products").update({ use_for_margin: true }).eq("id", priceId).eq("product_id", productId).eq("use_for_margin", false);
+  // A price can already be flagged in the database without being the one shown as ticked: the person's earlier tick is older than
+  // the product's latest order, so the order's supplier is the one in use. Ticking it again must count as a new choice, so clear the
+  // flag first; setting it afterwards records the time of this tick and clears the flag on the other prices.
+  const clear = await supabase.from("supplier_products").update({ use_for_margin: false }).eq("id", priceId).eq("product_id", productId).eq("use_for_margin", true);
+  if (clear.error) return failTo(here, friendlyDbError(clear.error, "This price"));
+  const flag = await supabase.from("supplier_products").update({ use_for_margin: true }).eq("id", priceId).eq("product_id", productId).select("id");
   if (flag.error) return failTo(here, friendlyDbError(flag.error, "This price"));
+  if (!flag.data || flag.data.length === 0) return failTo(here, "That price could not be found. Refresh the page and try again.");
   revalidatePath(here);
   return redirect(here);
 }
