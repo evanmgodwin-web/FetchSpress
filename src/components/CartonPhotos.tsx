@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FunLoader } from "@/components/FunLoader";
 import { useRouter } from "next/navigation";
 import { MAX_FILE_BYTES, PHOTO_EXT, photoPath } from "@/lib/files";
 import { shrink } from "@/lib/shrink";
@@ -22,6 +23,7 @@ export function CartonPhotos({ workspaceId, receiptId, lineId, productName, cart
   const pick = useRef<HTMLInputElement>(null);
   const cam = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [qr, setQr] = useState<{ url: string; expiresAt: string } | null>(null);
@@ -43,6 +45,7 @@ export function CartonPhotos({ workspaceId, receiptId, lineId, productName, cart
     try {
       for (const f of list) {
         setBusy(`Uploading ${done + 1} of ${list.length}…`);
+        setProg({ done, total: list.length });
         if (!f.type.startsWith("image/")) { setMessage("Choose photos (JPEG, PNG, WebP or HEIC)."); continue; }
         const small = await shrink(f, 1280, 0.72);
         const body: Blob = small ?? f;
@@ -60,6 +63,7 @@ export function CartonPhotos({ workspaceId, receiptId, lineId, productName, cart
       setMessage("The upload did not work. Try again.");
     } finally {
       setBusy(null);
+      setProg(null);
       if (pick.current) pick.current.value = "";
       if (cam.current) cam.current.value = "";
       router.refresh();
@@ -126,6 +130,7 @@ export function CartonPhotos({ workspaceId, receiptId, lineId, productName, cart
         </div>
       )}
 
+      {prog && <FunLoader kind="upload" label="Uploading carton photos" done={prog.done} total={prog.total} compact />}
       <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
         <button type="button" onClick={qr ? closeQr : openQr} disabled={!!busy}>{qr ? "Hide phone code" : "Use phone camera (QR)"}</button>
         <button type="button" onClick={() => cam.current?.click()} disabled={!!busy}>Take photo</button>

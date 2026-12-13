@@ -563,3 +563,18 @@ tr[data-qv]:focus-visible,.pcard[data-qv]:focus-visible{outline:2px solid var(--
 div.pcard{cursor:pointer}
 .pcardopen{margin-left:auto;font-size:13px;font-weight:600;white-space:nowrap}
 .otable.qvtable a.rowlink::after{content:none}
+
+/* playful loader (decision 91) */
+.fun{display:flex;flex-direction:column;gap:8px;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
+.fun.compact{padding:8px 12px;gap:6px}
+.funlane{position:relative;height:22px;border-bottom:2px dotted var(--line2);overflow:visible}
+.funfill{position:absolute;left:0;bottom:-2px;height:2px;background:var(--accent);border-radius:2px;transition:width .35s ease}
+.funball{position:absolute;bottom:0;left:0;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f6d36b,#d99a1c);box-shadow:inset -2px -2px 0 rgba(0,0,0,.12);animation:funbounce .6s cubic-bezier(.3,.7,.4,1) infinite alternate;transition:left .35s ease}
+.funlane.free .funball{animation:funbounce .6s cubic-bezier(.3,.7,.4,1) infinite alternate,funroll 2.2s ease-in-out infinite alternate}
+.funtext{display:flex;flex-direction:column;gap:2px;font-size:14px}.funtext b{font-weight:700}
+.funmsg{color:var(--muted);font-size:13px;animation:funfade .4s ease}
+@keyframes funbounce{from{transform:translateY(0)}to{transform:translateY(-12px)}}
+@keyframes funroll{from{left:0}to{left:calc(100% - 14px)}}
+@keyframes funfade{from{opacity:0;transform:translateY(3px)}}
+@media (prefers-reduced-motion:reduce){.funball,.funlane.free .funball{animation:none}.funlane.free .funball{left:calc(50% - 7px)}.funmsg{animation:none}}
+.imgup .fun{min-width:240px}

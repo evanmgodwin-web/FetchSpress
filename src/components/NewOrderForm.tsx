@@ -6,6 +6,7 @@ import { createOrderDraft } from "@/app/(app)/orders/actions";
 import { addOrderDocument } from "@/app/(app)/orders/document-actions";
 import { productThumbnails } from "@/app/(app)/orders/thumb-actions";
 import { Avatar } from "@/components/Avatar";
+import { FunLoader } from "@/components/FunLoader";
 import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } from "@/lib/files";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { addBizDays } from "@/lib/forecast";
@@ -39,6 +40,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
   const [docMsg, setDocMsg] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState<{ label: string; done?: number; total?: number }>({ label: "Saving your order…" });
   const key = useRef(crypto.randomUUID());
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -115,6 +117,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
     setErrors(errs);
     if (errs.length) return;
     setBusy(true);
+    setWait({ label: "Saving your order…" });
     try {
       const res = await createOrderDraft({
         supplier_id: supplierId, order_date: date, production_days: dn, status, invoice, idempotency_key: key.current,
@@ -125,7 +128,9 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
       const failed: string[] = [];
       if (staged.length) {
         const supabase = createBrowserSupabase();
+        let n = 0;
         for (const s of staged) {
+          setWait({ label: "Attaching your files", done: n++, total: staged.length });
           const id = crypto.randomUUID();
           const path = storagePath(workspaceId, id, s.file.name);
           const up = await supabase.storage.from("workspace-files").upload(path, s.file, { contentType: s.type, upsert: false });
@@ -229,6 +234,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
         <section className="card">
           <header><h3>Summary</h3></header>
           <dl className="sum"><dt>Products</dt><dd>{lines.length}</dd><dt>Product subtotal</dt><dd className="big">{moneyFmt(sub / 100, currency)}</dd></dl>
+          {busy && <FunLoader kind={wait.total ? "upload" : "work"} label={wait.label} done={wait.done} total={wait.total} compact />}
           {errors.length > 0 && <div className="errs" role="alert"><ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul></div>}
           <div className="row" style={{ marginTop: 12 }}><button type="button" className="primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save order"}</button></div>
           <p className="muted small">Needs at least one line. Freight and payments are entered after saving.</p>

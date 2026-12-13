@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { FunLoader } from "@/components/FunLoader";
 import { undoImportChunk, type UndoResult } from "@/app/(app)/catalogue/import/actions";
 import { clearUndo, loadUndo, undoSize, type UndoRecord } from "@/lib/importUndo";
 
@@ -11,6 +12,7 @@ export function ImportUndoBanner({ workspaceId }: { workspaceId: string }) {
   const [rec, setRec] = useState<UndoRecord | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<{ done: number; total: number } | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   useEffect(() => { setRec(loadUndo(workspaceId)); }, [workspaceId]);
@@ -35,6 +37,7 @@ export function ImportUndoBanner({ workspaceId }: { workspaceId: string }) {
     for (let i = 0; i < imageOnly.length; i += CHUNK) steps.push({ created: [], updated: [], images: imageOnly.slice(i, i + CHUNK) });
     steps.push({ created: [], updated: [], images: [] }); // last step carries the categories this import created
     for (let n = 0; n < steps.length; n++) {
+      setStep({ done: n, total: steps.length });
       const last = n === steps.length - 1;
       let r: UndoResult;
       try {
@@ -43,7 +46,7 @@ export function ImportUndoBanner({ workspaceId }: { workspaceId: string }) {
       sum.removed += r.removed; sum.restored += r.restored; sum.keptInUse += r.keptInUse; sum.changedSince += r.changedSince; sum.failed += r.failed;
       if (!r.ok) { problem = r.message ?? "Part of the undo did not finish."; break; }
     }
-    setBusy(false); setConfirming(false);
+    setBusy(false); setStep(null); setConfirming(false);
     if (problem) { setDone(`${problem} You can try Undo import again.`); return; }
     clearUndo(workspaceId); setRec(null);
     const parts = [`${sum.removed} product${sum.removed === 1 ? "" : "s"} removed`, `${sum.restored} restored to how ${sum.restored === 1 ? "it was" : "they were"}`];
@@ -72,6 +75,7 @@ export function ImportUndoBanner({ workspaceId }: { workspaceId: string }) {
             This removes the {rec.created.length} product{rec.created.length === 1 ? "" : "s"} the import created and puts the {rec.updated.length} it updated back as they were.
             Anything you changed since, or that is now used by an order or supplier price, is left alone.
           </p>
+          {busy && step && <FunLoader kind="work" label="Undoing the import" done={step.done} total={step.total} compact />}
           <span className="row" style={{ gap: 8 }}>
             <button type="button" className="primary" disabled={busy} onClick={() => void undo()}>{busy ? "Undoing…" : "Yes, undo import"}</button>
             <button type="button" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FunLoader } from "@/components/FunLoader";
 import { MAX_FILE_BYTES, PHOTO_EXT, photoPath } from "@/lib/files";
 import { shrink } from "@/lib/shrink";
 import { createBrowserSupabase } from "@/lib/supabase/client";
@@ -128,6 +129,7 @@ export function CapturePhone({ token }: { token: string }) {
         <h1 style={{ fontSize: 22, margin: "2px 0" }}>{info.product_name}</h1>
         <p className="mono muted small" style={{ margin: 0 }}>{info.sku}</p>
       </div>
+      {sending > 0 && <FunLoader kind="upload" label={`Sending ${sending} photo${sending === 1 ? "" : "s"}`} compact />}
       <p><b>{count}</b> of {info.cartons} carton{info.cartons === 1 ? "" : "s"} photographed{sending > 0 ? ` · sending ${sending}…` : ""}</p>
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => add(e.target.files)} />
       <input ref={lib} type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} />
