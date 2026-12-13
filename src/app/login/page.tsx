@@ -1,4 +1,5 @@
 import { getSupabaseConfigProblem } from "@/lib/supabase/config";
+import { SubmitButton } from "@/components/SubmitButton";
 import { signIn, signInWithGoogle, signUp } from "./actions";
 
 // Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
@@ -46,9 +47,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Password
             <input name="password" type="password" autoComplete="current-password" required />
           </label>
-          <button type="submit" className="primary" disabled={!configured}>
-            Sign in
-          </button>
+          <SubmitButton className="primary" disabled={!configured} pendingLabel="Signing in…">Sign in</SubmitButton>
         </form>
         <hr />
         <form action={signUp} className="stack">

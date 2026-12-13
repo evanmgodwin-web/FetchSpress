@@ -5,8 +5,10 @@ import { StatusPill } from "@/components/StatusPill";
 import { STATUSES, STATUS_LABEL, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
 import { orderTotals, subtotalCents } from "@/lib/totals";
 import { randomUUID } from "node:crypto";
-import { addFreight, addLine, recordPayment, removeCharge, removeLine, saveCharge, saveInvoice, saveLine, setProductionDays, setStatus, setTracking, voidPayment } from "../actions";
+import { addFreight, addLine, recordPayment, removeCharge, removeLine, saveCharge, saveInvoice, saveLine, setProductionDays, setTracking, voidPayment } from "../actions";
 import { DocumentUpload } from "@/components/DocumentUpload";
+import { OrderStatusSelect } from "@/components/OrderStatusSelect";
+import { RemoveDocumentButton } from "@/components/RemoveDocumentButton";
 import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
 import { addOrderDocument, removeOrderDocument } from "../document-actions";
 import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
@@ -111,15 +113,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             ) : (
               <Link className="btn primary" href={`/orders/${order.id}/receive`}>Receive Inventory</Link>
             ))}
-          <form action={setStatus} className="row">
-            <input type="hidden" name="order_id" value={order.id} />
-            <label className="field"><span>Status</span>
-              <select name="status" defaultValue={order.status} aria-label="Order status">
-                {STATUSES.map((st) => <option key={st} value={st}>{STATUS_LABEL[st]}</option>)}
-              </select>
-            </label>
-            <button type="submit">Update</button>
-          </form>
+          <OrderStatusSelect orderId={order.id} status={order.status} options={STATUSES.map((st) => ({ value: st, label: STATUS_LABEL[st] }))} />
           <Link className="btn" href="/orders">Back to orders</Link>
         </div>
       </div>
@@ -299,7 +293,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       {docUrls.get(d.storage_path) ? <a href={docUrls.get(d.storage_path)} target="_blank" rel="noopener noreferrer">{d.original_name}</a> : d.original_name}
                       <span className="small muted" style={{ display: "block" }}>{documentTypeLabel(d.document_type)} · {fileSizeLabel(Number(d.size_bytes))} · {fmtDate(new Date(d.created_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}</span>
                     </span>
-                    <form action={removeDoc}><input type="hidden" name="file_id" value={d.id} /><button type="submit" className="linkbtn">Remove</button></form>
+                    <RemoveDocumentButton action={removeDoc} fileId={d.id} name={d.original_name} />
                   </li>
                 ))}
               </ul>

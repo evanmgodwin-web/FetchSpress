@@ -14,16 +14,16 @@ function orderId(formData: FormData): string {
 }
 const fail = (id: string, message: string, page = ""): never => redirect(`/orders/${id}${page}?error=${encodeURIComponent(message)}`);
 
-export async function setStatus(formData: FormData) {
-  const id = orderId(formData);
-  const status = String(formData.get("status") ?? "");
-  if (!isStatus(status)) fail(id, "Choose a valid status.");
+/** Saves a new status straight from the status menu (decision 85); the screen shows a toast and refreshes. */
+export async function changeOrderStatus(id: string, status: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!UUID_RE.test(String(id))) return { ok: false, error: "That order could not be found." };
+  if (!isStatus(String(status))) return { ok: false, error: "Choose a valid status." };
   const supabase = await createClient();
   const { error } = await supabase.from("orders").update({ status }).eq("id", id);
-  if (error) fail(id, error.message);
+  if (error) return { ok: false, error: friendlyDbError(error, "This order") };
   revalidatePath(`/orders/${id}`);
   revalidatePath("/orders");
-  redirect(`/orders/${id}`);
+  return { ok: true };
 }
 
 export async function setTracking(formData: FormData) {
