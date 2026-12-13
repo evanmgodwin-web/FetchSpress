@@ -177,3 +177,11 @@ if (process.argv.includes('--verbose')) for (const p of passes) console.log('PAS
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
+
+// Buttons share one shape (decision 119): the primary and danger variants only change colour, never the corner radius.
+{
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  const variants = css.match(/(?:a\.btn|button)\.(?:primary|danger)[^{}]*\{[^}]*\}/g) || [];
+  check(variants.length > 0 && variants.every((r) => !/border-radius/.test(r)), 'primary and danger buttons do not set their own corner radius (one shape for every button)');
+}
+
