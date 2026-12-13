@@ -29,8 +29,16 @@ export function showFieldErrors(form: HTMLElement, fields: Record<string, string
     const id = `ferr-${Date.now().toString(36)}-${n++}`;
     const note = document.createElement("span");
     note.className = "ferr"; note.setAttribute(MARK, ""); note.id = id; note.setAttribute("role", "alert"); note.textContent = message;
+    // A message goes inside its label; inputs grouped in a fieldset (the three sizes) get their messages underneath the whole group,
+    // the same message only once; anything else gets it right after the input.
     const host = el.closest("label");
-    if (host) host.appendChild(note); else el.insertAdjacentElement("afterend", note);
+    const group = host ? null : el.closest("fieldset");
+    if (host) host.appendChild(note);
+    else if (group) {
+      note.classList.add("wide");
+      const dup = Array.from(group.querySelectorAll(`[${MARK}]`)).some((x) => x.textContent === message);
+      if (dup) note.remove(); else group.appendChild(note);
+    } else el.insertAdjacentElement("afterend", note);
     el.classList.add("invalid"); el.setAttribute("aria-invalid", "true"); el.setAttribute("aria-describedby", id);
     const gone = () => { note.remove(); el.classList.remove("invalid"); el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); };
     el.addEventListener("input", gone, { once: true });
