@@ -7,12 +7,13 @@ import { searchOrderProducts } from "@/app/(app)/orders/product-search-actions";
 import { Avatar } from "@/components/Avatar";
 import { FieldError } from "@/components/FieldError";
 import { FunLoader } from "@/components/FunLoader";
-import type { OrderHit } from "@/lib/orderDraft";
+import { matchesSearch, searchText } from "@/lib/liveSearch";
+import { costPrompt, parseCost, type OrderHit } from "@/lib/orderDraft";
 import { useToast } from "@/components/Toast";
 import { checkLineRows, isEdited, validCost, validQty, type NewLine } from "@/lib/orderLineEdit";
 
 export type EditorLine = { id: string; productId: string; name: string; sku: string; qty: string; cost: string; image: string | null };
-type Props = { orderId: string; supplierId: string; currency: string; lines: EditorLine[] };
+type Props = { orderId: string; supplierId: string; supplierName: string; currency: string; lines: EditorLine[]; linked: OrderHit[] };
 
 const TRASH = (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -25,7 +26,7 @@ const TRASH = (
  * the trash can removes a line (or drops a new row), and one Save at the bottom applies everything at once. Edited fields are
  * coloured until they are changed back; Save stays off until something differs.
  */
-export function OrderLinesEditor({ orderId, supplierId, currency, lines }: Props) {
+export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, lines, linked }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const [vals, setVals] = useState<Record<string, { qty: string; cost: string }>>(() => Object.fromEntries(lines.map((l) => [l.id, { qty: l.qty, cost: l.cost }])));
@@ -47,10 +48,12 @@ export function OrderLinesEditor({ orderId, supplierId, currency, lines }: Props
   // Products already on the order or chosen in another new row cannot be picked again.
   const taken = new Set([...lines.map((l) => l.productId), ...news.map((n) => n.productId).filter(Boolean)]);
 
+  // A new row's cost counts as changed when it differs from the supplier's price (or, for a product the supplier does not price, once something is typed).
+  const newCostEdited = (n: NewLine) => { const h = picked[n.key]; return !!h && (h.linked ? isEdited(String(h.cost), n.cost) : n.cost.trim() !== ""); };
   const patchLine = (id: string, p: Partial<{ qty: string; cost: string }>) => setVals((v) => ({ ...v, [id]: { ...v[id], ...p } }));
   const patchNew = (key: string, p: Partial<NewLine>) => setNews((ns) => ns.map((n) => (n.key === key ? { ...n, ...p } : n)));
   const addRow = () => setNews((ns) => [...ns, { key: crypto.randomUUID(), productId: "", qty: "", cost: "" }]);
-  const choose = (key: string, hit: OrderHit | null) => { setPicked((p) => { const { [key]: _x, ...rest } = p; return hit ? { ...rest, [key]: hit } : rest; }); patchNew(key, { productId: hit?.id ?? "" }); clr(`product:${key}`); clr(`cost:${key}`); };
+  const choose = (key: string, hit: OrderHit | null) => { setPicked((p) => { const { [key]: _x, ...rest } = p; return hit ? { ...rest, [key]: hit } : rest; }); patchNew(key, { productId: hit?.id ?? "", cost: hit?.linked ? String(hit.cost) : "", update: false }); clr(`product:${key}`); clr(`cost:${key}`); };
   const dropRow = (key: string) => { setNews((ns) => ns.filter((n) => n.key !== key)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${key}`)))); };
   const removeLine = (id: string) => { setGone((g) => new Set(g).add(id)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${id}`)))); };
   const undoRemove = (id: string) => setGone((g) => { const n = new Set(g); n.delete(id); return n; });
@@ -64,8 +67,8 @@ export function OrderLinesEditor({ orderId, supplierId, currency, lines }: Props
     if (kept.length + news.length < 1) { toast("An order must keep at least one line.", { kind: "error" }); return; }
     setFe({}); setBusy(true);
     try {
-      const res = await saveOrderLines({ orderId, edits, removes: [...gone], adds: news });
-      if (res.ok) { toast("Order lines saved"); startTransition(() => router.refresh()); return; }
+      const res = await saveOrderLines({ orderId, edits, removes: [...gone], adds: news.map((n) => ({ ...n, update: n.update && costPrompt({ productId: n.productId, qty: n.qty, cost: n.cost, defaultCost: picked[n.key]?.linked ? picked[n.key].cost : null, update: true }) !== "none" })) });
+      if (res.ok) { toast("Order lines saved"); for (const w of res.warnings ?? []) toast(w, { kind: "error" }); startTransition(() => router.refresh()); return; }
       if (res.fields) setFe(res.fields);
       if (res.error) { toast(res.error, { kind: "error" }); startTransition(() => router.refresh()); }
     } catch {
@@ -102,11 +105,24 @@ export function OrderLinesEditor({ orderId, supplierId, currency, lines }: Props
             {news.map((n) => (
               <tr key={n.key} className="rownew">
                 <td colSpan={3}>
-                  <NewRowProduct supplierId={supplierId} currency={currency} hit={picked[n.key] ?? null} taken={taken} invalid={!!fe[`product:${n.key}`]} onChoose={(h) => choose(n.key, h)} />
+                  <NewRowProduct supplierId={supplierId} supplierName={supplierName} currency={currency} linked={linked} hit={picked[n.key] ?? null} cost={n.cost} taken={taken} invalid={!!fe[`product:${n.key}`]} onChoose={(h) => choose(n.key, h)} />
                   <FieldError message={fe[`product:${n.key}`]} />
+                  {(() => {
+                    const h = picked[n.key];
+                    if (!h) return null;
+                    const prompt = costPrompt({ productId: h.id, qty: n.qty, cost: n.cost, defaultCost: h.linked ? h.cost : null, update: !!n.update });
+                    if (prompt === "none") return null;
+                    const typed = parseCost(n.cost).value ?? 0;
+                    return (
+                      <label className="note" style={{ display: "block", marginTop: 6 }}>
+                        <input type="checkbox" checked={!!n.update} onChange={(e) => patchNew(n.key, { update: e.target.checked })} />{" "}
+                        <span>{prompt === "change" ? `Also change ${supplierName}'s catalogue cost from ${h.cost} to ${typed}` : `Also link this product to ${supplierName} at ${typed}`}. Otherwise this applies to this order only.</span>
+                      </label>
+                    );
+                  })()}
                 </td>
-                <td className="num"><input inputMode="numeric" aria-label="Quantity" placeholder="Qty" value={n.qty} className={inv(`qty:${n.key}`, "narrowin edited")} style={{ textAlign: "right" }} onChange={(e) => { clr(`qty:${n.key}`); patchNew(n.key, { qty: e.target.value }); }} /><FieldError message={fe[`qty:${n.key}`]} /></td>
-                <td className="num"><input inputMode="decimal" aria-label="Unit cost (blank is the supplier price)" placeholder={!picked[n.key] ? "Supplier price" : picked[n.key].linked ? String(picked[n.key].cost) : "Enter cost"} value={n.cost} className={inv(`cost:${n.key}`, "narrowin edited")} style={{ textAlign: "right" }} onChange={(e) => { clr(`cost:${n.key}`); patchNew(n.key, { cost: e.target.value }); }} /><FieldError message={fe[`cost:${n.key}`]} /></td>
+                <td className="num"><input inputMode="numeric" aria-label="Quantity" placeholder="Qty" value={n.qty} className={inv(`qty:${n.key}`, `narrowin${n.qty.trim() !== "" ? " edited" : ""}`)} style={{ textAlign: "right" }} onChange={(e) => { clr(`qty:${n.key}`); patchNew(n.key, { qty: e.target.value }); }} /><FieldError message={fe[`qty:${n.key}`]} /></td>
+                <td className="num"><input inputMode="decimal" aria-label="Unit cost (blank is the supplier price)" placeholder={!picked[n.key] ? "Unit cost" : "Enter cost"} value={n.cost} className={inv(`cost:${n.key}`, `narrowin${newCostEdited(n) ? " edited" : ""}`)} style={{ textAlign: "right" }} onChange={(e) => { clr(`cost:${n.key}`); patchNew(n.key, { cost: e.target.value }); }} onBlur={() => { const h = picked[n.key]; if (h?.linked && n.cost.trim() === "") patchNew(n.key, { cost: String(h.cost) }); }} /><FieldError message={fe[`cost:${n.key}`]} /></td>
                 <td className="num">{total(n.qty, n.cost.trim() === "" ? String(picked[n.key]?.cost ?? "") : n.cost)}</td>
                 <td className="num"><button type="button" className="icobtn" data-tip="Remove row" aria-label="Remove this new row" onClick={() => dropRow(n.key)}>{TRASH}</button></td>
               </tr>
@@ -123,16 +139,20 @@ export function OrderLinesEditor({ orderId, supplierId, currency, lines }: Props
 }
 
 /** The product part of a new row: search the whole catalogue by name, SKU or GTIN (decision 117), then show the chosen product. */
-function NewRowProduct({ supplierId, currency, hit, taken, invalid, onChoose }: { supplierId: string; currency: string; hit: OrderHit | null; taken: Set<string>; invalid: boolean; onChoose: (h: OrderHit | null) => void }) {
+function NewRowProduct({ supplierId, supplierName, currency, linked, hit, cost, taken, invalid, onChoose }: { supplierId: string; supplierName: string; currency: string; linked: OrderHit[]; hit: OrderHit | null; cost: string; taken: Set<string>; invalid: boolean; onChoose: (h: OrderHit | null) => void }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<OrderHit[]>([]);
   const [searching, setSearching] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [box, setBox] = useState<{ top: number; left: number; width: number; max: number } | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false); // the whole-catalogue search runs only after the person asks for it
   const [err, setErr] = useState<string | null>(null);
   const seq = useRef(0);
   useEffect(() => {
     const typed = q.trim();
     const mine = ++seq.current;
-    if (!typed) { setResults([]); setSearching(false); setErr(null); return; }
+    if (!wide || !typed) { setResults([]); setSearching(false); setErr(null); return; }
     setSearching(true);
     const t = setTimeout(async () => {
       try {
@@ -146,32 +166,66 @@ function NewRowProduct({ supplierId, currency, hit, taken, invalid, onChoose }: 
       }
     }, 250);
     return () => clearTimeout(t);
-  }, [q, supplierId]);
+  }, [q, supplierId, wide]);
   const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
 
+  // The list floats over the page instead of pushing it down. It is placed with fixed coordinates so the table's own scrolling cannot clip it.
+  useEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const r = wrap.current?.getBoundingClientRect();
+      if (!r) return;
+      const width = Math.min(Math.max(r.width, 440), window.innerWidth - 16);
+      setBox({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), width, max: Math.max(160, Math.min(320, window.innerHeight - r.bottom - 16)) });
+    };
+    place();
+    const away = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
+    document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+
   if (hit) {
+    // Once chosen, only the product is shown; the supplier's price is mentioned only when the typed cost differs from it.
+    const differs = hit.linked && cost.trim() !== "" && isEdited(String(hit.cost), cost);
     return (
       <div className="chosen">
         <span style={{ minWidth: 0 }}><b>{hit.name}</b> <span className="mono muted">{hit.sku}</span></span>
-        <span className={`small ${hit.linked ? "pass" : "muted"}`}>{hit.linked ? `Supplier price ${money(hit.cost ?? 0)}` : "Not priced by this supplier: enter a unit cost"}</span>
-        <button type="button" className="linkbtn" onClick={() => { setQ(""); onChoose(null); }}>Change</button>
+        {!hit.linked && <span className="small muted">Not priced by this supplier: enter a unit cost</span>}
+        {differs && <span className="small muted">Current supplier price {money(hit.cost ?? 0)}</span>}
       </div>
     );
   }
+
+  // Only the supplier's own products are listed, filtered as you type. The rest of the catalogue is searched only when asked for,
+  // and its results go under a divider (decision 117).
+  const typed = q.trim();
+  const mine = typed ? linked.filter((h) => matchesSearch(searchText(h.name, h.sku, h.gtin), typed)) : linked;
+  const mineIds = new Set(mine.map((h) => h.id));
+  const others = results.filter((h) => !mineIds.has(h.id)); // includes the supplier's products the quick filter missed, and ones already on the order (greyed)
+  const row = (h: OrderHit) => (
+    <button type="button" className="pick" key={h.id} disabled={taken.has(h.id)} onClick={() => { setQ(""); setWide(false); setOpen(false); onChoose(h); }}>
+      <span style={{ minWidth: 0 }}><b>{h.name}</b> <span className="mono muted">{h.sku}</span></span>
+      <span className={`small ${h.linked ? "pass" : "muted"}`} style={{ whiteSpace: "nowrap" }}>{taken.has(h.id) ? "Already on this order" : h.linked ? `Linked · ${money(h.cost ?? 0)}` : "Not linked"}</span>
+    </button>
+  );
   return (
-    <div>
-      <input aria-label="Search the catalogue to add a product" placeholder="Search by name, SKU or GTIN…" value={q} className={invalid ? "invalid" : undefined} onChange={(e) => setQ(e.target.value)} />
-      <div className="picklist">
-        {searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
-        {err && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{err}</div>}
-        {q.trim() && !searching && !err && results.length === 0 && <div className="muted small" style={{ padding: 10 }}>No products match.</div>}
-        {results.map((h) => (
-          <button type="button" className="pick" key={h.id} disabled={taken.has(h.id)} onClick={() => { setQ(""); onChoose(h); }}>
-            <span style={{ minWidth: 0 }}><b>{h.name}</b> <span className="mono muted">{h.sku}</span></span>
-            <span className={`small ${h.linked ? "pass" : "muted"}`} style={{ whiteSpace: "nowrap" }}>{taken.has(h.id) ? "Already on this order" : h.linked ? `Linked · ${money(h.cost ?? 0)}` : "Not linked"}</span>
-          </button>
-        ))}
-      </div>
+    <div ref={wrap} className="combo">
+      <input aria-label="Search to add a product" aria-expanded={open} placeholder={`Choose or search ${supplierName}'s products…`} value={q} className={invalid ? "invalid" : undefined} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onChange={(e) => { setQ(e.target.value); setOpen(true); }} />
+      {open && box && (
+        <div className="picklist floating" style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.max }}>
+          {mine.map(row)}
+          {mine.length === 0 && <div className="muted small" style={{ padding: 10 }}>{linked.length === 0 ? `${supplierName} has no other priced products to add.` : `No ${supplierName} products match.`}</div>}
+          {typed && !wide && <button type="button" className="pick morelink" onClick={() => setWide(true)}>Not listed? Search the whole catalogue for “{typed}”</button>}
+          {wide && typed && <div className="pickdiv" role="separator"><span>Other items in the catalogue</span></div>}
+          {wide && typed && searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
+          {wide && err && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{err}</div>}
+          {wide && typed && !searching && !err && others.length === 0 && <div className="muted small" style={{ padding: 10 }}>Nothing else in the catalogue matches.</div>}
+          {wide && others.map(row)}
+          {!typed && <div className="muted small" style={{ padding: "8px 10px" }}>Not in the list? Type a name, SKU or GTIN, then search the whole catalogue.</div>}
+        </div>
+      )}
     </div>
   );
 }

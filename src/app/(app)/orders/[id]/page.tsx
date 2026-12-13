@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { chunk } from "@/lib/paging";
 import { Avatar } from "@/components/Avatar";
 import { OrderLinesEditor } from "@/components/OrderLinesEditor";
 import { productImageUrls } from "@/lib/thumbs";
@@ -64,6 +65,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   // Pictures only for the products on this order (decision 113).
   const lineProducts = lines.length ? (((await supabase.from("products").select("id, primary_image_file_id").eq("workspace_id", ws).in("id", [...onOrder])).data ?? []) as { id: string; primary_image_file_id: string | null }[]) : [];
   const images = await productImageUrls(supabase, ws, lineProducts);
+  // The supplier's own priced products are loaded up front for the add-a-product picker (decision 117); the rest of the catalogue is searched on demand.
+  const linkedRes = await supabase.from("supplier_products").select("product_id, current_unit_cost").eq("workspace_id", ws).eq("supplier_id", order.supplier_id).is("archived_at", null).limit(1000);
+  const linkedCost = new Map(((linkedRes.data ?? []) as { product_id: string; current_unit_cost: number | string }[]).filter((x) => !onOrder.has(x.product_id)).map((x): [string, number] => [x.product_id, Number(x.current_unit_cost)]));
+  const linkedProducts = (await Promise.all(chunk([...linkedCost.keys()], 100).map((ids) => supabase.from("products").select("id, name, sku, gtin").eq("workspace_id", ws).in("id", ids)))).flatMap((r) => (r.data ?? []) as { id: string; name: string; sku: string; gtin: string | null }[]);
+  const linked = linkedProducts.map((p) => ({ id: p.id, name: p.name, sku: p.sku, gtin: p.gtin, linked: true, cost: linkedCost.get(p.id) ?? null })).sort((a, b) => a.name.localeCompare(b.name));
   // Documents (migration 20261212000200); if it is not applied yet this returns an error and no documents are shown.
   const docsRes = await supabase.from("files").select("id, storage_path, original_name, size_bytes, created_at, document_type")
     .eq("workspace_id", ws).eq("order_id", id).eq("purpose", "order_document").is("removed_at", null).order("created_at", { ascending: false });
@@ -141,7 +147,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             ) : (
               <OrderLinesEditor
                 key={lines.map((l) => `${l.id}:${l.quantity}:${l.unit_cost}`).join("|")}
-                orderId={order.id} supplierId={order.supplier_id} currency={cur0}
+                orderId={order.id} supplierId={order.supplier_id} supplierName={supplierName} currency={cur0} linked={linked}
                 lines={lines.map((l) => ({ id: l.id, productId: l.product_id, name: l.product_name_snapshot, sku: l.sku_snapshot, qty: String(l.quantity), cost: String(Number(l.unit_cost)), image: images.get(l.product_id) ?? null }))}
               />
             )}

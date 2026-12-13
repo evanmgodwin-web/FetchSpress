@@ -673,3 +673,7 @@ input.edited,select.edited{background:var(--warn-bg);border-color:var(--warn)}
 .rownew td{vertical-align:top}.rownew select{width:100%}
 .chosen{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
 .rownew .picklist{margin-top:6px}
+.pickdiv{display:flex;align-items:center;gap:10px;padding:8px 10px;color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}.pickdiv::before,.pickdiv::after{content:"";flex:1;border-top:1px dashed var(--line2)}
+.pick.morelink{justify-content:flex-start;color:var(--accent);font-weight:600}
+.combo{position:relative}.picklist.floating{position:fixed;z-index:60;margin:0;background:var(--surface);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16)}
+.picklist.floating .pick{padding:10px 12px}
