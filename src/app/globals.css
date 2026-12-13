@@ -650,8 +650,6 @@ a.pgbtn:hover{background:var(--surface2)}
 .pgbtn.off{opacity:.4}
 .pggap{padding:0 4px;color:var(--muted)}
 .pagersize .pgbtn{min-width:0;padding:4px 9px}
-/* a search of the whole list is running (decision 99) */
+/* a search of the whole list is running (decision 99): a note under the search box, the rows stay as they are */
 .search{position:relative}
 .searchnote{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:min(340px,86vw);background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px rgba(36,48,42,.18);padding:10px 12px}
-.is-searching{opacity:.5;pointer-events:none;transition:opacity .15s ease}
-@media (prefers-reduced-motion:reduce){.is-searching{transition:none}}

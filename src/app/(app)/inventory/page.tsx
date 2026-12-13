@@ -46,7 +46,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <h1>Inventory</h1>
           <p className="muted">Cartons on hand for every product</p>
         </div>
-        <LiveSearch initial={q} server listId="invlist" placeholder="Search name, SKU, barcode, category or supplier" label="Search products" emptyText="No products match" />
+        <LiveSearch initial={q} server placeholder="Search name, SKU, barcode, category or supplier" label="Search products" emptyText="No products match" />
       </div>
       <InventoryTabs active="onhand" />
       {error && <p className="alert" role="alert">{error}</p>}
