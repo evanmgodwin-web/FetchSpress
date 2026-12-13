@@ -65,6 +65,31 @@ export async function signUp(formData: FormData) {
   redirect("/");
 }
 
+/** Only trust an Origin that is a plain http(s) origin; Supabase also checks its redirect allow-list. */
+async function requestOrigin(): Promise<string> {
+  try {
+    const u = new URL((await headers()).get("origin") ?? "");
+    return u.protocol === "https:" || u.protocol === "http:" ? u.origin : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Starts Google sign-in (decision 84). Google hands the person back to /auth/callback, which finishes the sign-in. */
+export async function signInWithGoogle() {
+  const origin = await requestOrigin();
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${origin}/auth/callback`, queryParams: { prompt: "select_account" } },
+  });
+  if (error || !data.url) {
+    console.error("Google sign-in could not start", error?.code, error?.message);
+    back("error", "Google sign-in is not available right now. Use your email and password, or try again later.");
+  }
+  redirect(data.url);
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();

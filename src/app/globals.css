@@ -537,3 +537,5 @@ input.readonly{background:transparent;border-color:transparent;padding-left:0;bo
 .wsmenu button:disabled{opacity:1;cursor:default;background:var(--surface2)}
 .wsmenu small{color:var(--muted);font-weight:600;white-space:nowrap}
 .wsmenu .wsnew{color:var(--accent);border-top:1px solid var(--line);border-radius:0 0 8px 8px;margin-top:4px}
+
+.googlebtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#fff;color:#1f1f1f;border:1px solid #dadce0;font-weight:600}.googlebtn:hover:not(:disabled){background:#f6f8fa}

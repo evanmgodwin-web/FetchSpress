@@ -1,10 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-// Email confirmation / password-reset links land here with a one-time code.
+// Email confirmation / password-reset links and Google sign-in land here with a one-time code.
 export async function GET(request: NextRequest) {
   const { origin, searchParams } = request.nextUrl;
   const code = searchParams.get("code");
+  // The person closed the Google window or declined: say so plainly instead of calling the link invalid.
+  if (!code && searchParams.get("error")) {
+    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent("Google sign-in was cancelled or did not finish. Try again, or use your email and password.")}`);
+  }
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
