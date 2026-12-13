@@ -175,13 +175,9 @@ const wsl=[{id:"a",name:"Acme"},{id:"b",name:"BitLounger"}];
 eq([wp.pickWorkspace(wsl,"b").id,wp.pickWorkspace(wsl,undefined).id,wp.pickWorkspace(wsl,"gone").id,wp.pickWorkspace([],"a")],["b","a","a",undefined],"workspace choice: remembered one if still a member, otherwise the first, none when there are none");
 
 // ---- new order screen ----
-const odp=[{id:"p1",name:"HDMI Cable",sku:"HD-1",gtin:"0123456789012"},{id:"p2",name:"Adapter",sku:"AD-9",gtin:null},{id:"p3",name:"Zed Cable",sku:"ZC-3",gtin:null}];
-const odl=[{supplier_id:"s1",product_id:"p3",cost:2.5},{supplier_id:"s2",product_id:"p1",cost:9}];
-eq(od.searchCatalogue(odp,odl,"s1","cable",new Set()).map((h)=>h.product.id),["p3","p1"],"order search: products linked to the supplier come first");
-eq(od.searchCatalogue(odp,odl,"s1","0123",new Set())[0].product.id,"p1","order search: finds by GTIN");
-eq(od.searchCatalogue(odp,odl,"s1","ad-9",new Set())[0].product.id,"p2","order search: finds by SKU, any case");
-eq(od.searchCatalogue(odp,odl,"s1","  ",new Set()),[],"order search: nothing typed shows nothing");
-eq(od.searchCatalogue(odp,odl,"s1","zed",new Set(["p3"]))[0].taken,true,"order search: an added product is marked taken");
+const oh=[{id:"p1",name:"HDMI Cable",sku:"HD-1",gtin:null,linked:false,cost:null},{id:"p3",name:"Zed Cable",sku:"ZC-3",gtin:null,linked:true,cost:2.5},{id:"p2",name:"Adapter",sku:"AD-9",gtin:null,linked:false,cost:null}];
+eq(od.rankHits(oh).map((h)=>h.id),["p3","p2","p1"],"order search: products linked to the supplier come first, then by name");
+eq(od.rankHits(oh,2).length,2,"order search: results are capped");
 eq([od.parseCost("1.2345").value,od.parseCost("1.23456").error!==undefined,od.parseCost("").error!==undefined,od.parseCost("-1").error!==undefined],[1.2345,true,true,true],"order cost: up to 4 decimals, no silent rounding");
 eq([od.parseQty("12"),od.parseQty("0"),od.parseQty("1.5"),od.parseQty("")],[12,null,null,null],"order quantity: whole numbers of 1 or more");
 const ln=(cost,def)=>({productId:"p1",qty:"1",cost,defaultCost:def,update:false});

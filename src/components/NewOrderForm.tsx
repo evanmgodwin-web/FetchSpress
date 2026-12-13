@@ -12,12 +12,13 @@ import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } 
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { addBizDays } from "@/lib/forecast";
 import { subtotalCents } from "@/lib/totals";
-import { costPrompt, parseCost, parseQty, searchCatalogue, type DraftLine, type DraftLink, type DraftProduct } from "@/lib/orderDraft";
+import { searchOrderProducts, supplierPrices } from "@/app/(app)/orders/product-search-actions";
+import { costPrompt, parseCost, parseQty, type DraftLine, type OrderHit } from "@/lib/orderDraft";
 
 type Supplier = { id: string; name: string };
 type Props = {
   workspaceId: string; currency: string; today: string;
-  suppliers: Supplier[]; products: DraftProduct[]; links: DraftLink[];
+  suppliers: Supplier[];
   statuses: { value: string; label: string }[];
 };
 type Staged = { file: File; type: string; docType: string };
@@ -26,7 +27,7 @@ const moneyFmt = (n: number, cur: string) => new Intl.NumberFormat("en-US", { st
 const costFmt = (n: number) => n.toFixed(4).replace(/0{1,2}$/, "");
 const fmtDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-export function NewOrderForm({ workspaceId, currency, today, suppliers, products, links, statuses }: Props) {
+export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses }: Props) {
   const router = useRouter();
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
   const [pendingSupplier, setPendingSupplier] = useState<string | null>(null);
@@ -51,8 +52,37 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
   const fileInput = useRef<HTMLInputElement>(null);
 
   const taken = useMemo(() => new Set(lines.map((l) => l.productId)), [lines]);
-  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const hits = useMemo(() => searchCatalogue(products, links, supplierId, q, taken), [products, links, supplierId, q, taken]);
+  // Products are searched in the database after a short pause in typing (decision 111). `known` remembers every product seen, so a
+  // line can show its name and SKU after the search results move on.
+  const [results, setResults] = useState<OrderHit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [known, setKnown] = useState<Record<string, { name: string; sku: string }>>({});
+  const byId = useMemo(() => new Map(Object.entries(known)), [known]);
+  const seq = useRef(0);
+  useEffect(() => {
+    const typed = q.trim();
+    const mine = ++seq.current;
+    if (!typed) { setResults([]); setSearching(false); setSearchError(null); return; }
+    setSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await searchOrderProducts(supplierId, typed);
+        if (mine !== seq.current) return; // a newer search has started
+        if (!res.ok) { setSearchError(res.error); setResults([]); }
+        else {
+          setSearchError(null); setResults(res.hits);
+          setKnown((k) => ({ ...k, ...Object.fromEntries(res.hits.map((h) => [h.id, { name: h.name, sku: h.sku }])) }));
+        }
+      } catch {
+        if (mine === seq.current) { setSearchError("The search could not run. Check your connection and try again."); setResults([]); }
+      } finally {
+        if (mine === seq.current) setSearching(false);
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, supplierId]);
+  const hits = useMemo(() => results.map((h) => ({ product: h, linked: h.linked, cost: h.cost, taken: taken.has(h.id) })), [results, taken]);
   // Pictures are fetched only for the products on screen (search results and lines), then kept. "" means no picture.
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const asked = useRef(new Set<string>());
@@ -70,7 +100,6 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
   const pic = (id: string, name: string) => thumbs[id]
     ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={thumbs[id]} alt="" decoding="async" />
     : <Avatar name={name} />;
-  const priceOf = (sid: string, pid: string) => links.find((l) => l.supplier_id === sid && l.product_id === pid)?.cost ?? null;
 
   const sub = subtotalCents(lines.flatMap((l) => {
     const qty = parseQty(l.qty), c = parseCost(l.cost);
@@ -80,7 +109,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
   const dayOk = /^[1-9]\d{0,2}$/.test(dn) && Number(dn) <= 365;
 
   function addLine(productId: string) {
-    const def = priceOf(supplierId, productId);
+    const def = results.find((h) => h.id === productId)?.cost ?? null;
     setLines((ls) => ls.some((l) => l.productId === productId) ? ls : [...ls, { productId, qty: "", cost: def === null ? "" : costFmt(def), defaultCost: def, update: false }]);
     setQ("");
     clr("lines");
@@ -92,11 +121,20 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
     if (lines.length === 0) { setSupplierId(id); return; }
     setPendingSupplier(id);
   }
-  function confirmSupplier() {
+  const [changing, setChanging] = useState(false);
+  async function confirmSupplier() {
     const id = pendingSupplier!;
-    // Costs are reset to the new supplier's catalogue prices; pending catalogue updates are dropped.
-    setLines((ls) => ls.map((l) => { const d = priceOf(id, l.productId); return { ...l, defaultCost: d, cost: d === null ? "" : costFmt(d), update: false }; }));
-    setSupplierId(id); setPendingSupplier(null);
+    setChanging(true);
+    try {
+      // Costs are reset to the new supplier's catalogue prices; pending catalogue updates are dropped.
+      const prices = await supplierPrices(id, lines.map((l) => l.productId));
+      setLines((ls) => ls.map((l) => { const d = prices[l.productId] ?? null; return { ...l, defaultCost: d, cost: d === null ? "" : costFmt(d), update: false }; }));
+      setSupplierId(id); setPendingSupplier(null);
+    } catch {
+      setErrors(["The supplier could not be changed. Check your connection and try again."]);
+    } finally {
+      setChanging(false);
+    }
   }
 
   function stage(file: File | undefined) {
@@ -185,8 +223,8 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
           {pendingSupplier && (
             <div className="note">Changing supplier clears line costs and any pending price updates.
               <div className="row" style={{ marginTop: 6 }}>
-                <button type="button" onClick={confirmSupplier}>Change supplier</button>
-                <button type="button" onClick={() => setPendingSupplier(null)}>Keep current supplier</button>
+                <button type="button" disabled={changing} onClick={confirmSupplier}>{changing ? "Changing…" : "Change supplier"}</button>
+                <button type="button" disabled={changing} onClick={() => setPendingSupplier(null)}>Keep current supplier</button>
               </div></div>
           )}
         </section>
@@ -196,7 +234,9 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
           <label className="field"><span>Search the catalogue by name, SKU or GTIN</span>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Start typing…" /></label>
           <div className="picklist">
-            {q.trim() && hits.length === 0 && <div className="muted small" style={{ padding: 10 }}>No products match.</div>}
+            {searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
+            {searchError && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{searchError}</div>}
+            {q.trim() && !searching && !searchError && hits.length === 0 && <div className="muted small" style={{ padding: 10 }}>No products match.</div>}
             {hits.map((h) => (
               <button type="button" className="pick" key={h.product.id} disabled={h.taken} onClick={() => addLine(h.product.id)}>
                 <span className="row" style={{ minWidth: 0, gap: 10, flexWrap: "nowrap" }}>{pic(h.product.id, h.product.name)}<span style={{ minWidth: 0 }}><b>{h.product.name}</b> <span className="mono muted">{h.product.sku}</span></span></span>

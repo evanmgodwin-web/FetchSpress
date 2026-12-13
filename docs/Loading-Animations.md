@@ -24,7 +24,7 @@ Whole-screen waits (moving between pages) use the grey skeleton in `src/app/(app
 | New product: picture attached after the product is created | `src/components/ProductForm.tsx` | Getting ready, uploading, saving |
 | Carton photos on a receipt (computer) | `src/components/CartonPhotos.tsx` | Photo 1 of N progress |
 | Carton photos on the phone capture page | `src/components/CapturePhone.tsx` | "Sending N photos" while any are in flight |
-| New order: saving and attaching files | `src/components/NewOrderForm.tsx` | Saving the order, then file 1 of N |
+| New order: saving and attaching files | `src/components/NewOrderForm.tsx` | Saving the order, then file 1 of N; "Searching the catalogue" while a product search runs |
 | Shopify import: reading the file, importing products and pictures | `src/components/ShopifyImport.tsx` | Reading, then products n of N, then pictures n of N |
 | Undoing a Shopify import | `src/components/ImportUndoBanner.tsx` | Undo step n of N |
 | Searching the rest of a paged list (Catalogue, Inventory) | `src/components/LiveSearch.tsx` | "Searching the rest of your warehouse" with rotating lines, while the list dims |
