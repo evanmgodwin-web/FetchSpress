@@ -201,3 +201,4 @@ eq([qv.sizeLabel(120,"80","40","cm"),qv.sizeLabel(null,null,null,"mm"),qv.sizeLa
 // ---- loader ----
 eq([fun.funPercent(0,10),fun.funPercent(3,10),fun.funPercent(10,10),fun.funPercent(12,10),fun.funPercent(1,0),fun.funPercent(undefined,5),fun.funPercent(5,undefined)],[0,30,100,100,null,null,null],"loader: percent is clamped, and unknown totals give no percent");
 eq([fun.funMessage("upload",0)!==fun.funMessage("upload",1),fun.funMessage("import",0)===fun.funMessage("import",5),fun.funMessage("work",-1).length>0],[true,true,true],"loader: messages rotate and wrap around");
+eq([fun.holdRemaining(1000,1300),fun.holdRemaining(1000,5000),fun.holdRemaining(1000,1000,500)],[900,0,500],"loader: quick work is held on screen for a minimum time");

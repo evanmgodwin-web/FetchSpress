@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { funMessage, funPercent, type FunKind } from "@/lib/fun";
 
 /**
- * The app's one loading animation (decision 91): a ball being fetched, with a line that says what is happening and a
+ * The app's one loading animation (decision 91): a delivery truck driving along the road with cartons tumbling out of the back, with a line that says what is happening and a
  * playful second line that changes every couple of seconds. Give it done and total when the amount of work is known,
- * and it shows progress; leave them out and the ball just bounces along. Use it anywhere the person waits longer
+ * and it shows progress; leave them out and the truck just keeps driving. Use it anywhere the person waits longer
  * than a moment (uploads, imports, long saves) and list the screen in docs/Loading-Animations.md.
  */
 export function FunLoader({ kind = "work", label, done, total, compact }: { kind?: FunKind; label: string; done?: number; total?: number; compact?: boolean }) {
@@ -19,12 +19,17 @@ export function FunLoader({ kind = "work", label, done, total, compact }: { kind
   return (
     <div className={`fun${compact ? " compact" : ""}`} role="status" aria-live="polite">
       <div className={`funlane${pct === null ? " free" : ""}`} aria-hidden="true">
-        {pct === null ? <span className="funball" /> : (
-          <>
-            <span className="funfill" style={{ width: `${pct}%` }} />
-            <span className="funball" style={{ left: `calc(${pct}% - 7px)` }} />
-          </>
-        )}
+        {pct !== null && <span className="funfill" style={{ width: `${pct}%` }} />}
+        <span className="funtruck" style={pct === null ? undefined : { left: `calc(${pct}% - ${(pct * 0.46).toFixed(1)}px)` }}>
+          <i className="funbox b1" /><i className="funbox b2" />
+          <svg width="46" height="26" viewBox="0 0 46 26" focusable="false">
+            <rect x="0" y="2" width="29" height="16" rx="2" fill="var(--accent)" />
+            <path d="M31 8h8l6 6v4H31z" fill="var(--accent)" opacity=".8" />
+            <path d="M33 10h5l3 4h-8z" fill="var(--surface2)" />
+            <circle cx="10" cy="20" r="4.5" fill="#333" /><circle cx="10" cy="20" r="1.6" fill="#bbb" />
+            <circle cx="37" cy="20" r="4.5" fill="#333" /><circle cx="37" cy="20" r="1.6" fill="#bbb" />
+          </svg>
+        </span>
       </div>
       <div className="funtext">
         <b>{label}{pct !== null && done !== undefined && total !== undefined ? ` · ${done} of ${total}` : ""}</b>

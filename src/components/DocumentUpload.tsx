@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } from "@/lib/files";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { FunLoader } from "@/components/FunLoader";
+import { holdRemaining } from "@/lib/fun";
 import { useToast } from "@/components/Toast";
 
 type Props = {
@@ -36,6 +37,7 @@ export function DocumentUpload({ workspaceId, onUploaded, withType = true, butto
       return setMessage("That file is larger than 25 MB.");
     }
     setBusy(true);
+    const startedAt = Date.now();
     setStage("Uploading your file…");
     try {
       const id = crypto.randomUUID();
@@ -49,6 +51,9 @@ export function DocumentUpload({ workspaceId, onUploaded, withType = true, butto
     } catch {
       setMessage("The upload did not work. Try again.");
     } finally {
+      // a very quick upload still shows the animation long enough to see
+      const wait = holdRemaining(startedAt, Date.now());
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       setBusy(false);
       if (input.current) input.current.value = "";
     }

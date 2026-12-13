@@ -5,6 +5,7 @@ import { MAX_FILE_BYTES, storagePath } from "@/lib/files";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { shrink } from "@/lib/shrink";
 import { FunLoader } from "@/components/FunLoader";
+import { holdRemaining } from "@/lib/fun";
 import { useToast } from "@/components/Toast";
 
 type Props = {
@@ -27,6 +28,7 @@ export function ImageUpload({ workspaceId, onUploaded, label = "Add image", maxS
     setMessage(null);
     if (!file.type.startsWith("image/")) return setMessage("Choose a photo (JPEG, PNG, WebP or HEIC).");
     setBusy(true);
+    const startedAt = Date.now();
     setStage("Getting your photo ready…");
     try {
       const small = await shrink(file, maxSide);
@@ -47,6 +49,9 @@ export function ImageUpload({ workspaceId, onUploaded, label = "Add image", maxS
     } catch {
       setMessage("The upload did not work. Try again.");
     } finally {
+      // a very quick upload still shows the animation long enough to see
+      const wait = holdRemaining(startedAt, Date.now());
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       setBusy(false);
       if (input.current) input.current.value = "";
     }
