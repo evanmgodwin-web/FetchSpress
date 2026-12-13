@@ -8,6 +8,11 @@ function back(kind: "error" | "notice", message: string): never {
   redirect(`/login?${kind}=${encodeURIComponent(message)}`);
 }
 
+/** Problems on the sign-in or create-account fields, all at once (decision 107); keys start with in_ or up_ for the form they belong to. */
+function backFields(fields: Record<string, string>): never {
+  redirect(`/login?fields=${encodeURIComponent(JSON.stringify(fields))}`);
+}
+
 function credentials(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
@@ -16,7 +21,10 @@ function credentials(formData: FormData) {
 
 export async function signIn(formData: FormData) {
   const { email, password } = credentials(formData);
-  if (!email || !password) back("error", "Enter your email and password.");
+  const f: Record<string, string> = {};
+  if (!email) f.in_email = "Enter your email address.";
+  if (!password) f.in_password = "Enter your password.";
+  if (Object.keys(f).length) backFields(f);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
@@ -34,8 +42,10 @@ export async function signIn(formData: FormData) {
 
 export async function signUp(formData: FormData) {
   const { email, password } = credentials(formData);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) back("error", "Enter a valid email address.");
-  if (password.length < 8) back("error", "Use a password of at least 8 characters.");
+  const f: Record<string, string> = {};
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) f.up_email = "Enter a valid email address.";
+  if (password.length < 8) f.up_password = "Use a password of at least 8 characters.";
+  if (Object.keys(f).length) backFields(f);
   // Only trust an Origin that is a plain http(s) origin; Supabase also checks its redirect allow-list.
   let origin = "";
   try {
