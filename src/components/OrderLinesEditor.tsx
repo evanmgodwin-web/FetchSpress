@@ -7,6 +7,7 @@ import { searchOrderProducts } from "@/app/(app)/orders/product-search-actions";
 import { Avatar } from "@/components/Avatar";
 import { FieldError } from "@/components/FieldError";
 import { FunLoader } from "@/components/FunLoader";
+import { UnsavedGuard } from "@/components/UnsavedGuard";
 import { matchesSearch, searchText } from "@/lib/liveSearch";
 import { costPrompt, parseCost, type OrderHit } from "@/lib/orderDraft";
 import { useToast } from "@/components/Toast";
@@ -80,6 +81,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
 
   return (
     <>
+      <UnsavedGuard dirty={dirty} />
       <div className="tw">
         <table>
           <thead><tr><th aria-label="Picture"></th><th>Product (snapshot)</th><th>SKU</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th><th aria-label="Remove"></th></tr></thead>
