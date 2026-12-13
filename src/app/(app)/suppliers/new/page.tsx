@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { SupplierForm } from "@/components/SupplierForm";
-import { saveSupplier } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +12,7 @@ export default async function NewSupplierPage({ searchParams }: { searchParams: 
         <Link className="btn" href="/suppliers">Cancel</Link>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
-      <div className="card narrow"><SupplierForm action={saveSupplier} submitLabel="Create supplier" /></div>
+      <div className="card narrow"><SupplierForm name="suppliers.saveSupplier" submitLabel="Create supplier" /></div>
     </>
   );
 }

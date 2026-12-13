@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ImageUpload } from "@/components/ImageUpload";
+import { ActionForm } from "@/components/ActionForm";
 import { SupplierForm, type SupplierValues } from "@/components/SupplierForm";
 import { UUID_RE } from "@/lib/format";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
-import { saveSupplier, setSupplierArchived } from "../actions";
-import { clearSupplierPhoto, setSupplierPhoto } from "../photo-actions";
+import { setSupplierPhoto } from "../photo-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +19,6 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const supplier = data as (SupplierValues & { id: string; name: string; archived_at: string | null; contact_photo_file_id: string | null }) | null;
   if (!supplier) notFound();
   const photoUrl = (await supplierPhotoUrls(supabase, workspace.id, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }])).get(supplier.id) ?? null;
-  const removePhoto = async () => {
-    "use server";
-    await clearSupplierPhoto(id);
-  };
   const { count } = await supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("supplier_id", id);
 
   return (
@@ -44,18 +40,18 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         )}
         <div className="row pheroctl">
           <ImageUpload workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
-          {photoUrl && <form action={removePhoto}><button type="submit" className="linkbtn">Remove</button></form>}
+          {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
         </div>
       </section>
       <div className="card narrow stack">
-        <SupplierForm action={saveSupplier} supplier={supplier} submitLabel="Save changes" />
+        <SupplierForm name="suppliers.saveSupplier" supplier={supplier} submitLabel="Save changes" />
         <hr />
-        <form action={setSupplierArchived} className="row spread">
+        <ActionForm name="suppliers.setSupplierArchived" success="Saved" className="row spread">
           <input type="hidden" name="id" value={supplier.id} />
           <input type="hidden" name="archive" value={supplier.archived_at ? "0" : "1"} />
           <span className="muted small">{supplier.archived_at ? "Archived suppliers cannot be chosen for new prices." : "Archiving hides the supplier but keeps all order history."}</span>
           <button type="submit">{supplier.archived_at ? "Restore supplier" : "Archive supplier"}</button>
-        </form>
+        </ActionForm>
       </div>
     </>
   );

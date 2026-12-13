@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { AddSupplierPriceDialog } from "@/components/AddSupplierPriceDialog";
 import { SupplierCarousel } from "@/components/SupplierCarousel";
+import { ActionForm } from "@/components/ActionForm";
 import { SupplierPriceCard } from "@/components/SupplierPriceCard";
 import { LineChart, type LinePoint } from "@/components/LineChart";
 import { BarChart } from "@/components/BarChart";
@@ -18,9 +19,8 @@ import { MARGIN_TIP, marginBasis, marginPct, type LatestOrderLine, type PriceIn 
 import { TREND_RANGES, trendWindow, unitBuckets, type TrendRow } from "@/lib/trends";
 import { orderTotals } from "@/lib/totals";
 import { requireWorkspace } from "@/lib/workspace";
-import { addSupplierPrice, archiveSupplierPrice, reactivateSupplierPrice, saveSupplierPrice, setSupplierMargin } from "../actions";
-import { clearProductImage, setProductImage } from "../image-actions";
-import { addProductAttachment, removeProductAttachment } from "../attachment-actions";
+import { setProductImage } from "../image-actions";
+import { addProductAttachment } from "../attachment-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -83,14 +83,6 @@ export default async function ProductPage({ params, searchParams }: {
     const signed = await supabase.storage.from("workspace-files").createSignedUrls(attachments.map((a) => a.storage_path), 3600);
     for (const r of signed.data ?? []) if (r.path && r.signedUrl) attUrls.set(r.path, r.signedUrl);
   }
-  const removeAttachment = async (fd: FormData) => {
-    "use server";
-    await removeProductAttachment(id, String(fd.get("file_id") ?? ""));
-  };
-  const removeImage = async () => {
-    "use server";
-    await clearProductImage(id);
-  };
   const category = (categoriesRes.data ?? []).find((b: { id: string }) => b.id === product.category_id) as { name: string } | undefined;
   const subcategory = (subcategoriesRes.data ?? []).find((s: { id: string }) => s.id === product.subcategory_id) as { name: string } | undefined;
 
@@ -213,7 +205,7 @@ export default async function ProductPage({ params, searchParams }: {
           <section className="card">
             <header><h3>Supplier prices</h3>
               <AddSupplierPriceDialog>
-                <form action={addSupplierPrice} className="stack">
+                <ActionForm name="catalogue.addSupplierPrice" success="Supplier price added" reset className="stack">
                   <input type="hidden" name="product_id" value={id} />
                   {available.length > 0 && (
                     <label>Existing supplier
@@ -228,7 +220,7 @@ export default async function ProductPage({ params, searchParams }: {
                   <label className="check"><input type="checkbox" name="use_for_margin" /> Use for margin <span className="tip" tabIndex={0} role="note" aria-label={MARGIN_TIP} data-tip={MARGIN_TIP}>i</span></label>
                   <p className="muted small" style={{ margin: 0 }}>Only one supplier price is used for margin. Ticking this replaces the one in use now.</p>
                   <button type="submit" className="primary">Add price</button>
-                </form>
+                </ActionForm>
               </AddSupplierPriceDialog>
             </header>
             {prices.length === 0 ? <p className="muted">No supplier prices yet.</p> : (
@@ -245,9 +237,6 @@ export default async function ProductPage({ params, searchParams }: {
                     ticked={basis.flagId === p.id}
                     tickLocked={basis.locked && basis.flagId === p.id}
                     hint={hint(p)}
-                    saveCost={saveSupplierPrice}
-                    setMargin={setSupplierMargin}
-                    archive={archiveSupplierPrice}
                   />
                 ))}
               </SupplierCarousel>
@@ -259,11 +248,11 @@ export default async function ProductPage({ params, searchParams }: {
                   {archivedPrices.map((p) => (
                     <li key={p.id}>
                       <span>{supplierName.get(p.supplier_id) ?? "Supplier"} <span className="muted small">{cost4.format(Number(p.current_unit_cost))}</span></span>
-                      <form action={reactivateSupplierPrice}>
+                      <ActionForm name="catalogue.reactivateSupplierPrice" success="Price reactivated">
                         <input type="hidden" name="product_id" value={id} />
                         <input type="hidden" name="price_id" value={p.id} />
                         <button type="submit">Reactivate</button>
-                      </form>
+                      </ActionForm>
                     </li>
                   ))}
                 </ul>
@@ -304,7 +293,7 @@ export default async function ProductPage({ params, searchParams }: {
             )}
             <div className="row pheroctl">
               <ImageUpload workspaceId={ws} onUploaded={setProductImage.bind(null, id)} label={imageUrl ? "Replace image" : "Add image"} />
-              {imageUrl && <form action={removeImage}><button type="submit" className="linkbtn">Remove</button></form>}
+              {imageUrl && <ActionForm name="catalogue.removeImage" success="Image removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
             </div>
           </section>
 
@@ -342,7 +331,7 @@ export default async function ProductPage({ params, searchParams }: {
                       {attUrls.get(a.storage_path) ? <a href={attUrls.get(a.storage_path)} target="_blank" rel="noopener noreferrer">{a.original_name}</a> : a.original_name}
                       <span className="small muted" style={{ display: "block" }}>{fileSizeLabel(Number(a.size_bytes))} · {fmtDate(new Date(a.created_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}</span>
                     </span>
-                    <form action={removeAttachment}><input type="hidden" name="file_id" value={a.id} /><button type="submit" className="linkbtn">Remove</button></form>
+                    <ActionForm name="catalogue.removeAttachment" success="Attachment removed"><input type="hidden" name="product_id" value={id} /><input type="hidden" name="file_id" value={a.id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>
                   </li>
                 ))}
               </ul>

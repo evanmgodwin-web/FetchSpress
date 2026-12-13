@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ActionForm } from "@/components/ActionForm";
 import { Avatar } from "@/components/Avatar";
 import { MARGIN_TIP } from "@/lib/margin";
 
@@ -15,16 +16,13 @@ type Props = {
   ticked: boolean;        // this price is the one margin uses
   tickLocked: boolean;    // the only price: nothing to choose
   hint: string;
-  saveCost: (formData: FormData) => Promise<void>;
-  setMargin: (formData: FormData) => Promise<void>;
-  archive: (formData: FormData) => Promise<void>;
 };
 
 /**
  * One supplier price. The cost is read-only until Edit is pressed (the same button then becomes Save).
  * Use for margin saves by itself as soon as it is ticked, and the margin recalculates.
  */
-export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, name, cost, ticked, tickLocked, hint, saveCost, setMargin, archive }: Props) {
+export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, name, cost, ticked, tickLocked, hint }: Props) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const costInput = useRef<HTMLInputElement>(null);
@@ -36,11 +34,11 @@ export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, na
     <div className="spcard">
       <div className="who">{photoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb round" src={photoUrl} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} round />}<Link href={`/suppliers/${supplierId}`}><b>{name}</b></Link></div>
 
-      <form action={saveCost} className="stack" onKeyDown={(e) => { if (e.key === "Escape" && editing) { e.preventDefault(); setEditing(false); } }}>
+      <ActionForm name="catalogue.saveSupplierPrice" success="Cost saved" onDone={() => setEditing(false)} className="stack" onKeyDown={(e) => { if (e.key === "Escape" && editing) { e.preventDefault(); setEditing(false); } }}>
         <input type="hidden" name="product_id" value={productId} />
         <input type="hidden" name="price_id" value={priceId} />
         <label>Current cost
-          <input ref={costInput} name="unit_cost" inputMode="decimal" required readOnly={!editing} defaultValue={cost} className={editing ? "mono" : "mono readonly"} aria-readonly={!editing} />
+          <input key={cost} ref={costInput} name="unit_cost" inputMode="decimal" required readOnly={!editing} defaultValue={cost} className={editing ? "mono" : "mono readonly"} aria-readonly={!editing} />
         </label>
         {editing ? (
           <span className="row" style={{ gap: 8 }}>
@@ -50,9 +48,9 @@ export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, na
         ) : (
           <button key="edit" type="button" onClick={() => setEditing(true)}>Edit</button>
         )}
-      </form>
+      </ActionForm>
 
-      <form ref={marginForm} action={setMargin}>
+      <ActionForm innerRef={marginForm} name="catalogue.setSupplierMargin" success="Margin price updated" onSettled={() => setSaving(false)}>
         <input type="hidden" name="product_id" value={productId} />
         <input type="hidden" name="price_id" value={priceId} />
         <label className="check">
@@ -68,14 +66,14 @@ export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, na
           /> Use for margin
           <span className="tip" tabIndex={0} role="note" aria-label={MARGIN_TIP} data-tip={MARGIN_TIP}>i</span>
         </label>
-      </form>
+      </ActionForm>
       <p className="muted small" style={{ margin: 0 }}>{saving ? "Saving…" : hint}</p>
 
-      <form action={archive}>
+      <ActionForm name="catalogue.archiveSupplierPrice" success="Price archived">
         <input type="hidden" name="product_id" value={productId} />
         <input type="hidden" name="price_id" value={priceId} />
         <button type="submit" className="linkbtn" aria-label={`Archive price from ${name}`}>Archive</button>
-      </form>
+      </ActionForm>
     </div>
   );
 }
