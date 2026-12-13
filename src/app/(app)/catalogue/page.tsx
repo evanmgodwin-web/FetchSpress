@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Chip } from "@/components/Chip";
 import { redirect } from "next/navigation";
 import { ImportUndoBanner } from "@/components/ImportUndoBanner";
 import { Avatar, productPalette } from "@/components/Avatar";
@@ -21,10 +22,10 @@ export const dynamic = "force-dynamic";
 
 function StockTag({ lv }: { lv: Level | undefined }) {
   if (!lv) return null;
-  if (lv.stock_status === "none") return <span className="tag">No stock recorded</span>;
-  if (lv.stock_status === "out") return <span className="tag late">Out of stock · reorder</span>;
-  if (lv.stock_status === "reorder") return <span className="tag late">Reorder · 1 carton left</span>;
-  return <span className="tag ok">In stock</span>;
+  if (lv.stock_status === "none") return <Chip>No stock recorded</Chip>;
+  if (lv.stock_status === "out") return <Chip tone="bad">Out of stock · reorder</Chip>;
+  if (lv.stock_status === "reorder") return <Chip tone="bad">Reorder · 1 carton left</Chip>;
+  return <Chip tone="good">In stock</Chip>;
 }
 
 /** The first supplier added, and "+ N" for the others; hovering the +N lists every supplier. */
@@ -159,9 +160,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                   <div className="pbody">
                     <div className="pname"><b data-tip={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
                     <div className="tags">
-                      {p.category_id && <span className="tag">{categories.get(p.category_id) ?? ""}</span>}
-                      {p.subcategory_id && <span className="tag">{subcategories.get(p.subcategory_id) ?? ""}</span>}
-                      {!p.category_id && <span className="tag">No category</span>}
+                      {p.category_id && <Chip>{categories.get(p.category_id) ?? ""}</Chip>}
+                      {p.subcategory_id && <Chip>{subcategories.get(p.subcategory_id) ?? ""}</Chip>}
+                      {!p.category_id && <Chip>No category</Chip>}
                       <StockTag lv={lv} />
                     </div>
                     <div className="psup small"><span className="muted">Supplier</span> <SupplierCell names={suppliersOf.get(p.id) ?? []} /></div>

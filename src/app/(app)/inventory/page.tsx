@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Chip } from "@/components/Chip";
 import { InventoryTabs } from "@/components/InventoryTabs";
 import { requireWorkspace } from "@/lib/workspace";
 import { LiveSearch } from "@/components/LiveSearch";
@@ -82,10 +83,10 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                     <td><b>{p.name}</b><div className="mono muted small">{p.sku}</div></td>
                     <td className="num"><b className="bigno">{n}</b></td>
                     <td>
-                      {!lv || lv.stock_status === "none" ? <span className="tag">No stock recorded</span>
-                        : lv.stock_status === "out" ? <span className="tag late">Out of stock · reorder</span>
-                        : lv.stock_status === "reorder" ? <span className="tag late">Reorder · 1 carton left</span>
-                        : <span className="tag ok">In stock</span>}
+                      {!lv || lv.stock_status === "none" ? <Chip>No stock recorded</Chip>
+                        : lv.stock_status === "out" ? <Chip tone="bad">Out of stock · reorder</Chip>
+                        : lv.stock_status === "reorder" ? <Chip tone="bad">Reorder · 1 carton left</Chip>
+                        : <Chip tone="good">In stock</Chip>}
                     </td>
                     <td className="num">
                       <BreakCarton productId={p.id} productName={p.name} cartons={n} />

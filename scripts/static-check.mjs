@@ -160,6 +160,19 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
 }
 check(/\.field>\.ferr/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'the field message style also wins inside .field labels');
 
+// Small labels (decision 112): every status word, warning and category label is the shared Chip. Screens never hand-build one.
+//  - no screen writes the old tag / pill / itag classes itself
+//  - every tone the Chip component offers has a colour rule, and there are no leftover rules for the old classes
+const chipSrc = readFileSync(join(root, 'src', 'components', 'Chip.tsx'), 'utf8');
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/Chip\.tsx$/.test(x))) {
+  check(!/["'`\s]((tag|itag)(\s+(ok|warn|late|info|run))?|pill\s+s-[\w$\{\}]+)["'`]/.test((readFileSync(f, 'utf8').match(/className=(\{[^}]*\}|"[^"]*")/g) || []).join('\n')), `${rel(f)} uses the shared Chip for small labels (no hand-built tag/pill classes)`);
+}
+const cssAll = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+const tones = (/export type ChipTone = ([^;]+);/.exec(chipSrc)?.[1].match(/"(\w+)"/g) || []).map((x) => x.replace(/"/g, ''));
+check(tones.length >= 6, 'the Chip component lists its tones');
+for (const tn of tones.filter((x) => x !== 'neutral')) check(new RegExp(`\\.lbl-${tn}\\{`).test(cssAll), `the Chip tone "${tn}" has a colour rule`);
+check(!/\.(tag|pill|itag)\b[.:{\s]|\.s-(pending|in_production|shipped|delivered|canceled|archived|voided)\b/.test(cssAll), 'no leftover styles for the old label classes');
+
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);

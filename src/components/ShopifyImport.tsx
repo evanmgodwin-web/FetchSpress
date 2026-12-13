@@ -1,5 +1,6 @@
 "use client";
 
+import { Chip, type ChipTone } from "@/components/Chip";
 import Link from "next/link";
 import { FunLoader } from "@/components/FunLoader";
 import { useMemo, useRef, useState } from "react";
@@ -226,7 +227,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
               <tbody>
                 {shown.slice(0, SHOW).map((x) => {
                   const canInclude = x.status === "new" || x.status === "update";
-                  const tag = ({ new: ["New", "t-new"], update: ["Update", "t-upd"], same: ["Unchanged", "t-same"], err: ["Skipped", "t-err"], skip: ["Skipped", "t-same"] } as Record<string, [string, string]>)[x.status];
+                  const tag = ({ new: ["New", "good"], update: ["Update", "info"], same: ["Unchanged", "neutral"], err: ["Skipped", "bad"], skip: ["Skipped", "neutral"] } as Record<string, [string, ChipTone]>)[x.status];
                   return (
                     <tr key={x.key} className={x.status === "err" ? "rerr" : ""}>
                       <td>{canInclude && (
@@ -235,7 +236,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
                       )}</td>
                       <td><b>{x.name || "(no name)"}</b>{x.category && <span className="muted small"> {x.category}{x.subcategory ? " · " + x.subcategory : ""}</span>}</td>
                       <td className="mono small">{x.sku || "—"}</td>
-                      <td><span className={`itag ${tag[1]}`}>{tag[0]}</span>{x.status === "update" && <span className="small muted"> {x.changes.join(", ")}</span>}</td>
+                      <td><Chip tone={tag[1]}>{tag[0]}</Chip>{x.status === "update" && <span className="small muted"> {x.changes.join(", ")}</span>}</td>
                       <td className="num">{money(x.msrp)}</td>
                       <td className="num muted">{x.cost ? money(Number(x.cost)) : "—"}</td>
                       <td className="small">{x.issues.map((i, n) => <div key={n} className={`iss ${i.level}`}>{i.text}</div>)}</td>

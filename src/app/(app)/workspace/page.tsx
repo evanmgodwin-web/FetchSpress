@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { Chip } from "@/components/Chip";
 import { ActionForm } from "@/components/ActionForm";
 import { fmtDate } from "@/lib/format";
 import { requireWorkspace } from "@/lib/workspace";
@@ -58,7 +59,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
               {members.map((m) => (
                 <li key={m.user_id} style={{ alignItems: "flex-start" }}>
                   <span className="dname">
-                    <b>{m.email}</b>{m.user_id === user.id && <span className="tag" style={{ marginLeft: 8 }}>You</span>}
+                    <b>{m.email}</b>{m.user_id === user.id && <Chip style={{ marginLeft: 8 }}>You</Chip>}
                     <span className="small muted" style={{ display: "block" }}>{m.role === "owner" ? "Owner" : "Member"} · joined {fmtDate(new Date(m.joined_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}</span>
                   </span>
                   {isOwner && (

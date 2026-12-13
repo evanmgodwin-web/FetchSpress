@@ -1,5 +1,6 @@
 "use client";
 
+import { Chip } from "@/components/Chip";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { breakCarton, breakCartonQuick, undoBreakQuick, type QuickResult } from "@/app/(app)/inventory/actions";
@@ -84,7 +85,7 @@ export function BreakCarton({ productId, productName, cartons }: { productId: st
                 <div className={`cutres${(result as { cartons: number }).cartons <= 1 ? " low" : ""}`} role="status">
                   <b>{undone ? "Carton break undone." : result.line}</b>
                   {!undone && <div>{result.cartons === 0 ? "Out of stock" : `${result.cartons} carton${result.cartons === 1 ? "" : "s"} left`} · {productName}</div>}
-                  {!undone && result.needsReorder && <div className="tag late" style={{ marginTop: 6 }}>Flagged to reorder</div>}
+                  {!undone && result.needsReorder && <div style={{ marginTop: 6 }}><Chip tone="bad">Flagged to reorder</Chip></div>}
                 </div>
                 <div className="row" style={{ justifyContent: "center", marginTop: 10 }}>
                   {!undone && <button type="button" disabled={pending} onClick={() => start(async () => { const r = await undoBreakQuick(result.eventId); if (r.ok) setUndone(true); })}>Undo</button>}

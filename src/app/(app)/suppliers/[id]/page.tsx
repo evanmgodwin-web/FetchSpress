@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Chip } from "@/components/Chip";
 import { notFound } from "next/navigation";
 import { ImageUpload } from "@/components/ImageUpload";
 import { ActionForm } from "@/components/ActionForm";
@@ -25,7 +26,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
     <>
       <div className="pagehead">
         <div>
-          <h1>{supplier.name}{supplier.archived_at && <span className="tag" style={{ marginLeft: 10 }}>Archived</span>}</h1>
+          <h1>{supplier.name}{supplier.archived_at && <Chip style={{ marginLeft: 10 }}>Archived</Chip>}</h1>
           <p className="muted">{count ?? 0} order{count === 1 ? "" : "s"} with this supplier</p>
         </div>
         <Link className="btn" href="/suppliers">Back to suppliers</Link>
