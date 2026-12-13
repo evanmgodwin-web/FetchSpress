@@ -551,3 +551,10 @@ input.readonly{background:transparent;border-color:transparent;padding-left:0;bo
 @media (prefers-reduced-motion:reduce){.toast,.toast.leaving{animation:none}}
 form[aria-busy="true"]{opacity:.6;pointer-events:none}
 [data-hide]{display:none!important}
+
+/* loading skeleton (decision 90) */
+.skel{background:linear-gradient(90deg,var(--surface2) 25%,var(--line) 37%,var(--surface2) 63%);background-size:400% 100%;border-radius:6px;animation:skelmove 1.4s ease infinite}
+@keyframes skelmove{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.skelcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 16px}
+.skelrow{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}.skelrow:last-child{border-bottom:0}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}

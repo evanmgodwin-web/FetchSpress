@@ -11,9 +11,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { supabase, user, workspace, workspaces } = await requireWorkspace();
   // An invitation that arrived while the person was already signed in (and already in another workspace) is applied here.
   // Accepted invitations are removed, so this only redirects once; the new workspace then appears in the switcher.
-  const joined = await supabase.rpc("claim_my_invites");
+  // Both lookups are independent, so they run together instead of one after the other.
+  const [joined, roles] = await Promise.all([
+    supabase.rpc("claim_my_invites"),
+    supabase.from("workspace_members").select("workspace_id, role").eq("user_id", user.id),
+  ]);
   if (!joined.error && Number(joined.data) > 0) redirect("/home");
-  const roles = await supabase.from("workspace_members").select("workspace_id, role").eq("user_id", user.id);
   const roleOf = new Map(((roles.data ?? []) as { workspace_id: string; role: string }[]).map((r): [string, string] => [r.workspace_id, r.role]));
   const items = workspaces.map((w) => ({ id: w.id, name: w.name, role: roleOf.get(w.id) ?? null }));
   return (
