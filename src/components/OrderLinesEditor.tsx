@@ -141,6 +141,9 @@ function NewRowProduct({ supplierId, supplierName, currency, linked, hit, taken,
   const [q, setQ] = useState("");
   const [results, setResults] = useState<OrderHit[]>([]);
   const [searching, setSearching] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [box, setBox] = useState<{ top: number; left: number; width: number; max: number } | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false); // the whole-catalogue search runs only after the person asks for it
   const [err, setErr] = useState<string | null>(null);
   const seq = useRef(0);
@@ -164,6 +167,23 @@ function NewRowProduct({ supplierId, supplierName, currency, linked, hit, taken,
   }, [q, supplierId, wide]);
   const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
 
+  // The list floats over the page instead of pushing it down. It is placed with fixed coordinates so the table's own scrolling cannot clip it.
+  useEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const r = wrap.current?.getBoundingClientRect();
+      if (!r) return;
+      const width = Math.min(Math.max(r.width, 440), window.innerWidth - 16);
+      setBox({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), width, max: Math.max(160, Math.min(320, window.innerHeight - r.bottom - 16)) });
+    };
+    place();
+    const away = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
+    document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+
   if (hit) {
     return (
       <div className="chosen">
@@ -180,25 +200,27 @@ function NewRowProduct({ supplierId, supplierName, currency, linked, hit, taken,
   const mineIds = new Set(mine.map((h) => h.id));
   const others = results.filter((h) => !mineIds.has(h.id)); // includes the supplier's products the quick filter missed, and ones already on the order (greyed)
   const row = (h: OrderHit) => (
-    <button type="button" className="pick" key={h.id} disabled={taken.has(h.id)} onClick={() => { setQ(""); setWide(false); onChoose(h); }}>
+    <button type="button" className="pick" key={h.id} disabled={taken.has(h.id)} onClick={() => { setQ(""); setWide(false); setOpen(false); onChoose(h); }}>
       <span style={{ minWidth: 0 }}><b>{h.name}</b> <span className="mono muted">{h.sku}</span></span>
       <span className={`small ${h.linked ? "pass" : "muted"}`} style={{ whiteSpace: "nowrap" }}>{taken.has(h.id) ? "Already on this order" : h.linked ? `Linked · ${money(h.cost ?? 0)}` : "Not linked"}</span>
     </button>
   );
   return (
-    <div>
-      <input aria-label="Search to add a product" placeholder={`Search ${supplierName}'s products…`} value={q} className={invalid ? "invalid" : undefined} onChange={(e) => setQ(e.target.value)} />
-      <div className="picklist">
-        {mine.map(row)}
-        {mine.length === 0 && <div className="muted small" style={{ padding: 10 }}>{linked.length === 0 ? `${supplierName} has no other priced products to add.` : `No ${supplierName} products match.`}</div>}
-        {typed && !wide && <button type="button" className="pick morelink" onClick={() => setWide(true)}>Not listed? Search the whole catalogue for “{typed}”</button>}
-        {wide && typed && <div className="pickdiv" role="separator"><span>Other items in the catalogue</span></div>}
-        {wide && typed && searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
-        {wide && err && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{err}</div>}
-        {wide && typed && !searching && !err && others.length === 0 && <div className="muted small" style={{ padding: 10 }}>Nothing else in the catalogue matches.</div>}
-        {wide && others.map(row)}
-      </div>
-      {!typed && <p className="muted small" style={{ margin: "6px 0 0" }}>Not in the list? Type a name, SKU or GTIN, then search the whole catalogue.</p>}
+    <div ref={wrap} className="combo">
+      <input aria-label="Search to add a product" aria-expanded={open} placeholder={`Choose or search ${supplierName}'s products…`} value={q} className={invalid ? "invalid" : undefined} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onChange={(e) => { setQ(e.target.value); setOpen(true); }} />
+      {open && box && (
+        <div className="picklist floating" style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.max }}>
+          {mine.map(row)}
+          {mine.length === 0 && <div className="muted small" style={{ padding: 10 }}>{linked.length === 0 ? `${supplierName} has no other priced products to add.` : `No ${supplierName} products match.`}</div>}
+          {typed && !wide && <button type="button" className="pick morelink" onClick={() => setWide(true)}>Not listed? Search the whole catalogue for “{typed}”</button>}
+          {wide && typed && <div className="pickdiv" role="separator"><span>Other items in the catalogue</span></div>}
+          {wide && typed && searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
+          {wide && err && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{err}</div>}
+          {wide && typed && !searching && !err && others.length === 0 && <div className="muted small" style={{ padding: 10 }}>Nothing else in the catalogue matches.</div>}
+          {wide && others.map(row)}
+          {!typed && <div className="muted small" style={{ padding: "8px 10px" }}>Not in the list? Type a name, SKU or GTIN, then search the whole catalogue.</div>}
+        </div>
+      )}
     </div>
   );
 }
