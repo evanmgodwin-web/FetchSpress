@@ -1,16 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveOrderLines } from "@/app/(app)/orders/line-actions";
+import { searchOrderProducts } from "@/app/(app)/orders/product-search-actions";
 import { Avatar } from "@/components/Avatar";
 import { FieldError } from "@/components/FieldError";
+import { FunLoader } from "@/components/FunLoader";
+import type { OrderHit } from "@/lib/orderDraft";
 import { useToast } from "@/components/Toast";
 import { checkLineRows, isEdited, validCost, validQty, type NewLine } from "@/lib/orderLineEdit";
 
-export type EditorLine = { id: string; name: string; sku: string; qty: string; cost: string; image: string | null };
-export type Addable = { id: string; name: string; sku: string; price: number };
-type Props = { orderId: string; currency: string; supplierName: string; lines: EditorLine[]; addable: Addable[] };
+export type EditorLine = { id: string; productId: string; name: string; sku: string; qty: string; cost: string; image: string | null };
+type Props = { orderId: string; supplierId: string; currency: string; lines: EditorLine[] };
 
 const TRASH = (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -23,12 +25,13 @@ const TRASH = (
  * the trash can removes a line (or drops a new row), and one Save at the bottom applies everything at once. Edited fields are
  * coloured until they are changed back; Save stays off until something differs.
  */
-export function OrderLinesEditor({ orderId, currency, supplierName, lines, addable }: Props) {
+export function OrderLinesEditor({ orderId, supplierId, currency, lines }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const [vals, setVals] = useState<Record<string, { qty: string; cost: string }>>(() => Object.fromEntries(lines.map((l) => [l.id, { qty: l.qty, cost: l.cost }])));
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [news, setNews] = useState<NewLine[]>([]);
+  const [picked, setPicked] = useState<Record<string, OrderHit>>({}); // the product chosen in each new row, by row key
   const [fe, setFe] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -41,13 +44,13 @@ export function OrderLinesEditor({ orderId, currency, supplierName, lines, addab
   const qtyEdited = (l: EditorLine) => isEdited(l.qty, vals[l.id].qty);
   const costEdited = (l: EditorLine) => isEdited(l.cost, vals[l.id].cost);
   const dirty = news.length > 0 || gone.size > 0 || lines.some((l) => !gone.has(l.id) && (qtyEdited(l) || costEdited(l)));
-  const taken = new Set(news.map((n) => n.productId).filter(Boolean));
-  const priceOf = new Map(addable.map((a) => [a.id, a.price]));
-  const canAdd = addable.length > news.length;
+  // Products already on the order or chosen in another new row cannot be picked again.
+  const taken = new Set([...lines.map((l) => l.productId), ...news.map((n) => n.productId).filter(Boolean)]);
 
   const patchLine = (id: string, p: Partial<{ qty: string; cost: string }>) => setVals((v) => ({ ...v, [id]: { ...v[id], ...p } }));
   const patchNew = (key: string, p: Partial<NewLine>) => setNews((ns) => ns.map((n) => (n.key === key ? { ...n, ...p } : n)));
   const addRow = () => setNews((ns) => [...ns, { key: crypto.randomUUID(), productId: "", qty: "", cost: "" }]);
+  const choose = (key: string, hit: OrderHit | null) => { setPicked((p) => { const { [key]: _x, ...rest } = p; return hit ? { ...rest, [key]: hit } : rest; }); patchNew(key, { productId: hit?.id ?? "" }); clr(`product:${key}`); clr(`cost:${key}`); };
   const dropRow = (key: string) => { setNews((ns) => ns.filter((n) => n.key !== key)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${key}`)))); };
   const removeLine = (id: string) => { setGone((g) => new Set(g).add(id)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${id}`)))); };
   const undoRemove = (id: string) => setGone((g) => { const n = new Set(g); n.delete(id); return n; });
@@ -99,15 +102,12 @@ export function OrderLinesEditor({ orderId, currency, supplierName, lines, addab
             {news.map((n) => (
               <tr key={n.key} className="rownew">
                 <td colSpan={3}>
-                  <select aria-label="Product to add" value={n.productId} className={inv(`product:${n.key}`)} onChange={(e) => { clr(`product:${n.key}`); clr(`cost:${n.key}`); patchNew(n.key, { productId: e.target.value }); }}>
-                    <option value="">Choose a product</option>
-                    {addable.filter((a) => a.id === n.productId || !taken.has(a.id)).map((a) => <option key={a.id} value={a.id}>{a.name} ({a.sku}) · {money(a.price)}</option>)}
-                  </select>
+                  <NewRowProduct supplierId={supplierId} currency={currency} hit={picked[n.key] ?? null} taken={taken} invalid={!!fe[`product:${n.key}`]} onChoose={(h) => choose(n.key, h)} />
                   <FieldError message={fe[`product:${n.key}`]} />
                 </td>
                 <td className="num"><input inputMode="numeric" aria-label="Quantity" placeholder="Qty" value={n.qty} className={inv(`qty:${n.key}`, "narrowin edited")} style={{ textAlign: "right" }} onChange={(e) => { clr(`qty:${n.key}`); patchNew(n.key, { qty: e.target.value }); }} /><FieldError message={fe[`qty:${n.key}`]} /></td>
-                <td className="num"><input inputMode="decimal" aria-label="Unit cost (blank is the supplier price)" placeholder={priceOf.has(n.productId) ? String(priceOf.get(n.productId)) : "Supplier price"} value={n.cost} className={inv(`cost:${n.key}`, "narrowin edited")} style={{ textAlign: "right" }} onChange={(e) => { clr(`cost:${n.key}`); patchNew(n.key, { cost: e.target.value }); }} /><FieldError message={fe[`cost:${n.key}`]} /></td>
-                <td className="num">{total(n.qty, n.cost.trim() === "" ? String(priceOf.get(n.productId) ?? "") : n.cost)}</td>
+                <td className="num"><input inputMode="decimal" aria-label="Unit cost (blank is the supplier price)" placeholder={!picked[n.key] ? "Supplier price" : picked[n.key].linked ? String(picked[n.key].cost) : "Enter cost"} value={n.cost} className={inv(`cost:${n.key}`, "narrowin edited")} style={{ textAlign: "right" }} onChange={(e) => { clr(`cost:${n.key}`); patchNew(n.key, { cost: e.target.value }); }} /><FieldError message={fe[`cost:${n.key}`]} /></td>
+                <td className="num">{total(n.qty, n.cost.trim() === "" ? String(picked[n.key]?.cost ?? "") : n.cost)}</td>
                 <td className="num"><button type="button" className="icobtn" data-tip="Remove row" aria-label="Remove this new row" onClick={() => dropRow(n.key)}>{TRASH}</button></td>
               </tr>
             ))}
@@ -115,11 +115,63 @@ export function OrderLinesEditor({ orderId, currency, supplierName, lines, addab
         </table>
       </div>
       <div className="linesbar">
-        {canAdd
-          ? <button type="button" onClick={addRow}>+ Add product</button>
-          : <p className="muted small">{addable.length === 0 ? `Every product priced by ${supplierName} is already on this order. Add a price for another product in the Catalogue to list it here.` : "Every product this supplier prices is already in a row."}</p>}
+        <button type="button" onClick={addRow}>+ Add product</button>
         <button type="button" className="primary" disabled={!dirty || busy || pending} onClick={save}>{busy || pending ? "Saving…" : "Save"}</button>
       </div>
     </>
+  );
+}
+
+/** The product part of a new row: search the whole catalogue by name, SKU or GTIN (decision 117), then show the chosen product. */
+function NewRowProduct({ supplierId, currency, hit, taken, invalid, onChoose }: { supplierId: string; currency: string; hit: OrderHit | null; taken: Set<string>; invalid: boolean; onChoose: (h: OrderHit | null) => void }) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<OrderHit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const seq = useRef(0);
+  useEffect(() => {
+    const typed = q.trim();
+    const mine = ++seq.current;
+    if (!typed) { setResults([]); setSearching(false); setErr(null); return; }
+    setSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await searchOrderProducts(supplierId, typed);
+        if (mine !== seq.current) return;
+        if (res.ok) { setResults(res.hits); setErr(null); } else { setResults([]); setErr(res.error); }
+      } catch {
+        if (mine === seq.current) { setResults([]); setErr("The search could not run. Check your connection and try again."); }
+      } finally {
+        if (mine === seq.current) setSearching(false);
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, supplierId]);
+  const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
+
+  if (hit) {
+    return (
+      <div className="chosen">
+        <span style={{ minWidth: 0 }}><b>{hit.name}</b> <span className="mono muted">{hit.sku}</span></span>
+        <span className={`small ${hit.linked ? "pass" : "muted"}`}>{hit.linked ? `Supplier price ${money(hit.cost ?? 0)}` : "Not priced by this supplier: enter a unit cost"}</span>
+        <button type="button" className="linkbtn" onClick={() => { setQ(""); onChoose(null); }}>Change</button>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <input aria-label="Search the catalogue to add a product" placeholder="Search by name, SKU or GTIN…" value={q} className={invalid ? "invalid" : undefined} onChange={(e) => setQ(e.target.value)} />
+      <div className="picklist">
+        {searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
+        {err && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{err}</div>}
+        {q.trim() && !searching && !err && results.length === 0 && <div className="muted small" style={{ padding: 10 }}>No products match.</div>}
+        {results.map((h) => (
+          <button type="button" className="pick" key={h.id} disabled={taken.has(h.id)} onClick={() => { setQ(""); onChoose(h); }}>
+            <span style={{ minWidth: 0 }}><b>{h.name}</b> <span className="mono muted">{h.sku}</span></span>
+            <span className={`small ${h.linked ? "pass" : "muted"}`} style={{ whiteSpace: "nowrap" }}>{taken.has(h.id) ? "Already on this order" : h.linked ? `Linked · ${money(h.cost ?? 0)}` : "Not linked"}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
