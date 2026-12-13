@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { pickWorkspace } from "@/lib/workspacePick";
@@ -10,11 +11,14 @@ export type Workspace = { id: string; name: string; currency: string; timezone: 
 export const WORKSPACE_COOKIE = "fs_workspace";
 
 /**
+ * (Decision 90: worked out once per request. The page layout and the page both ask for it, and the sign-in check and the
+ * workspace lookup are network calls, so the second ask now reuses the first answer.)
+ *
  * The signed-in user and the workspace they are working in: the one they last chose (cookie) if they still belong to it,
  * otherwise the first by name. `workspaces` lists every workspace they belong to. Sends signed-out users to /login and
  * new users to /onboarding.
  */
-export async function requireWorkspace() {
+export const requireWorkspace = cache(async function requireWorkspace() {
   if (!getSupabaseConfig()) redirect("/login"); // the login page explains how to connect Supabase
   const supabase = await createClient();
   const {
@@ -35,4 +39,4 @@ export async function requireWorkspace() {
   const chosen = (await cookies()).get(WORKSPACE_COOKIE)?.value;
   const workspace = pickWorkspace(workspaces, chosen) as Workspace;
   return { supabase, user, workspace, workspaces };
-}
+});
