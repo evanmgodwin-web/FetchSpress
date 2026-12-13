@@ -141,12 +141,13 @@ function NewRowProduct({ supplierId, supplierName, currency, linked, hit, taken,
   const [q, setQ] = useState("");
   const [results, setResults] = useState<OrderHit[]>([]);
   const [searching, setSearching] = useState(false);
+  const [wide, setWide] = useState(false); // the whole-catalogue search runs only after the person asks for it
   const [err, setErr] = useState<string | null>(null);
   const seq = useRef(0);
   useEffect(() => {
     const typed = q.trim();
     const mine = ++seq.current;
-    if (!typed) { setResults([]); setSearching(false); setErr(null); return; }
+    if (!wide || !typed) { setResults([]); setSearching(false); setErr(null); return; }
     setSearching(true);
     const t = setTimeout(async () => {
       try {
@@ -160,7 +161,7 @@ function NewRowProduct({ supplierId, supplierName, currency, linked, hit, taken,
       }
     }, 250);
     return () => clearTimeout(t);
-  }, [q, supplierId]);
+  }, [q, supplierId, wide]);
   const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
 
   if (hit) {
@@ -172,29 +173,32 @@ function NewRowProduct({ supplierId, supplierName, currency, linked, hit, taken,
       </div>
     );
   }
-  // The supplier's own products are listed first and filtered as you type; the rest of the catalogue follows under a divider (decision 117).
+  // Only the supplier's own products are listed, filtered as you type. The rest of the catalogue is searched only when asked for,
+  // and its results go under a divider (decision 117).
   const typed = q.trim();
   const mine = typed ? linked.filter((h) => matchesSearch(searchText(h.name, h.sku, h.gtin), typed)) : linked;
   const mineIds = new Set(mine.map((h) => h.id));
   const others = results.filter((h) => !mineIds.has(h.id)); // includes the supplier's products the quick filter missed, and ones already on the order (greyed)
   const row = (h: OrderHit) => (
-    <button type="button" className="pick" key={h.id} disabled={taken.has(h.id)} onClick={() => { setQ(""); onChoose(h); }}>
+    <button type="button" className="pick" key={h.id} disabled={taken.has(h.id)} onClick={() => { setQ(""); setWide(false); onChoose(h); }}>
       <span style={{ minWidth: 0 }}><b>{h.name}</b> <span className="mono muted">{h.sku}</span></span>
       <span className={`small ${h.linked ? "pass" : "muted"}`} style={{ whiteSpace: "nowrap" }}>{taken.has(h.id) ? "Already on this order" : h.linked ? `Linked · ${money(h.cost ?? 0)}` : "Not linked"}</span>
     </button>
   );
   return (
     <div>
-      <input aria-label="Search to add a product" placeholder={`Search ${supplierName}'s products or the whole catalogue…`} value={q} className={invalid ? "invalid" : undefined} onChange={(e) => setQ(e.target.value)} />
+      <input aria-label="Search to add a product" placeholder={`Search ${supplierName}'s products…`} value={q} className={invalid ? "invalid" : undefined} onChange={(e) => setQ(e.target.value)} />
       <div className="picklist">
         {mine.map(row)}
-        {typed && mine.length === 0 && !searching && <div className="muted small" style={{ padding: 10 }}>No {supplierName} products match.</div>}
-        {typed && (searching || err || others.length > 0) && <div className="pickdiv" role="separator"><span>Other items in the catalogue</span></div>}
-        {searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
-        {err && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{err}</div>}
-        {typed && !searching && !err && others.length === 0 && mine.length === 0 && <div className="muted small" style={{ padding: 10 }}>No products match.</div>}
-        {others.map(row)}
+        {mine.length === 0 && <div className="muted small" style={{ padding: 10 }}>{linked.length === 0 ? `${supplierName} has no other priced products to add.` : `No ${supplierName} products match.`}</div>}
+        {typed && !wide && <button type="button" className="pick morelink" onClick={() => setWide(true)}>Not listed? Search the whole catalogue for “{typed}”</button>}
+        {wide && typed && <div className="pickdiv" role="separator"><span>Other items in the catalogue</span></div>}
+        {wide && typed && searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
+        {wide && err && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{err}</div>}
+        {wide && typed && !searching && !err && others.length === 0 && <div className="muted small" style={{ padding: 10 }}>Nothing else in the catalogue matches.</div>}
+        {wide && others.map(row)}
       </div>
+      {!typed && <p className="muted small" style={{ margin: "6px 0 0" }}>Not in the list? Type a name, SKU or GTIN, then search the whole catalogue.</p>}
     </div>
   );
 }
