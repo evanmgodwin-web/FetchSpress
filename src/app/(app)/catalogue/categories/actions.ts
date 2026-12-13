@@ -80,3 +80,23 @@ export async function deleteSubcategory(formData: FormData): Promise<void> {
   refresh();
   return done("Subcategory deleted.");
 }
+
+/** Saves the order of all categories (drag to reorder). Returns a message on failure, null on success. */
+export async function reorderCategories(ids: string[]): Promise<string | null> {
+  if (!Array.isArray(ids) || ids.some((x) => typeof x !== "string" || !UUID_RE.test(x))) return "That order could not be saved.";
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.rpc("reorder_categories", { p_workspace: workspace.id, p_ids: ids });
+  if (error) return error.code === "22023" ? error.message : friendlyDbError(error, "The order");
+  refresh();
+  return null;
+}
+
+/** Saves the order of one category's subcategories. */
+export async function reorderSubcategories(categoryId: string, ids: string[]): Promise<string | null> {
+  if (!UUID_RE.test(categoryId) || !Array.isArray(ids) || ids.some((x) => typeof x !== "string" || !UUID_RE.test(x))) return "That order could not be saved.";
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.rpc("reorder_subcategories", { p_workspace: workspace.id, p_category: categoryId, p_ids: ids });
+  if (error) return error.code === "22023" ? error.message : friendlyDbError(error, "The order");
+  refresh();
+  return null;
+}

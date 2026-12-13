@@ -9,8 +9,8 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
   const { error } = await searchParams;
   const { supabase, workspace } = await requireWorkspace();
   const [categoriesRes, subcategoriesRes] = await Promise.all([
-    supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("name"),
-    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", workspace.id).order("name"),
+    supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("sort_order"),
+    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", workspace.id).order("sort_order"),
   ]);
   return (
     <>

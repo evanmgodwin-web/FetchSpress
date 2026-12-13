@@ -857,5 +857,30 @@ select tap.ok((select status = 'delivered' and delivered_on is not null from pub
 select tap.throws($q$select public.create_order(current_setting('tap.a_supplier')::uuid, date '2026-12-02', 20, jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.inv_ps2'), 'quantity', 1, 'unit_cost', 1)), '[]'::jsonb, null, 'key-co-status3', 'nonsense')$q$, '22P02', 'an unknown status is refused');
 select tap.logout();
 
+\echo '== category and subcategory order'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.ok((select string_agg(name, ',' order by sort_order) = 'Nintendo,Sega,Sony' from public.categories where workspace_id = current_setting('tap.ws_a')::uuid), 'the starter categories keep their order');
+select tap.affects($q$insert into public.categories (workspace_id, name) values (current_setting('tap.ws_a')::uuid, 'Zeta')$q$, 1, 'add a category to order');
+select tap.ok((select name = 'Zeta' from public.categories where workspace_id = current_setting('tap.ws_a')::uuid order by sort_order desc limit 1), 'a new category goes to the end');
+select tap.ok((select count(distinct sort_order) = count(*) and min(sort_order) >= 1 from public.categories where workspace_id = current_setting('tap.ws_a')::uuid), 'category positions are all different');
+select public.reorder_categories(current_setting('tap.ws_a')::uuid, (select array_agg(id order by case name when 'Zeta' then 0 when 'Sony' then 1 when 'Sega' then 2 else 3 end) from public.categories where workspace_id = current_setting('tap.ws_a')::uuid));
+select tap.ok((select string_agg(name, ',' order by sort_order) = 'Zeta,Sony,Sega,Nintendo' from public.categories where workspace_id = current_setting('tap.ws_a')::uuid), 'reordering categories saves the new order');
+select tap.throws($q$select public.reorder_categories(current_setting('tap.ws_a')::uuid, (select array_agg(id) from (select id from public.categories where workspace_id = current_setting('tap.ws_a')::uuid limit 2) x))$q$, '22023', 'a category list that is missing some is refused');
+select tap.throws($q$select public.reorder_categories(current_setting('tap.ws_a')::uuid, (select array_agg(id) || (select id from public.categories where workspace_id = current_setting('tap.ws_a')::uuid limit 1) from public.categories where workspace_id = current_setting('tap.ws_a')::uuid))$q$, '22023', 'a category list with a repeat is refused');
+select tap.ok((select string_agg(name, ',' order by sort_order) = 'NES,Super Nintendo,Nintendo 64,GameCube,Game Boy' from public.subcategories where category_id = (select id from public.categories where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Nintendo')), 'starter subcategories keep their order');
+select tap.affects($q$insert into public.subcategories (workspace_id, category_id, name) select workspace_id, id, 'Switch' from public.categories where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Nintendo'$q$, 1, 'add a subcategory to order');
+select tap.ok((select name = 'Switch' from public.subcategories where category_id = (select id from public.categories where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Nintendo') order by sort_order desc limit 1), 'a new subcategory goes to the end of its category');
+select public.reorder_subcategories(current_setting('tap.ws_a')::uuid, (select id from public.categories where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Nintendo'),
+  (select array_agg(id order by case name when 'Switch' then 0 else 1 end, sort_order) from public.subcategories where category_id = (select id from public.categories where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Nintendo')));
+select tap.ok((select (array_agg(name order by sort_order))[1] = 'Switch' from public.subcategories where category_id = (select id from public.categories where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Nintendo')), 'reordering subcategories saves the new order');
+select tap.throws($q$select public.reorder_subcategories(current_setting('tap.ws_a')::uuid, (select id from public.categories where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Sega'), (select array_agg(id) from public.subcategories where category_id = (select id from public.categories where workspace_id = current_setting('tap.ws_a')::uuid and name = 'Nintendo')))$q$, '22023', 'subcategories of another category cannot be mixed in');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.throws($q$select public.reorder_categories(current_setting('tap.ws_a')::uuid, (select array_agg(id) from public.categories where workspace_id = current_setting('tap.ws_a')::uuid))$q$, '42501', 'a person outside the workspace cannot reorder its categories');
+select tap.logout();
+select tap.login_anon();
+select tap.throws($q$select public.reorder_categories(current_setting('tap.ws_a')::uuid, '{}')$q$, '42501', 'a signed-out visitor cannot reorder');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
