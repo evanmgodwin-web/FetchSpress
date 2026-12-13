@@ -7,7 +7,7 @@ import { useToast } from "@/components/Toast";
 import { clearFieldErrors, showFieldErrors } from "@/lib/fieldErrorsDom";
 
 type Props = {
-  /** Registry key of the server action, for example "orders.saveLine" (see src/app/in-place.ts). */
+  /** Registry key of the server action, for example "orders.saveCharge" (see src/app/in-place.ts). */
   name: string;
   /** Toast text on success when the action gives none. Leave out for a silent save. */
   success?: string;

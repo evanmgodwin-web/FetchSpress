@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -26,6 +26,7 @@ fs.writeFileSync(path.join(tmp, "wspick.mjs"), ts.transpileModule(fs.readFileSyn
 const wp = await import(pathToFileURL(path.join(tmp, "wspick.mjs")).href);
 fs.writeFileSync(path.join(tmp, "orderDraft.mjs"), ts.transpileModule(fs.readFileSync("src/lib/orderDraft.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const od = await import(pathToFileURL(path.join(tmp, "orderDraft.mjs")).href);
+const le = await import(pathToFileURL(path.join(tmp, "orderLineEdit.mjs")).href);
 const fc = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 fs.writeFileSync(path.join(tmp, "redirectDigest.mjs"), ts.transpileModule(fs.readFileSync("src/lib/redirectDigest.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const rdg = await import(pathToFileURL(path.join(tmp, "redirectDigest.mjs")).href);
@@ -259,3 +260,17 @@ eq([pg.searchWords("  PO-12  Acme,  (x)% "),pg.searchWords("a a b"),pg.searchWor
   eq([plain.ok, plain.fields], [false, undefined], "field errors: an error with no fields stays a plain message");
   eq([rdg.readFields("not json"), rdg.readFields("[1]"), rdg.readFields('{"a":1}'), rdg.readFields(null), rdg.readFields('{"a":"x"}')], [undefined, undefined, undefined, undefined, { a: "x" }], "field errors: bad input is ignored");
 }
+
+// order lines editor (decision 116)
+eq(le.isEdited("1.29","1.29"),false,"lines: same value is not edited");
+eq(le.isEdited("1.29","1.290"),false,"lines: same number typed differently is not edited");
+eq(le.isEdited("200","250"),true,"lines: a different quantity is edited");
+eq(le.isEdited("200",""),true,"lines: a blank value is edited");
+eq(le.isEdited("200","200"),false,"lines: changing back to the original clears the edit");
+const U1="11111111-1111-4111-8111-111111111111", U2="22222222-2222-4222-8222-222222222222";
+eq(Object.keys(le.checkLineRows([{id:"a",qty:"0",cost:""}],[{key:"n1",productId:"",qty:"",cost:"x"}])).sort(),["cost:a","cost:n1","product:n1","qty:a","qty:n1"],"lines: every problem is reported at once");
+eq(le.checkLineRows([{id:"a",qty:"5",cost:"1.2345"}],[{key:"n1",productId:U1,qty:"3",cost:""}]),{},"lines: valid edits and a new row with a blank cost pass");
+eq(le.checkLineRows([],[{key:"n1",productId:U1,qty:"1",cost:""},{key:"n2",productId:U1,qty:"1",cost:""}])["product:n2"],"That product is already in another new row.","lines: the same product twice in new rows is refused");
+eq(le.checkLineRows([{id:"a",qty:"5",cost:"1.23456"}],[])["cost:a"]?.startsWith("Unit cost must"),true,"lines: more than 4 decimals is refused");
+eq(le.checkLineRows([],[{key:"n1",productId:U2,qty:"10000000",cost:""}])["qty:n1"]?.startsWith("Quantity"),true,"lines: quantity above 7 digits is refused");
+
