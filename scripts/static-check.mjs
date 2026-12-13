@@ -138,6 +138,14 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
   check(!/<[A-Za-z][\w.]*\b[^<>]*\stitle=/.test(t) && !/<title>\{/.test(t), `${rel(f)} uses data-tip or HoverCard, not a title attribute`);
 }
 
+// 9. Search (decision 102): every list screen searches the same way, through the shared LiveSearch box, and a paged list searches
+// everything after filtering the rows on screen (the `server` option). No screen makes its own search input.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !x.endsWith('LiveSearch.tsx'))) {
+  const t = readFileSync(f, 'utf8');
+  check(!/type=["']search["']|name=["']q["']/.test(t), `${rel(f)} uses the shared LiveSearch box instead of its own search input`);
+  if (/<Pagination\b/.test(t) && /<LiveSearch\b/.test(t)) check(/<LiveSearch\b[^>]*\sserver\b/.test(t), `${rel(f)} is paged, so its LiveSearch searches the whole list (server)`);
+}
+
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);

@@ -62,7 +62,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <p className="muted">{allCount.toLocaleString("en-US")} purchase order{allCount === 1 ? "" : "s"}{search.trim() && <> · {total.toLocaleString("en-US")} match “{search.trim()}”</>}</p>
         </div>
         <div className="row">
-          <LiveSearch initial={search} server listId="viewroot" placeholder="Search order, supplier or status" label="Search orders" emptyText="No orders match" />
+          <LiveSearch initial={search} server placeholder="Search order, supplier or status" label="Search orders" emptyText="No orders match" />
           <ViewToggle initial={cardsOnly ? "cards" : "table"} targetId="viewroot" />
           <Link className="btn primary hide-m" href="/orders/new">New order</Link>
         </div>
