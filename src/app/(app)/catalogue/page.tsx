@@ -60,7 +60,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
     supabase.from("categories").select("id, name").eq("workspace_id", workspace.id),
     supabase.from("subcategories").select("id, name").eq("workspace_id", workspace.id),
   ]);
-  if (pageRes.error) throw new Error(`Could not load products: ${pageRes.error.message}`);
+  if (pageRes.error) return <div className="empty">Products could not be loaded ({pageRes.error.message}). If this is a new database, the latest database change (search_products) may not have been applied yet.</div>;
   const rows = (pageRes.data ?? []) as (Product & { total: number | string })[];
   const matching = rows.length > 0 ? Number(rows[0].total) : 0;
   // Asked for a page past the end (a stale link, or a search that now has fewer results): go to the first page.

@@ -27,7 +27,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
     supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
     allRows<Level>(supabase, "inventory_levels", ws, "product_id, cartons_on_hand, needs_reorder, stock_status", "product_id"),
   ]);
-  if (pageRes.error) throw new Error(pageRes.error.message);
+  if (pageRes.error) return <div className="empty">Products could not be loaded ({pageRes.error.message}). If this is a new database, the latest database change (search_products) may not have been applied yet.</div>;
   if (allLevels === null) throw new Error("Inventory is not set up in the database yet. Apply the inventory migration.");
 
   const levels = new Map<string, Level>(allLevels.map((l): [string, Level] => [l.product_id, l]));
