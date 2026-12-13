@@ -12,6 +12,7 @@ const ICONS: Record<string, ReactNode> = {
   suppliers: <><path d="M4 9l1.5-5h13L20 9" /><path d="M5 9v11h14V9" /><path d="M9 20v-6h6v6" /></>,
   finances: <><path d="M4 19V5" /><path d="M4 19h16" /><path d="M8 15l4-4 3 3 5-6" /></>,
   workspace: <><circle cx="9" cy="8" r="3" /><path d="M3.5 19c.5-3.2 2.8-5 5.5-5s5 1.8 5.5 5" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14c2.6 0 4.2 1.6 4.6 4.5" /></>,
+  collapse: <path d="M14 6l-6 6 6 6" />,
   more: <><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none" /></>,
 };
 const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
@@ -30,11 +31,19 @@ const ITEMS: { key: string; href: string; label: string; main: boolean }[] = [
 export function AppNav() {
   const path = usePathname() ?? "";
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false); // desktop only: icons without labels
   const moreRef = useRef<HTMLButtonElement>(null);
   const active = ITEMS.find((i) => path === i.href || path.startsWith(i.href + "/"))?.key ?? "";
   const moreActive = ITEMS.some((i) => !i.main && i.key === active);
   const showFab = path === "/home" || path === "/orders";
 
+  useEffect(() => { setCollapsed(document.documentElement.dataset.nav === "collapsed"); }, []);
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    if (next) document.documentElement.dataset.nav = "collapsed"; else delete document.documentElement.dataset.nav;
+    try { if (next) localStorage.setItem("fs:nav", "collapsed"); else localStorage.removeItem("fs:nav"); } catch { /* the choice just is not remembered */ }
+  }
   useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => {
     if (!open) return;
@@ -47,12 +56,15 @@ export function AppNav() {
     <>
       <nav className="tabs" aria-label="Primary">
         {ITEMS.map((i) => (
-          <Link key={i.key} href={i.href} className={i.main ? undefined : "sec"} aria-current={active === i.key ? "page" : undefined}>
+          <Link key={i.key} href={i.href} className={i.main ? undefined : "sec"} aria-current={active === i.key ? "page" : undefined} data-tip={collapsed ? i.label : undefined}>
             <Icon name={i.key} /><span>{i.label}</span>
           </Link>
         ))}
         <button ref={moreRef} type="button" className="morebtn" aria-haspopup="dialog" aria-expanded={open} aria-label="More menu" aria-current={moreActive ? "page" : undefined} onClick={() => setOpen(true)}>
           <Icon name="more" /><span>More</span>
+        </button>
+        <button type="button" className="navtoggle" aria-pressed={collapsed} aria-label={collapsed ? "Expand navigation" : "Collapse navigation"} data-tip={collapsed ? "Expand navigation" : undefined} onClick={toggleCollapsed}>
+          <Icon name="collapse" /><span>Collapse</span>
         </button>
       </nav>
       {showFab && <Link href="/orders/new" className="fab btn primary">+ New order</Link>}

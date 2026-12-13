@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ImageUpload } from "@/components/ImageUpload";
 import { ActionForm } from "@/components/ActionForm";
 import { SupplierForm, type SupplierValues } from "@/components/SupplierForm";
-import { UUID_RE } from "@/lib/format";
+import { UUID_RE, money } from "@/lib/format";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 import { setSupplierPhoto } from "../photo-actions";
@@ -20,14 +20,18 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const supplier = data as (SupplierValues & { id: string; name: string; archived_at: string | null; contact_photo_file_id: string | null }) | null;
   if (!supplier) notFound();
   const photoUrl = (await supplierPhotoUrls(supabase, workspace.id, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }])).get(supplier.id) ?? null;
-  const { count } = await supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("supplier_id", id);
+  const [{ count }, spendRes] = await Promise.all([
+    supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("supplier_id", id),
+    supabase.rpc("supplier_spend", { p_workspace: workspace.id, p_supplier_ids: [id] }),
+  ]);
+  const spent = spendRes.error ? null : Number(((spendRes.data ?? []) as { spend: number | string }[])[0]?.spend ?? 0);
 
   return (
     <>
       <div className="pagehead">
         <div>
           <h1>{supplier.name}{supplier.archived_at && <Chip style={{ marginLeft: 10 }}>Archived</Chip>}</h1>
-          <p className="muted">{count ?? 0} order{count === 1 ? "" : "s"} with this supplier</p>
+          <p className="muted">{count ?? 0} order{count === 1 ? "" : "s"} with this supplier{spent !== null && <> · <span data-tip="Everything paid to this supplier so far: deposits, balances and shipping. Voided payments are left out." tabIndex={0}>{money(spent, workspace.currency)} total spend</span></>}</p>
         </div>
         <Link className="btn" href="/suppliers">Back to suppliers</Link>
       </div>

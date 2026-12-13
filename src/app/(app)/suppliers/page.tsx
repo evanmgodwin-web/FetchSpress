@@ -8,6 +8,7 @@ import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { Avatar } from "@/components/Avatar";
 import { supplierPhotoUrls } from "@/lib/thumbs";
+import { money } from "@/lib/format";
 import { requireWorkspace } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
@@ -51,11 +52,14 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   const total = pageRes.count ?? rows.length;
   if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/suppliers", { archived: showArchived ? "1" : undefined, q: q.trim() || undefined }, 1, pageSize));
   const ids = rows.map((r) => r.id);
-  const [orderCount, productCount, photos] = await Promise.all([
+  const [orderCount, productCount, photos, spendRes] = await Promise.all([
     countBySupplier(supabase, "orders", ws, ids),
     countBySupplier(supabase, "supplier_products", ws, ids, true),
     supplierPhotoUrls(supabase, ws, rows),
+    // Total paid to each supplier on this page (decision 120); if the database function is not there yet, spend simply shows as a dash.
+    ids.length ? supabase.rpc("supplier_spend", { p_workspace: ws, p_supplier_ids: ids }) : Promise.resolve({ data: [], error: null }),
   ]);
+  const spend = spendRes.error ? null : new Map(((spendRes.data ?? []) as { supplier_id: string; spend: number | string }[]).map((r) => [r.supplier_id, Number(r.spend)]));
   const activeCount = activeRes.count ?? 0;
 
   return (
@@ -87,6 +91,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                 <div><span>Phone</span><b className="mono">{s.phone ?? "—"}</b></div>
                 <div><span>Orders</span><b>{orderCount.get(s.id) ?? 0}</b></div>
                 <div><span>Products</span><b>{productCount.get(s.id) ?? 0}</b></div>
+                <div><span data-tip="Everything paid to this supplier so far: deposits, balances and shipping. Voided payments are left out." tabIndex={0}>Total spend</span><b>{spend ? money(spend.get(s.id) ?? 0, workspace.currency) : "—"}</b></div>
               </div>
             </Link>
           ))}
