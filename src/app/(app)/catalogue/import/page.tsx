@@ -10,8 +10,8 @@ export default async function ImportPage() {
   const { supabase, workspace } = await requireWorkspace();
   type Row = { id: string; sku: string; name: string; gtin: string | null; msrp: number | string | null; category_id: string | null; subcategory_id: string | null; primary_image_file_id: string | null };
   const [catRes, subRes, products] = await Promise.all([
-    supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("name"),
-    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", workspace.id).order("name"),
+    supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("sort_order"),
+    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", workspace.id).order("sort_order"),
     allProducts<Row>(supabase, workspace.id, "id, sku, name, gtin, msrp, category_id, subcategory_id, primary_image_file_id"),
   ]);
   const lookups: Lookups = {

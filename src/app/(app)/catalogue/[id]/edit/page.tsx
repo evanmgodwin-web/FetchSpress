@@ -15,8 +15,8 @@ export default async function EditProductPage({ params, searchParams }: { params
   const ws = workspace.id;
   const [productRes, categoriesRes, subcategoriesRes] = await Promise.all([
     supabase.from("products").select("id, name, sku, category_id, subcategory_id, gtin, msrp, length_value, width_value, height_value, dimension_unit, notes").eq("workspace_id", ws).eq("id", id).maybeSingle(),
-    supabase.from("categories").select("id, name").eq("workspace_id", ws).order("name"),
-    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", ws).order("name"),
+    supabase.from("categories").select("id, name").eq("workspace_id", ws).order("sort_order"),
+    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", ws).order("sort_order"),
   ]);
   const product = productRes.data as (ProductValues & { id: string; name: string }) | null;
   if (!product) notFound();

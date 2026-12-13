@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
+import { Sortable } from "@/components/Sortable";
 import { allProducts } from "@/lib/pagedProducts";
 import { requireWorkspace } from "@/lib/workspace";
+import { reorderCategories, reorderSubcategories } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +14,8 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
   const { error, ok } = await searchParams;
   const { supabase, workspace } = await requireWorkspace();
   const [categoriesRes, subcategoriesRes, productsRes] = await Promise.all([
-    supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("name"),
-    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", workspace.id).order("name"),
+    supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("sort_order"),
+    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", workspace.id).order("sort_order"),
     allProducts<{ category_id: string | null; subcategory_id: string | null }>(supabase, workspace.id, "category_id, subcategory_id"),
   ]);
   const categories = (categoriesRes.data ?? []) as Category[];
@@ -46,14 +48,15 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
         </ActionForm>
       </section>
 
-      <div className="stack">
-        {categories.length === 0 && <p className="muted">No categories yet. Add one above, then add its subcategories.</p>}
-        {categories.map((b) => {
+      {categories.length === 0 && <p className="muted">No categories yet. Add one above, then add its subcategories.</p>}
+      {categories.length > 1 && <p className="muted small" style={{ margin: "0 0 10px" }}>Drag the grip (⠿) or use the arrows to change the order. It is the order shown when you pick a category on a product.</p>}
+      <Sortable className="stack" onSave={reorderCategories} items={
+        categories.map((b) => {
           const mine = subcategories.filter((s) => s.category_id === b.id);
           const used = byCategory.get(b.id) ?? 0;
           const blocker = used > 0 ? `Used by ${plural(used, "product")}` : mine.length > 0 ? "Has subcategories" : "";
-          return (
-            <section key={b.id} className="card">
+          const node = (
+            <section className="card">
               <header style={{ gap: 8, flexWrap: "wrap" }}>
                 <ActionForm name="categories.renameCategory" success="Category renamed" className="row" style={{ gap: 8, flex: "1 1 260px" }}>
                   <input type="hidden" name="id" value={b.id} />
@@ -63,11 +66,11 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
                 <span className="muted small">{plural(used, "product")} · {plural(mine.length, "subcategory")}</span>
               </header>
 
-              <ul className="doclist">
-                {mine.map((s) => {
+              {mine.length === 0 ? <ul className="doclist"><li className="muted small">No subcategories yet.</li></ul> : (
+                <Sortable list className="doclist" onSave={reorderSubcategories.bind(null, b.id)} items={mine.map((s) => {
                   const n = bySubcategory.get(s.id) ?? 0;
-                  return (
-                    <li key={s.id} style={{ alignItems: "flex-start" }}>
+                  return { id: s.id, label: s.name, node: (
+                    <>
                       <ActionForm name="categories.renameSubcategory" success="Subcategory renamed" className="row" style={{ gap: 8, flex: "1 1 240px" }}>
                         <input type="hidden" name="id" value={s.id} />
                         <input name="name" defaultValue={s.name} aria-label={`Name of subcategory ${s.name}`} required style={{ flex: 1 }} />
@@ -86,11 +89,10 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
                           </details>
                         )}
                       </span>
-                    </li>
-                  );
-                })}
-                {mine.length === 0 && <li className="muted small">No subcategories yet.</li>}
-              </ul>
+                    </>
+                  ) };
+                })} />
+              )}
 
               <ActionForm name="categories.addSubcategory" success="Subcategory added" reset className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                 <input type="hidden" name="category_id" value={b.id} />
@@ -112,8 +114,9 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
               </div>
             </section>
           );
-        })}
-      </div>
+          return { id: b.id, label: b.name, node };
+        })
+      } />
     </>
   );
 }
