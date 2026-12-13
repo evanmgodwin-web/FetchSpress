@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
+import { productImageUrls } from "@/lib/thumbs";
 import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/lib/workspace";
 import { StatusPill } from "@/components/StatusPill";
@@ -58,6 +60,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const receipt = receiptRes.error ? null : (receiptRes.data as { id: string; receipt_number: string } | null);
   const supplierName = (supplierRes.data as { name: string } | null)?.name ?? "—";
   const onOrder = new Set(lines.map((l) => l.product_id));
+  // Pictures only for the products on this order (decision 113).
+  const lineProducts = lines.length ? (((await supabase.from("products").select("id, primary_image_file_id").eq("workspace_id", ws).in("id", [...onOrder])).data ?? []) as { id: string; primary_image_file_id: string | null }[]) : [];
+  const images = await productImageUrls(supabase, ws, lineProducts);
   const priceRes = await supabase.from("supplier_products").select("product_id, current_unit_cost").eq("workspace_id", ws).eq("supplier_id", order.supplier_id).is("archived_at", null);
   const prices = ((priceRes.data ?? []) as { product_id: string; current_unit_cost: number | string }[]).filter((x) => !onOrder.has(x.product_id));
   const addable = prices.length
@@ -122,12 +127,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <header><h3>Products</h3>{locked ? <span className="pill s-archived">Locked: active payment exists</span> : <span className="muted small">Editable until the first active payment</span>}</header>
             <div className="tw">
               <table>
-                <thead><tr><th>SKU</th><th>Product (snapshot)</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th>{!locked && <th></th>}</tr></thead>
+                <thead><tr><th aria-label="Picture"></th><th>Product (snapshot)</th><th>SKU</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th>{!locked && <th></th>}</tr></thead>
                 <tbody>
                   {lines.map((l) => (
                     <tr key={l.id}>
-                      <td className="mono">{l.sku_snapshot}</td>
+                      <td className="thumbcell">{images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={l.product_name_snapshot} />}</td>
                       <td>{l.product_name_snapshot}</td>
+                      <td className="mono">{l.sku_snapshot}</td>
                       <td className="num">{locked ? l.quantity.toLocaleString("en-US") : <input form={`ln-${l.id}`} name="quantity" inputMode="numeric" defaultValue={l.quantity} aria-label={`Quantity of ${l.product_name_snapshot}`} className="narrowin" style={{ width: 84 }} />}</td>
                       <td className="num">{locked ? money(l.unit_cost, cur0) : <input form={`ln-${l.id}`} name="unit_cost" inputMode="decimal" defaultValue={String(Number(l.unit_cost))} aria-label={`Unit cost of ${l.product_name_snapshot}`} className="narrowin" style={{ width: 100 }} />}</td>
                       <td className="num">{money(subtotalCents([l]) / 100, cur0)}</td>
