@@ -9,7 +9,7 @@ export function CompletionDate({ status, estimated, deliveredOn }: { status: str
   if (status === "delivered" && deliveredOn) {
     return (
       <span className="cdate done" data-tip="Delivered on this date (confirmed, not an estimate)" tabIndex={0}>
-        <i className="ddot" aria-hidden="true" />{fmtDate(deliveredOn)}<span className="sr">Delivered</span>
+        {fmtDate(deliveredOn)}<i className="ddot" aria-hidden="true" /><span className="sr">Delivered</span>
       </span>
     );
   }
