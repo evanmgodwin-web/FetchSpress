@@ -48,10 +48,12 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
   // Products already on the order or chosen in another new row cannot be picked again.
   const taken = new Set([...lines.map((l) => l.productId), ...news.map((n) => n.productId).filter(Boolean)]);
 
+  // A new row's cost counts as changed when it differs from the supplier's price (or, for a product the supplier does not price, once something is typed).
+  const newCostEdited = (n: NewLine) => { const h = picked[n.key]; return !!h && (h.linked ? isEdited(String(h.cost), n.cost) : n.cost.trim() !== ""); };
   const patchLine = (id: string, p: Partial<{ qty: string; cost: string }>) => setVals((v) => ({ ...v, [id]: { ...v[id], ...p } }));
   const patchNew = (key: string, p: Partial<NewLine>) => setNews((ns) => ns.map((n) => (n.key === key ? { ...n, ...p } : n)));
   const addRow = () => setNews((ns) => [...ns, { key: crypto.randomUUID(), productId: "", qty: "", cost: "" }]);
-  const choose = (key: string, hit: OrderHit | null) => { setPicked((p) => { const { [key]: _x, ...rest } = p; return hit ? { ...rest, [key]: hit } : rest; }); patchNew(key, { productId: hit?.id ?? "" }); clr(`product:${key}`); clr(`cost:${key}`); };
+  const choose = (key: string, hit: OrderHit | null) => { setPicked((p) => { const { [key]: _x, ...rest } = p; return hit ? { ...rest, [key]: hit } : rest; }); patchNew(key, { productId: hit?.id ?? "", cost: hit?.linked ? String(hit.cost) : "", update: false }); clr(`product:${key}`); clr(`cost:${key}`); };
   const dropRow = (key: string) => { setNews((ns) => ns.filter((n) => n.key !== key)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${key}`)))); };
   const removeLine = (id: string) => { setGone((g) => new Set(g).add(id)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${id}`)))); };
   const undoRemove = (id: string) => setGone((g) => { const n = new Set(g); n.delete(id); return n; });
@@ -103,7 +105,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
             {news.map((n) => (
               <tr key={n.key} className="rownew">
                 <td colSpan={3}>
-                  <NewRowProduct supplierId={supplierId} supplierName={supplierName} currency={currency} linked={linked} hit={picked[n.key] ?? null} taken={taken} invalid={!!fe[`product:${n.key}`]} onChoose={(h) => choose(n.key, h)} />
+                  <NewRowProduct supplierId={supplierId} supplierName={supplierName} currency={currency} linked={linked} hit={picked[n.key] ?? null} cost={n.cost} taken={taken} invalid={!!fe[`product:${n.key}`]} onChoose={(h) => choose(n.key, h)} />
                   <FieldError message={fe[`product:${n.key}`]} />
                   {(() => {
                     const h = picked[n.key];
@@ -119,8 +121,8 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
                     );
                   })()}
                 </td>
-                <td className="num"><input inputMode="numeric" aria-label="Quantity" placeholder="Qty" value={n.qty} className={inv(`qty:${n.key}`, "narrowin edited")} style={{ textAlign: "right" }} onChange={(e) => { clr(`qty:${n.key}`); patchNew(n.key, { qty: e.target.value }); }} /><FieldError message={fe[`qty:${n.key}`]} /></td>
-                <td className="num"><input inputMode="decimal" aria-label="Unit cost (blank is the supplier price)" placeholder={!picked[n.key] ? "Supplier price" : picked[n.key].linked ? String(picked[n.key].cost) : "Enter cost"} value={n.cost} className={inv(`cost:${n.key}`, "narrowin edited")} style={{ textAlign: "right" }} onChange={(e) => { clr(`cost:${n.key}`); patchNew(n.key, { cost: e.target.value }); }} /><FieldError message={fe[`cost:${n.key}`]} /></td>
+                <td className="num"><input inputMode="numeric" aria-label="Quantity" placeholder="Qty" value={n.qty} className={inv(`qty:${n.key}`, `narrowin${n.qty.trim() !== "" ? " edited" : ""}`)} style={{ textAlign: "right" }} onChange={(e) => { clr(`qty:${n.key}`); patchNew(n.key, { qty: e.target.value }); }} /><FieldError message={fe[`qty:${n.key}`]} /></td>
+                <td className="num"><input inputMode="decimal" aria-label="Unit cost (blank is the supplier price)" placeholder={!picked[n.key] ? "Unit cost" : "Enter cost"} value={n.cost} className={inv(`cost:${n.key}`, `narrowin${newCostEdited(n) ? " edited" : ""}`)} style={{ textAlign: "right" }} onChange={(e) => { clr(`cost:${n.key}`); patchNew(n.key, { cost: e.target.value }); }} /><FieldError message={fe[`cost:${n.key}`]} /></td>
                 <td className="num">{total(n.qty, n.cost.trim() === "" ? String(picked[n.key]?.cost ?? "") : n.cost)}</td>
                 <td className="num"><button type="button" className="icobtn" data-tip="Remove row" aria-label="Remove this new row" onClick={() => dropRow(n.key)}>{TRASH}</button></td>
               </tr>
@@ -137,7 +139,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
 }
 
 /** The product part of a new row: search the whole catalogue by name, SKU or GTIN (decision 117), then show the chosen product. */
-function NewRowProduct({ supplierId, supplierName, currency, linked, hit, taken, invalid, onChoose }: { supplierId: string; supplierName: string; currency: string; linked: OrderHit[]; hit: OrderHit | null; taken: Set<string>; invalid: boolean; onChoose: (h: OrderHit | null) => void }) {
+function NewRowProduct({ supplierId, supplierName, currency, linked, hit, cost, taken, invalid, onChoose }: { supplierId: string; supplierName: string; currency: string; linked: OrderHit[]; hit: OrderHit | null; cost: string; taken: Set<string>; invalid: boolean; onChoose: (h: OrderHit | null) => void }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<OrderHit[]>([]);
   const [searching, setSearching] = useState(false);
@@ -185,14 +187,17 @@ function NewRowProduct({ supplierId, supplierName, currency, linked, hit, taken,
   }, [open]);
 
   if (hit) {
+    // Once chosen, only the product is shown; the supplier's price is mentioned only when the typed cost differs from it.
+    const differs = hit.linked && cost.trim() !== "" && isEdited(String(hit.cost), cost);
     return (
       <div className="chosen">
         <span style={{ minWidth: 0 }}><b>{hit.name}</b> <span className="mono muted">{hit.sku}</span></span>
-        <span className={`small ${hit.linked ? "pass" : "muted"}`}>{hit.linked ? `Supplier price ${money(hit.cost ?? 0)}` : "Not priced by this supplier: enter a unit cost"}</span>
-        <button type="button" className="linkbtn" onClick={() => { setQ(""); onChoose(null); }}>Change</button>
+        {!hit.linked && <span className="small muted">Not priced by this supplier: enter a unit cost</span>}
+        {differs && <span className="small muted">Current supplier price {money(hit.cost ?? 0)}</span>}
       </div>
     );
   }
+
   // Only the supplier's own products are listed, filtered as you type. The rest of the catalogue is searched only when asked for,
   // and its results go under a divider (decision 117).
   const typed = q.trim();
