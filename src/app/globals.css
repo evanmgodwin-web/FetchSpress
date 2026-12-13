@@ -664,3 +664,8 @@ input.invalid,select.invalid,textarea.invalid{border-color:var(--bad);box-shadow
 .cdate.done{display:inline-flex;align-items:center;gap:7px;font-weight:600}
 .ddot{width:8px;height:8px;border-radius:50%;background:var(--good);flex:none}
 .oest{display:flex;gap:8px;align-items:center;margin-top:-6px}
+/* Order page: the Add a product form stays folded away until asked for (decision 115) */
+.addline{margin-top:14px}.addline>summary{list-style:none;cursor:pointer;display:inline-block}.addline>summary::-webkit-details-marker{display:none}
+.addline>summary .addbtn{display:inline-flex;align-items:center;border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:8px 14px;min-height:40px;font-weight:600;font-size:14px}
+.addline>summary:hover .addbtn{background:var(--surface2)}.addline>summary:focus-visible .addbtn{outline:2px solid var(--accent);outline-offset:2px}.addline[open]>summary{display:none}
+
