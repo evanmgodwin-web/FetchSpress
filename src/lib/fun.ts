@@ -1,9 +1,10 @@
 /** Words and numbers for the playful loader (decision 91). Pure, so it is easy to test. */
-export type FunKind = "upload" | "import" | "work";
+export type FunKind = "upload" | "import" | "work" | "search";
 
 const MESSAGES: Record<FunKind, string[]> = {
   upload: ["Loading it onto the truck…", "Mind the cartons…", "Next stop: the cloud…", "Almost at the dock…"],
   import: ["Unloading the pallets…", "Counting cartons…", "Stacking the shelves…", "Checking the packing slip…", "Nearly done…"],
+  search: ["Checking behind the pallets…", "Asking the forklift driver…", "Peeking inside sealed cartons…", "Following the truck to the back dock…", "Dusting off the top shelf…", "Counting every carton twice…"],
   work: ["Loading the truck…", "Working on it…", "Hang tight…"],
 };
 

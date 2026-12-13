@@ -39,6 +39,8 @@ fs.writeFileSync(path.join(tmp, "reorder.mjs"), ts.transpileModule(fs.readFileSy
 const reorder = await import(pathToFileURL(path.join(tmp, "reorder.mjs")).href);
 fs.writeFileSync(path.join(tmp, "hoverPosition.mjs"), ts.transpileModule(fs.readFileSync("src/lib/hoverPosition.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const hp = await import(pathToFileURL(path.join(tmp, "hoverPosition.mjs")).href);
+fs.writeFileSync(path.join(tmp, "paging.mjs"), ts.transpileModule(fs.readFileSync("src/lib/paging.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const pg = await import(pathToFileURL(path.join(tmp, "paging.mjs")).href);
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -236,4 +238,17 @@ eq([reorder.moveItem(["a","b","c","d"],0,2),reorder.moveItem(["a","b","c","d"],3
   const nearRight=hp.placeCard({anchor:{left:980,top:300,width:16,height:20},card:{width:200,height:60},viewport:vp});
   eq([nearRight.left,nearRight.arrow<=186],[792,true],"hover: stays on screen on the right");
   eq([hp.supplierSummary([]),hp.supplierSummary(["A"]),hp.supplierSummary(["A","B","C"])],[{first:null,more:0},{first:"A",more:0},{first:"A",more:2}],"supplier column: first supplier and how many more");
+}
+
+// ---- paging
+{
+  eq([pg.parsePaging({}),pg.parsePaging({page:"3",pp:"100"}),pg.parsePaging({page:"-2",pp:"7"}),pg.parsePaging({page:"abc"}),pg.parsePaging({page:"2.9"})],
+     [{page:1,pageSize:50,offset:0},{page:3,pageSize:100,offset:200},{page:1,pageSize:50,offset:0},{page:1,pageSize:50,offset:0},{page:2,pageSize:50,offset:50}],"paging: reads the page and size, with safe fallbacks");
+  eq([pg.lastPage(0,50),pg.lastPage(50,50),pg.lastPage(51,50),pg.lastPage(2340,50)],[1,1,2,47],"paging: number of pages");
+  eq([pg.rangeLabel(1,50,0),pg.rangeLabel(1,50,30),pg.rangeLabel(2,50,2340),pg.rangeLabel(47,50,2340)],["No results","Showing 1–30 of 30","Showing 51–100 of 2,340","Showing 2,301–2,340 of 2,340"],"paging: the range label");
+  eq([pg.pageWindow(1,1),pg.pageWindow(1,5),pg.pageWindow(3,5),pg.pageWindow(10,20),pg.pageWindow(2,20),pg.pageWindow(20,20)],
+     [[1],[1,2,"gap",5],[1,2,3,4,5],[1,"gap",9,10,11,"gap",20],[1,2,3,"gap",20],[1,"gap",19,20]],"paging: page numbers with gaps");
+  eq([pg.pagingHref("/catalogue",{q:"game boy",view:"cards"},1),pg.pagingHref("/catalogue",{q:"",view:undefined},3,100),pg.pagingHref("/inventory",{page:"9",pp:"25"},2,50),pg.pagingHref("/catalogue",{},1,50)],
+     ["/catalogue?q=game+boy&view=cards","/catalogue?pp=100&page=3","/inventory?page=2","/catalogue"],"paging: addresses keep the search and layout, and leave out defaults");
+  eq([pg.chunk([1,2,3,4,5],2),pg.chunk([],3)],[[[1,2],[3,4],[5]],[]],"paging: splitting a list into groups");
 }
