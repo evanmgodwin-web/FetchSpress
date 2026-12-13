@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { UUID_RE } from "@/lib/format";
-import { failTo, friendlyDbError, text, textOrNull } from "@/lib/forms";
+import { failTo, friendlyDbError, text, textOrNull, Check } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
 
 export async function saveSupplier(formData: FormData): Promise<void> {
@@ -13,9 +13,11 @@ export async function saveSupplier(formData: FormData): Promise<void> {
   if (editing && !UUID_RE.test(id)) return redirect("/suppliers");
   const here = editing ? `/suppliers/${id}` : "/suppliers/new";
   const name = text(formData, "name");
-  if (!name) return failTo(here, "Enter the supplier's company name.");
+  const c = new Check();
+  if (!name) c.add("name", "Enter the supplier's company name.");
   const email = textOrNull(formData, "email");
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return failTo(here, "Enter a valid email address.");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) c.add("email", "Enter a valid email address.");
+  c.failIfAny(here);
   const row = {
     name, contact_name: textOrNull(formData, "contact_name"), email, phone: textOrNull(formData, "phone"),
     whatsapp: textOrNull(formData, "whatsapp"), address: textOrNull(formData, "address"), notes: textOrNull(formData, "notes"),

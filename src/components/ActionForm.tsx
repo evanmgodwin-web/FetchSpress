@@ -4,6 +4,7 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { runInPlace } from "@/app/in-place";
 import { useToast } from "@/components/Toast";
+import { clearFieldErrors, showFieldErrors } from "@/lib/fieldErrorsDom";
 
 type Props = {
   /** Registry key of the server action, for example "orders.saveLine" (see src/app/in-place.ts). */
@@ -45,7 +46,14 @@ export function ActionForm({ name, success, reset, onDone, onError, onSettled, i
       // A button can run a different action (and say what to confirm) with data-action and data-success.
       const key = submitter?.dataset?.action || name;
       const res = await runInPlace(key, from, data);
-      if (!res.ok) { toast(res.error, { kind: "error", persistent: true }); onError?.(); return; }
+      clearFieldErrors(node);
+      if (!res.ok) {
+        // Problems with fields are shown on the fields, all at once; anything else is a toast (decision 107).
+        const leftover = res.fields ? showFieldErrors(node, res.fields) : [res.error];
+        if (leftover.length) toast(leftover.join(" "), { kind: "error", persistent: true });
+        onError?.();
+        return;
+      }
       const text = res.message ?? submitter?.dataset?.success ?? success;
       if (text) toast(text);
       if (res.redirectTo) { router.push(res.redirectTo); return; }
@@ -62,5 +70,5 @@ export function ActionForm({ name, success, reset, onDone, onError, onSettled, i
     }
   }
 
-  return <form ref={innerRef} id={id} className={className} style={style} onKeyDown={onKeyDown} onSubmit={submit} aria-busy={busy || undefined}>{children}</form>;
+  return <form ref={innerRef} id={id} className={className} style={style} onKeyDown={onKeyDown} onSubmit={submit} noValidate aria-busy={busy || undefined}>{children}</form>;
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { clearFieldErrors, showFieldErrors } from "@/lib/fieldErrorsDom";
 import { useToast } from "@/components/Toast";
 import { FunLoader } from "@/components/FunLoader";
 import { MAX_FILE_BYTES, storagePath } from "@/lib/files";
@@ -19,7 +20,7 @@ type Subcategory = Named & { category_id: string };
 const v = (x: number | string | null | undefined): string => (x === null || x === undefined ? "" : String(x));
 
 export function ProductForm({ action, product, categories, subcategories, submitLabel, workspaceId }: {
-  action: (formData: FormData) => Promise<{ error: string } | { id: string } | void>; product?: ProductValues; categories: Named[]; subcategories: Subcategory[]; submitLabel: string;
+  action: (formData: FormData) => Promise<{ error: string; fields?: Record<string, string> } | { id: string } | void>; product?: ProductValues; categories: Named[]; subcategories: Subcategory[]; submitLabel: string;
   /** Given on the new-product screen: lets the person choose or paste a picture to attach once the product is created. */
   workspaceId?: string;
 }) {
@@ -90,10 +91,16 @@ export function ProductForm({ action, product, categories, subcategories, submit
     if (busy) return;
     setBusy(true);
     try {
-      const fd = new FormData(e.currentTarget);
+      const form = e.currentTarget;
+      clearFieldErrors(form);
+      const fd = new FormData(form);
       if (canAddImage && image) fd.set("no_redirect", "1");
       const res = await action(fd);
-      if (res && "error" in res) toast(res.error, { kind: "error", persistent: true });
+      if (res && "error" in res) {
+        // Problems with fields show on the fields, all at once; anything else is a toast (decision 107).
+        const leftover = res.fields ? showFieldErrors(form, res.fields) : [res.error];
+        if (leftover.length) toast(leftover.join(" "), { kind: "error", persistent: true });
+      }
       else if (res && "id" in res) {
         // The product exists now. A picture that fails to attach never undoes it.
         const problem = image ? await attachImage(res.id, image) : null;
@@ -111,7 +118,7 @@ export function ProductForm({ action, product, categories, subcategories, submit
   }
 
   return (
-    <form onSubmit={submit} className="stack">
+    <form onSubmit={submit} noValidate className="stack">
       {product?.id && <input type="hidden" name="id" value={product.id} />}
       <label>Name<input name="name" required defaultValue={product?.name ?? ""} maxLength={200} /></label>
       <label>SKU<input name="sku" required defaultValue={product?.sku ?? ""} maxLength={80} className="mono" /></label>

@@ -445,7 +445,7 @@ tr.flag td{background:#fdf6f4}
 @media(min-width:900px){.statrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));overflow:visible;margin:4px 0 18px;padding:2px}.statrow>*{flex:none}}
 .cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}.cardhead h3{margin:0;font-size:17px;font-weight:600}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:520px){.two{grid-template-columns:minmax(0,1fr)}}
-label{display:grid;gap:5px;font-weight:600;font-size:13px;color:var(--muted)}
+label{display:grid;gap:5px;align-content:start;font-weight:600;font-size:13px;color:var(--muted)}
 label input,label select,label textarea{color:var(--ink);font-weight:400}
 .stack{display:flex;flex-direction:column;gap:14px}
 .narrow{max-width:640px}
@@ -660,3 +660,8 @@ a.pgbtn:hover{background:var(--surface2)}
 tr.rowin{animation:none}
 tr.rowin>td{animation:rowin .38s ease-out both;animation-delay:var(--rowin-delay,0ms)}
 @media (prefers-reduced-motion:reduce){.rowin,tr.rowin>td{animation:none}}
+
+/* problems shown on the fields of a form, all at once (decision 107) */
+.ferr{display:block;margin-top:4px;color:var(--bad);font-size:12.5px;font-weight:600;line-height:1.35}
+input.invalid,select.invalid,textarea.invalid{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}
+.ferr.wide{grid-column:1/-1;margin-top:0}

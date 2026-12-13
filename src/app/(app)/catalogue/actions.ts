@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { UUID_RE } from "@/lib/format";
-import { failTo, friendlyDbError, parseMoney, parsePositive, text, textOrNull } from "@/lib/forms";
+import { Check, failFields, failTo, friendlyDbError, parseMoney, parsePositive, text, textOrNull, type FieldErrors } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
 
 function parseCategorySubcategory(raw: string): { category_id: string | null; subcategory_id: string | null; error?: string } {
@@ -16,30 +16,37 @@ function parseCategorySubcategory(raw: string): { category_id: string | null; su
 }
 
 /** Returns an error to show as a toast (the form keeps what was typed), or redirects to the product on success (decision 85). */
-export async function saveProduct(formData: FormData): Promise<{ error: string } | { id: string } | void> {
+export async function saveProduct(formData: FormData): Promise<{ error: string; fields?: FieldErrors } | { id: string } | void> {
   const id = text(formData, "id");
   const editing = id !== "";
   if (editing && !UUID_RE.test(id)) return redirect("/catalogue");
 
+  // Every check runs, so all the problems show at once on their fields (decision 107).
+  const c = new Check();
   const name = text(formData, "name");
   const sku = text(formData, "sku");
-  if (!name) return { error: "Enter a product name." };
-  if (!sku) return { error: "Enter a SKU." };
+  if (!name) c.add("name", "Enter a product name.");
+  if (!sku) c.add("sku", "Enter a SKU.");
   const bs = parseCategorySubcategory(text(formData, "category_subcategory"));
-  if (bs.error) return { error: bs.error };
+  c.addIf("category_subcategory", bs.error);
   const msrp = parseMoney(text(formData, "msrp"), 2, "MSRP");
-  if (msrp.error) return { error: msrp.error };
+  c.addIf("msrp", msrp.error);
   const gtin = textOrNull(formData, "gtin");
-  if (gtin && !/^\d{8}$|^\d{12,14}$/.test(gtin)) return { error: "A GTIN has 8, 12, 13 or 14 digits." };
+  if (gtin && !/^\d{8}$|^\d{12,14}$/.test(gtin)) c.add("gtin", "A GTIN has 8, 12, 13 or 14 digits.");
   const l = parsePositive(text(formData, "length_value"), "Length");
   const w = parsePositive(text(formData, "width_value"), "Width");
   const h = parsePositive(text(formData, "height_value"), "Height");
-  const dimError = l.error ?? w.error ?? h.error;
-  if (dimError) return { error: dimError };
+  c.addIf("length_value", l.error).addIf("width_value", w.error).addIf("height_value", h.error);
   const filled = [l.value, w.value, h.value].filter((n) => n !== null).length;
-  if (filled !== 0 && filled !== 3) return { error: "Enter all three sizes (length, width, height) or leave all three blank." };
+  if (!l.error && !w.error && !h.error && filled !== 0 && filled !== 3) {
+    const msg = "Enter all three sizes (length, width, height) or leave all three blank.";
+    if (l.value === null) c.add("length_value", msg);
+    if (w.value === null) c.add("width_value", msg);
+    if (h.value === null) c.add("height_value", msg);
+  }
   const unit = text(formData, "dimension_unit");
-  if (!["mm", "cm", "in"].includes(unit)) return { error: "Choose a unit for the size." };
+  if (!["mm", "cm", "in"].includes(unit)) c.add("dimension_unit", "Choose a unit for the size.");
+  if (!c.ok) return { error: Object.values(c.fields)[0], fields: c.fields };
 
   const row = {
     name, sku, category_id: bs.category_id, subcategory_id: bs.subcategory_id, gtin, msrp: msrp.value, notes: textOrNull(formData, "notes"),
@@ -48,12 +55,12 @@ export async function saveProduct(formData: FormData): Promise<{ error: string }
   const { supabase, workspace } = await requireWorkspace();
   if (editing) {
     const { error } = await supabase.from("products").update(row).eq("id", id);
-    if (error) return { error: error.code === "23505" ? "Another product already uses that SKU." : friendlyDbError(error, "This product") };
+    if (error) return error.code === "23505" ? { error: "Another product already uses that SKU.", fields: { sku: "Another product already uses that SKU." } } : { error: friendlyDbError(error, "This product") };
     revalidatePath("/catalogue");
     return redirect(`/catalogue/${id}`);
   }
   const { data, error } = await supabase.from("products").insert({ ...row, workspace_id: workspace.id }).select("id").single();
-  if (error) return { error: error.code === "23505" ? "Another product already uses that SKU." : friendlyDbError(error, "This product") };
+  if (error) return error.code === "23505" ? { error: "Another product already uses that SKU.", fields: { sku: "Another product already uses that SKU." } } : { error: friendlyDbError(error, "This product") };
   revalidatePath("/catalogue");
   const newId = (data as { id: string }).id;
   // The new-product screen asks to stay on the page when it has a picture to attach, then opens the product itself.
@@ -67,19 +74,21 @@ export async function addSupplierPrice(formData: FormData): Promise<void> {
   const here = `/catalogue/${productId}`;
   const newName = text(formData, "new_supplier");
   const supplierId = text(formData, "supplier_id");
-  if (!newName && !UUID_RE.test(supplierId)) return failTo(here, "Choose a supplier, or type the name of a new one.");
+  const c = new Check();
+  if (!newName && !UUID_RE.test(supplierId)) c.add("supplier_id", "Choose a supplier or enter a new one below.").add("new_supplier", "Enter the new supplier's name, or choose one above.");
   const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
-  if (cost.error) return failTo(here, cost.error);
-  if (cost.value === null) return failTo(here, "Enter the unit cost.");
+  c.addIf("unit_cost", cost.error);
+  if (!cost.error && cost.value === null) c.add("unit_cost", "Enter the unit cost.");
+  c.failIfAny(here);
   const { supabase, workspace } = await requireWorkspace();
   let sid = supplierId;
   if (newName) {
     const made = await supabase.from("suppliers").insert({ workspace_id: workspace.id, name: newName }).select("id").single();
-    if (made.error) return failTo(here, friendlyDbError(made.error, "This supplier"));
+    if (made.error) return made.error.code === "23505" ? failFields(here, { new_supplier: "A supplier with that name already exists. Choose it from the list instead." }) : failTo(here, friendlyDbError(made.error, "This supplier"));
     sid = (made.data as { id: string }).id;
   }
   const { data, error } = await supabase.from("supplier_products").insert({ workspace_id: workspace.id, product_id: productId, supplier_id: sid, current_unit_cost: cost.value }).select("id").single();
-  if (error) return failTo(here, error.code === "23505" ? "That supplier already has a price for this product." : friendlyDbError(error, "This price"));
+  if (error) return error.code === "23505" ? failFields(here, { supplier_id: "That supplier already has a price for this product.", new_supplier: "That supplier already has a price for this product." }) : failTo(here, friendlyDbError(error, "This price"));
   if (formData.get("use_for_margin") === "on") {
     // The insert may already have flagged it (first price); an update then changes nothing.
     const flag = await supabase.from("supplier_products").update({ use_for_margin: true }).eq("id", (data as { id: string }).id);
@@ -96,8 +105,10 @@ export async function saveSupplierPrice(formData: FormData): Promise<void> {
   if (!UUID_RE.test(productId) || !UUID_RE.test(priceId)) return redirect("/catalogue");
   const here = `/catalogue/${productId}`;
   const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
-  if (cost.error) return failTo(here, cost.error);
-  if (cost.value === null) return failTo(here, "Enter the unit cost.");
+  const c = new Check();
+  c.addIf("unit_cost", cost.error);
+  if (!cost.error && cost.value === null) c.add("unit_cost", "Enter the unit cost.");
+  c.failIfAny(here);
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.from("supplier_products").update({ current_unit_cost: cost.value }).eq("id", priceId);
   if (error) return failTo(here, friendlyDbError(error, "This price"));
