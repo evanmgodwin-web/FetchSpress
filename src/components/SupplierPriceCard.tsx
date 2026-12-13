@@ -56,10 +56,12 @@ export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, na
         <label className="check">
           <input
             type="checkbox"
-            defaultChecked={ticked}
+            checked={ticked}
             disabled={tickLocked || saving}
             onChange={(e) => {
-              if (!e.target.checked) { e.target.checked = true; return; } // one price is always the one in use; pick another to move it
+              // One price is always the one in use, so a ticked box cannot be cleared; pick another price to move it.
+              // The box shows what the server says (the "ticked" prop), so it can never get out of step with the margin.
+              if (!e.target.checked) return;
               setSaving(true);
               marginForm.current?.requestSubmit();
             }}

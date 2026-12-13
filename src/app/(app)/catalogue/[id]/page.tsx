@@ -182,7 +182,7 @@ export default async function ProductPage({ params, searchParams }: {
 
   const hint = (p: PriceRow): string => {
     if (basis.locked && basis.flagId === p.id) return basis.source === "order" ? "Only supplier, and the source of the margin." : "Only supplier, so margin uses this price.";
-    if (basis.flagId === p.id) return basis.source === "order" ? "Margin uses your latest order's cost from this supplier." : "Margin uses this price.";
+    if (basis.flagId === p.id) return basis.source === "order" ? "Margin uses your latest order's cost from this supplier." : "Margin uses this price. Tick another supplier's price to switch.";
     return "Tick to use this price for margin until your next order.";
   };
 
