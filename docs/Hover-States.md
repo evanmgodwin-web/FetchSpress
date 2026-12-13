@@ -17,7 +17,7 @@ Placement (above, flipped below when there is no room, kept on screen, arrow poi
 | Catalogue, Supplier column and card (+ N lists every supplier) | `HoverCard` |
 | Margin "i" help on a supplier price | `data-tip` |
 | Product name and Details links on Catalogue | `data-tip` |
-| Orders: Track (no URL yet), paid percentage bar | `data-tip` |
+| Orders: Track (no URL yet), paid percentage bar, Est. completion header and delivered-date dot | `data-tip` |
 | Receipt phone page: Retry badge | `data-tip` |
 | Categories page: drag grip | `data-tip` |
 | Trend charts: dots and bars | `data-tip` |
