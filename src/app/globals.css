@@ -663,6 +663,7 @@ tr.rowin>td{animation:rowin .38s ease-out both;animation-delay:var(--rowin-delay
 @media (prefers-reduced-motion:reduce){.rowin,tr.rowin>td{animation:none}}
 
 /* problems shown on the fields of a form, all at once (decision 107) */
-.ferr{display:block;margin-top:4px;color:var(--bad);font-size:12.5px;font-weight:600;line-height:1.35}
+.ferr,.field>.ferr{display:block;margin-top:4px;color:var(--bad);font-size:12.5px;font-weight:600;line-height:1.35}
 input.invalid,select.invalid,textarea.invalid{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}
 .ferr.wide{grid-column:1/-1;margin-top:0}
+.qtyrow{flex-wrap:wrap}.qtyrow .ferr{flex-basis:100%;text-align:right}

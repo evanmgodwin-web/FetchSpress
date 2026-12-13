@@ -146,6 +146,20 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !x.endsWith('LiveSear
   if (/<Pagination\b/.test(t) && /<LiveSearch\b/.test(t)) check(/<LiveSearch\b[^>]*\sserver\b/.test(t), `${rel(f)} is paged, so its LiveSearch searches the whole list (server)`);
 }
 
+// 10. Field-level validation (decisions 107, 109): problems show on the fields, all at once, in the shared red style.
+//  - the .ferr style is only written by the shared pieces (FieldError component, fieldErrorsDom); screens never hand-build it
+//  - a screen with a required field turns the browser's own pop-up validation off (noValidate, which ActionForm does for you),
+//    otherwise the browser stops at the first empty field and the app's messages never appear
+//  - the style beats the grey caption style that .field labels give their spans
+for (const f of srcFiles.filter((x) => /\.tsx?$/.test(x) && !/FieldError\.tsx$|fieldErrorsDom\.ts$/.test(x))) {
+  check(!/className=\{?["'`][^"'`]*\bferr\b/.test(readFileSync(f, 'utf8')), `${rel(f)} uses the shared FieldError component instead of building its own field message`);
+}
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
+  const t = readFileSync(f, 'utf8');
+  if (/<(input|select|textarea)\b[^>]*\srequired\b/.test(t)) check(/noValidate|<ActionForm\b/.test(t), `${rel(f)} has required fields, so its form turns off the browser's own validation (noValidate or ActionForm)`);
+}
+check(/\.field>\.ferr/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'the field message style also wins inside .field labels');
+
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);

@@ -6,6 +6,7 @@ import { createOrderDraft } from "@/app/(app)/orders/actions";
 import { addOrderDocument } from "@/app/(app)/orders/document-actions";
 import { productThumbnails } from "@/app/(app)/orders/thumb-actions";
 import { Avatar } from "@/components/Avatar";
+import { FieldError } from "@/components/FieldError";
 import { FunLoader } from "@/components/FunLoader";
 import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } from "@/lib/files";
 import { createBrowserSupabase } from "@/lib/supabase/client";
@@ -39,6 +40,11 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
   const [docType, setDocType] = useState("invoice");
   const [docMsg, setDocMsg] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  // Problems on fields, by field (decision 107): supplier, date, days, lines, qty:<product id>, cost:<product id>.
+  const [fe, setFe] = useState<Record<string, string>>({});
+  const clr = (k: string) => setFe((f) => { if (!(k in f)) return f; const { [k]: _gone, ...rest } = f; return rest; });
+  const ferr = (k: string) => <FieldError message={fe[k]} />;
+  const inv = (k: string) => (fe[k] ? "invalid" : undefined);
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState<{ label: string; done?: number; total?: number }>({ label: "Saving your order…" });
   const key = useRef(crypto.randomUUID());
@@ -77,6 +83,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
     const def = priceOf(supplierId, productId);
     setLines((ls) => ls.some((l) => l.productId === productId) ? ls : [...ls, { productId, qty: "", cost: def === null ? "" : costFmt(def), defaultCost: def, update: false }]);
     setQ("");
+    clr("lines");
   }
   const patch = (i: number, p: Partial<DraftLine>) => setLines((ls) => ls.map((l, n) => (n === i ? { ...l, ...p } : l)));
 
@@ -103,19 +110,23 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
   }
 
   async function save() {
-    const errs: string[] = [];
-    if (!supplierId) errs.push("Choose a supplier.");
-    if (!date) errs.push("Order date is required.");
-    if (!dayOk) errs.push("Production days: enter whole business days from 1 to 365.");
-    if (lines.length === 0) errs.push("Add at least one product line.");
-    lines.forEach((l, i) => {
-      const name = byId.get(l.productId)?.sku ?? `line ${i + 1}`;
-      if (parseQty(l.qty) === null) errs.push(`${name}: quantity must be a whole number of 1 or more.`);
+    // Every check runs and each problem shows on its own field, all at once (decision 107).
+    const f: Record<string, string> = {};
+    if (!supplierId) f.supplier = "Choose a supplier.";
+    if (!date) f.date = "Order date is required.";
+    if (!dayOk) f.days = "Enter whole business days from 1 to 365.";
+    if (lines.length === 0) f.lines = "Add at least one product line.";
+    lines.forEach((l) => {
+      if (parseQty(l.qty) === null) f[`qty:${l.productId}`] = "Quantity must be a whole number of 1 or more.";
       const c = parseCost(l.cost);
-      if (c.error) errs.push(`${name}: unit cost. ${c.error}.`);
+      if (c.error) f[`cost:${l.productId}`] = `${c.error}.`;
     });
-    setErrors(errs);
-    if (errs.length) return;
+    setFe(f);
+    setErrors([]);
+    if (Object.keys(f).length) {
+      setTimeout(() => { const el = document.querySelector<HTMLElement>(".invalid, .ferr"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); (el as HTMLInputElement | null)?.focus?.({ preventScroll: true }); }, 0);
+      return;
+    }
     setBusy(true);
     setWait({ label: "Saving your order…" });
     try {
@@ -154,17 +165,17 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
           <header><h3>Order details</h3></header>
           <div className="grid2">
             <label className="field"><span>Supplier</span>
-              <select value={supplierId} onChange={(e) => changeSupplier(e.target.value)}>
+              <select className={inv("supplier")} value={supplierId} onChange={(e) => { clr("supplier"); changeSupplier(e.target.value); }}>
                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select></label>
-            <label className="field"><span>Order date</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+              </select>{ferr("supplier")}</label>
+            <label className="field"><span>Order date</span><input type="date" className={inv("date")} value={date} onChange={(e) => { clr("date"); setDate(e.target.value); }} />{ferr("date")}</label>
             <label className="field"><span>Supplier invoice number (optional)</span><input value={invoice} onChange={(e) => setInvoice(e.target.value)} /></label>
             <label className="field"><span>Status</span>
               <select value={status} onChange={(e) => setStatus(e.target.value)}>
                 {statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select></label>
             <label className="field"><span>Production days (business days)</span>
-              <input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} placeholder="e.g. 20" /></label>
+              <input inputMode="numeric" className={inv("days")} value={days} onChange={(e) => { clr("days"); setDays(e.target.value); }} placeholder="e.g. 20" />{ferr("days")}</label>
           </div>
           <div className="small muted" style={{ marginTop: 8 }}>
             {dayOk && date
@@ -197,6 +208,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
           </div>
           <div style={{ marginTop: 14 }}>
             {lines.length === 0 && <div className="muted">No products added yet. Search above to add one.</div>}
+            <FieldError message={fe.lines} />
             {lines.map((l, i) => {
               const p = byId.get(l.productId);
               const qty = parseQty(l.qty), c = parseCost(l.cost);
@@ -208,9 +220,9 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
                     <button type="button" onClick={() => setLines((ls) => ls.filter((_, n) => n !== i))} aria-label={`Remove ${p?.name}`}>Remove</button>
                   </div>
                   <div className="grid3" style={{ marginTop: 8 }}>
-                    <label className="field"><span>Quantity</span><input inputMode="numeric" value={l.qty} onChange={(e) => patch(i, { qty: e.target.value })} /></label>
+                    <label className="field"><span>Quantity</span><input inputMode="numeric" className={inv(`qty:${l.productId}`)} value={l.qty} onChange={(e) => { clr(`qty:${l.productId}`); patch(i, { qty: e.target.value }); }} />{ferr(`qty:${l.productId}`)}</label>
                     <label className="field"><span>Unit cost {l.defaultCost !== null ? <span className="muted">(default {costFmt(l.defaultCost)})</span> : <span className="muted">(not linked: enter manually)</span>}</span>
-                      <input inputMode="decimal" value={l.cost} onChange={(e) => patch(i, { cost: e.target.value })} /></label>
+                      <input inputMode="decimal" className={inv(`cost:${l.productId}`)} value={l.cost} onChange={(e) => { clr(`cost:${l.productId}`); patch(i, { cost: e.target.value }); }} />{ferr(`cost:${l.productId}`)}</label>
                     <div className="field"><span>Line total</span>
                       <div className="num" style={{ textAlign: "left", padding: "7px 0" }}>{qty !== null && c.value !== undefined ? moneyFmt(subtotalCents([{ quantity: qty, unit_cost: c.value }]) / 100, currency) : "—"}</div></div>
                   </div>
