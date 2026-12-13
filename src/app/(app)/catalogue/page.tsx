@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ImportUndoBanner } from "@/components/ImportUndoBanner";
 import { Avatar, productPalette } from "@/components/Avatar";
 import { LiveSearch } from "@/components/LiveSearch";
+import { ProductQuickView } from "@/components/ProductQuickView";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
@@ -71,15 +72,15 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
       ) : (
         <div className={view === "cards" ? "cardsview" : undefined}>
           <div className="otablewrap">
-            <table className="otable">
+            <table className="otable qvtable">
               <thead>
-                <tr><th>Product</th><th>Category · Subcategory</th><th className="num">MSRP</th><th className="num">Cartons on hand</th><th>Stock</th></tr>
+                <tr><th>Product</th><th>Category · Subcategory</th><th className="num">MSRP</th><th className="num">Cartons on hand</th><th>Stock</th><th><span className="sr">Open</span></th></tr>
               </thead>
               <tbody>
                 {products.map((p) => {
                   const lv = levels.get(p.id);
                   return (
-                    <tr key={p.id} className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : undefined} {...searchAttrs(hay(p), q)}>
+                    <tr key={p.id} className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : undefined} data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
                       <td className="sup">
                         <div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span></div>
                       </td>
@@ -90,6 +91,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                       <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
                       <td className="num">{lv ? lv.cartons_on_hand : "—"}</td>
                       <td><StockTag lv={lv} /></td>
+                      <td className="num"><Link className="pcardopen" href={`/catalogue/${p.id}`} title={`Open the full page for ${p.name}`}>Details ›</Link></td>
                     </tr>
                   );
                 })}
@@ -101,7 +103,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
               const lv = levels.get(p.id);
               const [bg, fg] = productPalette(p.name);
               return (
-                <Link key={p.id} className="pcard" href={`/catalogue/${p.id}`} {...searchAttrs(hay(p), q)}>
+                <div key={p.id} className="pcard" data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
                   <div className="pimg" style={{ background: bg, color: fg }}>{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span>}</div>
                   <div className="pbody">
                     <div className="pname"><b title={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
@@ -112,14 +114,16 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                       <StockTag lv={lv} />
                     </div>
                     <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div></div>
+                    <div style={{ display: "flex" }}><Link className="pcardopen" href={`/catalogue/${p.id}`} title={`Open the full page for ${p.name}`}>Details ›</Link></div>
                   </div>
-                </Link>
+                </div>
               );
             })}
           </div>
         </div>
       )}
       <div className="empty" data-live-empty data-hide />
+      <ProductQuickView />
     </>
   );
 }
