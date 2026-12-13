@@ -677,3 +677,20 @@ input.edited,select.edited{background:var(--warn-bg);border-color:var(--warn)}
 .pick.morelink{justify-content:flex-start;color:var(--accent);font-weight:600}
 .combo{position:relative}.picklist.floating{position:fixed;z-index:60;margin:0;background:var(--surface);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16)}
 .picklist.floating .pick{padding:10px 12px}
+/* Collapsible side navigation, wide screens only (decision 120) */
+.navtoggle{display:none}
+@media(min-width:900px){
+  nav.tabs,body{transition:width .18s ease,padding-left .18s ease}
+  nav.tabs .navtoggle{display:flex;align-items:center;gap:12px;margin-top:auto;height:44px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer}
+  nav.tabs .navtoggle:hover{background:var(--accent-soft);color:var(--accent)}
+  nav.tabs .navtoggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
+  html[data-nav="collapsed"]{--side:76px}
+  html[data-nav="collapsed"] nav.tabs{padding-left:10px;padding-right:10px}
+  html[data-nav="collapsed"] nav.tabs::after{display:none}
+  html[data-nav="collapsed"] nav.tabs a,html[data-nav="collapsed"] nav.tabs .navtoggle{justify-content:center;padding:0}
+  html[data-nav="collapsed"] nav.tabs a span,html[data-nav="collapsed"] nav.tabs .navtoggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  html[data-nav="collapsed"] nav.tabs .navtoggle svg{transform:rotate(180deg)}
+  html[data-nav="collapsed"] nav.tabs a:nth-child(7)::before,html[data-nav="collapsed"] nav.tabs a:nth-child(8)::before{left:8px;right:8px}
+}
+@media(prefers-reduced-motion:reduce){nav.tabs,body,.navtoggle svg{transition:none}}
+

@@ -9,8 +9,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Applies a saved "collapsed navigation" choice before the page is drawn, so the bar does not jump (decision 120). */}
+        <script dangerouslySetInnerHTML={{ __html: 'try{if(localStorage.getItem("fs:nav")==="collapsed")document.documentElement.dataset.nav="collapsed"}catch(e){}' }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}

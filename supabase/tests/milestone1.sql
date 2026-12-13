@@ -921,5 +921,27 @@ select tap.login('33333333-3333-4333-8333-333333333333');
 select tap.ok((select count(*) = 0 from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix gameboy', 500, 0)), 'a person outside the workspace finds nothing with a fuzzy search either');
 select tap.logout();
 
+\echo '== supplier spend'
+select tap.login('22222222-2222-4222-8222-222222222222');
+-- two active payments and one voided payment on a throwaway order of the first supplier
+select set_config('tap.sp_order', (select id::text from public.orders where workspace_id = current_setting('tap.ws_a')::uuid order by id limit 1), true);
+select set_config('tap.sp_supplier', (select supplier_id::text from public.orders where id = current_setting('tap.sp_order')::uuid), true);
+select set_config('tap.sp_before', (select coalesce(sum(spend), 0)::text from public.supplier_spend(current_setting('tap.ws_a')::uuid, array[current_setting('tap.sp_supplier')::uuid])), true);
+insert into public.payments (workspace_id, order_id, type, amount, payment_date) values
+  (current_setting('tap.ws_a')::uuid, current_setting('tap.sp_order')::uuid, 'deposit', 100.25, current_date),
+  (current_setting('tap.ws_a')::uuid, current_setting('tap.sp_order')::uuid, 'deposit', 40.00, current_date);
+insert into public.payments (workspace_id, order_id, type, amount, payment_date, confirmation_number) values
+  (current_setting('tap.ws_a')::uuid, current_setting('tap.sp_order')::uuid, 'deposit', 999.00, current_date, 'SP-VOID');
+update public.payments set void_reason = 'test' where confirmation_number = 'SP-VOID';
+select tap.ok((select spend = current_setting('tap.sp_before')::numeric + 140.25 from public.supplier_spend(current_setting('tap.ws_a')::uuid, array[current_setting('tap.sp_supplier')::uuid])), 'spend adds active payments and leaves out voided ones');
+select tap.ok((select coalesce(sum(spend), 0) = (select coalesce(sum(p.amount), 0) from public.payments p where p.workspace_id = current_setting('tap.ws_a')::uuid and p.voided_at is null) from public.supplier_spend(current_setting('tap.ws_a')::uuid, (select array_agg(id) from public.suppliers where workspace_id = current_setting('tap.ws_a')::uuid))), 'spend across all suppliers equals every active payment');
+select tap.ok((select bool_and(f.spend = (select sum(p.amount) from public.payments p join public.orders o on o.workspace_id = p.workspace_id and o.id = p.order_id where p.workspace_id = current_setting('tap.ws_a')::uuid and p.voided_at is null and o.supplier_id = f.supplier_id)) from public.supplier_spend(current_setting('tap.ws_a')::uuid, (select array_agg(id) from public.suppliers where workspace_id = current_setting('tap.ws_a')::uuid)) f), 'each supplier gets only its own orders payments');
+select tap.ok((select count(*) = 0 from public.supplier_spend(current_setting('tap.ws_a')::uuid, '{}'::uuid[])), 'no suppliers asked for gives no rows');
+select tap.ok((select count(*) = 0 from public.supplier_spend(current_setting('tap.ws_a')::uuid, null)), 'a null list gives no rows');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.ok((select count(*) = 0 from public.supplier_spend(current_setting('tap.ws_a')::uuid, (select array_agg(id) from public.suppliers))), 'a person outside the workspace sees no spend');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
