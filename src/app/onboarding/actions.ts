@@ -9,7 +9,7 @@ export async function createWorkspace(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const currency = String(formData.get("currency") ?? "USD");
   const timezone = String(formData.get("timezone") ?? "UTC");
-  if (!name) redirect(`/onboarding?error=${encodeURIComponent("Give your workspace a name.")}`);
+  if (!name) redirect(`/onboarding?fields=${encodeURIComponent(JSON.stringify({ name: "Give your workspace a name." }))}`);
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_workspace", { p_name: name, p_currency: currency, p_timezone: timezone });

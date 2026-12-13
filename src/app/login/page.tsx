@@ -1,4 +1,5 @@
 import { getSupabaseConfigProblem } from "@/lib/supabase/config";
+import { FieldError } from "@/components/FieldError";
 import { readFields } from "@/lib/redirectDigest";
 import { SubmitButton } from "@/components/SubmitButton";
 import { signIn, signInWithGoogle, signUp } from "./actions";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string; fields?: string }> }) {
   const { error, notice, fields: rawFields } = await searchParams;
   const fe = readFields(rawFields ?? null) ?? {};
-  const ferr = (k: string) => (fe[k] ? <span className="ferr" role="alert">{fe[k]}</span> : null);
+  const ferr = (k: string) => <FieldError message={fe[k]} />;
   const inv = (k: string) => (fe[k] ? "invalid" : undefined);
   const problem = getSupabaseConfigProblem();
   const configured = problem === null;

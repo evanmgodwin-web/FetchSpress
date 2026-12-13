@@ -6,6 +6,7 @@ import { createOrderDraft } from "@/app/(app)/orders/actions";
 import { addOrderDocument } from "@/app/(app)/orders/document-actions";
 import { productThumbnails } from "@/app/(app)/orders/thumb-actions";
 import { Avatar } from "@/components/Avatar";
+import { FieldError } from "@/components/FieldError";
 import { FunLoader } from "@/components/FunLoader";
 import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } from "@/lib/files";
 import { createBrowserSupabase } from "@/lib/supabase/client";
@@ -42,7 +43,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
   // Problems on fields, by field (decision 107): supplier, date, days, lines, qty:<product id>, cost:<product id>.
   const [fe, setFe] = useState<Record<string, string>>({});
   const clr = (k: string) => setFe((f) => { if (!(k in f)) return f; const { [k]: _gone, ...rest } = f; return rest; });
-  const ferr = (k: string) => (fe[k] ? <span className="ferr" role="alert">{fe[k]}</span> : null);
+  const ferr = (k: string) => <FieldError message={fe[k]} />;
   const inv = (k: string) => (fe[k] ? "invalid" : undefined);
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState<{ label: string; done?: number; total?: number }>({ label: "Saving your order…" });
@@ -207,7 +208,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
           </div>
           <div style={{ marginTop: 14 }}>
             {lines.length === 0 && <div className="muted">No products added yet. Search above to add one.</div>}
-            {fe.lines && <span className="ferr" role="alert">{fe.lines}</span>}
+            <FieldError message={fe.lines} />
             {lines.map((l, i) => {
               const p = byId.get(l.productId);
               const qty = parseQty(l.qty), c = parseCost(l.cost);
