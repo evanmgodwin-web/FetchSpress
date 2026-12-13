@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
+import { ActionForm } from "@/components/ActionForm";
 import { fmtDate } from "@/lib/format";
 import { requireWorkspace } from "@/lib/workspace";
-import { cancelInvite, changeRole, inviteMember, removeMember, saveWorkspace } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         <div className="stack">
           <section className="card">
             <header><h3>Settings</h3></header>
-            <form action={saveWorkspace}>
+            <ActionForm name="workspace.saveWorkspace" success="Workspace settings saved">
               <div className="grid3">
                 <label className="field"><span>Name</span><input name="name" defaultValue={workspace.name} disabled={!isOwner} required /></label>
                 <label className="field"><span>Time zone</span><input name="timezone" list="zones" defaultValue={workspace.timezone} disabled={!isOwner} required /></label>
@@ -49,7 +49,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
               <datalist id="zones">{zones.map((z) => <option key={z} value={z} />)}</datalist>
               {isOwner ? <button type="submit" className="primary" style={{ marginTop: 12 }}>Save settings</button> : <div className="note">Only Owners can change workspace settings. You are a Member.</div>}
               <p className="muted small">Currency is locked after creation in Phase 1. The time zone decides what &ldquo;today&rdquo; means for due dates and cycle times.</p>
-            </form>
+            </ActionForm>
           </section>
 
           <section className="card">
@@ -63,22 +63,22 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
                   </span>
                   {isOwner && (
                     <span className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                      <form action={changeRole} className="row" style={{ gap: 6 }}>
+                      <ActionForm name="workspace.changeRole" success="Role changed" className="row" style={{ gap: 6 }}>
                         <input type="hidden" name="user_id" value={m.user_id} />
                         <select name="role" defaultValue={m.role} aria-label={`Role for ${m.email}`}>
                           <option value="member">Member</option>
                           <option value="owner">Owner</option>
                         </select>
                         <button type="submit">Save</button>
-                      </form>
+                      </ActionForm>
                       {m.user_id !== user.id && (
                         <details className="rmconfirm">
                           <summary className="linkbtn">Remove</summary>
-                          <form action={removeMember}>
+                          <ActionForm name="workspace.removeMember" success="Member removed">
                             <input type="hidden" name="user_id" value={m.user_id} />
                             <p className="small" style={{ margin: "6px 0" }}>Remove {m.email}? They lose access right away.</p>
                             <button type="submit" className="primary">Yes, remove</button>
-                          </form>
+                          </ActionForm>
                         </details>
                       )}
                     </span>
@@ -95,13 +95,13 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
             <>
               <section className="card">
                 <header><h3>Invite someone</h3></header>
-                <form action={inviteMember} className="stack" style={{ gap: 10 }}>
+                <ActionForm name="workspace.inviteMember" success="Invite created" reset className="stack" style={{ gap: 10 }}>
                   <label className="field"><span>Email address</span><input name="email" type="email" inputMode="email" autoComplete="off" placeholder="name@company.com" required /></label>
                   <label className="field"><span>Role</span>
                     <select name="role" defaultValue="member"><option value="member">Member: manages catalogue and orders</option><option value="owner">Owner: also manages people and settings</option></select>
                   </label>
                   <button type="submit" className="primary">Save invite</button>
-                </form>
+                </ActionForm>
                 <p className="muted small">No email is sent. Ask them to create an account at <span className="mono">{loginUrl}</span> using that exact email address; after they confirm it and sign in, they join this workspace. Invites last 14 days.</p>
               </section>
 
@@ -112,7 +112,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
                     {invites.map((i) => (
                       <li key={i.id}>
                         <span className="dname"><b>{i.email}</b><span className="small muted" style={{ display: "block" }}>{i.role === "owner" ? "Owner" : "Member"} · expires {fmtDate(new Date(i.expires_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}</span></span>
-                        <form action={cancelInvite}><input type="hidden" name="invite_id" value={i.id} /><button type="submit" className="linkbtn">Cancel</button></form>
+                        <ActionForm name="workspace.cancelInvite" success="Invite cancelled"><input type="hidden" name="invite_id" value={i.id} /><button type="submit" className="linkbtn">Cancel</button></ActionForm>
                       </li>
                     ))}
                   </ul>

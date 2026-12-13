@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createOrderDraft } from "@/app/(app)/orders/actions";
 import { addOrderDocument } from "@/app/(app)/orders/document-actions";
+import { productThumbnails } from "@/app/(app)/orders/thumb-actions";
+import { Avatar } from "@/components/Avatar";
 import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } from "@/lib/files";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { addBizDays } from "@/lib/forecast";
@@ -43,6 +45,23 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
   const taken = useMemo(() => new Set(lines.map((l) => l.productId)), [lines]);
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const hits = useMemo(() => searchCatalogue(products, links, supplierId, q, taken), [products, links, supplierId, q, taken]);
+  // Pictures are fetched only for the products on screen (search results and lines), then kept. "" means no picture.
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const asked = useRef(new Set<string>());
+  const visibleIds = useMemo(() => [...new Set([...hits.map((h) => h.product.id), ...lines.map((l) => l.productId)])], [hits, lines]);
+  useEffect(() => {
+    const need = visibleIds.filter((id) => !asked.current.has(id));
+    if (need.length === 0) return;
+    need.forEach((id) => asked.current.add(id));
+    let live = true;
+    productThumbnails(need).then((got) => {
+      if (live) setThumbs((t) => ({ ...t, ...Object.fromEntries(need.map((id) => [id, got[id] ?? ""])) }));
+    }).catch(() => need.forEach((id) => asked.current.delete(id))); // try again next time they are shown
+    return () => { live = false; };
+  }, [visibleIds]);
+  const pic = (id: string, name: string) => thumbs[id]
+    ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={thumbs[id]} alt="" decoding="async" />
+    : <Avatar name={name} />;
   const priceOf = (sid: string, pid: string) => links.find((l) => l.supplier_id === sid && l.product_id === pid)?.cost ?? null;
 
   const sub = subtotalCents(lines.flatMap((l) => {
@@ -164,7 +183,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
             {q.trim() && hits.length === 0 && <div className="muted small" style={{ padding: 10 }}>No products match.</div>}
             {hits.map((h) => (
               <button type="button" className="pick" key={h.product.id} disabled={h.taken} onClick={() => addLine(h.product.id)}>
-                <span style={{ minWidth: 0 }}><b>{h.product.name}</b> <span className="mono muted">{h.product.sku}</span></span>
+                <span className="row" style={{ minWidth: 0, gap: 10, flexWrap: "nowrap" }}>{pic(h.product.id, h.product.name)}<span style={{ minWidth: 0 }}><b>{h.product.name}</b> <span className="mono muted">{h.product.sku}</span></span></span>
                 <span className={`small ${h.linked ? "pass" : "muted"}`} style={{ whiteSpace: "nowrap" }}>
                   {h.taken ? "Already added" : h.linked ? `Linked · ${moneyFmt(h.cost ?? 0, currency)}` : "Not linked"}
                 </span>
@@ -180,7 +199,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, products
               return (
                 <div className="card" key={l.productId} style={{ marginBottom: 10, padding: 10 }}>
                   <div className="row" style={{ justifyContent: "space-between" }}>
-                    <div style={{ minWidth: 0 }}><b>{p?.name}</b><div className="mono muted">{p?.sku}</div></div>
+                    <div className="row" style={{ minWidth: 0, gap: 10, flexWrap: "nowrap" }}>{pic(l.productId, p?.name ?? "")}<div style={{ minWidth: 0 }}><b>{p?.name}</b><div className="mono muted">{p?.sku}</div></div></div>
                     <button type="button" onClick={() => setLines((ls) => ls.filter((_, n) => n !== i))} aria-label={`Remove ${p?.name}`}>Remove</button>
                   </div>
                   <div className="grid3" style={{ marginTop: 8 }}>

@@ -1,0 +1,63 @@
+"use client";
+
+import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { runInPlace } from "@/app/in-place";
+import { useToast } from "@/components/Toast";
+
+type Props = {
+  /** Registry key of the server action, for example "orders.saveLine" (see src/app/in-place.ts). */
+  name: string;
+  /** Toast text on success when the action gives none. Leave out for a silent save. */
+  success?: string;
+  /** Clear the form after a successful save (add forms). */
+  reset?: boolean;
+  /** Runs after a successful save that stays on the page (for example to close an editor). */
+  onDone?: () => void;
+  /** Runs after every attempt, saved or not. */
+  onSettled?: () => void;
+  innerRef?: React.Ref<HTMLFormElement>;
+  id?: string; className?: string; style?: React.CSSProperties; onKeyDown?: (e: React.KeyboardEvent<HTMLFormElement>) => void;
+  children?: React.ReactNode;
+};
+
+/**
+ * A form that saves in place (decision 86): no page reload, the scroll position stays, only the data that changed is
+ * refreshed, a toast confirms, and an error keeps everything typed. A save that belongs on another page opens it.
+ */
+export function ActionForm({ name, success, reset, onDone, onSettled, innerRef, id, className, style, onKeyDown, children }: Props) {
+  const router = useRouter();
+  const from = usePathname();
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const node = e.currentTarget;
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+    let data: FormData;
+    try { data = new FormData(node, submitter); } catch { data = new FormData(node); }
+    setBusy(true);
+    try {
+      // A button can run a different action (and say what to confirm) with data-action and data-success.
+      const key = submitter?.dataset?.action || name;
+      const res = await runInPlace(key, from, data);
+      if (!res.ok) { toast(res.error, { kind: "error", persistent: true }); return; }
+      const text = res.message ?? submitter?.dataset?.success ?? success;
+      if (text) toast(text);
+      if (res.redirectTo) { router.push(res.redirectTo); return; }
+      if (reset) node.reset();
+      (node.closest("dialog") as HTMLDialogElement | null)?.close(); // a form in a dialog closes it once saved
+      router.refresh();
+      onDone?.();
+    } catch {
+      toast("That did not save. Check your connection and try again.", { kind: "error", persistent: true });
+    } finally {
+      setBusy(false);
+      onSettled?.();
+    }
+  }
+
+  return <form ref={innerRef} id={id} className={className} style={style} onKeyDown={onKeyDown} onSubmit={submit} aria-busy={busy || undefined}>{children}</form>;
+}

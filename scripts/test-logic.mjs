@@ -27,6 +27,8 @@ const wp = await import(pathToFileURL(path.join(tmp, "wspick.mjs")).href);
 fs.writeFileSync(path.join(tmp, "orderDraft.mjs"), ts.transpileModule(fs.readFileSync("src/lib/orderDraft.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const od = await import(pathToFileURL(path.join(tmp, "orderDraft.mjs")).href);
 const fc = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
+fs.writeFileSync(path.join(tmp, "redirectDigest.mjs"), ts.transpileModule(fs.readFileSync("src/lib/redirectDigest.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const rdg = await import(pathToFileURL(path.join(tmp, "redirectDigest.mjs")).href);
 fs.writeFileSync(path.join(tmp, "liveSearch.mjs"), ts.transpileModule(fs.readFileSync("src/lib/liveSearch.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const ls = await import(pathToFileURL(path.join(tmp, "liveSearch.mjs")).href);
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
@@ -176,6 +178,14 @@ const ln=(cost,def)=>({productId:"p1",qty:"1",cost,defaultCost:def,update:false}
 eq([od.costPrompt(ln("2.5",2.5)),od.costPrompt(ln("3",2.5)),od.costPrompt(ln("3",null)),od.costPrompt(ln("",2.5)),od.costPrompt(ln("2.50",2.5))],["none","change","link","none","none"],"order cost prompt: asks only when the cost differs or the product is not linked");
 eq([fc.addBizDays("2026-12-04",1),fc.addBizDays("2026-12-04",5),fc.addBizDays("2026-12-04",20)],["2026-12-07","2026-12-11","2027-01-01"],"addBizDays skips weekends");
 
+// ---- saving in place ----
+const dg=(u)=>({digest:`NEXT_REDIRECT;replace;${u};307;`});
+eq([rdg.redirectTarget(dg("/orders/abc")),rdg.redirectTarget(dg("/orders/abc?error=Bad%3B%20one")),rdg.redirectTarget(new Error("x")),rdg.redirectTarget(null),rdg.redirectTarget({digest:"NEXT_NOT_FOUND"})],["/orders/abc","/orders/abc?error=Bad%3B%20one",null,null,null],"redirect digest: the address is read, other errors are not redirects");
+eq(rdg.redirectTarget({digest:"NEXT_REDIRECT;push;/a?x=1;y;307;"}),"/a?x=1;y","redirect digest: a semicolon inside the address survives");
+eq(rdg.readRedirect("/orders/abc?error=Enter%20a%20quantity.","/orders/abc"),{ok:false,error:"Enter a quantity."},"redirect result: an error message becomes an error");
+eq(rdg.readRedirect("/orders/abc","/orders/abc"),{ok:true,message:null,redirectTo:null},"redirect result: back to the same page is saved in place");
+eq(rdg.readRedirect("/workspace?ok=Invite%20created.","/workspace"),{ok:true,message:"Invite created.",redirectTo:null},"redirect result: the ok message is passed on");
+eq(rdg.readRedirect("/suppliers/9","/suppliers/new"),{ok:true,message:null,redirectTo:"/suppliers/9"},"redirect result: another page is opened");
 // ---- live search ----
 const lh=ls.searchText("HDMI Cable","HD-1",null,"Cables");
 eq([ls.matchesSearch(lh,""),ls.matchesSearch(lh,"hdmi"),ls.matchesSearch(lh,"CABLE hd-1"),ls.matchesSearch(lh,"hdmi zzz"),ls.matchesSearch(lh,"  ")],[true,true,true,false,true],"live search: every word must match, any case, blank shows all");

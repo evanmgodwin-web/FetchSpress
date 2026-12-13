@@ -1,7 +1,7 @@
 import Link from "next/link";
+import { ActionForm } from "@/components/ActionForm";
 import { allProducts } from "@/lib/pagedProducts";
 import { requireWorkspace } from "@/lib/workspace";
-import { addCategory, addSubcategory, deleteCategory, deleteSubcategory, renameCategory, renameSubcategory } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -40,10 +40,10 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
 
       <section className="card narrow" style={{ marginBottom: 16 }}>
         <header><h3>Add a category</h3></header>
-        <form action={addCategory} className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <ActionForm name="categories.addCategory" success="Category added" reset className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <input name="name" placeholder="Category name, e.g. Nintendo" aria-label="Category name" required style={{ flex: "1 1 220px" }} />
           <button type="submit" className="primary">Add category</button>
-        </form>
+        </ActionForm>
       </section>
 
       <div className="stack">
@@ -55,11 +55,11 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
           return (
             <section key={b.id} className="card">
               <header style={{ gap: 8, flexWrap: "wrap" }}>
-                <form action={renameCategory} className="row" style={{ gap: 8, flex: "1 1 260px" }}>
+                <ActionForm name="categories.renameCategory" success="Category renamed" className="row" style={{ gap: 8, flex: "1 1 260px" }}>
                   <input type="hidden" name="id" value={b.id} />
                   <input name="name" defaultValue={b.name} aria-label={`Name of category ${b.name}`} required style={{ flex: 1, fontWeight: 700 }} />
                   <button type="submit">Save</button>
-                </form>
+                </ActionForm>
                 <span className="muted small">{plural(used, "product")} · {plural(mine.length, "subcategory")}</span>
               </header>
 
@@ -68,21 +68,21 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
                   const n = bySubcategory.get(s.id) ?? 0;
                   return (
                     <li key={s.id} style={{ alignItems: "flex-start" }}>
-                      <form action={renameSubcategory} className="row" style={{ gap: 8, flex: "1 1 240px" }}>
+                      <ActionForm name="categories.renameSubcategory" success="Subcategory renamed" className="row" style={{ gap: 8, flex: "1 1 240px" }}>
                         <input type="hidden" name="id" value={s.id} />
                         <input name="name" defaultValue={s.name} aria-label={`Name of subcategory ${s.name}`} required style={{ flex: 1 }} />
                         <button type="submit">Save</button>
-                      </form>
+                      </ActionForm>
                       <span className="row" style={{ gap: 10, alignItems: "center" }}>
                         <span className="muted small">{plural(n, "product")}</span>
                         {n > 0 ? <span className="muted small">In use</span> : (
                           <details className="rmconfirm">
                             <summary className="linkbtn">Delete</summary>
-                            <form action={deleteSubcategory}>
+                            <ActionForm name="categories.deleteSubcategory" success="Subcategory deleted">
                               <input type="hidden" name="id" value={s.id} />
                               <p className="small" style={{ margin: "6px 0" }}>Delete subcategory {s.name}?</p>
                               <button type="submit" className="primary">Yes, delete</button>
-                            </form>
+                            </ActionForm>
                           </details>
                         )}
                       </span>
@@ -92,21 +92,21 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
                 {mine.length === 0 && <li className="muted small">No subcategories yet.</li>}
               </ul>
 
-              <form action={addSubcategory} className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <ActionForm name="categories.addSubcategory" success="Subcategory added" reset className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                 <input type="hidden" name="category_id" value={b.id} />
                 <input name="name" placeholder={`Add a subcategory for ${b.name}`} aria-label={`New subcategory for ${b.name}`} required style={{ flex: "1 1 200px" }} />
                 <button type="submit">Add subcategory</button>
-              </form>
+              </ActionForm>
 
               <div style={{ marginTop: 12 }}>
                 {blocker ? <span className="muted small">{blocker}, so this category cannot be deleted.</span> : (
                   <details className="rmconfirm">
                     <summary className="linkbtn">Delete category</summary>
-                    <form action={deleteCategory}>
+                    <ActionForm name="categories.deleteCategory" success="Category deleted">
                       <input type="hidden" name="id" value={b.id} />
                       <p className="small" style={{ margin: "6px 0" }}>Delete category {b.name}?</p>
                       <button type="submit" className="primary">Yes, delete</button>
-                    </form>
+                    </ActionForm>
                   </details>
                 )}
               </div>
