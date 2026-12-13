@@ -36,7 +36,7 @@ export function LiveSearch({ initial, placeholder, label, emptyText = "Nothing m
       if (typed) url.searchParams.set("q", typed); else url.searchParams.delete("q");
       url.searchParams.delete("page");
       setWaiting(false);
-      startTransition(() => router.replace(`${url.pathname}${url.search}`));
+      startTransition(() => router.replace(`${url.pathname}${url.search}`, { scroll: false }));
     }, 350);
     return () => clearTimeout(t);
   }, [q, server]); // eslint-disable-line react-hooks/exhaustive-deps
