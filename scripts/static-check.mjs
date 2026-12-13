@@ -131,6 +131,13 @@ for (const f of uploaders) check(/FunLoader/.test(readFileSync(f, 'utf8')), `${r
 const loaderUsers = srcFiles.filter((f) => !f.endsWith('FunLoader.tsx') && /<FunLoader\b/.test(readFileSync(f, 'utf8')));
 for (const f of loaderUsers) check(registry.includes(rel(f)), `${rel(f)} uses the FunLoader and is listed in docs/Loading-Animations.md`);
 
+// 8. Hover text (decision 98): one shared hover card. The browser's own title tooltips and SVG <title> tips look different in every
+// browser and do not work on a phone, so screens use data-tip (plain text) or HoverCard (rich content) instead.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
+  const t = readFileSync(f, 'utf8');
+  check(!/<[A-Za-z][\w.]*\b[^<>]*\stitle=/.test(t) && !/<title>\{/.test(t), `${rel(f)} uses data-tip or HoverCard, not a title attribute`);
+}
+
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);

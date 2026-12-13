@@ -33,7 +33,7 @@ export function BarChart({ buckets, label, currency, plain }: { buckets: Bucket[
           <g key={i}>
             {b.value > 0 && (
               <>
-                <rect x={x + bw * 0.18} y={T + ph - h} width={bw * 0.64} height={h} rx={3} className={b.late ? "ch-bar late" : "ch-bar"}><title>{b.tip}</title></rect>
+                <rect x={x + bw * 0.18} y={T + ph - h} width={bw * 0.64} height={h} rx={3} className={b.late ? "ch-bar late" : "ch-bar"} data-tip={b.tip} />
                 {buckets.length <= 12 && <text x={x + bw / 2} y={T + ph - h - 6} textAnchor="middle" className="ch-val">{fmtFull(b.value)}</text>}
               </>
             )}

@@ -61,7 +61,7 @@ export function Sortable({ items, onSave, list = false, className }: {
           }}
         >
           <span className="sortctl">
-            <button type="button" className="sortgrip" draggable={!saving} aria-label={`Drag to move ${it.label}`} title="Drag to reorder"
+            <button type="button" className="sortgrip" draggable={!saving} aria-label={`Drag to move ${it.label}`} data-tip="Drag to reorder"
               onDragStart={(e) => {
                 setDragId(it.id);
                 e.dataTransfer.effectAllowed = "move";

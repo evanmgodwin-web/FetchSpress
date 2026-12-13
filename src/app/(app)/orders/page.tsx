@@ -18,7 +18,7 @@ function Track({ url, number, small }: { url: string | null; number: string; sma
       Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
     </a>
   ) : (
-    <span className={`${cls} off`} title="Add a tracking URL on the order page" aria-label={`Track ${number} (no tracking URL yet)`}>Track</span>
+    <span className={`${cls} off`} data-tip="Add a tracking URL on the order page" tabIndex={0} aria-label={`Track ${number} (no tracking URL yet)`}>Track</span>
   );
 }
 
@@ -88,7 +88,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       <td className="num">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && <div><span className="tag warn">Freight?</span></div>}</td>
                       <td className="num">
                         {o.status === "canceled" ? "—" : (
-                          <div className="bal"><b className={t.net < 0 ? "pass" : undefined}>{money(Math.abs(t.net), cur)}{t.net < 0 ? " credit" : ""}</b><span className="mini" title={`${paidPct}% paid`}><i style={{ width: `${paidPct}%` }} /></span></div>
+                          <div className="bal"><b className={t.net < 0 ? "pass" : undefined}>{money(Math.abs(t.net), cur)}{t.net < 0 ? " credit" : ""}</b><span className="mini" data-tip={`${paidPct}% paid`} tabIndex={0}><i style={{ width: `${paidPct}%` }} /></span></div>
                         )}
                       </td>
                       <td><Track url={o.tracking_url} number={o.order_number} small /></td>

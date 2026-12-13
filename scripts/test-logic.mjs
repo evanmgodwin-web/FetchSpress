@@ -37,6 +37,8 @@ fs.writeFileSync(path.join(tmp, "fun.mjs"), ts.transpileModule(fs.readFileSync("
 const fun = await import(pathToFileURL(path.join(tmp, "fun.mjs")).href);
 fs.writeFileSync(path.join(tmp, "reorder.mjs"), ts.transpileModule(fs.readFileSync("src/lib/reorder.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const reorder = await import(pathToFileURL(path.join(tmp, "reorder.mjs")).href);
+fs.writeFileSync(path.join(tmp, "hoverPosition.mjs"), ts.transpileModule(fs.readFileSync("src/lib/hoverPosition.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const hp = await import(pathToFileURL(path.join(tmp, "hoverPosition.mjs")).href);
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -220,4 +222,18 @@ eq([reorder.moveItem(["a","b","c","d"],0,2),reorder.moveItem(["a","b","c","d"],3
   eq([mg.priceHint(b2,"t"),mg.priceHint(b2,"y")],["Margin uses this price. Tick another supplier's price to switch.","Tick to use this price for margin until your next order."],"margin: card notes follow the choice");
   eq(mg.marginNote(b2,2,{T:"Test Supplier 1",Y:"Yageli"}),"Cost from Test Supplier 1's current price, which you chose. It stays until your next order.","margin: note names the chosen supplier");
   eq(mg.marginNote(mg.marginBasis(before,Lm),2,{Y:"Yageli"}),"Cost from PO-00004, your latest order (Yageli).","margin: note names the latest order");
+}
+
+// ---- hover card placement and the supplier summary
+{
+  const vp={width:1000,height:700};
+  const mid=hp.placeCard({anchor:{left:480,top:300,width:40,height:20},card:{width:200,height:60},viewport:vp});
+  eq([mid.side,mid.left,mid.top,mid.arrow],["top",400,232,100],"hover: centred above the thing it describes");
+  const nearTop=hp.placeCard({anchor:{left:480,top:20,width:40,height:20},card:{width:200,height:60},viewport:vp});
+  eq([nearTop.side,nearTop.top],["bottom",48],"hover: flips below when there is no room above");
+  const nearLeft=hp.placeCard({anchor:{left:2,top:300,width:20,height:20},card:{width:200,height:60},viewport:vp});
+  eq([nearLeft.left,nearLeft.arrow],[8,14],"hover: stays on screen on the left and the arrow still points at it");
+  const nearRight=hp.placeCard({anchor:{left:980,top:300,width:16,height:20},card:{width:200,height:60},viewport:vp});
+  eq([nearRight.left,nearRight.arrow<=186],[792,true],"hover: stays on screen on the right");
+  eq([hp.supplierSummary([]),hp.supplierSummary(["A"]),hp.supplierSummary(["A","B","C"])],[{first:null,more:0},{first:"A",more:0},{first:"A",more:2}],"supplier column: first supplier and how many more");
 }

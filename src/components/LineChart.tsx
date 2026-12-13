@@ -30,7 +30,7 @@ export function LineChart({ points, s, e, label, currency }: { points: LinePoint
       {points.length > 1 && <polyline className="ch-line" points={points.map((p) => `${X(p.t)},${Y(p.y)}`).join(" ")} />}
       {points.map((p, i) => (
         <g key={i}>
-          <circle className="ch-dot" cx={X(p.t)} cy={Y(p.y)} r={5}><title>{p.tip}</title></circle>
+          <circle className="ch-dot" cx={X(p.t)} cy={Y(p.y)} r={5} data-tip={p.tip} />
           {points.length <= 12 && <text x={cx(X(p.t))} y={Y(p.y) - 11} textAnchor="middle" className="ch-val">{p.label}</text>}
         </g>
       ))}
