@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
+import { LiveSearch } from "@/components/LiveSearch";
+import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { StatusPill } from "@/components/StatusPill";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrders, type OrderFinance } from "@/lib/orderData";
-import { fmtDate, money } from "@/lib/format";
+import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +21,8 @@ function Track({ url, number, small }: { url: string | null; number: string; sma
   );
 }
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; view?: string }> }) {
-  const { status = "all", view } = await searchParams;
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; view?: string; q?: string }> }) {
+  const { status = "all", view, q: search = "" } = await searchParams;
   const { supabase, workspace } = await requireWorkspace();
   const cur = workspace.currency;
   const today = todayIn(workspace.timezone);
@@ -30,11 +32,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const count = (k: string) => (k === "all" ? all.length : all.filter((o) => o.status === k).length);
   const q = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const next = { status: status === "all" ? undefined : status, view, ...over };
+    const next = { status: status === "all" ? undefined : status, view, q: search || undefined, ...over };
     for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
     return p.toString() ? `/orders?${p.toString()}` : "/orders";
   };
   const cardsOnly = view === "cards";
+  const hay = (o: OrderFinance) => searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status], o.order_date);
 
   return (
     <>
@@ -44,16 +47,17 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <p className="muted">{all.length} purchase order{all.length === 1 ? "" : "s"}</p>
         </div>
         <div className="row">
+          <LiveSearch initial={search} placeholder="Search order, supplier or status" label="Search orders" emptyText="No orders match" />
           <div className="seg hide-m" role="group" aria-label="Layout">
-            <Link href={q({ view: undefined })} className={cardsOnly ? undefined : "on"}>Table</Link>
-            <Link href={q({ view: "cards" })} className={cardsOnly ? "on" : undefined}>Cards</Link>
+            <Link data-keep-q href={q({ view: undefined })} className={cardsOnly ? undefined : "on"}>Table</Link>
+            <Link data-keep-q href={q({ view: "cards" })} className={cardsOnly ? "on" : undefined}>Cards</Link>
           </div>
           <Link className="btn primary hide-m" href="/orders/new">New order</Link>
         </div>
       </div>
       <div className="chips scroll" role="group" aria-label="Filter by status">
         {filters.map(([key, label]) => (
-          <Link key={key} href={q({ status: key === "all" ? undefined : key })} className={`chip${status === key ? " on" : ""}`} aria-current={status === key ? "true" : undefined}>
+          <Link key={key} data-keep-q href={q({ status: key === "all" ? undefined : key })} className={`chip${status === key ? " on" : ""}`} aria-current={status === key ? "true" : undefined}>
             {label}<small>{count(key)}</small>
           </Link>
         ))}
@@ -74,7 +78,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   const ready = readyInfo(o.status, o.production_ends_on, today);
                   const paidPct = t.grand > 0 ? Math.max(0, Math.min(100, Math.round((t.paid / t.grand) * 100))) : 0;
                   return (
-                    <tr key={o.id}>
+                    <tr key={o.id} {...searchAttrs(hay(o), search)}>
                       <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
                       <td className="sup"><div className="who"><Avatar name={o.supplier_name} /><span><b>{o.supplier_name}</b></span></div></td>
                       <td>
@@ -102,7 +106,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               const ready = readyInfo(o.status, o.production_ends_on, today);
               const live = !o.delivered_on && o.status !== "canceled";
               return (
-                <div className="ocwrap" key={o.id}>
+                <div className="ocwrap" key={o.id} {...searchAttrs(hay(o), search)}>
                   <Link className="ocard" href={`/orders/${o.id}`}>
                     <div className="otop">
                       <div className="onum"><b className="mono">{o.order_number}</b><span className="small muted">{fmtDate(o.order_date)}</span></div>
@@ -130,6 +134,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </div>
         </div>
       )}
+      <div className="empty" data-live-empty data-hide />
     </>
   );
 }

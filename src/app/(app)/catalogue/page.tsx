@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ImportUndoBanner } from "@/components/ImportUndoBanner";
 import { Avatar, productPalette } from "@/components/Avatar";
+import { LiveSearch } from "@/components/LiveSearch";
+import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -36,9 +38,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const levelRows: Level[] = levelsRes.error ? [] : ((levelsRes.data ?? []) as Level[]);
   const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));
 
-  const term = q.trim().toLowerCase();
   const all = (productsRes.data ?? []) as Product[];
-  const products = term ? all.filter((p) => p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term)) : all;
+  const products = all; // the search box filters the list as you type (decision 88)
+  const hay = (p: Product) => searchText(p.name, p.sku, p.gtin, p.category_id ? categories.get(p.category_id) : null, p.subcategory_id ? subcategories.get(p.subcategory_id) : null);
   const images = await productImageUrls(supabase, workspace.id, products);
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: workspace.currency });
 
@@ -56,23 +58,16 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           <Link href="/catalogue/categories" className="btn">Categories &amp; subcategories</Link>
           <Link href="/catalogue/import" className="btn">Import</Link>
           <div className="seg hide-m" role="group" aria-label="Layout">
-            <Link href={q ? `/catalogue?q=${encodeURIComponent(q)}` : "/catalogue"} className={view === "cards" ? undefined : "on"}>Table</Link>
-            <Link href={`/catalogue?${q ? `q=${encodeURIComponent(q)}&` : ""}view=cards`} className={view === "cards" ? "on" : undefined}>Cards</Link>
+            <Link data-keep-q href={q ? `/catalogue?q=${encodeURIComponent(q)}` : "/catalogue"} className={view === "cards" ? undefined : "on"}>Table</Link>
+            <Link data-keep-q href={`/catalogue?${q ? `q=${encodeURIComponent(q)}&` : ""}view=cards`} className={view === "cards" ? "on" : undefined}>Cards</Link>
           </div>
           <Link className="btn primary" href="/catalogue/new">New product</Link>
         </div>
-        <form method="get" className="search" role="search">
-          <label className="sr">Search products</label>
-          {view && <input type="hidden" name="view" value={view} />}
-          <input name="q" defaultValue={q} placeholder="Search name or SKU" type="search" />
-          <button type="submit">Search</button>
-        </form>
+        <LiveSearch initial={q} placeholder="Search name, SKU, barcode or category" label="Search products" emptyText="No products match" />
       </div>
 
       {all.length === 0 ? (
         <div className="empty">No products yet. Use New product to add your first one. The Shopify import comes in a later slice.</div>
-      ) : products.length === 0 ? (
-        <div className="empty">No products match “{q}”.</div>
       ) : (
         <div className={view === "cards" ? "cardsview" : undefined}>
           <div className="otablewrap">
@@ -84,7 +79,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                 {products.map((p) => {
                   const lv = levels.get(p.id);
                   return (
-                    <tr key={p.id} className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : undefined}>
+                    <tr key={p.id} className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : undefined} {...searchAttrs(hay(p), q)}>
                       <td className="sup">
                         <div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span></div>
                       </td>
@@ -106,7 +101,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
               const lv = levels.get(p.id);
               const [bg, fg] = productPalette(p.name);
               return (
-                <Link key={p.id} className="pcard" href={`/catalogue/${p.id}`}>
+                <Link key={p.id} className="pcard" href={`/catalogue/${p.id}`} {...searchAttrs(hay(p), q)}>
                   <div className="pimg" style={{ background: bg, color: fg }}>{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span>}</div>
                   <div className="pbody">
                     <div className="pname"><b title={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
@@ -124,6 +119,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           </div>
         </div>
       )}
+      <div className="empty" data-live-empty data-hide />
     </>
   );
 }

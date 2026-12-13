@@ -549,3 +549,4 @@ input.readonly{background:transparent;border-color:transparent;padding-left:0;bo
 @keyframes toastin{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes toastout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(8px) scale(.97)}}
 @media (prefers-reduced-motion:reduce){.toast,.toast.leaving{animation:none}}
+[data-hide]{display:none!important}

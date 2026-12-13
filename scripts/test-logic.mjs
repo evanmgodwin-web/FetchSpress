@@ -27,6 +27,8 @@ const wp = await import(pathToFileURL(path.join(tmp, "wspick.mjs")).href);
 fs.writeFileSync(path.join(tmp, "orderDraft.mjs"), ts.transpileModule(fs.readFileSync("src/lib/orderDraft.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const od = await import(pathToFileURL(path.join(tmp, "orderDraft.mjs")).href);
 const fc = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
+fs.writeFileSync(path.join(tmp, "liveSearch.mjs"), ts.transpileModule(fs.readFileSync("src/lib/liveSearch.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const ls = await import(pathToFileURL(path.join(tmp, "liveSearch.mjs")).href);
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -173,3 +175,8 @@ eq([od.parseQty("12"),od.parseQty("0"),od.parseQty("1.5"),od.parseQty("")],[12,n
 const ln=(cost,def)=>({productId:"p1",qty:"1",cost,defaultCost:def,update:false});
 eq([od.costPrompt(ln("2.5",2.5)),od.costPrompt(ln("3",2.5)),od.costPrompt(ln("3",null)),od.costPrompt(ln("",2.5)),od.costPrompt(ln("2.50",2.5))],["none","change","link","none","none"],"order cost prompt: asks only when the cost differs or the product is not linked");
 eq([fc.addBizDays("2026-12-04",1),fc.addBizDays("2026-12-04",5),fc.addBizDays("2026-12-04",20)],["2026-12-07","2026-12-11","2027-01-01"],"addBizDays skips weekends");
+
+// ---- live search ----
+const lh=ls.searchText("HDMI Cable","HD-1",null,"Cables");
+eq([ls.matchesSearch(lh,""),ls.matchesSearch(lh,"hdmi"),ls.matchesSearch(lh,"CABLE hd-1"),ls.matchesSearch(lh,"hdmi zzz"),ls.matchesSearch(lh,"  ")],[true,true,true,false,true],"live search: every word must match, any case, blank shows all");
+eq([ls.searchAttrs(lh,"hdmi")["data-hide"],ls.searchAttrs(lh,"nope")["data-hide"],ls.searchAttrs(lh,"nope")["data-search"]===lh],[undefined,"",true],"live search: non-matching items start hidden");
