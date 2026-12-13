@@ -118,6 +118,19 @@ const referenced = new Set([...tests.matchAll(/public\.(\w+)/g)].map((m) => m[1]
 for (const r of referenced) check(tables.includes(r) || renamedTables.includes(r) || views.has(r), `test script references an existing table or view public.${r}`);
 check(views.has('projected_payments') && /security_invoker\s*=\s*true/.test(all), 'projected_payments is a security_invoker view, so RLS applies');
 
+
+// 7. every wait has a load animation (decision 91): see docs/Loading-Animations.md
+import { readdirSync as lsDir, statSync } from 'node:fs';
+const walk = (d) => lsDir(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
+const srcFiles = walk(join(root, 'src')).filter((f) => /\.(ts|tsx)$/.test(f));
+const registry = readFileSync(join(root, 'docs', 'Loading-Animations.md'), 'utf8');
+const rel = (f) => f.slice(root.length + 1).split('\\').join('/');
+// browser-side uploads only: a server action that stores a file is waited on by the screen that calls it
+const uploaders = srcFiles.filter((f) => /^['"]use client['"]/.test(readFileSync(f, 'utf8')) && /\.upload\(/.test(readFileSync(f, 'utf8')) && /storage\s*\.from\(/.test(readFileSync(f, 'utf8')));
+for (const f of uploaders) check(/FunLoader/.test(readFileSync(f, 'utf8')), `${rel(f)} uploads files and shows the FunLoader`);
+const loaderUsers = srcFiles.filter((f) => !f.endsWith('FunLoader.tsx') && /<FunLoader\b/.test(readFileSync(f, 'utf8')));
+for (const f of loaderUsers) check(registry.includes(rel(f)), `${rel(f)} uses the FunLoader and is listed in docs/Loading-Animations.md`);
+
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);

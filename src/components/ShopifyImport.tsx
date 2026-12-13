@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FunLoader } from "@/components/FunLoader";
 import { useMemo, useRef, useState } from "react";
 import { importBatch, importImages, type ImportResult } from "@/app/(app)/catalogue/import/actions";
 import { emptyUndo, saveUndo, undoSize } from "@/lib/importUndo";
@@ -28,6 +29,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
   const [drafts, setDrafts] = useState(false);
   const [excluded, setExcluded] = useState<Record<string, true>>({});
   const [filter, setFilter] = useState<Filter>("all");
+  const [reading, setReading] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number; what: string } | null>(null);
   const [images, setImages] = useState<{ added: number; failed: number; undoable: boolean } | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -49,8 +51,11 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
     setError("");
     if (file.size > MAX_BYTES) { setError("That file is larger than 15 MB. Split it into smaller files."); return; }
     if (!/\.csv$/i.test(file.name) && file.type !== "text/csv") { setError("Choose the .csv file that Shopify exported."); return; }
+    setReading(true);
+    await new Promise((r) => setTimeout(r, 50)); // let the loader paint before the file is read
     const text = await file.text();
     const read = readShopifyCsv(text);
+    setReading(false);
     if (read.error) { setError(read.error); return; }
     setFeed(read.products);
     setFileName(file.name);
@@ -134,8 +139,9 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
             <li>Upload the file you receive by email or download.</li>
           </ol>
           {error && <div className="errs" role="alert">{error}</div>}
+          {reading && <FunLoader kind="import" label="Reading your file…" compact />}
           <div>
-            <input ref={input} type="file" accept=".csv,text/csv" aria-label="Shopify products CSV file" onChange={(e) => void pick(e.target.files?.[0])} />
+            <input ref={input} disabled={reading} type="file" accept=".csv,text/csv" aria-label="Shopify products CSV file" onChange={(e) => void pick(e.target.files?.[0])} />
           </div>
         </section>
       )}
@@ -234,7 +240,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
             </table>
           </div>
           {shown.length > SHOW && <p className="small muted">Showing the first {SHOW} of {shown.length} rows. All of them are still imported.</p>}
-          {progress && <p role="status" className="small">Importing {progress.what}: {progress.done} of {progress.total}…</p>}
+          {progress && <FunLoader kind="import" label={`Importing ${progress.what}`} done={progress.done} total={progress.total} />}
           <div className="row" style={{ justifyContent: "space-between" }}>
             <button type="button" disabled={!!progress} onClick={() => setStep(2)}>Back</button>
             <button type="button" className="primary" disabled={chosen.length === 0 || !!progress} onClick={() => void run()}>

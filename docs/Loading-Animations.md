@@ -1,0 +1,28 @@
+# Loading and progress animations
+
+FetchSpress has one playful loader, `FunLoader` (`src/components/FunLoader.tsx`; words in `src/lib/fun.ts`; decision 91 in
+Phase-1-Requirements.md). Anywhere a person waits longer than a moment, use it instead of a bare "Loading…" or a disabled button.
+
+## The rule
+
+Any part of the experience that involves waiting needs a load animation. That includes uploads, imports, exports,
+long saves, scans, syncs and anything that talks to another service. When you build or change one:
+
+1. Use `FunLoader`. Give it `done` and `total` when the amount of work is known; leave them out otherwise.
+2. Say what is happening in the `label` ("Uploading your photo…", "Importing products").
+3. Add a row to the table below. `node scripts/static-check.mjs` fails if a screen uses `FunLoader` but is not listed here,
+   or if a file uploads to storage without using it.
+
+Whole-screen waits (moving between pages) use the grey skeleton in `src/app/(app)/loading.tsx`, not `FunLoader`.
+
+## Where it is used
+
+| Screen or component | File | What it shows |
+| --- | --- | --- |
+| Product image and supplier photo upload | `src/components/ImageUpload.tsx` | Getting ready, uploading, saving (steps), then a toast |
+| Order documents and product attachments | `src/components/DocumentUpload.tsx` | Uploading, saving, then a toast |
+| Carton photos on a receipt (computer) | `src/components/CartonPhotos.tsx` | Photo 1 of N progress |
+| Carton photos on the phone capture page | `src/components/CapturePhone.tsx` | "Sending N photos" while any are in flight |
+| New order: saving and attaching files | `src/components/NewOrderForm.tsx` | Saving the order, then file 1 of N |
+| Shopify import: reading the file, importing products and pictures | `src/components/ShopifyImport.tsx` | Reading, then products n of N, then pictures n of N |
+| Undoing a Shopify import | `src/components/ImportUndoBanner.tsx` | Undo step n of N |

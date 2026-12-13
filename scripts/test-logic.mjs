@@ -33,6 +33,8 @@ fs.writeFileSync(path.join(tmp, "liveSearch.mjs"), ts.transpileModule(fs.readFil
 const ls = await import(pathToFileURL(path.join(tmp, "liveSearch.mjs")).href);
 fs.writeFileSync(path.join(tmp, "quickView.mjs"), ts.transpileModule(fs.readFileSync("src/lib/quickView.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const qv = await import(pathToFileURL(path.join(tmp, "quickView.mjs")).href);
+fs.writeFileSync(path.join(tmp, "fun.mjs"), ts.transpileModule(fs.readFileSync("src/lib/fun.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const fun = await import(pathToFileURL(path.join(tmp, "fun.mjs")).href);
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -195,3 +197,8 @@ eq([ls.searchAttrs(lh,"hdmi")["data-hide"],ls.searchAttrs(lh,"nope")["data-hide"
 
 // ---- quick view ----
 eq([qv.sizeLabel(120,"80","40","cm"),qv.sizeLabel(null,null,null,"mm"),qv.sizeLabel(10,20,null,"mm"),qv.sizeLabel("12.5",1,1,"in")],["120 × 80 × 40 cm",null,null,"12.5 × 1 × 1 in"],"quick view: size shown only when all three sides are set");
+
+// ---- loader ----
+eq([fun.funPercent(0,10),fun.funPercent(3,10),fun.funPercent(10,10),fun.funPercent(12,10),fun.funPercent(1,0),fun.funPercent(undefined,5),fun.funPercent(5,undefined)],[0,30,100,100,null,null,null],"loader: percent is clamped, and unknown totals give no percent");
+eq([fun.funMessage("upload",0)!==fun.funMessage("upload",1),fun.funMessage("import",0)===fun.funMessage("import",5),fun.funMessage("work",-1).length>0],[true,true,true],"loader: messages rotate and wrap around");
+eq([fun.holdRemaining(1000,1300),fun.holdRemaining(1000,5000),fun.holdRemaining(1000,1000,500)],[900,0,500],"loader: quick work is held on screen for a minimum time");
