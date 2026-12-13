@@ -21,6 +21,7 @@ Whole-screen waits (moving between pages) use the grey skeleton in `src/app/(app
 | --- | --- | --- |
 | Product image and supplier photo upload | `src/components/ImageUpload.tsx` | Getting ready, uploading, saving (steps), then a toast |
 | Order documents and product attachments | `src/components/DocumentUpload.tsx` | Uploading, saving, then a toast |
+| New product: picture attached after the product is created | `src/components/ProductForm.tsx` | Getting ready, uploading, saving |
 | Carton photos on a receipt (computer) | `src/components/CartonPhotos.tsx` | Photo 1 of N progress |
 | Carton photos on the phone capture page | `src/components/CapturePhone.tsx` | "Sending N photos" while any are in flight |
 | New order: saving and attaching files | `src/components/NewOrderForm.tsx` | Saving the order, then file 1 of N |

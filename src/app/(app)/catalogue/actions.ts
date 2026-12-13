@@ -16,7 +16,7 @@ function parseCategorySubcategory(raw: string): { category_id: string | null; su
 }
 
 /** Returns an error to show as a toast (the form keeps what was typed), or redirects to the product on success (decision 85). */
-export async function saveProduct(formData: FormData): Promise<{ error: string } | void> {
+export async function saveProduct(formData: FormData): Promise<{ error: string } | { id: string } | void> {
   const id = text(formData, "id");
   const editing = id !== "";
   if (editing && !UUID_RE.test(id)) return redirect("/catalogue");
@@ -55,7 +55,10 @@ export async function saveProduct(formData: FormData): Promise<{ error: string }
   const { data, error } = await supabase.from("products").insert({ ...row, workspace_id: workspace.id }).select("id").single();
   if (error) return { error: error.code === "23505" ? "Another product already uses that SKU." : friendlyDbError(error, "This product") };
   revalidatePath("/catalogue");
-  return redirect(`/catalogue/${(data as { id: string }).id}`);
+  const newId = (data as { id: string }).id;
+  // The new-product screen asks to stay on the page when it has a picture to attach, then opens the product itself.
+  if (formData.get("no_redirect") === "1") return { id: newId };
+  return redirect(`/catalogue/${newId}`);
 }
 
 export async function addSupplierPrice(formData: FormData): Promise<void> {
