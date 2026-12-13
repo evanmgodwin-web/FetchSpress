@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Chip } from "@/components/Chip";
 import { requireWorkspace } from "@/lib/workspace";
 import { BarChart } from "@/components/BarChart";
 import { SoonDrawer } from "@/components/SoonDrawer";
@@ -117,7 +118,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
                         <td><Link className="mono" href={`/orders/${x.order_id}`}>{x.order_number}</Link></td>
                         <td>{suppliers.get(x.supplier_id) ?? "—"}</td>
                         <td>{o?.production_days ? `${o.production_days} business days from ${fmtDate(o.order_date)}` : "—"}</td>
-                        <td>{x.due_on < today ? <span className="tag late">{when}</span> : x.days <= 7 ? <span className="tag warn">{when}</span> : when}</td>
+                        <td>{x.due_on < today ? <Chip tone="bad">{when}</Chip> : x.days <= 7 ? <Chip tone="warn">{when}</Chip> : when}</td>
                         <td className="num"><b>{fmt(x.due)}</b></td>
                       </tr>
                     );

@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
-import { StatusPill } from "@/components/StatusPill";
+import { Chip, StatusChip, type ChipTone } from "@/components/Chip";
 import { quickViewProduct } from "@/app/(app)/catalogue/quick-view-actions";
 import { fmtDate, type OrderStatus } from "@/lib/format";
 import type { QuickViewData } from "@/lib/quickView";
 
-const STOCK: Record<string, { label: string; cls: string }> = {
-  none: { label: "No stock recorded", cls: "tag" }, out: { label: "Out of stock · reorder", cls: "tag late" },
-  reorder: { label: "Reorder · 1 carton left", cls: "tag late" }, ok: { label: "In stock", cls: "tag ok" },
+const STOCK: Record<string, { label: string; tone: ChipTone }> = {
+  none: { label: "No stock recorded", tone: "neutral" }, out: { label: "Out of stock · reorder", tone: "bad" },
+  reorder: { label: "Reorder · 1 carton left", tone: "bad" }, ok: { label: "In stock", tone: "good" },
 };
 const IGNORE = "a, button, input, select, textarea, label, summary, [data-qv-ignore]";
 
@@ -99,9 +99,9 @@ export function ProductQuickView() {
                 {data.imageUrl /* eslint-disable-next-line @next/next/no-img-element */ ? <img src={data.imageUrl} alt={data.name} /> : <div className="noimg"><Avatar name={data.name} /><span>No product image yet</span></div>}
               </div>
               <div className="tags">
-                {data.category ? <span className="tag">{data.category}</span> : <span className="tag">No category</span>}
-                {data.subcategory && <span className="tag">{data.subcategory}</span>}
-                {data.stock && <span className={(STOCK[data.stock.status] ?? STOCK.none).cls}>{(STOCK[data.stock.status] ?? STOCK.none).label}</span>}
+                {data.category ? <Chip>{data.category}</Chip> : <Chip>No category</Chip>}
+                {data.subcategory && <Chip>{data.subcategory}</Chip>}
+                {data.stock && <Chip tone={(STOCK[data.stock.status] ?? STOCK.none).tone}>{(STOCK[data.stock.status] ?? STOCK.none).label}</Chip>}
               </div>
               <div className="pfoot">
                 <div><span>MSRP</span><b>{data.msrp === null ? "—" : money(data.msrp)}</b></div>
@@ -120,7 +120,7 @@ export function ProductQuickView() {
                 {data.prices.length === 0 ? <p className="muted small" style={{ margin: 0 }}>No supplier prices yet.</p> : (
                   <ul className="plain">
                     {data.prices.map((x, i) => (
-                      <li key={i}><span>{x.supplier}{x.margin && <span className="tag ok" style={{ marginLeft: 8 }}>Used for margin</span>}</span><b className="mono">{money(x.cost, 4)}</b></li>
+                      <li key={i}><span>{x.supplier}{x.margin && <Chip tone="good" style={{ marginLeft: 8 }}>Used for margin</Chip>}</span><b className="mono">{money(x.cost, 4)}</b></li>
                     ))}
                   </ul>
                 )}
@@ -134,7 +134,7 @@ export function ProductQuickView() {
                       <li key={o.id}>
                         <span><Link className="mono" href={`/orders/${o.id}`}>{o.number}</Link> <span className="muted small">{fmtDate(o.date)} · {o.supplier}</span><br />
                           <span className="small">{o.qty.toLocaleString("en-US")} at {money(o.unitCost, 4)}</span></span>
-                        <StatusPill status={o.status as OrderStatus} />
+                        <StatusChip status={o.status as OrderStatus} />
                       </li>
                     ))}
                   </ul>

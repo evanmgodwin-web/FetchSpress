@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Chip } from "@/components/Chip";
 import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/lib/workspace";
 import { UUID_RE, fmtDate } from "@/lib/format";
@@ -44,7 +45,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <h1 className="mono">{summary.receipt_number}</h1>
           <p className="muted">
             Received {fmtDate(summary.created_at)} · order <Link href={`/orders/${summary.order_id}`} className="mono">{orderNumber}</Link> · {summary.total_cartons} carton{summary.total_cartons === 1 ? "" : "s"}
-            {summary.photos_missing > 0 && <> · <span className="tag warn">{summary.photos_missing} photo{summary.photos_missing === 1 ? "" : "s"} missing</span></>}
+            {summary.photos_missing > 0 && <> · <Chip tone="warn">{summary.photos_missing} photo{summary.photos_missing === 1 ? "" : "s"} missing</Chip></>}
           </p>
         </div>
         <Link className="btn" href="/inventory/received">Back to received</Link>

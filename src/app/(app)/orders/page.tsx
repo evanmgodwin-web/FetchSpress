@@ -4,7 +4,7 @@ import { Avatar } from "@/components/Avatar";
 import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
-import { StatusPill } from "@/components/StatusPill";
+import { Chip, StatusChip } from "@/components/Chip";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
 import { Pagination } from "@/components/Pagination";
@@ -94,12 +94,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
                       <td className="sup"><div className="who"><Avatar name={o.supplier_name} /><span><b>{o.supplier_name}</b></span></div></td>
                       <td>
-                        <StatusPill status={o.status} />
-                        {ready?.state === "soon" && <div><span className="tag warn">{readyText(ready)}</span></div>}
-                        {ready?.state === "overdue" && <div><span className="tag late">Past ready date</span></div>}
+                        <StatusChip status={o.status} />
+                        {ready?.state === "soon" && <div><Chip tone="warn">{readyText(ready)}</Chip></div>}
+                        {ready?.state === "overdue" && <div><Chip tone="bad">Past ready date</Chip></div>}
                       </td>
-                      <td><span className="cyc">{cycleLabel(cycleDays(o, today))}{!o.delivered_on && o.status !== "canceled" && <span className="tag run">Running</span>}</span></td>
-                      <td className="num">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && <div><span className="tag warn">Freight?</span></div>}</td>
+                      <td><span className="cyc">{cycleLabel(cycleDays(o, today))}</span></td>
+                      <td className="num">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && <div><Chip tone="warn">Freight?</Chip></div>}</td>
                       <td className="num">
                         {o.status === "canceled" ? "—" : (
                           <div className="bal"><b className={t.net < 0 ? "pass" : undefined}>{money(Math.abs(t.net), cur)}{t.net < 0 ? " credit" : ""}</b><span className="mini" data-tip={`${paidPct}% paid`} tabIndex={0}><i style={{ width: `${paidPct}%` }} /></span></div>
@@ -116,14 +116,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             {orders.map((o) => {
               const t = o.totals;
               const ready = readyInfo(o.status, o.production_ends_on, today);
-              const live = !o.delivered_on && o.status !== "canceled";
               return (
                 <div className="ocwrap" key={o.id} {...searchAttrs(hay(o), search)}>
                   <Link className="ocard" href={`/orders/${o.id}`}>
                     <div className="otop">
                       <div className="onum"><b className="mono">{o.order_number}</b><span className="small muted">{fmtDate(o.order_date)}</span></div>
-                      <div className="ocycle"><span>Cycle time{live ? " · running" : ""}</span><b>{cycleLabel(cycleDays(o, today))}</b></div>
-                      <StatusPill status={o.status} />
+                      <div className="ocycle"><span>Cycle time</span><b>{cycleLabel(cycleDays(o, today))}</b></div>
+                      <StatusChip status={o.status} />
                     </div>
                     <div className="osup">{o.supplier_name}</div>
                     <div className="ostats">
@@ -133,9 +132,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     </div>
                     {(ready?.state === "soon" || ready?.state === "overdue" || (t.basis === "unrecorded" && o.status !== "canceled")) && (
                       <div className="tags">
-                        {ready?.state === "soon" && <span className="tag warn">{readyText(ready)}</span>}
-                        {ready?.state === "overdue" && <span className="tag late">Past ready date</span>}
-                        {t.basis === "unrecorded" && o.status !== "canceled" && <span className="tag warn">Freight unrecorded</span>}
+                        {ready?.state === "soon" && <Chip tone="warn">{readyText(ready)}</Chip>}
+                        {ready?.state === "overdue" && <Chip tone="bad">Past ready date</Chip>}
+                        {t.basis === "unrecorded" && o.status !== "canceled" && <Chip tone="warn">Freight unrecorded</Chip>}
                       </div>
                     )}
                   </Link>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Chip } from "@/components/Chip";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Pagination } from "@/components/Pagination";
@@ -80,7 +81,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
               <div className="ptop">
                 {photos.get(s.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb round" src={photos.get(s.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={s.name} round />}
                 <div className="pname"><b>{s.name}</b><span className="small muted">{s.contact_name ?? "No contact yet"}</span></div>
-                {s.archived_at && <span className="pill s-archived">Archived</span>}
+                {s.archived_at && <Chip tone="muted">Archived</Chip>}
               </div>
               <div className="ostats">
                 <div><span>Phone</span><b className="mono">{s.phone ?? "—"}</b></div>

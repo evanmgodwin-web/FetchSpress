@@ -1,5 +1,6 @@
 "use client";
 
+import { Chip } from "@/components/Chip";
 import { useEffect, useRef, useState } from "react";
 import { FunLoader } from "@/components/FunLoader";
 import { useRouter } from "next/navigation";
@@ -94,7 +95,7 @@ export function CartonPhotos({ workspaceId, receiptId, lineId, productName, cart
     <div className="cphotos">
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
         <span className="small muted">{photos.length} of {cartons} carton photo{cartons === 1 ? "" : "s"}</span>
-        {missing > 0 ? <span className="tag warn">{missing} missing</span> : <span className="tag ok">All photographed</span>}
+        {missing > 0 ? <Chip tone="warn">{missing} missing</Chip> : <Chip tone="good">All photographed</Chip>}
       </div>
 
       {photos.length > 0 && (
