@@ -900,5 +900,26 @@ select tap.login('33333333-3333-4333-8333-333333333333');
 select tap.ok((select count(*) = 0 from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0)), 'a person outside the workspace gets no products from the search');
 select tap.logout();
 
+\echo '== fuzzy product search'
+select tap.login('22222222-2222-4222-8222-222222222222');
+-- three throwaway products to search for
+insert into public.products (workspace_id, name, sku) values
+  (current_setting('tap.ws_a')::uuid, 'Zorbix Game Boy Pocket Case', 'ZBX-GBP-001'),
+  (current_setting('tap.ws_a')::uuid, 'Zorbix Gameboy Travel Case', 'ZBX-GBT-002'),
+  (current_setting('tap.ws_a')::uuid, 'Zorbix Nintendo Switch Dock', 'ZBX-NSD-003');
+select tap.ok((select count(*) = 2 from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix gameboy', 500, 0)), '"gameboy" finds both "Game Boy" and "Gameboy"');
+select tap.ok((select count(*) = 2 from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix game boy', 500, 0)), '"game boy" finds both "Game Boy" and "Gameboy"');
+select tap.ok((select count(*) = 3 from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix', 500, 0)), 'an exact word still finds all three');
+select tap.ok((select count(*) = 1 from public.search_products(current_setting('tap.ws_a')::uuid, 'zbxgbp001', 500, 0)), 'punctuation in a SKU is ignored: "zbxgbp001" finds ZBX-GBP-001');
+select tap.ok((select count(*) = 1 from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix nintedo', 500, 0)), 'a small typo ("nintedo") still finds "Nintendo"');
+select tap.ok((select count(*) = 0 from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix xylophone', 500, 0)), 'a word that is nowhere close finds nothing');
+select tap.ok((select name = 'Zorbix Game Boy Pocket Case' from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix game boy', 500, 0) limit 1), 'exact matches come before looser ones');
+select tap.ok((select array_agg(name order by ord) = array['Zorbix Gameboy Travel Case','Zorbix Game Boy Pocket Case'] from (select name, row_number() over () as ord from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix gameboy', 500, 0)) t), 'a looser match ("Game Boy" for "gameboy") is listed after the exact one');
+select tap.ok((select bool_and(total = 2) from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix gameboy', 1, 0)), 'the total counts fuzzy matches too');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.ok((select count(*) = 0 from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix gameboy', 500, 0)), 'a person outside the workspace finds nothing with a fuzzy search either');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
