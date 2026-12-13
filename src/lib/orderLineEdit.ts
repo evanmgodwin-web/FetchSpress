@@ -1,6 +1,6 @@
 // Rules for editing an order's lines on the order page (decision 116). Pure functions, shared by the screen, the server action and the tests.
 export type LineEdit = { id: string; qty: string; cost: string };
-export type NewLine = { key: string; productId: string; qty: string; cost: string };
+export type NewLine = { key: string; productId: string; qty: string; cost: string; update?: boolean };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const QTY_MSG = "Quantity must be a whole number of 1 or more.";

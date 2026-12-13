@@ -6,7 +6,7 @@ import { friendlyDbError } from "@/lib/forms";
 import { checkLineRows, type LineEdit, type NewLine } from "@/lib/orderLineEdit";
 import { requireWorkspace } from "@/lib/workspace";
 
-export type SaveLinesResult = { ok: true } | { ok: false; error?: string; fields?: Record<string, string> };
+export type SaveLinesResult = { ok: true; warnings?: string[] } | { ok: false; error?: string; fields?: Record<string, string> };
 
 const LOCKED = "Order lines are locked because the order has an active payment. Void the payment first if a line must change.";
 
@@ -19,7 +19,7 @@ export async function saveOrderLines(input: { orderId: string; edits: LineEdit[]
   const orderId = String(input?.orderId ?? "");
   if (!UUID_RE.test(orderId)) return { ok: false, error: "That order could not be found." };
   const edits = (Array.isArray(input.edits) ? input.edits : []).map((e) => ({ id: String(e.id), qty: String(e.qty ?? ""), cost: String(e.cost ?? "") }));
-  const adds = (Array.isArray(input.adds) ? input.adds : []).map((a) => ({ key: String(a.key), productId: String(a.productId ?? ""), qty: String(a.qty ?? ""), cost: String(a.cost ?? "") }));
+  const adds = (Array.isArray(input.adds) ? input.adds : []).map((a) => ({ key: String(a.key), productId: String(a.productId ?? ""), qty: String(a.qty ?? ""), cost: String(a.cost ?? ""), update: a.update === true }));
   const removes = (Array.isArray(input.removes) ? input.removes : []).map(String);
   if (edits.length + adds.length + removes.length > 600 || [...edits.map((e) => e.id), ...removes].some((id) => !UUID_RE.test(id))) return { ok: false, error: "Nothing to save." };
   if (edits.length + adds.length + removes.length === 0) return { ok: true };
@@ -63,6 +63,18 @@ export async function saveOrderLines(input: { orderId: string; edits: LineEdit[]
     const { error } = await supabase.from("order_lines").delete().in("id", removes).eq("order_id", orderId);
     if (error) return fail(error);
   }
+  // Optional: keep the cost typed on a new row as this supplier's catalogue price (links the product if it was not linked).
+  const warnings: string[] = [];
+  for (const a of adds) {
+    if (!a.update || a.cost.trim() === "") continue;
+    const found = await supabase.from("supplier_products").select("id").eq("workspace_id", workspace.id).eq("supplier_id", supplierId).eq("product_id", a.productId).maybeSingle();
+    const row = found.data as { id: string } | null;
+    const res = row
+      ? await supabase.from("supplier_products").update({ current_unit_cost: Number(a.cost), archived_at: null }).eq("id", row.id)
+      : await supabase.from("supplier_products").insert({ workspace_id: workspace.id, supplier_id: supplierId, product_id: a.productId, current_unit_cost: Number(a.cost) });
+    if (res.error) warnings.push("One supplier price could not be updated. The order lines were saved.");
+  }
+  if (warnings.length) revalidatePath("/catalogue", "layout");
   revalidatePath(`/orders/${orderId}`); revalidatePath("/orders"); revalidatePath("/finances"); revalidatePath("/home");
-  return { ok: true };
+  return { ok: true, warnings: [...new Set(warnings)] };
 }
