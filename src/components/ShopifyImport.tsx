@@ -133,11 +133,18 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
         <section className="card istep">
           <h3>Upload your Shopify products file</h3>
           <p className="muted">The file stays in your browser until you confirm the import. Nothing in Shopify is changed, and no store password is needed.</p>
-          <ol className="small muted ihow">
-            <li>In Shopify, open <b>Products</b> and choose <b>Export</b>.</li>
-            <li>Pick <b>All products</b> and <b>CSV for Excel, Numbers, or other spreadsheet programs</b>, then export.</li>
-            <li>Upload the file you receive by email or download.</li>
-          </ol>
+          <details className="ihelp" open>
+            <summary>How to get the file from Shopify</summary>
+            <ol className="small ihow">
+              <li>Sign in to your Shopify admin and click <b>Products</b> in the left menu.</li>
+              <li>Click <b>Export</b> (top right, next to Import).</li>
+              <li>Choose <b>All products</b> so nothing is left out. If you have a filter or search active, the export may include only what you can see.</li>
+              <li>Under <b>Export as</b>, choose <b>CSV for Excel, Numbers, or other spreadsheet programs</b>.</li>
+              <li>Click <b>Export products</b>. A small store downloads the file straight away. For a larger store Shopify emails the file to the store's email address, so open that email and download the .csv.</li>
+              <li>Come back here and upload that file.</li>
+            </ol>
+            <p className="small muted" style={{ margin: "6px 0 0" }}><b>Tip:</b> upload the file exactly as Shopify gave it. If you open and re-save it in Excel, long barcode numbers can be turned into scientific notation (1.23E+12), which breaks the barcode match.</p>
+          </details>
           {error && <div className="errs" role="alert">{error}</div>}
           {reading && <FunLoader kind="import" label="Reading your file…" compact />}
           <div>

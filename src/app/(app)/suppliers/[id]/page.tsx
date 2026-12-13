@@ -39,7 +39,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
           <div className="noimg"><span>No contact photo yet. A photo of the person or their business card helps at the dock.</span></div>
         )}
         <div className="row pheroctl">
-          <ImageUpload workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
+          <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
           {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
         </div>
       </section>
