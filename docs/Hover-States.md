@@ -18,6 +18,7 @@ Placement (above, flipped below when there is no room, kept on screen, arrow poi
 | Margin "i" help on a supplier price | `data-tip` |
 | Product name and Details links on Catalogue | `data-tip` |
 | Orders: Track (no URL yet), paid percentage bar, Est. completion header and delivered-date dot | `data-tip` |
+| Order page lines: trash can (Remove / Remove row) | `data-tip` |
 | Receipt phone page: Retry badge | `data-tip` |
 | Categories page: drag grip | `data-tip` |
 | Trend charts: dots and bars | `data-tip` |

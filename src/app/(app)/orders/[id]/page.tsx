@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
+import { OrderLinesEditor } from "@/components/OrderLinesEditor";
 import { productImageUrls } from "@/lib/thumbs";
 import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/lib/workspace";
@@ -125,54 +126,31 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <div className="stack">
           <section className="card" id="lines">
             <header><h3>Products</h3>{locked ? <Chip tone="muted">Locked: active payment exists</Chip> : <span className="muted small">Editable until the first active payment</span>}</header>
-            <div className="tw">
-              <table>
-                <thead><tr><th aria-label="Picture"></th><th>Product (snapshot)</th><th>SKU</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th>{!locked && <th></th>}</tr></thead>
-                <tbody>
-                  {lines.map((l) => (
-                    <tr key={l.id}>
-                      <td className="thumbcell">{images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={l.product_name_snapshot} />}</td>
-                      <td>{l.product_name_snapshot}</td>
-                      <td className="mono">{l.sku_snapshot}</td>
-                      <td className="num">{locked ? l.quantity.toLocaleString("en-US") : <input form={`ln-${l.id}`} name="quantity" inputMode="numeric" defaultValue={l.quantity} aria-label={`Quantity of ${l.product_name_snapshot}`} className="narrowin" style={{ width: 84 }} />}</td>
-                      <td className="num">{locked ? money(l.unit_cost, cur0) : <input form={`ln-${l.id}`} name="unit_cost" inputMode="decimal" defaultValue={String(Number(l.unit_cost))} aria-label={`Unit cost of ${l.product_name_snapshot}`} className="narrowin" style={{ width: 100 }} />}</td>
-                      <td className="num">{money(subtotalCents([l]) / 100, cur0)}</td>
-                      {!locked && (
-                        <td className="num">
-                          <ActionForm id={`ln-${l.id}`} name="orders.saveLine" success="Line saved" className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-                            <input type="hidden" name="order_id" value={order.id} />
-                            <input type="hidden" name="line_id" value={l.id} />
-                            <button type="submit">Save</button>
-                            <button type="submit" data-action="orders.removeLine" data-success="Product removed" className="danger" aria-label={`Remove ${l.product_name_snapshot} from this order`}>Remove</button>
-                          </ActionForm>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!locked && (
-              <details className="addline">
-              <summary><span className="addbtn">+ Add a product</span></summary>
-              <ActionForm name="orders.addLine" success="Product added" reset className="stack" style={{ marginTop: 14 }}>
-                <h3>Add a product</h3>
-                <input type="hidden" name="order_id" value={order.id} />
-                {addable.length === 0 ? <p className="muted small">Every product priced by {supplierName} is already on this order. Add a price for another product in the Catalogue to list it here.</p> : (
-                  <div className="grid3">
-                    <label className="field"><span>Product</span>
-                      <select name="product_id" defaultValue="" required>
-                        <option value="" disabled>Choose a product</option>
-                        {addable.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}) · {money(priceOf.get(p.id) ?? 0, cur0)}</option>)}
-                      </select>
-                    </label>
-                    <label className="field"><span>Quantity</span><input name="quantity" inputMode="numeric" required /></label>
-                    <label className="field"><span>Unit cost (blank = supplier price)</span><input name="unit_cost" inputMode="decimal" /></label>
-                  </div>
-                )}
-                {addable.length > 0 && <div className="row"><button type="submit">Add product</button></div>}
-              </ActionForm>
-              </details>
+            {locked ? (
+              <div className="tw">
+                <table>
+                  <thead><tr><th aria-label="Picture"></th><th>Product (snapshot)</th><th>SKU</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th></tr></thead>
+                  <tbody>
+                    {lines.map((l) => (
+                      <tr key={l.id}>
+                        <td className="thumbcell">{images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={l.product_name_snapshot} />}</td>
+                        <td>{l.product_name_snapshot}</td>
+                        <td className="mono">{l.sku_snapshot}</td>
+                        <td className="num">{l.quantity.toLocaleString("en-US")}</td>
+                        <td className="num">{money(l.unit_cost, cur0)}</td>
+                        <td className="num">{money(subtotalCents([l]) / 100, cur0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <OrderLinesEditor
+                key={lines.map((l) => `${l.id}:${l.quantity}:${l.unit_cost}`).join("|")}
+                orderId={order.id} currency={cur0} supplierName={supplierName}
+                lines={lines.map((l) => ({ id: l.id, name: l.product_name_snapshot, sku: l.sku_snapshot, qty: String(l.quantity), cost: String(Number(l.unit_cost)), image: images.get(l.product_id) ?? null }))}
+                addable={addable.map((p) => ({ id: p.id, name: p.name, sku: p.sku, price: Number(priceOf.get(p.id) ?? 0) }))}
+              />
             )}
           </section>
 

@@ -195,69 +195,6 @@ export async function setProductionDays(formData: FormData): Promise<void> {
   return redirect(here);
 }
 
-const intIn = (raw: string, min: number, max: number): number | null => (/^\d{1,7}$/.test(raw) && Number(raw) >= min && Number(raw) <= max ? Number(raw) : null);
-const LOCKED = "Order lines are locked because the order has an active payment. Void the payment first if a line must change.";
-const lineError = (e: { code?: string; message: string }): string =>
-  e.message.includes("locked") ? LOCKED : e.message.includes("at least one line") ? "An order must keep at least one line." : friendlyDbError(e, "This line");
-
-export async function saveLine(formData: FormData): Promise<void> {
-  const id = orderId(formData);
-  const here = `/orders/${id}`;
-  const lineId = text(formData, "line_id");
-  if (!UUID_RE.test(lineId)) return redirect(here);
-  const qty = intIn(text(formData, "quantity"), 1, 9999999);
-  const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
-  const c = new Check();
-  if (qty === null) c.add("quantity", "Quantity must be a whole number of 1 or more.");
-  c.addIf("unit_cost", cost.error);
-  if (!cost.error && cost.value === null) c.add("unit_cost", "Enter the unit cost.");
-  c.failIfAny(here);
-  const supabase = await createClient();
-  const { error } = await supabase.from("order_lines").update({ quantity: qty, unit_cost: cost.value }).eq("id", lineId).eq("order_id", id);
-  if (error) return failTo(here, lineError(error));
-  revalidateOrder(id);
-  return redirect(here);
-}
-
-export async function removeLine(formData: FormData): Promise<void> {
-  const id = orderId(formData);
-  const here = `/orders/${id}`;
-  const lineId = text(formData, "line_id");
-  if (!UUID_RE.test(lineId)) return redirect(here);
-  const supabase = await createClient();
-  const { error } = await supabase.from("order_lines").delete().eq("id", lineId).eq("order_id", id);
-  if (error) return failTo(here, lineError(error));
-  revalidateOrder(id);
-  return redirect(here);
-}
-
-export async function addLine(formData: FormData): Promise<void> {
-  const id = orderId(formData);
-  const here = `/orders/${id}`;
-  const productId = text(formData, "product_id");
-  const qty = intIn(text(formData, "quantity"), 1, 9999999);
-  const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
-  const c = new Check();
-  if (!UUID_RE.test(productId)) c.add("product_id", "Choose a product to add.");
-  if (qty === null) c.add("quantity", "Quantity must be a whole number of 1 or more.");
-  c.addIf("unit_cost", cost.error);
-  c.failIfAny(here);
-  const { supabase, workspace } = await requireWorkspace();
-  let unit = cost.value;
-  if (unit === null) {
-    // Blank cost means "use this supplier's current price for the product".
-    const { data: order } = await supabase.from("orders").select("supplier_id").eq("id", id).maybeSingle();
-    const { data: price } = order
-      ? await supabase.from("supplier_products").select("current_unit_cost").eq("workspace_id", workspace.id).eq("supplier_id", (order as { supplier_id: string }).supplier_id).eq("product_id", productId).is("archived_at", null).maybeSingle()
-      : { data: null };
-    if (!price) return failFields(here, { unit_cost: "This supplier has no current price for that product. Enter a unit cost." });
-    unit = Number((price as { current_unit_cost: number | string }).current_unit_cost);
-  }
-  const { error } = await supabase.from("order_lines").insert({ workspace_id: workspace.id, order_id: id, product_id: productId, quantity: qty, unit_cost: unit });
-  if (error) return error.code === "23505" ? failFields(here, { product_id: "That product is already on this order. Edit its line instead." }) : failTo(here, lineError(error));
-  revalidateOrder(id);
-  return redirect(here);
-}
 
 export async function saveCharge(formData: FormData): Promise<void> {
   const id = orderId(formData);
