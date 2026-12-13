@@ -253,3 +253,12 @@ eq([reorder.moveItem(["a","b","c","d"],0,2),reorder.moveItem(["a","b","c","d"],3
   eq([pg.chunk([1,2,3,4,5],2),pg.chunk([],3)],[[[1,2],[3,4],[5]],[]],"paging: splitting a list into groups");
 }
 eq([pg.searchWords("  PO-12  Acme,  (x)% "),pg.searchWords("a a b"),pg.searchWords("")],[["po-12","acme","x"],["a","b"],[]],"paging: search words are split, de-duplicated and made safe for a filter");
+// ---- field errors (decision 107)
+{
+  const f = encodeURIComponent(JSON.stringify({ name: "Enter a product name.", sku: "Enter a SKU." }));
+  const r = rdg.readRedirect(`/catalogue/new?error=${encodeURIComponent("Enter a product name.")}&fields=${f}`, "/catalogue/new");
+  eq([r.ok, r.error, r.fields], [false, "Enter a product name.", { name: "Enter a product name.", sku: "Enter a SKU." }], "field errors: every problem comes back with its field");
+  const plain = rdg.readRedirect(`/catalogue/new?error=${encodeURIComponent("Boom")}`, "/catalogue/new");
+  eq([plain.ok, plain.fields], [false, undefined], "field errors: an error with no fields stays a plain message");
+  eq([rdg.readFields("not json"), rdg.readFields("[1]"), rdg.readFields('{"a":1}'), rdg.readFields(null), rdg.readFields('{"a":"x"}')], [undefined, undefined, undefined, undefined, { a: "x" }], "field errors: bad input is ignored");
+}

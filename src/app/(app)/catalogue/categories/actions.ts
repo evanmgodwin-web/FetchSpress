@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { UUID_RE } from "@/lib/format";
-import { failTo, friendlyDbError, text } from "@/lib/forms";
+import { failFields, failTo, friendlyDbError, text } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
 
 const HERE = "/catalogue/categories";
@@ -12,10 +12,10 @@ const dup = (e: { code?: string }) => e.code === "23505";
 
 export async function addCategory(formData: FormData): Promise<void> {
   const name = text(formData, "name");
-  if (!name) return failTo(HERE, "Enter a category name.");
+  if (!name) return failFields(HERE, { name: "Enter a category name." });
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("categories").insert({ workspace_id: workspace.id, name });
-  if (error) return failTo(HERE, dup(error) ? `There is already a category called “${name}”.` : friendlyDbError(error, "The category"));
+  if (error) return dup(error) ? failFields(HERE, { name: `There is already a category called “${name}”.` }) : failTo(HERE, friendlyDbError(error, "The category"));
   refresh();
   return done(`Category “${name}” added.`);
 }
@@ -23,10 +23,10 @@ export async function addCategory(formData: FormData): Promise<void> {
 export async function renameCategory(formData: FormData): Promise<void> {
   const id = text(formData, "id"), name = text(formData, "name");
   if (!UUID_RE.test(id)) return failTo(HERE, "That category could not be found.");
-  if (!name) return failTo(HERE, "A category needs a name.");
+  if (!name) return failFields(HERE, { name: "A category needs a name." });
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("categories").update({ name }).eq("workspace_id", workspace.id).eq("id", id);
-  if (error) return failTo(HERE, dup(error) ? `There is already a category called “${name}”.` : friendlyDbError(error, "The category"));
+  if (error) return dup(error) ? failFields(HERE, { name: `There is already a category called “${name}”.` }) : failTo(HERE, friendlyDbError(error, "The category"));
   refresh();
   return done("Category renamed. Products that use it show the new name.");
 }
@@ -50,10 +50,10 @@ export async function deleteCategory(formData: FormData): Promise<void> {
 export async function addSubcategory(formData: FormData): Promise<void> {
   const categoryId = text(formData, "category_id"), name = text(formData, "name");
   if (!UUID_RE.test(categoryId)) return failTo(HERE, "That category could not be found.");
-  if (!name) return failTo(HERE, "Enter a subcategory name.");
+  if (!name) return failFields(HERE, { name: "Enter a subcategory name." });
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("subcategories").insert({ workspace_id: workspace.id, category_id: categoryId, name });
-  if (error) return failTo(HERE, dup(error) ? `This category already has a subcategory called “${name}”.` : friendlyDbError(error, "The subcategory"));
+  if (error) return dup(error) ? failFields(HERE, { name: `This category already has a subcategory called “${name}”.` }) : failTo(HERE, friendlyDbError(error, "The subcategory"));
   refresh();
   return done(`Subcategory “${name}” added.`);
 }
@@ -61,10 +61,10 @@ export async function addSubcategory(formData: FormData): Promise<void> {
 export async function renameSubcategory(formData: FormData): Promise<void> {
   const id = text(formData, "id"), name = text(formData, "name");
   if (!UUID_RE.test(id)) return failTo(HERE, "That subcategory could not be found.");
-  if (!name) return failTo(HERE, "A subcategory needs a name.");
+  if (!name) return failFields(HERE, { name: "A subcategory needs a name." });
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("subcategories").update({ name }).eq("workspace_id", workspace.id).eq("id", id);
-  if (error) return failTo(HERE, dup(error) ? `This category already has a subcategory called “${name}”.` : friendlyDbError(error, "The subcategory"));
+  if (error) return dup(error) ? failFields(HERE, { name: `This category already has a subcategory called “${name}”.` }) : failTo(HERE, friendlyDbError(error, "The subcategory"));
   refresh();
   return done("Subcategory renamed. Products that use it show the new name.");
 }

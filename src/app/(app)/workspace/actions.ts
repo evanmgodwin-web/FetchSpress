@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { UUID_RE } from "@/lib/format";
-import { failTo, friendlyDbError, text } from "@/lib/forms";
+import { Check, failFields, failTo, friendlyDbError, text } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
 
 const HERE = "/workspace";
@@ -21,8 +21,10 @@ function explain(error: { code?: string; message: string }, what: string): strin
 export async function saveWorkspace(formData: FormData): Promise<void> {
   const name = text(formData, "name");
   const timezone = text(formData, "timezone");
-  if (!name) return failTo(HERE, "Give the workspace a name.");
-  try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); } catch { return failTo(HERE, "Choose a time zone from the list, for example America/Chicago."); }
+  const c = new Check();
+  if (!name) c.add("name", "Give the workspace a name.");
+  try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); } catch { c.add("timezone", "Choose a time zone from the list, for example America/Chicago."); }
+  c.failIfAny(HERE);
   const { supabase, workspace } = await requireWorkspace();
   const { data, error } = await supabase.from("workspaces").update({ name, timezone }).eq("id", workspace.id).select("id");
   if (error) return failTo(HERE, explain(error, "The settings"));
@@ -34,7 +36,8 @@ export async function saveWorkspace(formData: FormData): Promise<void> {
 export async function inviteMember(formData: FormData): Promise<void> {
   const email = text(formData, "email");
   const role = text(formData, "role") === "owner" ? "owner" : "member";
-  if (!email) return failTo(HERE, "Enter the person's email address.");
+  if (!email) failFields(HERE, { email: "Enter the person's email address." });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) failFields(HERE, { email: "Enter a valid email address." });
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.rpc("invite_member", { p_workspace_id: workspace.id, p_email: email, p_role: role });
   if (error) return failTo(HERE, error.code === "42501" ? "Only an Owner can invite people." : explain(error, "The invite"));
