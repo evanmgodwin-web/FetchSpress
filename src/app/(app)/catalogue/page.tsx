@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ImportUndoBanner } from "@/components/ImportUndoBanner";
 import { Avatar, productPalette } from "@/components/Avatar";
+import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
@@ -58,10 +59,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
         <div className="row">
           <Link href="/catalogue/categories" className="btn">Categories &amp; subcategories</Link>
           <Link href="/catalogue/import" className="btn">Import</Link>
-          <div className="seg hide-m" role="group" aria-label="Layout">
-            <Link data-keep-q href={q ? `/catalogue?q=${encodeURIComponent(q)}` : "/catalogue"} className={view === "cards" ? undefined : "on"}>Table</Link>
-            <Link data-keep-q href={`/catalogue?${q ? `q=${encodeURIComponent(q)}&` : ""}view=cards`} className={view === "cards" ? "on" : undefined}>Cards</Link>
-          </div>
+          <ViewToggle initial={view === "cards" ? "cards" : "table"} targetId="viewroot" />
           <Link className="btn primary" href="/catalogue/new">New product</Link>
         </div>
         <LiveSearch initial={q} placeholder="Search name, SKU, barcode or category" label="Search products" emptyText="No products match" />
@@ -70,7 +68,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
       {all.length === 0 ? (
         <div className="empty">No products yet. Use New product to add your first one. The Shopify import comes in a later slice.</div>
       ) : (
-        <div className={view === "cards" ? "cardsview" : undefined}>
+        <div id="viewroot" className={view === "cards" ? "cardsview" : undefined}>
           <div className="otablewrap">
             <table className="otable qvtable">
               <thead>

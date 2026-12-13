@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
+import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { StatusPill } from "@/components/StatusPill";
@@ -48,10 +49,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </div>
         <div className="row">
           <LiveSearch initial={search} placeholder="Search order, supplier or status" label="Search orders" emptyText="No orders match" />
-          <div className="seg hide-m" role="group" aria-label="Layout">
-            <Link data-keep-q href={q({ view: undefined })} className={cardsOnly ? undefined : "on"}>Table</Link>
-            <Link data-keep-q href={q({ view: "cards" })} className={cardsOnly ? "on" : undefined}>Cards</Link>
-          </div>
+          <ViewToggle initial={cardsOnly ? "cards" : "table"} targetId="viewroot" />
           <Link className="btn primary hide-m" href="/orders/new">New order</Link>
         </div>
       </div>
@@ -66,7 +64,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       {orders.length === 0 ? (
         <div className="empty">{all.length === 0 ? "No orders yet. Use New order to create your first one." : "No orders with this status."}</div>
       ) : (
-        <div className={cardsOnly ? "cardsview" : undefined}>
+        <div id="viewroot" className={cardsOnly ? "cardsview" : undefined}>
           <div className="otablewrap">
             <table className="otable">
               <thead>
