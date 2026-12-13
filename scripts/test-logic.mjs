@@ -205,3 +205,19 @@ eq([fun.funPercent(0,10),fun.funPercent(3,10),fun.funPercent(10,10),fun.funPerce
 eq([fun.funMessage("upload",0)!==fun.funMessage("upload",1),fun.funMessage("import",0)===fun.funMessage("import",5),fun.funMessage("work",-1).length>0],[true,true,true],"loader: messages rotate and wrap around");
 eq([fun.holdRemaining(1000,1300),fun.holdRemaining(1000,5000),fun.holdRemaining(1000,1000,500)],[900,0,500],"loader: quick work is held on screen for a minimum time");
 eq([reorder.moveItem(["a","b","c","d"],0,2),reorder.moveItem(["a","b","c","d"],3,0),reorder.moveItem(["a","b"],0,5),reorder.moveItem(["a","b"],1,1)],[["b","c","a","d"],["d","a","b","c"],["a","b"],["a","b"]],"reorder: moves an item, and ignores moves out of range");
+
+// ---- ticking a margin price shows at once
+{
+  const Pm=(id,sid,cost,flag,at=null)=>({id,supplier_id:sid,cost,use_for_margin:flag,flagged_at:at});
+  const Lm={order_id:"o1",order_number:"PO-00004",supplier_id:"Y",unit_cost:2.89,created_at:"2026-12-13T03:00:00+00:00"};
+  const before=[Pm("t","T",1.29,true,"2026-12-01T00:00:00+00:00"),Pm("y","Y",2.62,false)];
+  eq([mg.marginBasis(before,Lm).flagId,mg.marginBasis(before,Lm).cost],["y",2.89],"margin: an old tick loses to the latest order");
+  const after=mg.tickPrice(before,"t",Lm,Date.parse("2026-12-13T04:30:00Z"));
+  const b2=mg.marginBasis(after,Lm);
+  eq([b2.flagId,b2.cost,b2.picked,after.filter((x)=>x.use_for_margin).length],["t",1.29,true,1],"margin: ticking a price makes it the one in use and clears the others");
+  const early=mg.tickPrice(before,"t",Lm,Date.parse("2026-12-13T02:00:00Z"));
+  eq(mg.marginBasis(early,Lm).flagId,"t","margin: a tick still counts when this computer's clock is behind the server's");
+  eq([mg.priceHint(b2,"t"),mg.priceHint(b2,"y")],["Margin uses this price. Tick another supplier's price to switch.","Tick to use this price for margin until your next order."],"margin: card notes follow the choice");
+  eq(mg.marginNote(b2,2,{T:"Test Supplier 1",Y:"Yageli"}),"Cost from Test Supplier 1's current price, which you chose. It stays until your next order.","margin: note names the chosen supplier");
+  eq(mg.marginNote(mg.marginBasis(before,Lm),2,{Y:"Yageli"}),"Cost from PO-00004, your latest order (Yageli).","margin: note names the latest order");
+}
