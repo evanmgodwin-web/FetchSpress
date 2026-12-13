@@ -671,4 +671,5 @@ input.invalid,select.invalid,textarea.invalid{border-color:var(--bad);box-shadow
 input.edited,select.edited{background:var(--warn-bg);border-color:var(--warn)}
 .rowgone td{opacity:.55}.rowgone td:last-child{opacity:1}.rowgone td:nth-child(2){text-decoration:line-through}
 .rownew td{vertical-align:top}.rownew select{width:100%}
-
+.chosen{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.rownew .picklist{margin-top:6px}
