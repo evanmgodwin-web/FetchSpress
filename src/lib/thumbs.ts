@@ -6,6 +6,15 @@ const chunk = <T,>(list: T[], n: number): T[][] => {
   return out;
 };
 
+// A signed address is different every time it is made, so a list that is built again (a search, a page change) would give every
+// picture a new address and the browser would load them all again, which looks like a flicker. Addresses made by this server are
+// kept and reused until they are about to expire, so the same picture keeps the same address. The file is looked up first as the
+// signed-in person (RLS), so nobody gets an address for a picture they cannot see.
+const SIGN_FOR = 3600;
+const REUSE_UNTIL_LEFT = 900;
+const signed = new Map<string, { url: string; expires: number }>();
+const stillGood = (path: string) => { const e = signed.get(path); return e && e.expires - Date.now() / 1000 > REUSE_UNTIL_LEFT ? e.url : undefined; };
+
 /**
  * One-hour signed addresses for the picture of each owner (product or supplier) that has one, keyed by owner id.
  * Looks files up in small batches so a long list never makes an address too long.
@@ -28,12 +37,18 @@ export async function imageUrlsByOwner(
       if (pid) pathToProduct.set(f.storage_path, pid);
     }
   }
-  for (const paths of chunk([...pathToProduct.keys()], 200)) {
-    const { data } = await supabase.storage.from("workspace-files").createSignedUrls(paths, 3600);
+  const toSign: string[] = [];
+  for (const [path, pid] of pathToProduct) {
+    const url = stillGood(path);
+    if (url) result.set(pid, url); else toSign.push(path);
+  }
+  for (const paths of chunk(toSign, 200)) {
+    const { data } = await supabase.storage.from("workspace-files").createSignedUrls(paths, SIGN_FOR);
     for (const r of data ?? []) {
       const pid = r.path ? pathToProduct.get(r.path) : undefined;
-      if (pid && r.signedUrl) result.set(pid, r.signedUrl);
+      if (pid && r.signedUrl) { result.set(pid, r.signedUrl); signed.set(r.path as string, { url: r.signedUrl, expires: Date.now() / 1000 + SIGN_FOR }); }
     }
+    if (signed.size > 5000) for (const k of [...signed.keys()].slice(0, 2500)) signed.delete(k); // keep it small
   }
   return result;
 }
