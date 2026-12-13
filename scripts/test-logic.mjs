@@ -252,3 +252,4 @@ eq([reorder.moveItem(["a","b","c","d"],0,2),reorder.moveItem(["a","b","c","d"],3
      ["/catalogue?q=game+boy&view=cards","/catalogue?pp=100&page=3","/inventory?page=2","/catalogue"],"paging: addresses keep the search and layout, and leave out defaults");
   eq([pg.chunk([1,2,3,4,5],2),pg.chunk([],3)],[[[1,2],[3,4],[5]],[]],"paging: splitting a list into groups");
 }
+eq([pg.searchWords("  PO-12  Acme,  (x)% "),pg.searchWords("a a b"),pg.searchWords("")],[["po-12","acme","x"],["a","b"],[]],"paging: search words are split, de-duplicated and made safe for a filter");
