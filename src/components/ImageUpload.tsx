@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_FILE_BYTES, storagePath } from "@/lib/files";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { shrink } from "@/lib/shrink";
@@ -14,15 +14,18 @@ type Props = {
   onUploaded: (file: { id: string; path: string; name: string; type: string; size: number }) => Promise<string | null>;
   label?: string;
   maxSide?: number;
+  /** Lets the person paste an image from the clipboard (Ctrl+V or ⌘V) anywhere on the page. Use on one uploader per page. */
+  allowPaste?: boolean;
 };
 
-export function ImageUpload({ workspaceId, onUploaded, label = "Add image", maxSide = 1600 }: Props) {
+export function ImageUpload({ workspaceId, onUploaded, label = "Add image", maxSide = 1600, allowPaste = false }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("Getting your photo ready…");
   const [message, setMessage] = useState<string | null>(null);
 
+  const latest = useRef<(f: File | undefined) => Promise<void>>(async () => {});
   async function pick(file: File | undefined) {
     if (!file) return;
     setMessage(null);
@@ -57,10 +60,28 @@ export function ImageUpload({ workspaceId, onUploaded, label = "Add image", maxS
     }
   }
 
+  latest.current = pick;
+  useEffect(() => {
+    if (!allowPaste) return;
+    function onPaste(e: ClipboardEvent) {
+      const t = e.target as HTMLElement | null;
+      // leave normal pasting into text boxes alone
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.kind === "file" && i.type.startsWith("image/"));
+      const file = item?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      void latest.current(file);
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [allowPaste]);
+
   return (
     <div className="imgup">
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
       <button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Uploading…" : label}</button>
+      {allowPaste && !busy && <span className="muted small"> or paste an image (Ctrl+V / ⌘V)</span>}
       {busy && <FunLoader kind="upload" label={stage} compact />}
       {message && <p className="alert" role="alert" style={{ margin: "8px 0 0" }}>{message}</p>}
     </div>

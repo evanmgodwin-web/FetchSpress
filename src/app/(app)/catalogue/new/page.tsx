@@ -20,7 +20,7 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="card narrow">
-        <ProductForm action={saveProduct} categories={(categoriesRes.data ?? []) as { id: string; name: string }[]} subcategories={(subcategoriesRes.data ?? []) as { id: string; name: string; category_id: string }[]} submitLabel="Create product" />
+        <ProductForm action={saveProduct} categories={(categoriesRes.data ?? []) as { id: string; name: string }[]} subcategories={(subcategoriesRes.data ?? []) as { id: string; name: string; category_id: string }[]} submitLabel="Create product" workspaceId={workspace.id} />
       </div>
     </>
   );

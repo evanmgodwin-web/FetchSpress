@@ -1,7 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
+import { FunLoader } from "@/components/FunLoader";
+import { MAX_FILE_BYTES, storagePath } from "@/lib/files";
+import { createBrowserSupabase } from "@/lib/supabase/client";
+import { shrink } from "@/lib/shrink";
+import { setProductImage } from "@/app/(app)/catalogue/image-actions";
 
 export type ProductValues = {
   id?: string; name?: string; sku?: string; category_id?: string | null; subcategory_id?: string | null; gtin?: string | null; msrp?: number | string | null;
@@ -12,12 +18,71 @@ type Subcategory = Named & { category_id: string };
 
 const v = (x: number | string | null | undefined): string => (x === null || x === undefined ? "" : String(x));
 
-export function ProductForm({ action, product, categories, subcategories, submitLabel }: {
-  action: (formData: FormData) => Promise<{ error: string } | void>; product?: ProductValues; categories: Named[]; subcategories: Subcategory[]; submitLabel: string;
+export function ProductForm({ action, product, categories, subcategories, submitLabel, workspaceId }: {
+  action: (formData: FormData) => Promise<{ error: string } | { id: string } | void>; product?: ProductValues; categories: Named[]; subcategories: Subcategory[]; submitLabel: string;
+  /** Given on the new-product screen: lets the person choose or paste a picture to attach once the product is created. */
+  workspaceId?: string;
 }) {
   const current = product?.subcategory_id ? `s:${product.category_id}:${product.subcategory_id}` : product?.category_id ? `b:${product.category_id}` : "";
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const picker = useRef<HTMLInputElement>(null);
+  const [image, setImage] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [imageNote, setImageNote] = useState<string | null>(null);
+  const [wait, setWait] = useState<string | null>(null);
+  const canAddImage = !product?.id && !!workspaceId;
+
+  function chooseImage(file: File | undefined | null) {
+    if (!file) return;
+    setImageNote(null);
+    if (!file.type.startsWith("image/")) return setImageNote("Choose a photo (JPEG, PNG, WebP or HEIC).");
+    setImage(file);
+  }
+  useEffect(() => {
+    if (!image) { setPreview(null); return; }
+    const url = URL.createObjectURL(image);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
+  // Paste an image with Ctrl+V or ⌘V, unless the person is typing in a field.
+  useEffect(() => {
+    if (!canAddImage) return;
+    function onPaste(e: ClipboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.kind === "file" && i.type.startsWith("image/"));
+      const file = item?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      chooseImage(file);
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [canAddImage]);
+
+  /** Uploads the chosen picture for the product that was just created. Returns a message when it did not attach. */
+  async function attachImage(productId: string, file: File): Promise<string | null> {
+    try {
+      setWait("Getting your photo ready…");
+      const small = await shrink(file, 1600);
+      const body: Blob = small ?? file;
+      const type = small ? "image/jpeg" : file.type;
+      const base = file.name.replace(/\.[^.]+$/, "") || "photo";
+      const name = small ? `${base}.jpg` : file.name;
+      if (body.size > MAX_FILE_BYTES) return "That photo is larger than 25 MB.";
+      const id = crypto.randomUUID();
+      const path = storagePath(workspaceId as string, id, name);
+      setWait("Uploading your photo…");
+      const up = await createBrowserSupabase().storage.from("workspace-files").upload(path, body, { contentType: type, upsert: false });
+      if (up.error) return "The upload did not work.";
+      setWait("Saving it…");
+      return await setProductImage(productId, { id, path, name, type, size: body.size });
+    } catch {
+      return "The upload did not work.";
+    }
+  }
 
   // The form is submitted from here, not as a plain form action, so that a failed save leaves everything typed in place (decision 85).
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -25,14 +90,23 @@ export function ProductForm({ action, product, categories, subcategories, submit
     if (busy) return;
     setBusy(true);
     try {
-      const res = await action(new FormData(e.currentTarget));
+      const fd = new FormData(e.currentTarget);
+      if (canAddImage && image) fd.set("no_redirect", "1");
+      const res = await action(fd);
       if (res && "error" in res) toast(res.error, { kind: "error", persistent: true });
+      else if (res && "id" in res) {
+        // The product exists now. A picture that fails to attach never undoes it.
+        const problem = image ? await attachImage(res.id, image) : null;
+        router.push(`/catalogue/${res.id}${problem ? `?error=${encodeURIComponent(`The product was created, but its picture did not attach (${problem}) Add it here.`)}` : ""}`);
+        return;
+      }
     } catch (err) {
       // A successful save redirects, which the framework signals by throwing; let it through.
       if (err && typeof err === "object" && "digest" in err && String((err as { digest: unknown }).digest).startsWith("NEXT_REDIRECT")) throw err;
       toast("The product could not be saved. Check your connection and try again.", { kind: "error", persistent: true });
     } finally {
       setBusy(false);
+      setWait(null);
     }
   }
 
@@ -69,6 +143,20 @@ export function ProductForm({ action, product, categories, subcategories, submit
           <option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option>
         </select>
       </fieldset>
+      {canAddImage && (
+        <div className="field">
+          <span>Image (optional)</span>
+          <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => { chooseImage(e.target.files?.[0]); e.target.value = ""; }} />
+          <div className="row" style={{ gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            {preview && <img src={preview} alt="Chosen product image" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8, border: "1px solid var(--line)" }} />}
+            <button type="button" disabled={busy} onClick={() => picker.current?.click()}>{image ? "Choose a different image" : "Add image"}</button>
+            {image && <button type="button" className="linkbtn" disabled={busy} onClick={() => setImage(null)}>Remove</button>}
+            {!image && <span className="muted small">or paste an image (Ctrl+V / ⌘V). It is added when you create the product.</span>}
+          </div>
+          {imageNote && <p className="alert" role="alert" style={{ margin: "8px 0 0" }}>{imageNote}</p>}
+        </div>
+      )}
+      {wait && <FunLoader kind="upload" label={wait} compact />}
       <label>Notes<textarea name="notes" rows={3} defaultValue={product?.notes ?? ""} /></label>
       <div className="row"><button type="submit" className="primary" disabled={busy}>{busy ? "Saving…" : submitLabel}</button></div>
     </form>

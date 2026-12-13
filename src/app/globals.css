@@ -588,3 +588,5 @@ div.pcard{cursor:pointer}
 @keyframes funfade{from{opacity:0;transform:translateY(3px)}}
 @media (prefers-reduced-motion:reduce){.funtruck,.funlane.free .funtruck{animation:none}.funlane.free .funtruck{left:calc(50% - 23px)}.funbox{animation:none;opacity:1;transform:translate(-8px,6px) rotate(-60deg)}.funbox.b2{transform:translate(-18px,7px) rotate(-110deg)}.funmsg{animation:none}}
 .imgup .fun{min-width:240px}
+
+.ihelp{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--surface2);margin:8px 0}.ihelp summary{cursor:pointer;font-weight:700;font-size:14px}.ihelp .ihow{margin:8px 0 0;padding-left:20px;display:grid;gap:4px}

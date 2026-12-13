@@ -217,8 +217,9 @@ export default async function ProductPage({ params, searchParams }: {
                   )}
                   <label>{available.length > 0 ? "Or a new supplier" : "New supplier name"}<input name="new_supplier" maxLength={200} placeholder="Company name" /></label>
                   <label>Unit cost<input name="unit_cost" inputMode="decimal" placeholder="e.g. 8.4000" required className="mono" /></label>
-                  <label className="check"><input type="checkbox" name="use_for_margin" /> Use for margin <span className="tip" tabIndex={0} role="note" aria-label={MARGIN_TIP} data-tip={MARGIN_TIP}>i</span></label>
-                  <p className="muted small" style={{ margin: 0 }}>Only one supplier price is used for margin. Ticking this replaces the one in use now.</p>
+                  <label className="check"><input type="checkbox" name="use_for_margin" defaultChecked={prices.length === 0} disabled={prices.length === 0} /> Use for margin <span className="tip" tabIndex={0} role="note" aria-label={MARGIN_TIP} data-tip={MARGIN_TIP}>i</span></label>
+                  {prices.length === 0 && <input type="hidden" name="use_for_margin" value="on" />}
+                  <p className="muted small" style={{ margin: 0 }}>{prices.length === 0 ? "This is the first supplier price for this product, so it is always used for margin. You can choose a different one once there is more than one." : "Only one supplier price is used for margin. Ticking this replaces the one in use now."}</p>
                   <button type="submit" className="primary">Add price</button>
                 </ActionForm>
               </AddSupplierPriceDialog>
@@ -292,7 +293,7 @@ export default async function ProductPage({ params, searchParams }: {
               <div className="noimg"><Avatar name={product.name} /><span>No product image yet</span></div>
             )}
             <div className="row pheroctl">
-              <ImageUpload workspaceId={ws} onUploaded={setProductImage.bind(null, id)} label={imageUrl ? "Replace image" : "Add image"} />
+              <ImageUpload allowPaste workspaceId={ws} onUploaded={setProductImage.bind(null, id)} label={imageUrl ? "Replace image" : "Add image"} />
               {imageUrl && <ActionForm name="catalogue.removeImage" success="Image removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
             </div>
           </section>
