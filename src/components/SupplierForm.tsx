@@ -1,10 +1,12 @@
+import { ActionForm } from "@/components/ActionForm";
+
 export type SupplierValues = {
   id?: string; name?: string; contact_name?: string | null; email?: string | null; phone?: string | null; whatsapp?: string | null; address?: string | null; notes?: string | null;
 };
 
-export function SupplierForm({ action, supplier, submitLabel }: { action: (formData: FormData) => Promise<void>; supplier?: SupplierValues; submitLabel: string }) {
+export function SupplierForm({ name, supplier, submitLabel }: { name: string; supplier?: SupplierValues; submitLabel: string }) {
   return (
-    <form action={action} className="stack">
+    <ActionForm name={name} success="Supplier saved" className="stack">
       {supplier?.id && <input type="hidden" name="id" value={supplier.id} />}
       <label>Company name<input name="name" required defaultValue={supplier?.name ?? ""} maxLength={200} /></label>
       <label>Contact name<input name="contact_name" defaultValue={supplier?.contact_name ?? ""} /></label>
@@ -16,6 +18,6 @@ export function SupplierForm({ action, supplier, submitLabel }: { action: (formD
       <label>Address<textarea name="address" rows={2} defaultValue={supplier?.address ?? ""} /></label>
       <label>Notes<textarea name="notes" rows={3} defaultValue={supplier?.notes ?? ""} /></label>
       <div className="row"><button type="submit" className="primary">{submitLabel}</button></div>
-    </form>
+    </ActionForm>
   );
 }

@@ -5,12 +5,13 @@ import { StatusPill } from "@/components/StatusPill";
 import { STATUSES, STATUS_LABEL, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
 import { orderTotals, subtotalCents } from "@/lib/totals";
 import { randomUUID } from "node:crypto";
-import { addFreight, addLine, recordPayment, removeCharge, removeLine, saveCharge, saveInvoice, saveLine, setProductionDays, setTracking, voidPayment } from "../actions";
+
 import { DocumentUpload } from "@/components/DocumentUpload";
+import { ActionForm } from "@/components/ActionForm";
 import { OrderStatusSelect } from "@/components/OrderStatusSelect";
 import { RemoveDocumentButton } from "@/components/RemoveDocumentButton";
 import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
-import { addOrderDocument, removeOrderDocument } from "../document-actions";
+import { addOrderDocument } from "../document-actions";
 import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
@@ -72,10 +73,6 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     const signed = await supabase.storage.from("workspace-files").createSignedUrls(docs.map((d) => d.storage_path), 3600);
     for (const r of signed.data ?? []) if (r.path && r.signedUrl) docUrls.set(r.path, r.signedUrl);
   }
-  const removeDoc = async (fd: FormData) => {
-    "use server";
-    await removeOrderDocument(id, String(fd.get("file_id") ?? ""));
-  };
   const recordIds = [order.id, ...lines.map((l) => l.id), ...payments.map((p) => p.id), ...freight.map((f) => f.id)];
   const auditRes = await supabase.from("audit_events").select("id, action, occurred_at, previous_values, new_values").eq("workspace_id", ws).in("record_id", recordIds).order("occurred_at", { ascending: false }).limit(30);
   const history = (auditRes.error ? [] : (auditRes.data ?? [])) as AuditRow[];
@@ -136,12 +133,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       <td className="num">{money(subtotalCents([l]) / 100, cur0)}</td>
                       {!locked && (
                         <td className="num">
-                          <form id={`ln-${l.id}`} action={saveLine} className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+                          <ActionForm id={`ln-${l.id}`} name="orders.saveLine" success="Line saved" className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
                             <input type="hidden" name="order_id" value={order.id} />
                             <input type="hidden" name="line_id" value={l.id} />
                             <button type="submit">Save</button>
-                            <button type="submit" formAction={removeLine} className="danger" aria-label={`Remove ${l.product_name_snapshot} from this order`}>Remove</button>
-                          </form>
+                            <button type="submit" data-action="orders.removeLine" data-success="Product removed" className="danger" aria-label={`Remove ${l.product_name_snapshot} from this order`}>Remove</button>
+                          </ActionForm>
                         </td>
                       )}
                     </tr>
@@ -150,7 +147,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </table>
             </div>
             {!locked && (
-              <form action={addLine} className="stack" style={{ marginTop: 14 }}>
+              <ActionForm name="orders.addLine" success="Product added" reset className="stack" style={{ marginTop: 14 }}>
                 <h3>Add a product</h3>
                 <input type="hidden" name="order_id" value={order.id} />
                 {addable.length === 0 ? <p className="muted small">Every product priced by {supplierName} is already on this order. Add a price for another product in the Catalogue to list it here.</p> : (
@@ -166,7 +163,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   </div>
                 )}
                 {addable.length > 0 && <div className="row"><button type="submit">Add product</button></div>}
-              </form>
+              </ActionForm>
             )}
           </section>
 
@@ -185,12 +182,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                         <td data-l="Confirmation">{p.confirmation_number ?? "—"}</td>
                         <td data-l="" className="keep">
                           {p.voided_at ? <span className="pill s-voided">Voided</span> : (
-                            <form action={voidPayment} className="row voidrow">
+                            <ActionForm name="orders.voidPayment" success="Payment voided" className="row voidrow">
                               <input type="hidden" name="order_id" value={order.id} />
                               <input type="hidden" name="payment_id" value={p.id} />
                               <input name="reason" placeholder="Reason to void" aria-label="Reason for voiding this payment" required />
                               <button type="submit" className="danger">Void</button>
-                            </form>
+                            </ActionForm>
                           )}
                         </td>
                       </tr>
@@ -200,7 +197,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </div>
             )}
             <hr style={{ margin: "16px 0" }} />
-            <form action={recordPayment} className="stack">
+            <ActionForm name="orders.recordPayment" success="Payment recorded" reset className="stack">
               <h3>Record a payment</h3>
               <input type="hidden" name="order_id" value={order.id} />
               <input type="hidden" name="idempotency_key" value={randomUUID()} />
@@ -216,7 +213,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 </label>
               </div>
               <div className="row"><button type="submit" className="primary">Record payment</button><span className="muted small">Retrying the same submission never creates a second record.</span></div>
-            </form>
+            </ActionForm>
           </section>
 
           <section className="card">
@@ -258,28 +255,28 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <dt>Estimated ready</dt><dd>{fmtDate(order.production_ends_on)}</dd>
               <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</> : "No product balance outstanding"}</dd>
             </dl>
-            <form action={saveInvoice} className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
+            <ActionForm name="orders.saveInvoice" success="Invoice number saved" className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
               <input type="hidden" name="order_id" value={order.id} />
               <label className="field"><span>Supplier invoice number</span><input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} style={{ width: 200 }} /></label>
               <button type="submit">Save</button>
-            </form>
+            </ActionForm>
             {editable && (
-              <form action={setProductionDays} className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
+              <ActionForm name="orders.setProductionDays" success="Production days saved" className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
                 <input type="hidden" name="order_id" value={order.id} />
                 <label className="field"><span>Change production days</span><input name="production_days" inputMode="numeric" defaultValue={order.production_days} style={{ width: 110 }} /></label>
                 <button type="submit">Save</button>
-              </form>
+              </ActionForm>
             )}
             <p className="muted small" style={{ margin: "10px 0 0" }}>Weekends are skipped; holidays are not. The balance is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
           </section>
 
           <section className="card" id="track-card">
             <header><h3>Tracking</h3>{order.tracking_url ? <a className="trackbtn sm" href={order.tracking_url} target="_blank" rel="noopener noreferrer">Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg></a> : <span className="muted small">No tracking URL yet</span>}</header>
-            <form action={setTracking} className="stack">
+            <ActionForm name="orders.setTracking" success="Tracking link saved" className="stack">
               <input type="hidden" name="order_id" value={order.id} />
               <label className="field"><span>Tracking URL</span><input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" /></label>
               <div className="row"><button type="submit">Save tracking URL</button></div>
-            </form>
+            </ActionForm>
             <p className="muted small" style={{ margin: "10px 0 0" }}>Paste the carrier&apos;s tracking page link. The Track button on the Orders list opens it in a new tab.</p>
           </section>
 
@@ -293,7 +290,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       {docUrls.get(d.storage_path) ? <a href={docUrls.get(d.storage_path)} target="_blank" rel="noopener noreferrer">{d.original_name}</a> : d.original_name}
                       <span className="small muted" style={{ display: "block" }}>{documentTypeLabel(d.document_type)} · {fileSizeLabel(Number(d.size_bytes))} · {fmtDate(new Date(d.created_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}</span>
                     </span>
-                    <RemoveDocumentButton action={removeDoc} fileId={d.id} name={d.original_name} />
+                    <RemoveDocumentButton orderId={order.id} fileId={d.id} name={d.original_name} />
                   </li>
                 ))}
               </ul>
@@ -325,7 +322,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <ul className="plain">
                 {freight.map((f) => (
                   <li key={f.id}>
-                    <form action={saveCharge} className="row" style={{ alignItems: "flex-end", flexWrap: "wrap", width: "100%" }}>
+                    <ActionForm name="orders.saveCharge" success="Freight saved" className="row" style={{ alignItems: "flex-end", flexWrap: "wrap", width: "100%" }}>
                       <input type="hidden" name="order_id" value={order.id} />
                       <input type="hidden" name="charge_id" value={f.id} />
                       <label className="field"><span>Method</span>
@@ -333,13 +330,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       </label>
                       <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" defaultValue={Number(f.amount).toFixed(2)} style={{ width: 104 }} /></label>
                       <button type="submit">Save</button>
-                      <button type="submit" formAction={removeCharge} className="danger">Remove</button>
-                    </form>
+                      <button type="submit" data-action="orders.removeCharge" data-success="Freight removed" className="danger">Remove</button>
+                    </ActionForm>
                   </li>
                 ))}
               </ul>
             )}
-            <form action={addFreight} className="stack" style={{ marginTop: 12 }}>
+            <ActionForm name="orders.addFreight" success="Freight added" reset className="stack" style={{ marginTop: 12 }}>
               <h3>Add a freight charge</h3>
               <input type="hidden" name="order_id" value={order.id} />
               <div className="grid2">
@@ -347,7 +344,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
               </div>
               <button type="submit">Add freight</button>
-            </form>
+            </ActionForm>
           </section>
         </div>
       </div>
