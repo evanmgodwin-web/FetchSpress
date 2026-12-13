@@ -1,12 +1,16 @@
 import { getSupabaseConfigProblem } from "@/lib/supabase/config";
+import { readFields } from "@/lib/redirectDigest";
 import { SubmitButton } from "@/components/SubmitButton";
 import { signIn, signInWithGoogle, signUp } from "./actions";
 
 // Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string }> }) {
-  const { error, notice } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string; fields?: string }> }) {
+  const { error, notice, fields: rawFields } = await searchParams;
+  const fe = readFields(rawFields ?? null) ?? {};
+  const ferr = (k: string) => (fe[k] ? <span className="ferr" role="alert">{fe[k]}</span> : null);
+  const inv = (k: string) => (fe[k] ? "invalid" : undefined);
   const problem = getSupabaseConfigProblem();
   const configured = problem === null;
   return (
@@ -37,28 +41,28 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="muted small" style={{ margin: 0 }}>New or returning, Google works for both.</p>
         </form>
         <p className="muted small" style={{ textAlign: "center", margin: "12px 0" }}>or use your email</p>
-        <form action={signIn} className="stack">
+        <form action={signIn} noValidate className="stack">
           <h2>Sign in</h2>
           <label>
             Email
-            <input name="email" type="email" autoComplete="email" required />
+            <input name="email" type="email" autoComplete="email" required className={inv("in_email")} />{ferr("in_email")}
           </label>
           <label>
             Password
-            <input name="password" type="password" autoComplete="current-password" required />
+            <input name="password" type="password" autoComplete="current-password" required className={inv("in_password")} />{ferr("in_password")}
           </label>
           <SubmitButton className="primary" disabled={!configured} pendingLabel="Signing in…">Sign in</SubmitButton>
         </form>
         <hr />
-        <form action={signUp} className="stack">
+        <form action={signUp} noValidate className="stack">
           <h2>New here? Create an account</h2>
           <label>
             Email
-            <input name="email" type="email" autoComplete="email" required />
+            <input name="email" type="email" autoComplete="email" required className={inv("up_email")} />{ferr("up_email")}
           </label>
           <label>
             Password (8+ characters)
-            <input name="password" type="password" autoComplete="new-password" minLength={8} required />
+            <input name="password" type="password" autoComplete="new-password" minLength={8} required className={inv("up_password")} />{ferr("up_password")}
           </label>
           <button type="submit" disabled={!configured}>
             Create account

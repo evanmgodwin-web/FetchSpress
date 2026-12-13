@@ -41,15 +41,17 @@ export async function setTracking(formData: FormData) {
 export async function receiveInventory(formData: FormData) {
   const id = orderId(formData);
   const lines: { product_id: string; cartons: number }[] = [];
+  const bad: Record<string, string> = {}; // every row with a problem is reported together (decision 107)
   for (const [key, value] of formData.entries()) {
     if (!key.startsWith("qty_")) continue;
     const productId = key.slice(4);
     const text = String(value).trim();
     if (!UUID_RE.test(productId) || text === "") continue;
-    if (!/^\d{1,4}$/.test(text)) fail(id, "Use whole numbers from 0 to 9999 for cartons.", "/receive");
+    if (!/^\d{1,4}$/.test(text)) { bad[key] = "Use a whole number from 0 to 9999."; continue; }
     const cartons = Number(text);
     if (cartons > 0) lines.push({ product_id: productId, cartons });
   }
+  if (Object.keys(bad).length) failFields(`/orders/${id}/receive`, bad);
   if (lines.length === 0) fail(id, "Enter the cartons received for at least one product.", "/receive");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("receive_inventory", { p_order_id: id, p_lines: lines });

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireWorkspace } from "@/lib/workspace";
 import { UUID_RE } from "@/lib/format";
-import { receiveInventory } from "../../actions";
+import { ActionForm } from "@/components/ActionForm";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export default async function ReceivePage({ params, searchParams }: { params: Pr
         <Link className="btn" href={`/orders/${id}`}>Cancel</Link>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
-      <form action={receiveInventory} className="card stack narrow">
+      <ActionForm name="orders.receiveInventory" className="card stack narrow">
         <input type="hidden" name="order_id" value={id} />
         {lines.map((l) => (
           <label key={l.product_id} className="qtyrow">
@@ -48,7 +48,7 @@ export default async function ReceivePage({ params, searchParams }: { params: Pr
         ))}
         <p className="muted small">After you save, the receipt page lets you add carton photos from this computer or with a phone. A receipt can only be saved once per order.</p>
         <button type="submit" className="primary">Save receipt</button>
-      </form>
+      </ActionForm>
     </>
   );
 }
