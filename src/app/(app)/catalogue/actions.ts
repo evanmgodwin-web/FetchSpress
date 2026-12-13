@@ -15,31 +15,31 @@ function parseCategorySubcategory(raw: string): { category_id: string | null; su
   return { category_id: null, subcategory_id: null, error: "Choose a category and subcategory from the list." };
 }
 
-export async function saveProduct(formData: FormData): Promise<void> {
+/** Returns an error to show as a toast (the form keeps what was typed), or redirects to the product on success (decision 85). */
+export async function saveProduct(formData: FormData): Promise<{ error: string } | void> {
   const id = text(formData, "id");
   const editing = id !== "";
   if (editing && !UUID_RE.test(id)) return redirect("/catalogue");
-  const here = editing ? `/catalogue/${id}/edit` : "/catalogue/new";
 
   const name = text(formData, "name");
   const sku = text(formData, "sku");
-  if (!name) return failTo(here, "Enter a product name.");
-  if (!sku) return failTo(here, "Enter a SKU.");
+  if (!name) return { error: "Enter a product name." };
+  if (!sku) return { error: "Enter a SKU." };
   const bs = parseCategorySubcategory(text(formData, "category_subcategory"));
-  if (bs.error) return failTo(here, bs.error);
+  if (bs.error) return { error: bs.error };
   const msrp = parseMoney(text(formData, "msrp"), 2, "MSRP");
-  if (msrp.error) return failTo(here, msrp.error);
+  if (msrp.error) return { error: msrp.error };
   const gtin = textOrNull(formData, "gtin");
-  if (gtin && !/^\d{8}$|^\d{12,14}$/.test(gtin)) return failTo(here, "A GTIN has 8, 12, 13 or 14 digits.");
+  if (gtin && !/^\d{8}$|^\d{12,14}$/.test(gtin)) return { error: "A GTIN has 8, 12, 13 or 14 digits." };
   const l = parsePositive(text(formData, "length_value"), "Length");
   const w = parsePositive(text(formData, "width_value"), "Width");
   const h = parsePositive(text(formData, "height_value"), "Height");
   const dimError = l.error ?? w.error ?? h.error;
-  if (dimError) return failTo(here, dimError);
+  if (dimError) return { error: dimError };
   const filled = [l.value, w.value, h.value].filter((n) => n !== null).length;
-  if (filled !== 0 && filled !== 3) return failTo(here, "Enter all three sizes (length, width, height) or leave all three blank.");
+  if (filled !== 0 && filled !== 3) return { error: "Enter all three sizes (length, width, height) or leave all three blank." };
   const unit = text(formData, "dimension_unit");
-  if (!["mm", "cm", "in"].includes(unit)) return failTo(here, "Choose a unit for the size.");
+  if (!["mm", "cm", "in"].includes(unit)) return { error: "Choose a unit for the size." };
 
   const row = {
     name, sku, category_id: bs.category_id, subcategory_id: bs.subcategory_id, gtin, msrp: msrp.value, notes: textOrNull(formData, "notes"),
@@ -48,12 +48,12 @@ export async function saveProduct(formData: FormData): Promise<void> {
   const { supabase, workspace } = await requireWorkspace();
   if (editing) {
     const { error } = await supabase.from("products").update(row).eq("id", id);
-    if (error) return failTo(here, error.code === "23505" ? "Another product already uses that SKU." : friendlyDbError(error, "This product"));
+    if (error) return { error: error.code === "23505" ? "Another product already uses that SKU." : friendlyDbError(error, "This product") };
     revalidatePath("/catalogue");
     return redirect(`/catalogue/${id}`);
   }
   const { data, error } = await supabase.from("products").insert({ ...row, workspace_id: workspace.id }).select("id").single();
-  if (error) return failTo(here, error.code === "23505" ? "Another product already uses that SKU." : friendlyDbError(error, "This product"));
+  if (error) return { error: error.code === "23505" ? "Another product already uses that SKU." : friendlyDbError(error, "This product") };
   revalidatePath("/catalogue");
   return redirect(`/catalogue/${(data as { id: string }).id}`);
 }

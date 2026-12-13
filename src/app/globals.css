@@ -539,3 +539,13 @@ input.readonly{background:transparent;border-color:transparent;padding-left:0;bo
 .wsmenu .wsnew{color:var(--accent);border-top:1px solid var(--line);border-radius:0 0 8px 8px;margin-top:4px}
 
 .googlebtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#fff;color:#1f1f1f;border:1px solid #dadce0;font-weight:600}.googlebtn:hover:not(:disabled){background:#f6f8fa}
+
+/* toasts (decision 85) */
+.toasts{position:fixed;z-index:60;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:12px;max-width:min(520px,100%);padding:10px 14px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.18);animation:toastin .22s ease-out both}
+.toast.t-ok{background:var(--good);color:#fff}.toast.t-error{background:var(--bad);color:#fff}
+.toast.leaving{animation:toastout .2s ease-in both}
+.toastx{background:none;border:0;color:inherit;font-size:20px;line-height:1;padding:0 2px;cursor:pointer;opacity:.85}.toastx:hover{opacity:1;background:none}
+@keyframes toastin{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes toastout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(8px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){.toast,.toast.leaving{animation:none}}
