@@ -1,25 +1,37 @@
 import Link from "next/link";
 import { Chip } from "@/components/Chip";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ImageUpload } from "@/components/ImageUpload";
 import { ActionForm } from "@/components/ActionForm";
 import { SupplierForm, type SupplierValues } from "@/components/SupplierForm";
-import { UUID_RE, money } from "@/lib/format";
+import { STATUS_LABEL, UUID_RE, fmtDate, money } from "@/lib/format";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
+import { StatusChip } from "@/components/Chip";
+import { CompletionDate } from "@/components/CompletionDate";
+import { LiveSearch } from "@/components/LiveSearch";
+import { Pagination } from "@/components/Pagination";
+import { searchAttrs, searchText } from "@/lib/liveSearch";
+import { loadOrdersPage } from "@/lib/orderData";
+import { pagingHref, parsePaging } from "@/lib/paging";
 import { setSupplierPhoto } from "../photo-actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
+export default async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; q?: string; page?: string; pp?: string }> }) {
   const { id } = await params;
-  const { error } = await searchParams;
+  const sp = await searchParams;
+  const { error, q: search = "" } = sp;
+  const { page: pageNo, pageSize, offset } = parsePaging(sp);
   if (!UUID_RE.test(id)) notFound();
   const { supabase, workspace } = await requireWorkspace();
   const { data } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, whatsapp, address, notes, archived_at, contact_photo_file_id").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   const supplier = data as (SupplierValues & { id: string; name: string; archived_at: string | null; contact_photo_file_id: string | null }) | null;
   if (!supplier) notFound();
   const photoUrl = (await supplierPhotoUrls(supabase, workspace.id, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }])).get(supplier.id) ?? null;
+  // This supplier's orders, one page at a time, newest first (decision 121).
+  const history = await loadOrdersPage(supabase, workspace.id, { supplierId: id, search: search.trim(), limit: pageSize, offset });
+  if (history.orders.length === 0 && pageNo > 1) redirect(pagingHref(`/suppliers/${id}`, { q: search.trim() || undefined }, 1, pageSize));
   const [{ count }, spendRes] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("supplier_id", id),
     supabase.rpc("supplier_spend", { p_workspace: workspace.id, p_supplier_ids: [id] }),
@@ -47,6 +59,35 @@ export default async function SupplierPage({ params, searchParams }: { params: P
           <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
           {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
         </div>
+      </section>
+      <section className="card" style={{ marginBottom: 16 }} id="order-history">
+        <header className="row spread" style={{ marginBottom: 8 }}>
+          <h3>Order history</h3>
+          {(count ?? 0) > 0 && <LiveSearch initial={search} server placeholder="Search order number, status or date" label="Search this supplier's orders" emptyText="No orders match" />}
+        </header>
+        {history.orders.length === 0 ? (
+          <div className="empty">{search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this supplier yet."}</div>
+        ) : (
+          <div className="tw">
+            <table>
+              <thead><tr><th>Order</th><th>Status</th><th>Est. completion</th><th className="num">Total</th><th className="num">Paid</th><th className="num">Balance</th></tr></thead>
+              <tbody>
+                {history.orders.map((o) => (
+                  <tr key={o.id} {...searchAttrs(searchText(o.order_number, STATUS_LABEL[o.status], o.order_date), search)}>
+                    <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
+                    <td><StatusChip status={o.status} /></td>
+                    <td><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} /></td>
+                    <td className="num">{money(o.totals.grand, workspace.currency)}</td>
+                    <td className="num">{money(o.totals.paid, workspace.currency)}</td>
+                    <td className="num">{o.status === "canceled" ? "—" : <b className={o.totals.net < 0 ? "pass" : undefined}>{money(Math.abs(o.totals.net), workspace.currency)}{o.totals.net < 0 ? " credit" : ""}</b>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="empty" data-live-empty data-hide />
+        {history.orders.length > 0 && <Pagination base={`/suppliers/${id}`} params={{ q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={history.total} noun="orders" />}
       </section>
       <div className="card narrow stack">
         <SupplierForm name="suppliers.saveSupplier" supplier={supplier} submitLabel="Save changes" />

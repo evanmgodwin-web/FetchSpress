@@ -30,7 +30,7 @@ async function rowsForOrders<T>(supabase: SupabaseClient, table: string, columns
 }
 
 
-type Opts = { status?: string; search?: string; limit?: number; offset?: number };
+type Opts = { status?: string; search?: string; supplierId?: string; limit?: number; offset?: number };
 
 /**
  * Loads orders with money totals worked out by the shared rules in totals.ts. With no options it loads up to 500 of the
@@ -46,6 +46,7 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
 
   let query = supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, production_ends_on, delivered_on", { count: "exact" }).eq("workspace_id", ws);
   if (opts.status && opts.status !== "all") query = query.eq("status", opts.status);
+  if (opts.supplierId) query = query.eq("supplier_id", opts.supplierId); // one supplier's order history (decision 121)
   for (const w of searchWords(opts.search ?? "")) {
     const parts = [`order_number.ilike.*${w}*`];
     const sup = suppliers.filter((s) => s.name.toLowerCase().includes(w)).map((s) => s.id);
