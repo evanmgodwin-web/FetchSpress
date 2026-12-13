@@ -5,6 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { AddSupplierPriceDialog } from "@/components/AddSupplierPriceDialog";
 import { SupplierCarousel } from "@/components/SupplierCarousel";
 import { ActionForm } from "@/components/ActionForm";
+import { MarginProvider, MarginCardBody, MarginPct } from "@/components/MarginPricing";
 import { SupplierPriceCard } from "@/components/SupplierPriceCard";
 import { LineChart, type LinePoint } from "@/components/LineChart";
 import { BarChart } from "@/components/BarChart";
@@ -15,7 +16,7 @@ import { fileSizeLabel } from "@/lib/files";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { UUID_RE, fmtDate, isStatus, money, type OrderStatus } from "@/lib/format";
 import { ms, todayIn } from "@/lib/forecast";
-import { MARGIN_TIP, marginBasis, marginPct, type LatestOrderLine, type PriceIn } from "@/lib/margin";
+import { MARGIN_TIP, type LatestOrderLine, type PriceIn } from "@/lib/margin";
 import { TREND_RANGES, trendWindow, unitBuckets, type TrendRow } from "@/lib/trends";
 import { orderTotals } from "@/lib/totals";
 import { requireWorkspace } from "@/lib/workspace";
@@ -116,8 +117,6 @@ export default async function ProductPage({ params, searchParams }: {
   const latest: LatestOrderLine | null = latestH ? { order_id: latestH.o.id, order_number: latestH.o.order_number, supplier_id: latestH.o.supplier_id, unit_cost: latestH.unit_cost, created_at: latestH.o.created_at } : null;
 
   const priceIn: PriceIn[] = prices.map((p) => ({ id: p.id, supplier_id: p.supplier_id, cost: Number(p.current_unit_cost), use_for_margin: p.use_for_margin, flagged_at: p.margin_flagged_at }));
-  const basis = marginBasis(priceIn, latest);
-  const margin = marginPct(msrp, basis.cost);
   const cost4 = new Intl.NumberFormat("en-US", { style: "currency", currency: cur, minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
   // Purchase trends
@@ -173,19 +172,6 @@ export default async function ProductPage({ params, searchParams }: {
   const dimText = hasDims ? `${dims.map((d) => fmtN(d as number)).join(" × ")} ${product.dimension_unit}` : null;
   const dimMm = hasDims && product.dimension_unit !== "mm" ? `${dims.map((d) => Math.round((d as number) * (MM[product.dimension_unit] ?? 1))).join(" × ")} mm` : null;
 
-  const basisNote = (() => {
-    if (basis.source === "none") return prices.length === 0 ? "Add a supplier price to see a margin." : "Tick a supplier price to see a margin.";
-    if (basis.source === "order" && basis.order) return `Cost from ${basis.order.order_number}, your latest order (${supplierName.get(basis.order.supplier_id) ?? "supplier"}).`;
-    if (basis.picked) return `Cost from ${supplierName.get(basis.supplierId ?? "") ?? "the supplier"}'s current price, which you chose. It stays until your next order.`;
-    return `Cost from ${supplierName.get(basis.supplierId ?? "") ?? "the supplier"}'s current price. Placing an order switches this to the order's cost.`;
-  })();
-
-  const hint = (p: PriceRow): string => {
-    if (basis.locked && basis.flagId === p.id) return basis.source === "order" ? "Only supplier, and the source of the margin." : "Only supplier, so margin uses this price.";
-    if (basis.flagId === p.id) return basis.source === "order" ? "Margin uses your latest order's cost from this supplier." : "Margin uses this price.";
-    return "Tick to use this price for margin until your next order.";
-  };
-
   return (
     <>
       <div className="pagehead">
@@ -200,6 +186,7 @@ export default async function ProductPage({ params, searchParams }: {
       </div>
       {sp.error && <p className="alert" role="alert">{sp.error}</p>}
 
+      <MarginProvider prices={priceIn} latest={latest} names={Object.fromEntries(supplierName)} msrp={msrp} currency={cur}>
       <div className="cols rev">
         <div className="stack">
           <section className="card">
@@ -235,9 +222,6 @@ export default async function ProductPage({ params, searchParams }: {
                     photoUrl={photos.get(p.supplier_id) ?? null}
                     name={supplierName.get(p.supplier_id) ?? "Supplier"}
                     cost={Number(p.current_unit_cost).toFixed(4)}
-                    ticked={basis.flagId === p.id}
-                    tickLocked={basis.locked && basis.flagId === p.id}
-                    hint={hint(p)}
                   />
                 ))}
               </SupplierCarousel>
@@ -300,19 +284,14 @@ export default async function ProductPage({ params, searchParams }: {
 
           <section className="card">
             <header><h3>Margin</h3></header>
-            <div className="marginnum">{margin === null ? "—" : `${margin.toFixed(1)}%`}</div>
-            <p className="muted small" style={{ marginBottom: 6 }}>
-              {margin === null ? (msrp === null ? "Add an MSRP to see a margin. " : "") : <>MSRP {money(msrp, cur)} − cost {basis.cost === null ? "—" : cost4.format(basis.cost)}, divided by MSRP. </>}
-              {basisNote}
-            </p>
-            <p className="muted small" style={{ margin: 0 }}>Freight is not counted in margin.</p>
+            <MarginCardBody />
           </section>
 
           <section className="card">
             <header><h3>Details</h3></header>
             <dl className="kv">
               <dt>MSRP</dt><dd>{msrp === null ? "—" : money(msrp, cur)}</dd>
-              <dt>Margin</dt><dd>{margin === null ? "—" : `${margin.toFixed(1)}%`}</dd>
+              <dt>Margin</dt><dd><MarginPct /></dd>
               <dt>Category</dt><dd>{category?.name ?? "—"}</dd>
               <dt>Subcategory</dt><dd>{subcategory?.name ?? "—"}</dd>
               <dt>GTIN</dt><dd className="mono">{product.gtin ?? "—"}</dd>
@@ -341,6 +320,7 @@ export default async function ProductPage({ params, searchParams }: {
           </section>
         </div>
       </div>
+      </MarginProvider>
 
       <section className="card chart" id="trends" style={{ marginTop: 16 }}>
         <header>

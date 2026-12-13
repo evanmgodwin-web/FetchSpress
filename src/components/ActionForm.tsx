@@ -14,6 +14,8 @@ type Props = {
   reset?: boolean;
   /** Runs after a successful save that stays on the page (for example to close an editor). */
   onDone?: () => void;
+  /** Runs when the save did not go through (an error was shown). */
+  onError?: () => void;
   /** Runs after every attempt, saved or not. */
   onSettled?: () => void;
   innerRef?: React.Ref<HTMLFormElement>;
@@ -25,7 +27,7 @@ type Props = {
  * A form that saves in place (decision 86): no page reload, the scroll position stays, only the data that changed is
  * refreshed, a toast confirms, and an error keeps everything typed. A save that belongs on another page opens it.
  */
-export function ActionForm({ name, success, reset, onDone, onSettled, innerRef, id, className, style, onKeyDown, children }: Props) {
+export function ActionForm({ name, success, reset, onDone, onError, onSettled, innerRef, id, className, style, onKeyDown, children }: Props) {
   const router = useRouter();
   const from = usePathname();
   const { toast } = useToast();
@@ -43,7 +45,7 @@ export function ActionForm({ name, success, reset, onDone, onSettled, innerRef, 
       // A button can run a different action (and say what to confirm) with data-action and data-success.
       const key = submitter?.dataset?.action || name;
       const res = await runInPlace(key, from, data);
-      if (!res.ok) { toast(res.error, { kind: "error", persistent: true }); return; }
+      if (!res.ok) { toast(res.error, { kind: "error", persistent: true }); onError?.(); return; }
       const text = res.message ?? submitter?.dataset?.success ?? success;
       if (text) toast(text);
       if (res.redirectTo) { router.push(res.redirectTo); return; }
@@ -53,6 +55,7 @@ export function ActionForm({ name, success, reset, onDone, onSettled, innerRef, 
       onDone?.();
     } catch {
       toast("That did not save. Check your connection and try again.", { kind: "error", persistent: true });
+      onError?.();
     } finally {
       setBusy(false);
       onSettled?.();

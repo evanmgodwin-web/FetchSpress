@@ -23,13 +23,6 @@ export function SupplierCarousel({ children, count }: { children?: ReactNode; co
         role="region"
         aria-label="Supplier prices"
         tabIndex={0}
-        onChange={(e) => {
-          // Only one supplier price can be the one margin uses: ticking a box clears the others on screen straight away
-          // (saving is still what stores the choice).
-          const t = e.target as HTMLInputElement;
-          if (t.name !== "use_for_margin" || !t.checked) return;
-          (scroller.current?.querySelectorAll('input[name="use_for_margin"]') as NodeListOf<HTMLInputElement> | undefined)?.forEach((box) => { if (box !== t && !box.disabled) box.checked = false; });
-        }}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return; // arrow keys inside a field keep their normal meaning
           if (e.key === "ArrowRight") { e.preventDefault(); go(1); }

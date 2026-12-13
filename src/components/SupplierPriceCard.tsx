@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { Avatar } from "@/components/Avatar";
 import { MARGIN_TIP } from "@/lib/margin";
+import { useMargin } from "@/components/MarginPricing";
 
 type Props = {
   productId: string;
@@ -13,16 +14,16 @@ type Props = {
   photoUrl: string | null; // the supplier's contact photo, if they have one
   name: string;
   cost: string;           // current cost, already formatted to 4 decimals
-  ticked: boolean;        // this price is the one margin uses
-  tickLocked: boolean;    // the only price: nothing to choose
-  hint: string;
 };
 
 /**
  * One supplier price. The cost is read-only until Edit is pressed (the same button then becomes Save).
  * Use for margin saves by itself as soon as it is ticked, and the margin recalculates.
  */
-export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, name, cost, ticked, tickLocked, hint }: Props) {
+export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, name, cost }: Props) {
+  const { basis, hint, choose, revert } = useMargin();
+  const ticked = basis.flagId === priceId;
+  const tickLocked = basis.locked && ticked;
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const costInput = useRef<HTMLInputElement>(null);
@@ -50,16 +51,19 @@ export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, na
         )}
       </ActionForm>
 
-      <ActionForm innerRef={marginForm} name="catalogue.setSupplierMargin" success="Margin price updated" onSettled={() => setSaving(false)}>
+      <ActionForm innerRef={marginForm} name="catalogue.setSupplierMargin" success="Margin price updated" onError={revert} onSettled={() => setSaving(false)}>
         <input type="hidden" name="product_id" value={productId} />
         <input type="hidden" name="price_id" value={priceId} />
         <label className="check">
           <input
             type="checkbox"
-            defaultChecked={ticked}
+            checked={ticked}
             disabled={tickLocked || saving}
             onChange={(e) => {
-              if (!e.target.checked) { e.target.checked = true; return; } // one price is always the one in use; pick another to move it
+              // One price is always the one in use, so a ticked box cannot be cleared; pick another price to move it.
+              // The box shows what the server says (the "ticked" prop), so it can never get out of step with the margin.
+              if (!e.target.checked) return;
+              choose(priceId); // the margin and the boxes change now; the save follows
               setSaving(true);
               marginForm.current?.requestSubmit();
             }}
@@ -67,7 +71,7 @@ export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, na
           <span className="tip" tabIndex={0} role="note" aria-label={MARGIN_TIP} data-tip={MARGIN_TIP}>i</span>
         </label>
       </ActionForm>
-      <p className="muted small" style={{ margin: 0 }}>{saving ? "Saving…" : hint}</p>
+      <p className="muted small" style={{ margin: 0 }}>{saving ? "Saving…" : hint(priceId)}</p>
 
       <ActionForm name="catalogue.archiveSupplierPrice" success="Price archived">
         <input type="hidden" name="product_id" value={productId} />
