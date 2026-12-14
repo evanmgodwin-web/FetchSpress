@@ -6,6 +6,7 @@ import { requireWorkspace } from "@/lib/workspace";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { BreakCarton } from "@/components/BreakCarton";
+import { CartonCount } from "@/components/CartonCount";
 import { Pagination } from "@/components/Pagination";
 import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { allRows } from "@/lib/pagedProducts";
@@ -84,7 +85,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                 return (
                   <tr key={p.id} className={flag ? "flag" : undefined} {...searchAttrs(searchText(p.name, p.sku), q)}>
                     <td><b>{p.name}</b><div className="mono muted small">{p.sku}</div></td>
-                    <td className="num"><b className="bigno">{n}</b></td>
+                    <td className="num"><CartonCount productId={p.id} productName={p.name} cartons={n} hasHistory={!!lv && lv.stock_status !== "none"} /></td>
                     <td>
                       {!lv || lv.stock_status === "none" ? <Chip>No stock recorded</Chip>
                         : lv.stock_status === "out" ? <Chip tone="bad">Out of stock · reorder</Chip>
