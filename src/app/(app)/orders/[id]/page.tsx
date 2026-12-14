@@ -154,6 +154,55 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             )}
           </section>
 
+          <section className="card" id="prod-card">
+            <header>
+              <h3>Production</h3>
+              {ready?.state === "overdue" ? <Chip tone="bad">{readyText(ready)}</Chip> : ready?.state === "soon" ? <Chip tone="warn">{readyText(ready)}</Chip> : ready?.state === "ok" ? <Chip tone="info">{ready.left} business days left</Chip> : null}
+            </header>
+            <dl className="kv">
+              <dt>Order date</dt><dd>{fmtDate(order.order_date)}</dd>
+              <dt>Production days</dt><dd>{order.production_days} business days</dd>
+              <dt>Estimated ready</dt><dd>{fmtDate(order.production_ends_on)}</dd>
+              <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</> : "No product balance outstanding"}</dd>
+            </dl>
+            <ActionForm name="orders.saveInvoice" success="Invoice number saved" className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
+              <input type="hidden" name="order_id" value={order.id} />
+              <label className="field"><span>Supplier invoice number</span><input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} style={{ width: 200 }} /></label>
+              <button type="submit">Save</button>
+            </ActionForm>
+            <ActionForm name="orders.setOrderDate" success="Order date saved" className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
+              <input type="hidden" name="order_id" value={order.id} />
+              <label className="field" style={{ width: 200 }}><span>Change order date</span><DatePicker name="order_date" defaultValue={order.order_date} today={today} /></label>
+              <button type="submit">Save</button>
+            </ActionForm>
+            {editable && (
+              <ActionForm name="orders.setProductionDays" success="Production days saved" className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
+                <input type="hidden" name="order_id" value={order.id} />
+                <label className="field"><span>Change production days</span><input name="production_days" inputMode="numeric" defaultValue={order.production_days} style={{ width: 110 }} /></label>
+                <button type="submit">Save</button>
+              </ActionForm>
+            )}
+            <p className="muted small" style={{ margin: "10px 0 0" }}>Weekends are skipped; holidays are not. The balance is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
+          </section>
+
+          <section className="card">
+            <header><h3>Balance</h3></header>
+            <div className="meterlabel"><span>{totals.grand > 0 && totals.net <= 0 ? <span className="pass">Paid in full ✓</span> : `Paid ${money(totals.paid, cur0)}`}</span><span>{paidPct}% of {money(totals.grand, cur0)}</span></div>
+            <div className="meter"><i style={{ width: `${paidPct}%` }} /></div>
+            <dl className="sum">
+              <dt>Product subtotal</dt><dd>{money(totals.sub, cur0)}</dd>
+              <dt>Shipping charge<div className="small">{basisTxt}</div></dt><dd>{money(totals.charge, cur0)}</dd>
+              <div className="rule" />
+              <dt>Grand total</dt><dd className="big">{money(totals.grand, cur0)}</dd>
+              <dt>Paid to date</dt><dd>{money(totals.paid, cur0)}</dd>
+              <div className="rule" />
+              <dt>{totals.net < 0 ? "Credit" : "Remaining balance"}</dt><dd className={`big${totals.net < 0 ? " pass" : ""}`}>{order.status === "canceled" ? "—" : money(Math.abs(totals.net), cur0)}</dd>
+            </dl>
+            {totals.basis === "unrecorded" && order.status !== "canceled" && <div className="note">Freight is unrecorded. Add a freight charge, record a shipping payment, or add a $0 charge.</div>}
+            {totals.discrepancy > 0 && <div className="note">Shipping payments exceed the entered freight charges by {money(totals.discrepancy, cur0)}. Add the missing charge below.</div>}
+            {order.status === "canceled" && <div className="note">Canceled. The order and its payment history are kept.</div>}
+          </section>
+
           <section className="card" id="record-payment">
             <header><h3>Payments</h3></header>
             {payments.length === 0 ? <p className="muted">No payments recorded yet.</p> : (
@@ -203,58 +252,35 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             </ActionForm>
           </section>
 
-          <section className="card">
-            <header><h3>History</h3></header>
-            {history.length === 0 ? <p className="muted">No audited changes yet. Freight adjustments, production-day changes and voids appear here.</p> : (
-              <ul className="audit">
-                {history.map((e) => {
-                  const next = e.new_values ?? {};
-                  const body = Object.keys(next).map((k) => `${k}: ${e.previous_values && k in e.previous_values ? `${String(e.previous_values[k])} → ` : ""}${String(next[k])}`).join(", ");
-                  return (
-                    <li key={e.id}>
-                      <b>{AUDIT_LABEL[e.action] ?? e.action.replace(/_/g, " ")}</b> <span className="muted small">{new Date(e.occurred_at).toLocaleString("en-US", { timeZone: workspace.timezone, dateStyle: "medium", timeStyle: "short" })}</span>
-                      {body && <div className="small">{body}</div>}
-                    </li>
-                  );
-                })}
+          <section className="card" id="add-freight">
+            <header><h3>Freight charges</h3></header>
+            {freight.length === 0 ? <p className="muted">No freight charges entered.</p> : (
+              <ul className="plain">
+                {freight.map((f) => (
+                  <li key={f.id}>
+                    <ActionForm name="orders.saveCharge" success="Freight saved" className="row" style={{ alignItems: "flex-end", flexWrap: "wrap", width: "100%" }}>
+                      <input type="hidden" name="order_id" value={order.id} />
+                      <input type="hidden" name="charge_id" value={f.id} />
+                      <label className="field"><span>Method</span>
+                        <select name="freight_method" defaultValue={f.method ?? ""}><option value="">Not specified</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
+                      </label>
+                      <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" defaultValue={Number(f.amount).toFixed(2)} style={{ width: 104 }} /></label>
+                      <button type="submit">Save</button>
+                      <button type="submit" data-action="orders.removeCharge" data-success="Freight removed" className="danger">Remove</button>
+                    </ActionForm>
+                  </li>
+                ))}
               </ul>
             )}
-          </section>
-        </div>
-
-        <div className="stack">
-          <section className="card quick">
-            <div className="qa">
-              <a className="qabtn" href="#record-payment"><span className="qi main"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>Record payment</a>
-              <a className="qabtn" href="#add-freight"><span className="qi"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.6" /><circle cx="17" cy="17.5" r="1.6" /></svg></span>Add freight</a>
-              <a className="qabtn" href="#track-card"><span className="qi"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.4" /></svg></span>Tracking</a>
-            </div>
-          </section>
-
-          <section className="card" id="prod-card">
-            <header>
-              <h3>Production</h3>
-              {ready?.state === "overdue" ? <Chip tone="bad">{readyText(ready)}</Chip> : ready?.state === "soon" ? <Chip tone="warn">{readyText(ready)}</Chip> : ready?.state === "ok" ? <Chip tone="info">{ready.left} business days left</Chip> : null}
-            </header>
-            <dl className="kv">
-              <dt>Order date</dt><dd>{fmtDate(order.order_date)}</dd>
-              <dt>Production days</dt><dd>{order.production_days} business days</dd>
-              <dt>Estimated ready</dt><dd>{fmtDate(order.production_ends_on)}</dd>
-              <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</> : "No product balance outstanding"}</dd>
-            </dl>
-            <ActionForm name="orders.saveInvoice" success="Invoice number saved" className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
+            <ActionForm name="orders.addFreight" success="Freight added" reset className="stack" style={{ marginTop: 12 }}>
+              <h3>Add a freight charge</h3>
               <input type="hidden" name="order_id" value={order.id} />
-              <label className="field"><span>Supplier invoice number</span><input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} style={{ width: 200 }} /></label>
-              <button type="submit">Save</button>
+              <div className="grid2">
+                <label className="field"><span>Method</span><select name="freight_method" defaultValue=""><option value="">Not specified</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select></label>
+                <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
+              </div>
+              <button type="submit">Add freight</button>
             </ActionForm>
-            {editable && (
-              <ActionForm name="orders.setProductionDays" success="Production days saved" className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
-                <input type="hidden" name="order_id" value={order.id} />
-                <label className="field"><span>Change production days</span><input name="production_days" inputMode="numeric" defaultValue={order.production_days} style={{ width: 110 }} /></label>
-                <button type="submit">Save</button>
-              </ActionForm>
-            )}
-            <p className="muted small" style={{ margin: "10px 0 0" }}>Weekends are skipped; holidays are not. The balance is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
           </section>
 
           <section className="card" id="track-card">
@@ -286,52 +312,31 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           </section>
 
           <section className="card">
-            <header><h3>Balance</h3></header>
-            <div className="meterlabel"><span>{totals.grand > 0 && totals.net <= 0 ? <span className="pass">Paid in full ✓</span> : `Paid ${money(totals.paid, cur0)}`}</span><span>{paidPct}% of {money(totals.grand, cur0)}</span></div>
-            <div className="meter"><i style={{ width: `${paidPct}%` }} /></div>
-            <dl className="sum">
-              <dt>Product subtotal</dt><dd>{money(totals.sub, cur0)}</dd>
-              <dt>Shipping charge<div className="small">{basisTxt}</div></dt><dd>{money(totals.charge, cur0)}</dd>
-              <div className="rule" />
-              <dt>Grand total</dt><dd className="big">{money(totals.grand, cur0)}</dd>
-              <dt>Paid to date</dt><dd>{money(totals.paid, cur0)}</dd>
-              <div className="rule" />
-              <dt>{totals.net < 0 ? "Credit" : "Remaining balance"}</dt><dd className={`big${totals.net < 0 ? " pass" : ""}`}>{order.status === "canceled" ? "—" : money(Math.abs(totals.net), cur0)}</dd>
-            </dl>
-            {totals.basis === "unrecorded" && order.status !== "canceled" && <div className="note">Freight is unrecorded. Add a freight charge, record a shipping payment, or add a $0 charge.</div>}
-            {totals.discrepancy > 0 && <div className="note">Shipping payments exceed the entered freight charges by {money(totals.discrepancy, cur0)}. Add the missing charge below.</div>}
-            {order.status === "canceled" && <div className="note">Canceled. The order and its payment history are kept.</div>}
-          </section>
-
-          <section className="card" id="add-freight">
-            <header><h3>Freight charges</h3></header>
-            {freight.length === 0 ? <p className="muted">No freight charges entered.</p> : (
-              <ul className="plain">
-                {freight.map((f) => (
-                  <li key={f.id}>
-                    <ActionForm name="orders.saveCharge" success="Freight saved" className="row" style={{ alignItems: "flex-end", flexWrap: "wrap", width: "100%" }}>
-                      <input type="hidden" name="order_id" value={order.id} />
-                      <input type="hidden" name="charge_id" value={f.id} />
-                      <label className="field"><span>Method</span>
-                        <select name="freight_method" defaultValue={f.method ?? ""}><option value="">Not specified</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
-                      </label>
-                      <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" defaultValue={Number(f.amount).toFixed(2)} style={{ width: 104 }} /></label>
-                      <button type="submit">Save</button>
-                      <button type="submit" data-action="orders.removeCharge" data-success="Freight removed" className="danger">Remove</button>
-                    </ActionForm>
-                  </li>
-                ))}
+            <header><h3>History</h3></header>
+            {history.length === 0 ? <p className="muted">No audited changes yet. Freight adjustments, production-day changes and voids appear here.</p> : (
+              <ul className="audit">
+                {history.map((e) => {
+                  const next = e.new_values ?? {};
+                  const body = Object.keys(next).map((k) => `${k}: ${e.previous_values && k in e.previous_values ? `${String(e.previous_values[k])} → ` : ""}${String(next[k])}`).join(", ");
+                  return (
+                    <li key={e.id}>
+                      <b>{AUDIT_LABEL[e.action] ?? e.action.replace(/_/g, " ")}</b> <span className="muted small">{new Date(e.occurred_at).toLocaleString("en-US", { timeZone: workspace.timezone, dateStyle: "medium", timeStyle: "short" })}</span>
+                      {body && <div className="small">{body}</div>}
+                    </li>
+                  );
+                })}
               </ul>
             )}
-            <ActionForm name="orders.addFreight" success="Freight added" reset className="stack" style={{ marginTop: 12 }}>
-              <h3>Add a freight charge</h3>
-              <input type="hidden" name="order_id" value={order.id} />
-              <div className="grid2">
-                <label className="field"><span>Method</span><select name="freight_method" defaultValue=""><option value="">Not specified</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select></label>
-                <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
-              </div>
-              <button type="submit">Add freight</button>
-            </ActionForm>
+          </section>
+        </div>
+
+        <div className="stack">
+          <section className="card quick">
+            <div className="qa">
+              <a className="qabtn" href="#record-payment"><span className="qi main"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>Record payment</a>
+              <a className="qabtn" href="#add-freight"><span className="qi"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.6" /><circle cx="17" cy="17.5" r="1.6" /></svg></span>Add freight</a>
+              <a className="qabtn" href="#track-card"><span className="qi"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.4" /></svg></span>Tracking</a>
+            </div>
           </section>
         </div>
       </div>

@@ -723,3 +723,6 @@ button.datefield.invalid{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-
 .dfoot{display:flex;justify-content:space-between;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 .dpop button.dlink{min-height:0;background:none;border:0;padding:4px 6px;color:var(--accent);font-size:13px;font-weight:700;border-radius:6px}
 .dpop button.dlink:hover{background:var(--accent-soft)}.dpop button.dlink.muted{color:var(--muted)}
+
+/* the order page quick bar stays in view while the long left column scrolls (decision 126) */
+@media(min-width:861px){.cols>.stack>.card.quick{position:sticky;top:16px}}
