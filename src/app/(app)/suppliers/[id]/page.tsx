@@ -7,6 +7,7 @@ import type { SupplierValues } from "@/components/SupplierForm";
 import { STATUS_LABEL, UUID_RE, fmtDate, money } from "@/lib/format";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
+import { todayIn } from "@/lib/forecast";
 import { StatusChip } from "@/components/Chip";
 import { CompletionDate } from "@/components/CompletionDate";
 import { LiveSearch } from "@/components/LiveSearch";
@@ -30,6 +31,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   if (!supplier) notFound();
   const photoUrl = (await supplierPhotoUrls(supabase, workspace.id, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }])).get(supplier.id) ?? null;
   // This supplier's orders, one page at a time, newest first (decision 121).
+  const today = todayIn(workspace.timezone);
   const history = await loadOrdersPage(supabase, workspace.id, { supplierId: id, search: search.trim(), limit: pageSize, offset });
   if (history.orders.length === 0 && pageNo > 1) redirect(pagingHref(`/suppliers/${id}`, { q: search.trim() || undefined }, 1, pageSize));
   const [{ count: productsPriced }, { data: lastOrderRows }] = await Promise.all([
@@ -74,7 +76,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                     <tr key={o.id} {...searchAttrs(searchText(o.order_number, STATUS_LABEL[o.status], o.order_date), search)}>
                       <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
                       <td><StatusChip status={o.status} /></td>
-                      <td><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} /></td>
+                      <td><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} today={today} /></td>
                       <td className="num">{money(o.totals.grand, workspace.currency)}</td>
                       <td className="num">{money(o.totals.paid, workspace.currency)}</td>
                       <td className="num">{o.status === "canceled" ? "—" : <b className={o.totals.net < 0 ? "pass" : undefined}>{money(Math.abs(o.totals.net), workspace.currency)}{o.totals.net < 0 ? " credit" : ""}</b>}</td>
