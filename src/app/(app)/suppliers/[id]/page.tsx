@@ -58,6 +58,37 @@ export default async function SupplierPage({ params, searchParams }: { params: P
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="cols rev">
         <div className="stack">
+      <section className="card" id="order-history">
+          <header className="row spread" style={{ marginBottom: 8 }}>
+            <h3>Order history</h3>
+            {(count ?? 0) > 0 && <LiveSearch initial={search} server placeholder="Search order number, status or date" label="Search this supplier's orders" emptyText="No orders match" />}
+          </header>
+          {history.orders.length === 0 ? (
+            <div className="empty">{search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this supplier yet."}</div>
+          ) : (
+            <div className="tw">
+              <table>
+                <thead><tr><th>Order</th><th>Status</th><th>Est. completion</th><th className="num">Total</th><th className="num">Paid</th><th className="num">Balance</th></tr></thead>
+                <tbody>
+                  {history.orders.map((o) => (
+                    <tr key={o.id} {...searchAttrs(searchText(o.order_number, STATUS_LABEL[o.status], o.order_date), search)}>
+                      <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
+                      <td><StatusChip status={o.status} /></td>
+                      <td><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} /></td>
+                      <td className="num">{money(o.totals.grand, workspace.currency)}</td>
+                      <td className="num">{money(o.totals.paid, workspace.currency)}</td>
+                      <td className="num">{o.status === "canceled" ? "—" : <b className={o.totals.net < 0 ? "pass" : undefined}>{money(Math.abs(o.totals.net), workspace.currency)}{o.totals.net < 0 ? " credit" : ""}</b>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="empty" data-live-empty data-hide />
+          {history.orders.length > 0 && <Pagination base={`/suppliers/${id}`} params={{ q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={history.total} noun="orders" />}
+        </section>
+        </div>
+        <div className="stack">
           <section className="card phero" aria-label="Contact photo">
           {photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -90,37 +121,6 @@ export default async function SupplierPage({ params, searchParams }: { params: P
               <dt>Notes</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.notes ?? "—"}</dd>
             </dl>
           </section>
-        </div>
-        <div className="stack">
-      <section className="card" id="order-history">
-          <header className="row spread" style={{ marginBottom: 8 }}>
-            <h3>Order history</h3>
-            {(count ?? 0) > 0 && <LiveSearch initial={search} server placeholder="Search order number, status or date" label="Search this supplier's orders" emptyText="No orders match" />}
-          </header>
-          {history.orders.length === 0 ? (
-            <div className="empty">{search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this supplier yet."}</div>
-          ) : (
-            <div className="tw">
-              <table>
-                <thead><tr><th>Order</th><th>Status</th><th>Est. completion</th><th className="num">Total</th><th className="num">Paid</th><th className="num">Balance</th></tr></thead>
-                <tbody>
-                  {history.orders.map((o) => (
-                    <tr key={o.id} {...searchAttrs(searchText(o.order_number, STATUS_LABEL[o.status], o.order_date), search)}>
-                      <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
-                      <td><StatusChip status={o.status} /></td>
-                      <td><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} /></td>
-                      <td className="num">{money(o.totals.grand, workspace.currency)}</td>
-                      <td className="num">{money(o.totals.paid, workspace.currency)}</td>
-                      <td className="num">{o.status === "canceled" ? "—" : <b className={o.totals.net < 0 ? "pass" : undefined}>{money(Math.abs(o.totals.net), workspace.currency)}{o.totals.net < 0 ? " credit" : ""}</b>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div className="empty" data-live-empty data-hide />
-          {history.orders.length > 0 && <Pagination base={`/suppliers/${id}`} params={{ q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={history.total} noun="orders" />}
-        </section>
         </div>
       </div>
     </>
