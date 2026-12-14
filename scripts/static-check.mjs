@@ -166,6 +166,16 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   check(/className="listpage"/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} is a list screen and uses the listpage wrapper`);
 }
 
+// Search placement (decision 132): every search box on a list screen is inside the shared SearchRow (the row under the title row),
+// never in the page header. The supplier page's order-history card is the one search that lives inside a card.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/LiveSearch\.tsx$|SearchRow\.tsx$/.test(x) && !/suppliers[\\/]\[id\][\\/]page\.tsx$/.test(x))) {
+  const t = readFileSync(f, 'utf8');
+  const all = (t.match(/<LiveSearch\b/g) || []).length;
+  if (!all) continue;
+  const inside = [...t.matchAll(/<SearchRow>([\s\S]*?)<\/SearchRow>/g)].reduce((n, m) => n + (m[1].match(/<LiveSearch\b/g) || []).length, 0);
+  check(inside === all, `${rel(f)} puts every search box in the shared SearchRow (under the title row, not in the page header)`);
+}
+
 // Dates (decision 125): every date field is the shared DatePicker, never the browser's own calendar.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
   check(!/<input\b[^>]*\stype=["']date["']/.test(readFileSync(f, 'utf8')), `${rel(f)} uses the shared DatePicker instead of an <input type="date">`);

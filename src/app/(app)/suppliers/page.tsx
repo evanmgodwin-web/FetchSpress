@@ -1,3 +1,4 @@
+import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
 import { Chip } from "@/components/Chip";
 import { redirect } from "next/navigation";
@@ -70,10 +71,12 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
           <p className="muted">{activeCount.toLocaleString("en-US")} active{q.trim() && <> · {total.toLocaleString("en-US")} match “{q.trim()}”</>}</p>
         </div>
         <div className="row">
-          <LiveSearch initial={q} server placeholder="Search name, contact, email or phone" label="Search suppliers" emptyText="No suppliers match" />
           <Link className="btn primary" href="/suppliers/new">New supplier</Link>
         </div>
       </div>
+      <SearchRow>
+        <LiveSearch initial={q} server placeholder="Search name, contact, email or phone" label="Search suppliers" emptyText="No suppliers match" />
+      </SearchRow>
       <div className="chips scroll" role="group" aria-label="Archived suppliers">
         <Link className={`chip${!showArchived ? " on" : ""}`} href="/suppliers" data-keep-q>Active</Link>
         <Link className={`chip${showArchived ? " on" : ""}`} href="/suppliers?archived=1" data-keep-q>Include archived</Link>
