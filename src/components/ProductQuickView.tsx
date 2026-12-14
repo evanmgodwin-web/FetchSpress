@@ -148,6 +148,7 @@ export function ProductQuickView() {
         </div>
         <footer className="qvfoot">
           <Link className="btn primary" href={`/catalogue/${id}`}>View full details</Link>
+          <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link>
           <button type="button" onClick={close}>Close</button>
         </footer>
       </aside>

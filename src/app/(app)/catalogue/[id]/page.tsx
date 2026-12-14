@@ -180,6 +180,7 @@ export default async function ProductPage({ params, searchParams }: {
           <p className="muted"><span className="mono">{product.sku}</span>{level && <> · <Link href="/inventory">{level.cartons_on_hand} carton{level.cartons_on_hand === 1 ? "" : "s"} on hand</Link></>}</p>
         </div>
         <div className="row">
+          <Link className="btn primary" href={`/orders/new?product=${id}`}>New order</Link>
           <Link className="btn" href={`/catalogue/${id}/edit`}>Edit product</Link>
           <Link className="btn" href="/catalogue">Back to catalogue</Link>
         </div>

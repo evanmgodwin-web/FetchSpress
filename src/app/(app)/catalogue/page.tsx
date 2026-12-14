@@ -146,7 +146,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                       <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
                       <td className="num">{lv ? lv.cartons_on_hand : "—"}</td>
                       <td><StockTag lv={lv} /></td>
-                      <td className="num"><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></td>
+                      <td className="num"><span className="rowacts"><Link className="pcardopen" href={`/orders/new?product=${p.id}`} data-tip={`Start a new order with ${p.name}`}>New order</Link><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></span></td>
                     </tr>
                   );
                 })}
@@ -170,7 +170,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
                     </div>
                     <div className="psup small"><span className="muted">Supplier</span> <SupplierCell names={suppliersOf.get(p.id) ?? []} /></div>
                     <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div></div>
-                    <div style={{ display: "flex" }}><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></div>
+                    <div className="rowacts"><Link className="pcardopen" href={`/orders/new?product=${p.id}`} data-tip={`Start a new order with ${p.name}`}>New order</Link><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></div>
                   </div>
                 </div>
               );
