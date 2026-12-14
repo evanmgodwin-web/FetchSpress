@@ -41,7 +41,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const reorder = allLevels.filter((l) => l.needs_reorder).length;
 
   return (
-    <>
+    <div className="listpage">
       <div className="pagehead">
         <div>
           <h1>Inventory</h1>
@@ -101,6 +101,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       {totalAll > 0 && products.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
       <div className="empty" data-live-empty data-hide />
       {totalAll > 0 && <Pagination base="/inventory" params={{ q: q.trim() || undefined }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
-    </>
+    </div>
   );
 }

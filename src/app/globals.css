@@ -24,7 +24,7 @@ h3{font-size:15px;font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* top bar */
-.appbar{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:14px}
+.appbar{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:14px;position:sticky;top:0;z-index:12;background:var(--bg)}
 .logo{width:36px;height:36px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:17px;flex:none;cursor:pointer;user-select:none}
 .brand{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.2}.brand b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brand span{font-size:12.5px;color:var(--muted)}
 .userpick select{max-width:min(240px,48vw);min-height:38px;border-radius:8px;padding:6px 32px 6px 12px;font-size:13px;font-weight:600;background-color:var(--surface);border:1px solid var(--line2)}
@@ -256,7 +256,7 @@ button.primary:hover{background:var(--accent-dk)}
   .otable tbody tr:hover{background:var(--surface2)}
   .otable tbody tr:last-child td{border-bottom:1px solid var(--line)}
   .who .avatar{width:34px;height:34px}
-  .appbar{border-bottom:0}
+  .appbar{border-bottom:0;background:var(--surface)}
   .protonote{background:var(--surface2);border:0}
   .stat{border:0;border-top:0;border-radius:12px;background:var(--surface2);padding:14px 16px}
   .stat span{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500}
@@ -744,3 +744,24 @@ button.ieedit:hover{background:var(--accent-soft);color:var(--accent)}
 .iefield{min-width:0}.iefield input{width:100%}
 .ieact{display:flex;gap:8px}
 button.sm{min-height:34px;padding:5px 14px;font-size:13px}
+
+/* List pages (Orders, Catalogue, Inventory, Suppliers) on a wide screen: the header, search, filters and column titles stay put,
+   only the list itself scrolls, and the pager stays at the bottom (decision 128). On a phone the whole page scrolls as before. */
+@media(min-width:900px){
+  body:has(.listpage){height:100vh;box-sizing:border-box;padding-bottom:16px;overflow:hidden;display:flex;flex-direction:column}
+  body:has(.listpage) .wrap{flex:1 1 auto;align-self:stretch;margin:0;width:auto;max-width:none;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  body:has(.listpage) .appbar{flex:none}
+  body:has(.listpage) main.page{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
+  .listpage{flex:1;min-height:0;display:flex;flex-direction:column}
+  .listpage>*{flex:none}
+  .listpage>#viewroot,.listpage>.cardgrid,.listpage>.tablewrap{flex:1 1 auto;min-height:0}
+  .listpage>#viewroot{display:flex;flex-direction:column}
+  .listpage #viewroot .otablewrap{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
+  /* grid-auto-rows keeps every card its natural height: without it the grid squeezes the cards to fit the scroll area */
+  .listpage #viewroot .ocards{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding-bottom:4px}
+  .listpage>.cardgrid{overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding-bottom:4px}
+  .listpage>.tablewrap{overflow:auto}
+  /* column titles stay at the top of the scrolling list; same look as before (white, like the card), opaque so rows never show through */
+  .listpage>.tablewrap table th,.listpage .otable th{position:sticky;top:0;z-index:1;background:var(--surface)}
+  .listpage .pager{margin:12px 0 0;padding-bottom:4px}
+}

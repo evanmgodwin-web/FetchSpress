@@ -160,6 +160,12 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
 }
 check(/\.field>\.ferr/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'the field message style also wins inside .field labels');
 
+// List screens (decision 128): every screen whose page IS a list uses the `listpage` wrapper, so the header, filters and column titles stay put
+// and only the list scrolls. Add a new list screen to this list.
+for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 'inventory/received/page.tsx', 'suppliers/page.tsx', 'finances/page.tsx']) {
+  check(/className="listpage"/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} is a list screen and uses the listpage wrapper`);
+}
+
 // Dates (decision 125): every date field is the shared DatePicker, never the browser's own calendar.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
   check(!/<input\b[^>]*\stype=["']date["']/.test(readFileSync(f, 'utf8')), `${rel(f)} uses the shared DatePicker instead of an <input type="date">`);

@@ -26,7 +26,7 @@ export default async function ReceivedPage({ searchParams }: { searchParams: Pro
   const orderNo = new Map<string, string>(orderRes.flatMap((r) => (r.data ?? []) as { id: string; order_number: string }[]).map((o): [string, string] => [o.id, o.order_number]));
 
   return (
-    <>
+    <div className="listpage">
       <div className="pagehead">
         <div>
           <h1>Inventory</h1>
@@ -56,6 +56,6 @@ export default async function ReceivedPage({ searchParams }: { searchParams: Pro
         </div>
       )}
       {receipts.length > 0 && <Pagination base="/inventory/received" params={{}} page={pageNo} pageSize={pageSize} total={total} noun="receipts" />}
-    </>
+    </div>
   );
 }
