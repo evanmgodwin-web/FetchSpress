@@ -35,7 +35,7 @@ const REGISTRY: Record<string, Act> = {
   "catalogue.removeImage": (fd) => clearProductImage(String(fd.get("id") ?? "")),
   "catalogue.removeAttachment": (fd) => removeProductAttachment(String(fd.get("product_id") ?? ""), String(fd.get("file_id") ?? "")),
   "orders.removeDocument": (fd) => removeOrderDocument(String(fd.get("order_id") ?? ""), String(fd.get("file_id") ?? "")),
-  "inventory.breakCarton": inventory.breakCarton, "inventory.undoBreak": inventory.undoBreak,
+  "inventory.breakCarton": inventory.breakCarton, "inventory.undoBreak": inventory.undoBreak, "inventory.setCartons": inventory.setCartonsOnHand,
 };
 
 export async function runInPlace(key: string, from: string, formData: FormData): Promise<InPlaceResult> {
