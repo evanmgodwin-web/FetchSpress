@@ -53,7 +53,6 @@ export function UnsavedController() {
   const guarded = useRef(false); // an extra history entry is in place
   const guardedAt = useRef(""); // the address the extra entry was added on
   const ignorePop = useRef(false); // the next Back/forward event was caused by us
-  const pending = useRef<string | null>(null); // where to go once we are off the extra entry
   const leaving = useRef(false);
 
   // Closing or refreshing the tab.
@@ -90,9 +89,7 @@ export function UnsavedController() {
     const pop = () => {
       if (ignorePop.current) {
         ignorePop.current = false;
-        const t = pending.current; pending.current = null;
         if (leaving.current) { leaving.current = false; guarded.current = false; }
-        if (t) router.push(t);
         return;
       }
       if (!dirtyRef.current) return;
@@ -108,10 +105,10 @@ export function UnsavedController() {
   useEffect(() => {
     const go = (path: string) => {
       if (!guarded.current) { router.push(path); return; }
-      leaving.current = true;
-      ignorePop.current = true;
-      pending.current = path;
-      window.history.back();
+      // Replace our extra history entry with the destination: the Back button then behaves as if the form had never been guarded,
+      // and nothing waits on a browser Back event that Next.js is also handling.
+      guarded.current = false;
+      router.replace(path);
     };
     goAfterSave = go;
     return () => { if (goAfterSave === go) goAfterSave = null; };
@@ -127,10 +124,14 @@ export function UnsavedController() {
   function leave() {
     const t = target;
     setTarget(null);
-    leaving.current = true;
-    ignorePop.current = true;
-    if (t === "back") window.history.go(-2); // off our extra entry and the page itself
-    else { pending.current = t; window.history.back(); } // off our extra entry, then on to the link
+    if (t === "back") {
+      leaving.current = true;
+      ignorePop.current = true;
+      window.history.go(-2); // off our extra entry and the page itself
+    } else if (t) {
+      guarded.current = false;
+      router.replace(t); // the destination takes the place of our extra entry
+    }
   }
 
   return (
