@@ -30,7 +30,12 @@ async function rowsForOrders<T>(supabase: SupabaseClient, table: string, columns
 }
 
 
-type Opts = { status?: string; search?: string; supplierId?: string; limit?: number; offset?: number };
+type Opts = { status?: string; search?: string; supplierId?: string; limit?: number; offset?: number; sort?: { key: string; dir: "asc" | "desc" } | null };
+
+/** The orders_list column each sortable title on the Orders list sorts by (decision 136). */
+export const ORDER_SORT_COLUMN: Record<string, string> = {
+  order: "order_number", supplier: "supplier_name", status: "status", cycle: "cycle_days", est: "completion_on", total: "grand_total", balance: "balance",
+};
 
 /**
  * Loads orders with money totals worked out by the shared rules in totals.ts. With no options it loads up to 500 of the
@@ -44,7 +49,9 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
   const suppliers = (suppliersRes.data ?? []) as { id: string; name: string }[];
   const names = new Map<string, string>(suppliers.map((s): [string, string] => [s.id, s.name]));
 
-  let query = supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, production_ends_on, delivered_on", { count: "exact" }).eq("workspace_id", ws);
+  // A sorted list reads the orders_list view (it carries the supplier name, totals and cycle days to sort by); the normal order reads the table.
+  const sortCol = opts.sort ? ORDER_SORT_COLUMN[opts.sort.key] : undefined;
+  let query = supabase.from(sortCol ? "orders_list" : "orders").select("id, order_number, order_date, status, supplier_id, tracking_url, production_ends_on, delivered_on", { count: "exact" }).eq("workspace_id", ws);
   if (opts.status && opts.status !== "all") query = query.eq("status", opts.status);
   if (opts.supplierId) query = query.eq("supplier_id", opts.supplierId); // one supplier's order history (decision 121)
   for (const w of searchWords(opts.search ?? "")) {
@@ -56,6 +63,7 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
     if (/^\d{4}-\d{2}-\d{2}$/.test(w)) parts.push(`order_date.eq.${w}`);
     query = query.or(parts.join(",")); // each .or() is ANDed with the others, so every word must match something
   }
+  if (sortCol && opts.sort) query = query.order(sortCol, { ascending: opts.sort.dir === "asc", nullsFirst: false });
   const ordersRes = await query.order("order_date", { ascending: false }).order("id").range(offset, offset + limit - 1);
   if (ordersRes.error) throw new Error(`Could not load orders: ${ordersRes.error.message}`);
   type O = Omit<OrderFinance, "supplier_name" | "totals">;

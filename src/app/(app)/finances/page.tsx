@@ -1,3 +1,5 @@
+import { SortTh } from "@/components/SortTh";
+import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import Link from "next/link";
 import { Chip } from "@/components/Chip";
 import { requireWorkspace } from "@/lib/workspace";
@@ -11,7 +13,7 @@ import { SOON_DAYS, forecastBuckets, historyBuckets, isoAdd, readyInfo, readyTex
 
 export const dynamic = "force-dynamic";
 
-type Search = { tab?: string; f?: string; range?: string; group?: string; page?: string; pp?: string };
+type Search = { tab?: string; f?: string; range?: string; group?: string; page?: string; pp?: string; sort?: string; dir?: string };
 const FORECAST_RANGES: [string, string][] = [["30", "30 days"], ["60", "60 days"], ["90", "90 days"], ["180", "6 months"], ["all", "All upcoming"]];
 const HISTORY_RANGES: [string, string][] = [["30", "30 days"], ["60", "60 days"], ["90", "90 days"], ["180", "6 months"], ["365", "12 months"], ["ytd", "Year to date"], ["all", "All time"]];
 const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
@@ -58,16 +60,20 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
   // Payments tab: every recorded payment, newest first. A list screen (decision 128): the header stays put, only the rows scroll.
   if (tab === "payments") {
     const { page: pageNo, pageSize, offset } = parsePaging(sp);
+    const sort = parseSort(sp, ["date", "order", "supplier", "type", "confirmation", "amount"]);
+    const PAY_SORT: Record<string, string> = { date: "payment_date", order: "order_number", supplier: "supplier_name", type: "type", confirmation: "confirmation_number", amount: "amount" };
+    const th = (label: string, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/finances", { tab: "payments" }, sort, col, pageSize)} />;
+    // A sorted list reads the payments_list view (it carries the order number and supplier name); the normal order reads the table.
     const [payRes, supRes] = await Promise.all([
-      supabase.from("payments").select("id, order_id, type, amount, payment_date, confirmation_number, freight_method, voided_at", { count: "exact" }).eq("workspace_id", workspace.id)
-        .order("payment_date", { ascending: false }).order("created_at", { ascending: false }).range(offset, offset + pageSize - 1),
+      supabase.from(sort ? "payments_list" : "payments").select("id, order_id, type, amount, payment_date, confirmation_number, freight_method, voided_at", { count: "exact" }).eq("workspace_id", workspace.id)
+        .order(sort ? PAY_SORT[sort.key] : "payment_date", { ascending: sort ? sort.dir === "asc" : false, nullsFirst: false }).order("payment_date", { ascending: false }).order("created_at", { ascending: false }).range(offset, offset + pageSize - 1),
       supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id),
     ]);
     if (payRes.error) throw new Error(`Could not load payments: ${payRes.error.message}`);
     type PayRow = { id: string; order_id: string; type: string; amount: number | string; payment_date: string; confirmation_number: string | null; freight_method: string | null; voided_at: string | null };
     const rowsP = (payRes.data ?? []) as PayRow[];
     const totalP = payRes.count ?? rowsP.length;
-    if (rowsP.length === 0 && pageNo > 1) redirect(pagingHref("/finances", { tab: "payments" }, 1, pageSize));
+    if (rowsP.length === 0 && pageNo > 1) redirect(pagingHref("/finances", { tab: "payments", ...sortParams(sort) }, 1, pageSize));
     const supName = new Map<string, string>(((supRes.data ?? []) as { id: string; name: string }[]).map((x): [string, string] => [x.id, x.name]));
     const ids = [...new Set(rowsP.map((r) => r.order_id))];
     const ordRes = await Promise.all(chunk(ids, 50).map((c) => supabase.from("orders").select("id, order_number, supplier_id").eq("workspace_id", workspace.id).in("id", c)));
@@ -78,7 +84,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
         {rowsP.length === 0 ? <div className="empty">No payments recorded yet.</div> : (
           <div className="tablewrap flat">
             <table>
-              <thead><tr><th>Date</th><th>Order</th><th>Supplier</th><th>Type</th><th>Confirmation</th><th className="num">Amount</th></tr></thead>
+              <thead><tr>{th("Date", "date")}{th("Order", "order")}{th("Supplier", "supplier")}{th("Type", "type")}{th("Confirmation", "confirmation")}{th("Amount", "amount", "num")}</tr></thead>
               <tbody>
                 {rowsP.map((p) => {
                   const o = ordBy.get(p.order_id);
@@ -97,7 +103,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
             </table>
           </div>
         )}
-        {rowsP.length > 0 && <Pagination base="/finances" params={{ tab: "payments" }} page={pageNo} pageSize={pageSize} total={totalP} noun="payments" />}
+        {rowsP.length > 0 && <Pagination base="/finances" params={{ tab: "payments", ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={totalP} noun="payments" />}
       </div>
     );
   }

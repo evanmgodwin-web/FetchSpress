@@ -985,5 +985,61 @@ select tap.login('33333333-3333-4333-8333-333333333333');
 select tap.ok((select count(*) = 0 from public.supplier_spend(current_setting('tap.ws_a')::uuid, (select array_agg(id) from public.suppliers))), 'a person outside the workspace sees no spend');
 select tap.logout();
 
+\echo '== list sorting'
+-- Money on orders_list matches the app rules (totals.ts): o1 = 300 x 8.40 + 200 x 5.25, entered freight 120.50, deposit 1000 + shipping 50 paid;
+-- o2 = 100 x 8.40, no freight entered so the 30 shipping payment stands in for it, and a voided payment that must not count.
+insert into public.order_freight_charges (workspace_id, order_id, method, amount) values (current_setting('tap.ws_a')::uuid, current_setting('tap.inv_o1')::uuid, 'express', 120.50);
+insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values
+  (current_setting('tap.ws_a')::uuid, current_setting('tap.inv_o1')::uuid, 'shipping', 50.00, current_date, 'express'),
+  (current_setting('tap.ws_a')::uuid, current_setting('tap.inv_o2')::uuid, 'shipping', 30.00, current_date, 'express');
+insert into public.payments (workspace_id, order_id, type, amount, payment_date) values
+  (current_setting('tap.ws_a')::uuid, current_setting('tap.inv_o1')::uuid, 'deposit', 1000.00, current_date);
+insert into public.payments (workspace_id, order_id, type, amount, payment_date, confirmation_number) values
+  (current_setting('tap.ws_a')::uuid, current_setting('tap.inv_o2')::uuid, 'deposit', 500.00, current_date, 'SORT-VOID');
+update public.payments set void_reason = 'test' where confirmation_number = 'SORT-VOID';
+-- a line that needs the per-line rounding: 3 x 0.3333 = 0.9999 -> 1.00
+insert into public.orders (workspace_id, order_date, supplier_id, status, production_days)
+  values (current_setting('tap.ws_a')::uuid, date '2026-09-10', current_setting('tap.a_supplier')::uuid, 'pending', 10) returning id \gset ro_
+select set_config('tap.ro', :'ro_id', false);
+insert into public.order_lines (workspace_id, order_id, product_id, quantity, unit_cost)
+  values (current_setting('tap.ws_a')::uuid, current_setting('tap.ro')::uuid, current_setting('tap.inv_gen')::uuid, 3, 0.3333);
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.ok((select grand_total = 3690.50 and balance = 2640.50 from public.orders_list where id = current_setting('tap.inv_o1')::uuid), 'orders_list: entered freight is added, active payments are subtracted (3690.50 / 2640.50)');
+select tap.ok((select grand_total = 870.00 and balance = 840.00 from public.orders_list where id = current_setting('tap.inv_o2')::uuid), 'orders_list: with no freight entered, shipping payments stand in for it, voided payments are left out (870.00 / 840.00)');
+select tap.ok((select grand_total = 1.00 and balance = 1.00 from public.orders_list where id = current_setting('tap.ro')::uuid), 'orders_list: each line is rounded to the cent (3 x 0.3333 = 1.00)');
+select tap.ok((select supplier_name = (select name from public.suppliers where id = current_setting('tap.a_supplier')::uuid) from public.orders_list where id = current_setting('tap.inv_o1')::uuid), 'orders_list carries the supplier name');
+select tap.ok((select cycle_days = current_date - date '2026-09-02' and completion_on = production_ends_on from public.orders_list where id = current_setting('tap.inv_o2')::uuid), 'orders_list: a running order counts days from the order date and shows its estimated completion');
+select tap.ok((select count(*) = (select count(*) from public.orders where workspace_id = current_setting('tap.ws_a')::uuid) from public.orders_list where workspace_id = current_setting('tap.ws_a')::uuid), 'orders_list has one row for every order');
+select tap.ok((select balance is null and completion_on is null and cycle_days is null from (select (select o.id from public.orders o where o.id = current_setting('tap.proj_order')::uuid) as id) x join public.orders_list l on l.id = x.id), 'orders_list: a canceled order has no balance, completion date or cycle days');
+select tap.ok((select spend = (select spend from public.supplier_spend(current_setting('tap.ws_a')::uuid, array[current_setting('tap.a_supplier')::uuid])) from public.suppliers_list where id = current_setting('tap.a_supplier')::uuid), 'suppliers_list spend equals supplier_spend');
+select tap.ok((select order_count = (select count(*) from public.orders where supplier_id = current_setting('tap.a_supplier')::uuid) and product_count = (select count(*) from public.supplier_products where supplier_id = current_setting('tap.a_supplier')::uuid and archived_at is null) from public.suppliers_list where id = current_setting('tap.a_supplier')::uuid), 'suppliers_list counts orders and active products');
+select tap.ok((select count(*) = (select count(*) from public.payments where workspace_id = current_setting('tap.ws_a')::uuid) from public.payments_list where workspace_id = current_setting('tap.ws_a')::uuid), 'payments_list has one row for every payment');
+select tap.ok((select bool_and(order_number is not null and supplier_name is not null) from public.payments_list), 'payments_list carries order number and supplier name');
+select tap.ok((select order_number = (select order_number from public.orders where id = current_setting('tap.inv_o1')::uuid) from public.inventory_receipt_summaries where receipt_id = current_setting('tap.rc1')::uuid), 'receipt summaries carry the order number');
+
+-- search_products sorting
+select tap.ok((select array_agg(lower(t.name) order by t.ord) = array_agg(lower(t.name) order by lower(t.name)) from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'name', 'asc') with ordinality as t(id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id, total, ord)), 'search_products sorts by name ascending');
+select tap.ok((select array_agg(lower(t.name) order by t.ord) = array_agg(lower(t.name) order by lower(t.name) desc) from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'name', 'desc') with ordinality as t(id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id, total, ord)), 'search_products sorts by name descending');
+select tap.ok((select array_agg(t.msrp order by t.ord) is not distinct from array_agg(t.msrp order by t.msrp nulls last) from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'msrp', 'asc') with ordinality as t(id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id, total, ord)), 'search_products sorts by MSRP ascending, products without one last');
+select tap.ok((select array_agg(t.msrp order by t.ord) is not distinct from array_agg(t.msrp order by t.msrp desc nulls last) from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'msrp', 'desc') with ordinality as t(id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id, total, ord)), 'search_products sorts by MSRP descending, products without one last');
+select tap.ok((select (array_agg(t.id order by t.ord))[1] = current_setting('tap.inv_snes')::uuid and (array_agg(t.id order by t.ord))[2] = current_setting('tap.inv_ps2')::uuid from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'cartons', 'desc') with ordinality as t(id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id, total, ord)), 'search_products sorts by cartons on hand, most first (7 then 5)');
+select tap.ok((select (array_agg(t.id order by t.ord))[cardinality(array_agg(t.id)) ] = current_setting('tap.inv_snes')::uuid from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'cartons', 'asc') with ordinality as t(id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id, total, ord)), 'search_products sorts by cartons on hand, fewest first');
+select tap.ok((select array_agg(k order by ord) is not distinct from array_agg(k order by k nulls last) from (
+    select t.ord, (select concat_ws(' ', lower(c.name), (select lower(s.name) from public.subcategories s where s.id = t.subcategory_id)) from public.categories c where c.id = t.category_id) as k
+      from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'category', 'asc') with ordinality as t(id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id, total, ord)) q), 'search_products sorts by category then subcategory, uncategorised last');
+select tap.ok((select array_agg(k order by ord) is not distinct from array_agg(k order by k nulls last) from (
+    select t.ord, (select lower(su.name) from public.supplier_products sp join public.suppliers su on su.id = sp.supplier_id where sp.product_id = t.id and sp.archived_at is null order by sp.created_at, sp.id limit 1) as k
+      from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'supplier', 'asc') with ordinality as t(id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id, total, ord)) q), 'search_products sorts by the first supplier added, products without one last');
+select tap.ok((select bool_and(total = (select count(*) from public.products where workspace_id = current_setting('tap.ws_a')::uuid)) from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'cartons', 'desc')), 'a sort still reports the full total');
+select tap.ok((select count(*) from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix gameboy', 50, 0, 'name', 'asc')) = (select count(*) from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix gameboy', 50, 0)), 'sorting does not change which products a search finds');
+select tap.ok((select array_agg(t.id order by t.ord) = (select array_agg(s.id order by s.ord) from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix', 500, 0) with ordinality as s(id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id, total, ord)) from public.search_products(current_setting('tap.ws_a')::uuid, 'zorbix', 500, 0, 'bogus', 'asc') with ordinality as t(id, name, sku, gtin, msrp, category_id, subcategory_id, primary_image_file_id, total, ord)), 'an unknown sort column falls back to the normal order');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.ok((select count(*) = 0 from public.orders_list where workspace_id = current_setting('tap.ws_a')::uuid), 'a person outside the workspace sees none of its orders in orders_list');
+select tap.ok((select count(*) = 0 from public.suppliers_list where workspace_id = current_setting('tap.ws_a')::uuid), 'nor its suppliers in suppliers_list');
+select tap.ok((select count(*) = 0 from public.payments_list where workspace_id = current_setting('tap.ws_a')::uuid), 'nor its payments in payments_list');
+select tap.ok((select count(*) = 0 from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'name', 'asc')), 'nor its products through a sorted search');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

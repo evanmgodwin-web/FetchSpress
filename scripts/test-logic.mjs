@@ -4,10 +4,12 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
+// sort imports paging under the alias path
+fs.writeFileSync(path.join(tmp, "sort.mjs"), fs.readFileSync(path.join(tmp, "sort.mjs"), "utf8").replace(/from "@\/lib\/paging"/g, 'from "./paging.mjs"'));
 // forecast is imported by trends under the alias path; point it at the temp copy
 fs.writeFileSync(path.join(tmp, "trends.mjs"), fs.readFileSync(path.join(tmp, "trends.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
 const mg = await import(pathToFileURL(path.join(tmp, "margin.mjs")).href); const tr = await import(pathToFileURL(path.join(tmp, "trends.mjs")).href);
@@ -44,6 +46,8 @@ fs.writeFileSync(path.join(tmp, "hoverPosition.mjs"), ts.transpileModule(fs.read
 const hp = await import(pathToFileURL(path.join(tmp, "hoverPosition.mjs")).href);
 fs.writeFileSync(path.join(tmp, "paging.mjs"), ts.transpileModule(fs.readFileSync("src/lib/paging.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const pg = await import(pathToFileURL(path.join(tmp, "paging.mjs")).href);
+const so = await import(pathToFileURL(path.join(tmp, "sort.mjs")).href);
+
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
@@ -293,6 +297,23 @@ eq(ci.fmtCost(8),"8.00","cost format: whole numbers show 2 decimals");
 eq(ci.fmtCost(8.41),"8.41","cost format: two decimals stay");
 eq(ci.fmtCost(8.4125),"8.4125","cost format: an older 4-decimal cost shows in full");
 eq(ci.fmtCost(8.412),"8.412","cost format: an older 3-decimal cost shows in full");
+
+const COLS = ["name","msrp"];
+eq(so.parseSort({sort:"msrp"},COLS),{key:"msrp",dir:"asc"},"sort: a known column sorts ascending by default");
+eq(so.parseSort({sort:"msrp",dir:"desc"},COLS),{key:"msrp",dir:"desc"},"sort: dir=desc sorts descending");
+eq(so.parseSort({sort:"msrp",dir:"sideways"},COLS),{key:"msrp",dir:"asc"},"sort: an unknown direction means ascending");
+eq(so.parseSort({sort:"password"},COLS),null,"sort: a column the screen does not offer is ignored");
+eq(so.parseSort({},COLS),null,"sort: no sort in the address means the normal order");
+eq(so.nextSort(null,"name"),{key:"name",dir:"asc"},"sort: the first click sorts ascending");
+eq(so.nextSort({key:"name",dir:"asc"},"name"),{key:"name",dir:"desc"},"sort: the second click reverses");
+eq(so.nextSort({key:"name",dir:"desc"},"name"),null,"sort: the third click goes back to the normal order");
+eq(so.nextSort({key:"name",dir:"desc"},"msrp"),{key:"msrp",dir:"asc"},"sort: another column starts ascending");
+eq(so.sortParams(null),{},"sort: no sort writes nothing to the address");
+eq(so.sortParams({key:"name",dir:"asc"}),{sort:"name",dir:undefined},"sort: ascending leaves dir out");
+eq(so.sortParams({key:"name",dir:"desc"}),{sort:"name",dir:"desc"},"sort: descending writes dir");
+eq(so.sortHref("/catalogue",{q:"game",view:"cards"},null,"msrp",100),"/catalogue?q=game&view=cards&sort=msrp&pp=100","sort: a title link keeps the search, view and page size and goes to page 1");
+eq(so.sortHref("/orders",{status:"shipped"},{key:"total",dir:"asc"},"total"),"/orders?status=shipped&sort=total&dir=desc","sort: the second click on a title asks for descending");
+eq(so.sortHref("/orders",{status:"shipped"},{key:"total",dir:"desc"},"total"),"/orders?status=shipped","sort: the third click drops the sort from the address");
 
 eq(cal.parseIso("2027-02-29"),null,"calendar: no leap day in a normal year");
 eq(cal.parseIso("12/13/2026"),null,"calendar: only YYYY-MM-DD is accepted");
