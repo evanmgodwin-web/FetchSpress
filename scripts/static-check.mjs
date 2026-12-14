@@ -166,6 +166,14 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   check(/className="listpage"/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} is a list screen and uses the listpage wrapper`);
 }
 
+// The list-screen page is exactly one window tall (decision 138): the browser's default 8px body margin (top and bottom) must be taken out of the
+// height, or the page is 16px taller than the window, can scroll a little, and the top bar jumps 8px between list and other screens.
+{
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(/body:has\(\.listpage\)\{height:calc\(100vh - 16px\);/.test(css), 'the list-screen page height leaves room for the 8px body margin (no scrolling slack, top bar does not jump)');
+  check(!/body:has\(\.listpage\)\{height:100vh;/.test(css), 'the list-screen page is not a plain 100vh (that is 16px too tall)');
+}
+
 // Unit costs (decision 135): every unit cost box is the shared CostInput, which stops a third decimal being typed.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/CostInput\.tsx$/.test(x))) {
   const t = readFileSync(f, 'utf8');

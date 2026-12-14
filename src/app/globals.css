@@ -748,7 +748,7 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
 /* List pages (Orders, Catalogue, Inventory, Suppliers) on a wide screen: the header, search, filters and column titles stay put,
    only the list itself scrolls, and the pager stays at the bottom (decision 128). On a phone the whole page scrolls as before. */
 @media(min-width:900px){
-  body:has(.listpage){height:100vh;box-sizing:border-box;padding-bottom:16px;overflow:hidden;display:flex;flex-direction:column}
+  body:has(.listpage){height:calc(100vh - 16px);box-sizing:border-box;padding-bottom:16px;overflow:hidden;display:flex;flex-direction:column}
   body:has(.listpage) .wrap{flex:1 1 auto;align-self:stretch;margin:0;width:auto;max-width:none;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
   body:has(.listpage) .appbar{flex:none}
   body:has(.listpage) main.page{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
