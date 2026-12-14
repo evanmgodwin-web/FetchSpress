@@ -1,4 +1,5 @@
 import { DatePicker } from "@/components/DatePicker";
+import { InlineEdit } from "@/components/InlineEdit";
 import Link from "next/link";
 import { chunk } from "@/lib/paging";
 import { Avatar } from "@/components/Avatar";
@@ -130,29 +131,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <h3>Production</h3>
               {ready?.state === "overdue" ? <Chip tone="bad">{readyText(ready)}</Chip> : ready?.state === "soon" ? <Chip tone="warn">{readyText(ready)}</Chip> : ready?.state === "ok" ? <Chip tone="info">{ready.left} business days left</Chip> : null}
             </header>
-            <dl className="kv">
-              <dt>Order date</dt><dd>{fmtDate(order.order_date)}</dd>
-              <dt>Production days</dt><dd>{order.production_days} business days</dd>
+            <dl className="kv ie-kv">
+              <InlineEdit label="Order date" action="orders.setOrderDate" success="Order date saved" hidden={{ order_id: order.id }} field={<DatePicker name="order_date" defaultValue={order.order_date} today={today} />}>{fmtDate(order.order_date)}</InlineEdit>
+              <InlineEdit label="Production days" action="orders.setProductionDays" success="Production days saved" hidden={{ order_id: order.id }} canEdit={editable} field={<input name="production_days" inputMode="numeric" defaultValue={order.production_days} aria-label="Production days (business days)" style={{ width: 90 }} />}>{order.production_days} business days</InlineEdit>
               <dt>Estimated ready</dt><dd>{fmtDate(order.production_ends_on)}</dd>
               <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</> : "No product balance outstanding"}</dd>
+              <InlineEdit label="Supplier invoice number" action="orders.saveInvoice" success="Invoice number saved" hidden={{ order_id: order.id }} field={<input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} aria-label="Supplier invoice number" style={{ width: 190 }} />}>{order.supplier_invoice_number}</InlineEdit>
             </dl>
-            <ActionForm name="orders.saveInvoice" success="Invoice number saved" className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
-              <input type="hidden" name="order_id" value={order.id} />
-              <label className="field"><span>Supplier invoice number</span><input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} style={{ width: 200 }} /></label>
-              <button type="submit">Save</button>
-            </ActionForm>
-            <ActionForm name="orders.setOrderDate" success="Order date saved" className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
-              <input type="hidden" name="order_id" value={order.id} />
-              <label className="field" style={{ width: 200 }}><span>Change order date</span><DatePicker name="order_date" defaultValue={order.order_date} today={today} /></label>
-              <button type="submit">Save</button>
-            </ActionForm>
-            {editable && (
-              <ActionForm name="orders.setProductionDays" success="Production days saved" className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
-                <input type="hidden" name="order_id" value={order.id} />
-                <label className="field"><span>Change production days</span><input name="production_days" inputMode="numeric" defaultValue={order.production_days} style={{ width: 110 }} /></label>
-                <button type="submit">Save</button>
-              </ActionForm>
-            )}
             <p className="muted small" style={{ margin: "10px 0 0" }}>Weekends are skipped; holidays are not. The balance is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
           </section>
 

@@ -727,3 +727,20 @@ button.datefield.invalid{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-
 /* order page (decision 126): the narrow column is on the left, the wide one (quick bar, products, payments) on the right; on a phone the wide one comes first */
 @media(min-width:861px){.cols.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}}
 .cols.flip>.stack:last-child{order:-1}@media(min-width:861px){.cols.flip>.stack:last-child{order:0}}
+
+/* Edit in place on read-only detail cards (decision 127) */
+.ie-kv{align-items:start}
+.ie-kv dd.ie{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;margin:-6px -8px;padding:6px 8px;border-radius:8px}
+.ie-kv dt{align-self:center}
+.ie-kv dt,.ie-kv dd:not(.ie){align-self:center}
+.ie .ieval{min-width:0}
+button.ieedit{flex:none;width:30px;height:30px;min-height:0;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--muted);opacity:0;transition:opacity .12s,background .12s}
+.ie:hover button.ieedit,.ie:focus-within button.ieedit,button.ieedit:focus-visible{opacity:1}
+.ie:hover:not(.editing){background:var(--surface2)}
+button.ieedit:hover{background:var(--accent-soft);color:var(--accent)}
+@media(hover:none){button.ieedit{opacity:1}}
+.ie.editing{display:block;margin:-6px 0;padding:0}
+.ieform{display:flex;flex-direction:column;gap:8px}
+.iefield{min-width:0}.iefield input{width:100%}
+.ieact{display:flex;gap:8px}
+button.sm{min-height:34px;padding:5px 14px;font-size:13px}
