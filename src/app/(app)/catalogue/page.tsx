@@ -1,3 +1,5 @@
+import { SortTh } from "@/components/SortTh";
+import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
 import { Chip } from "@/components/Chip";
@@ -48,16 +50,19 @@ function SupplierCell({ names }: { names: string[] }) {
   );
 }
 
-export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string; page?: string; pp?: string }> }) {
+export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { q = "", view } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
+  const sort = parseSort(sp, ["name", "category", "supplier", "msrp", "cartons"]);
+  const keep = { q: q.trim() || undefined, view };
+  const th = (label: string, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/catalogue", keep, sort, col, pageSize)} />;
   const { supabase, workspace } = await requireWorkspace();
 
   // One page of products at a time. A search looks through every product (decision 99); the live filter in the browser only
   // covers the rows already on screen, so it is followed by this.
   const [pageRes, countRes, categoriesRes, subcategoriesRes] = await Promise.all([
-    supabase.rpc("search_products", { p_workspace: workspace.id, p_query: q.trim(), p_limit: pageSize, p_offset: offset }),
+    supabase.rpc("search_products", { p_workspace: workspace.id, p_query: q.trim(), p_limit: pageSize, p_offset: offset, ...(sort ? { p_sort: sort.key, p_dir: sort.dir } : {}) }),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id),
     supabase.from("categories").select("id, name").eq("workspace_id", workspace.id),
     supabase.from("subcategories").select("id, name").eq("workspace_id", workspace.id),
@@ -66,7 +71,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const rows = (pageRes.data ?? []) as (Product & { total: number | string })[];
   const matching = rows.length > 0 ? Number(rows[0].total) : 0;
   // Asked for a page past the end (a stale link, or a search that now has fewer results): go to the first page.
-  if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/catalogue", { q: q.trim() || undefined, view }, 1, pageSize));
+  if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/catalogue", { ...keep, ...sortParams(sort) }, 1, pageSize));
   const totalAll = countRes.count ?? matching;
   const all: Product[] = rows;
   const ids = all.map((p) => p.id);
@@ -128,7 +133,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           <div className="otablewrap">
             <table className="otable qvtable">
               <thead>
-                <tr><th>Product</th><th>Category · Subcategory</th><th>Supplier</th><th className="num">MSRP</th><th className="num">Cartons on hand</th><th>Stock</th><th><span className="sr">Open</span></th></tr>
+                <tr>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("Cartons on hand", "cartons", "num")}<th>Stock</th><th><span className="sr">Open</span></th></tr>
               </thead>
               <tbody>
                 {products.map((p) => {
@@ -180,7 +185,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
       )}
       {totalAll > 0 && all.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
       <div className="empty" data-live-empty data-hide />
-      {totalAll > 0 && <Pagination base="/catalogue" params={{ q: q.trim() || undefined, view }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
+      {totalAll > 0 && <Pagination base="/catalogue" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
       <ProductQuickView />
     </div>
   );

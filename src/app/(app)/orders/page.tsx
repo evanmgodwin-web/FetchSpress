@@ -1,3 +1,5 @@
+import { SortTh } from "@/components/SortTh";
+import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -27,33 +29,36 @@ function Track({ url, number, small }: { url: string | null; number: string; sma
   );
 }
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; view?: string; q?: string; page?: string; pp?: string }> }) {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; view?: string; q?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { status = "all", view, q: search = "" } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
+  const sort = parseSort(sp, ["order", "supplier", "status", "cycle", "est", "total", "balance"]);
   const { supabase, workspace } = await requireWorkspace();
   const cur = workspace.currency;
   const today = todayIn(workspace.timezone);
   const filters: [string, string][] = [["all", "All"], ["in_production", "In production"], ["shipped", "Shipped"], ["delivered", "Delivered"], ["pending", "Pending"], ["canceled", "Canceled"]];
   // One page of orders (the status and search are applied in the database, so they cover every order, decision 100), and the count behind each status chip.
   const [{ orders, total }, ...counts] = await Promise.all([
-    loadOrdersPage(supabase, workspace.id, { status, search: search.trim(), limit: pageSize, offset }),
+    loadOrdersPage(supabase, workspace.id, { status, search: search.trim(), limit: pageSize, offset, sort }),
     ...filters.map(([k]) => {
       const c = supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id);
       return k === "all" ? c : c.eq("status", k);
     }),
   ]);
-  if (orders.length === 0 && pageNo > 1) redirect(pagingHref("/orders", { status: status === "all" ? undefined : status, view, q: search.trim() || undefined }, 1, pageSize));
+  if (orders.length === 0 && pageNo > 1) redirect(pagingHref("/orders", { status: status === "all" ? undefined : status, view, q: search.trim() || undefined, ...sortParams(sort) }, 1, pageSize));
   const countOf = new Map<string, number>(filters.map(([k], i): [string, number] => [k, counts[i].count ?? 0]));
   const allCount = countOf.get("all") ?? 0;
   const count = (k: string) => countOf.get(k) ?? 0;
   const q = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const next = { status: status === "all" ? undefined : status, view, q: search || undefined, ...over };
+    const next = { status: status === "all" ? undefined : status, view, q: search || undefined, ...sortParams(sort), ...over };
     for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
     return p.toString() ? `/orders?${p.toString()}` : "/orders";
   };
   const cardsOnly = view === "cards";
+  const keep = { status: status === "all" ? undefined : status, view, q: search.trim() || undefined };
+  const th = (label: React.ReactNode, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/orders", keep, sort, col, pageSize)} />;
   const hay = (o: OrderFinance) => searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status], o.order_date);
 
   return (
@@ -86,7 +91,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <div className="otablewrap">
             <table className="otable">
               <thead>
-                <tr><th>Order</th><th>Supplier</th><th>Status</th><th>Cycle time</th><th><span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span></th><th className="num">Total</th><th className="num">Balance</th><th>Tracking</th></tr>
+                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Tracking</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => {
@@ -146,7 +151,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </div>
       )}
       <div className="empty" data-live-empty data-hide />
-      {orders.length > 0 && <Pagination base="/orders" params={{ status: status === "all" ? undefined : status, view, q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />}
+      {orders.length > 0 && <Pagination base="/orders" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />}
     </div>
   );
 }

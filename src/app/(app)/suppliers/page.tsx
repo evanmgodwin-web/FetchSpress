@@ -1,3 +1,5 @@
+import { SortBar } from "@/components/SortTh";
+import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
 import { Chip } from "@/components/Chip";
@@ -32,26 +34,30 @@ async function countBySupplier(supabase: SupabaseClient, table: string, ws: stri
   return m;
 }
 
-export default async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archived?: string; q?: string; page?: string; pp?: string }> }) {
+export default async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archived?: string; q?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { archived, q = "" } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
   const showArchived = archived === "1";
+  const sort = parseSort(sp, ["name", "contact", "orders", "products", "spend"]);
+  const SORT_COLUMN: Record<string, string> = { name: "name", contact: "contact_name", orders: "order_count", products: "product_count", spend: "spend" };
+  const keep = { archived: showArchived ? "1" : undefined, q: q.trim() || undefined };
   const { supabase, workspace } = await requireWorkspace();
   const ws = workspace.id;
 
   // One page of suppliers; the search covers every supplier (decision 100/102): each typed word must match the name, contact, email or phone.
-  let query = supabase.from("suppliers").select("id, name, contact_name, email, phone, archived_at, contact_photo_file_id", { count: "exact" }).eq("workspace_id", ws);
+  // A sorted list reads the suppliers_list view (it carries order count, product count and spend to sort by); the normal order reads the table.
+  let query = supabase.from(sort ? "suppliers_list" : "suppliers").select("id, name, contact_name, email, phone, archived_at, contact_photo_file_id", { count: "exact" }).eq("workspace_id", ws);
   if (!showArchived) query = query.is("archived_at", null);
   for (const w of searchWords(q)) query = query.or(`name.ilike.*${w}*,contact_name.ilike.*${w}*,email.ilike.*${w}*,phone.ilike.*${w}*`);
   const [pageRes, activeRes] = await Promise.all([
-    query.order("name").order("id").range(offset, offset + pageSize - 1),
+    (sort ? query.order(SORT_COLUMN[sort.key], { ascending: sort.dir === "asc", nullsFirst: false }) : query).order("name").order("id").range(offset, offset + pageSize - 1),
     supabase.from("suppliers").select("id", { count: "exact", head: true }).eq("workspace_id", ws).is("archived_at", null),
   ]);
   if (pageRes.error) throw new Error(`Could not load suppliers: ${pageRes.error.message}`);
   const rows = (pageRes.data ?? []) as Row[];
   const total = pageRes.count ?? rows.length;
-  if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/suppliers", { archived: showArchived ? "1" : undefined, q: q.trim() || undefined }, 1, pageSize));
+  if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/suppliers", { ...keep, ...sortParams(sort) }, 1, pageSize));
   const ids = rows.map((r) => r.id);
   const [orderCount, productCount, photos, spendRes] = await Promise.all([
     countBySupplier(supabase, "orders", ws, ids),
@@ -78,9 +84,10 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
         <LiveSearch initial={q} server placeholder="Search name, contact, email or phone" label="Search suppliers" emptyText="No suppliers match" />
       </SearchRow>
       <div className="chips scroll" role="group" aria-label="Archived suppliers">
-        <Link className={`chip${!showArchived ? " on" : ""}`} href="/suppliers" data-keep-q>Active</Link>
-        <Link className={`chip${showArchived ? " on" : ""}`} href="/suppliers?archived=1" data-keep-q>Include archived</Link>
+        <Link className={`chip${!showArchived ? " on" : ""}`} href={pagingHref("/suppliers", sortParams(sort), 1)} data-keep-q>Active</Link>
+        <Link className={`chip${showArchived ? " on" : ""}`} href={pagingHref("/suppliers", { archived: "1", ...sortParams(sort) }, 1)} data-keep-q>Include archived</Link>
       </div>
+      <SortBar options={[["name", "Name"], ["contact", "Contact"], ["orders", "Orders"], ["products", "Products"], ["spend", "Total spend"]]} sel={sort} hrefFor={(k) => sortHref("/suppliers", keep, sort, k, pageSize)} />
       {rows.length === 0 ? <div className="empty">{q.trim() ? `No suppliers match “${q.trim()}”.` : "No suppliers yet."}</div> : (
         <div className="cardgrid">
           {rows.map((s) => (
@@ -101,7 +108,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
         </div>
       )}
       <div className="empty" data-live-empty data-hide />
-      {rows.length > 0 && <Pagination base="/suppliers" params={{ archived: showArchived ? "1" : undefined, q: q.trim() || undefined }} page={pageNo} pageSize={pageSize} total={total} noun="suppliers" />}
+      {rows.length > 0 && <Pagination base="/suppliers" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="suppliers" />}
     </div>
   );
 }

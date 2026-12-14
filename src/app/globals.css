@@ -780,3 +780,16 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
 .toolrow .search input{width:min(380px,100%)}
 /* the "searching the rest of the warehouse" note belongs right under the search box, not at the far edge of the row */
 .toolrow .search{display:inline-flex}.toolrow .searchnote{left:0;right:auto}
+
+/* Sortable column titles and the sort chips on card lists (decision 136) */
+.sorth{display:inline-flex;align-items:center;gap:5px;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;text-decoration:none;cursor:pointer}
+.sorth svg{width:8px;height:11px;flex:none;fill:currentColor;opacity:0;transition:opacity .12s}
+.sorth svg path{opacity:.4}
+th:hover .sorth svg,.sorth:focus-visible svg{opacity:1}
+.sorth.on{color:var(--ink)}
+.sorth.on svg{opacity:1}
+.sorth.asc svg .u,.sorth.desc svg .d{opacity:1}
+.sorth.asc svg .d,.sorth.desc svg .u{opacity:.22}
+@media(hover:none){.sorth svg{opacity:.6}}
+.sortbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 4px}
+.sortarrow{margin-left:5px;font-size:12px}

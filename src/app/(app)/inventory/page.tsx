@@ -1,3 +1,5 @@
+import { SortTh } from "@/components/SortTh";
+import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import { redirect } from "next/navigation";
 import { Chip } from "@/components/Chip";
@@ -16,16 +18,19 @@ export const dynamic = "force-dynamic";
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
 type ProductRow = { id: string; name: string; sku: string };
 
-export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: string; note?: string; undo?: string; error?: string; page?: string; pp?: string }> }) {
+export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: string; note?: string; undo?: string; error?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { q = "", note, undo, error } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
+  const sort = parseSort(sp, ["name", "cartons"]);
+  const keep = { q: q.trim() || undefined };
+  const th = (label: string, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/inventory", keep, sort, col, pageSize)} />;
   const { supabase, workspace } = await requireWorkspace();
   const ws = workspace.id;
 
   // One page of products (a search looks through every product, decision 99), plus the totals across the whole workspace.
   const [pageRes, countRes, allLevels] = await Promise.all([
-    supabase.rpc("search_products", { p_workspace: ws, p_query: q.trim(), p_limit: pageSize, p_offset: offset }),
+    supabase.rpc("search_products", { p_workspace: ws, p_query: q.trim(), p_limit: pageSize, p_offset: offset, ...(sort ? { p_sort: sort.key, p_dir: sort.dir } : {}) }),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
     allRows<Level>(supabase, "inventory_levels", ws, "product_id, cartons_on_hand, needs_reorder, stock_status", "product_id"),
   ]);
@@ -35,7 +40,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const levels = new Map<string, Level>(allLevels.map((l): [string, Level] => [l.product_id, l]));
   const rows = (pageRes.data ?? []) as (ProductRow & { total: number | string })[];
   const matching = rows.length > 0 ? Number(rows[0].total) : 0;
-  if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/inventory", { q: q.trim() || undefined }, 1, pageSize));
+  if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/inventory", { ...keep, ...sortParams(sort) }, 1, pageSize));
   const totalAll = countRes.count ?? matching;
   const products = rows; // the search box filters the rows on screen at once, then searches every product
   const totalCartons = allLevels.reduce((n, l) => n + l.cartons_on_hand, 0);
@@ -75,7 +80,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       ) : (
         <div id="invlist" className="tablewrap">
           <table>
-            <thead><tr><th>Product</th><th className="num">Cartons on hand</th><th>Status</th><th className="num">Action</th></tr></thead>
+            <thead><tr>{th("Product", "name")}{th("Cartons on hand", "cartons", "num")}<th>Status</th><th className="num">Action</th></tr></thead>
             <tbody>
               {products.map((p) => {
                 const lv = levels.get(p.id);
@@ -103,7 +108,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       )}
       {totalAll > 0 && products.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
       <div className="empty" data-live-empty data-hide />
-      {totalAll > 0 && <Pagination base="/inventory" params={{ q: q.trim() || undefined }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
+      {totalAll > 0 && <Pagination base="/inventory" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
     </div>
   );
 }

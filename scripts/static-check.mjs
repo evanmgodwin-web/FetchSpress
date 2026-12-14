@@ -166,6 +166,13 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   check(/className="listpage"/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} is a list screen and uses the listpage wrapper`);
 }
 
+// Column sorting (decision 136): every list screen lets the person sort by clicking a column title (SortTh), or, for a list of cards,
+// by the sort chips (SortBar). A new list screen has to do the same.
+for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 'inventory/received/page.tsx', 'finances/page.tsx']) {
+  check(/<SortTh\b/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} sorts by column title (SortTh)`);
+}
+check(/<SortBar\b/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers/page.tsx'), 'utf8')), 'suppliers/page.tsx sorts with the sort chips (SortBar)');
+
 // Search placement (decision 132): every search box on a list screen is inside the shared SearchRow (the row under the title row),
 // never in the page header. The supplier page's order-history card is the one search that lives inside a card.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/LiveSearch\.tsx$|SearchRow\.tsx$/.test(x) && !/suppliers[\\/]\[id\][\\/]page\.tsx$/.test(x))) {
