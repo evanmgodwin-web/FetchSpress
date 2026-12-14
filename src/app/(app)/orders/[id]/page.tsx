@@ -123,37 +123,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
 
-      <div className="cols">
+      <div className="cols flip">
         <div className="stack">
-          <section className="card" id="lines">
-            <header><h3>Products</h3>{locked ? <Chip tone="muted">Locked: active payment exists</Chip> : <span className="muted small">Editable until the first active payment</span>}</header>
-            {locked ? (
-              <div className="tw">
-                <table>
-                  <thead><tr><th aria-label="Picture"></th><th>Product (snapshot)</th><th>SKU</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th></tr></thead>
-                  <tbody>
-                    {lines.map((l) => (
-                      <tr key={l.id}>
-                        <td className="thumbcell">{images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={l.product_name_snapshot} />}</td>
-                        <td>{l.product_name_snapshot}</td>
-                        <td className="mono">{l.sku_snapshot}</td>
-                        <td className="num">{l.quantity.toLocaleString("en-US")}</td>
-                        <td className="num">{money(l.unit_cost, cur0)}</td>
-                        <td className="num">{money(subtotalCents([l]) / 100, cur0)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <OrderLinesEditor
-                key={lines.map((l) => `${l.id}:${l.quantity}:${l.unit_cost}`).join("|")}
-                orderId={order.id} supplierId={order.supplier_id} supplierName={supplierName} currency={cur0} linked={linked}
-                lines={lines.map((l) => ({ id: l.id, productId: l.product_id, name: l.product_name_snapshot, sku: l.sku_snapshot, qty: String(l.quantity), cost: String(Number(l.unit_cost)), image: images.get(l.product_id) ?? null }))}
-              />
-            )}
-          </section>
-
           <section className="card" id="prod-card">
             <header>
               <h3>Production</h3>
@@ -201,55 +172,6 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             {totals.basis === "unrecorded" && order.status !== "canceled" && <div className="note">Freight is unrecorded. Add a freight charge, record a shipping payment, or add a $0 charge.</div>}
             {totals.discrepancy > 0 && <div className="note">Shipping payments exceed the entered freight charges by {money(totals.discrepancy, cur0)}. Add the missing charge below.</div>}
             {order.status === "canceled" && <div className="note">Canceled. The order and its payment history are kept.</div>}
-          </section>
-
-          <section className="card" id="record-payment">
-            <header><h3>Payments</h3></header>
-            {payments.length === 0 ? <p className="muted">No payments recorded yet.</p> : (
-              <div className="tw">
-                <table className="stackable">
-                  <thead><tr><th>Date</th><th>Type</th><th className="num">Amount</th><th>Confirmation</th><th></th></tr></thead>
-                  <tbody>
-                    {payments.map((p) => (
-                      <tr key={p.id} className={p.voided_at ? "void" : undefined}>
-                        <td data-l="Date">{fmtDate(p.payment_date)}</td>
-                        <td data-l="Type">{PAY_TYPE[p.type] ?? p.type}{p.voided_at ? ` (voided: ${p.void_reason ?? ""})` : ""}</td>
-                        <td data-l="Amount" className="num">{money(p.amount, cur0)}</td>
-                        <td data-l="Confirmation">{p.confirmation_number ?? "—"}</td>
-                        <td data-l="" className="keep">
-                          {p.voided_at ? <Chip tone="muted">Voided</Chip> : (
-                            <ActionForm name="orders.voidPayment" success="Payment voided" className="row voidrow">
-                              <input type="hidden" name="order_id" value={order.id} />
-                              <input type="hidden" name="payment_id" value={p.id} />
-                              <input name="reason" placeholder="Reason to void" aria-label="Reason for voiding this payment" required />
-                              <button type="submit" className="danger">Void</button>
-                            </ActionForm>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <hr style={{ margin: "16px 0" }} />
-            <ActionForm name="orders.recordPayment" success="Payment recorded" reset className="stack">
-              <h3>Record a payment</h3>
-              <input type="hidden" name="order_id" value={order.id} />
-              <input type="hidden" name="idempotency_key" value={randomUUID()} />
-              <div className="grid3">
-                <label className="field"><span>Type</span>
-                  <select name="type" defaultValue="deposit"><option value="deposit">Deposit</option><option value="balance">Balance</option><option value="shipping">Shipping</option></select>
-                </label>
-                <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
-                <label className="field"><span>Date</span><DatePicker name="payment_date" defaultValue={today} today={today} /></label>
-                <label className="field"><span>Confirmation number</span><input name="confirmation_number" /></label>
-                <label className="field"><span>Freight method (shipping only)</span>
-                  <select name="freight_method" defaultValue=""><option value="">Not shipping</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
-                </label>
-              </div>
-              <div className="row"><button type="submit" className="primary">Record payment</button><span className="muted small">Retrying the same submission never creates a second record.</span></div>
-            </ActionForm>
           </section>
 
           <section className="card" id="add-freight">
@@ -310,6 +232,94 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             )}
             <DocumentUpload workspaceId={ws} onUploaded={addOrderDocument.bind(null, id)} />
           </section>
+        </div>
+
+        <div className="stack">
+          <section className="card quick">
+            <div className="qa">
+              <a className="qabtn" href="#record-payment"><span className="qi main"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>Record payment</a>
+              <a className="qabtn" href="#add-freight"><span className="qi"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.6" /><circle cx="17" cy="17.5" r="1.6" /></svg></span>Add freight</a>
+              <a className="qabtn" href="#track-card"><span className="qi"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.4" /></svg></span>Tracking</a>
+            </div>
+          </section>
+
+          <section className="card" id="lines">
+            <header><h3>Products</h3>{locked ? <Chip tone="muted">Locked: active payment exists</Chip> : <span className="muted small">Editable until the first active payment</span>}</header>
+            {locked ? (
+              <div className="tw">
+                <table>
+                  <thead><tr><th aria-label="Picture"></th><th>Product (snapshot)</th><th>SKU</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th></tr></thead>
+                  <tbody>
+                    {lines.map((l) => (
+                      <tr key={l.id}>
+                        <td className="thumbcell">{images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={l.product_name_snapshot} />}</td>
+                        <td>{l.product_name_snapshot}</td>
+                        <td className="mono">{l.sku_snapshot}</td>
+                        <td className="num">{l.quantity.toLocaleString("en-US")}</td>
+                        <td className="num">{money(l.unit_cost, cur0)}</td>
+                        <td className="num">{money(subtotalCents([l]) / 100, cur0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <OrderLinesEditor
+                key={lines.map((l) => `${l.id}:${l.quantity}:${l.unit_cost}`).join("|")}
+                orderId={order.id} supplierId={order.supplier_id} supplierName={supplierName} currency={cur0} linked={linked}
+                lines={lines.map((l) => ({ id: l.id, productId: l.product_id, name: l.product_name_snapshot, sku: l.sku_snapshot, qty: String(l.quantity), cost: String(Number(l.unit_cost)), image: images.get(l.product_id) ?? null }))}
+              />
+            )}
+          </section>
+
+          <section className="card" id="record-payment">
+            <header><h3>Payments</h3></header>
+            {payments.length === 0 ? <p className="muted">No payments recorded yet.</p> : (
+              <div className="tw">
+                <table className="stackable">
+                  <thead><tr><th>Date</th><th>Type</th><th className="num">Amount</th><th>Confirmation</th><th></th></tr></thead>
+                  <tbody>
+                    {payments.map((p) => (
+                      <tr key={p.id} className={p.voided_at ? "void" : undefined}>
+                        <td data-l="Date">{fmtDate(p.payment_date)}</td>
+                        <td data-l="Type">{PAY_TYPE[p.type] ?? p.type}{p.voided_at ? ` (voided: ${p.void_reason ?? ""})` : ""}</td>
+                        <td data-l="Amount" className="num">{money(p.amount, cur0)}</td>
+                        <td data-l="Confirmation">{p.confirmation_number ?? "—"}</td>
+                        <td data-l="" className="keep">
+                          {p.voided_at ? <Chip tone="muted">Voided</Chip> : (
+                            <ActionForm name="orders.voidPayment" success="Payment voided" className="row voidrow">
+                              <input type="hidden" name="order_id" value={order.id} />
+                              <input type="hidden" name="payment_id" value={p.id} />
+                              <input name="reason" placeholder="Reason to void" aria-label="Reason for voiding this payment" required />
+                              <button type="submit" className="danger">Void</button>
+                            </ActionForm>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <hr style={{ margin: "16px 0" }} />
+            <ActionForm name="orders.recordPayment" success="Payment recorded" reset className="stack">
+              <h3>Record a payment</h3>
+              <input type="hidden" name="order_id" value={order.id} />
+              <input type="hidden" name="idempotency_key" value={randomUUID()} />
+              <div className="grid3">
+                <label className="field"><span>Type</span>
+                  <select name="type" defaultValue="deposit"><option value="deposit">Deposit</option><option value="balance">Balance</option><option value="shipping">Shipping</option></select>
+                </label>
+                <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
+                <label className="field"><span>Date</span><DatePicker name="payment_date" defaultValue={today} today={today} /></label>
+                <label className="field"><span>Confirmation number</span><input name="confirmation_number" /></label>
+                <label className="field"><span>Freight method (shipping only)</span>
+                  <select name="freight_method" defaultValue=""><option value="">Not shipping</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
+                </label>
+              </div>
+              <div className="row"><button type="submit" className="primary">Record payment</button><span className="muted small">Retrying the same submission never creates a second record.</span></div>
+            </ActionForm>
+          </section>
 
           <section className="card">
             <header><h3>History</h3></header>
@@ -327,16 +337,6 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 })}
               </ul>
             )}
-          </section>
-        </div>
-
-        <div className="stack">
-          <section className="card quick">
-            <div className="qa">
-              <a className="qabtn" href="#record-payment"><span className="qi main"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>Record payment</a>
-              <a className="qabtn" href="#add-freight"><span className="qi"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.6" /><circle cx="17" cy="17.5" r="1.6" /></svg></span>Add freight</a>
-              <a className="qabtn" href="#track-card"><span className="qi"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.4" /></svg></span>Tracking</a>
-            </div>
           </section>
         </div>
       </div>
