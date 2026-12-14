@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -28,6 +28,7 @@ fs.writeFileSync(path.join(tmp, "orderDraft.mjs"), ts.transpileModule(fs.readFil
 const od = await import(pathToFileURL(path.join(tmp, "orderDraft.mjs")).href);
 const le = await import(pathToFileURL(path.join(tmp, "orderLineEdit.mjs")).href);
 const cal = await import(pathToFileURL(path.join(tmp, "calendar.mjs")).href);
+const ci = await import(pathToFileURL(path.join(tmp, "costInput.mjs")).href);
 const fc = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 fs.writeFileSync(path.join(tmp, "redirectDigest.mjs"), ts.transpileModule(fs.readFileSync("src/lib/redirectDigest.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const rdg = await import(pathToFileURL(path.join(tmp, "redirectDigest.mjs")).href);
@@ -279,6 +280,20 @@ eq(le.checkLineRows([],[{key:"n1",productId:U2,qty:"10000000",cost:""}])["qty:n1
 eq(cal.parseIso("2026-12-13"),{y:2026,m:12,d:13},"calendar: a real date parses");
 eq(cal.parseIso("2026-02-30"),null,"calendar: an impossible date is refused");
 eq(cal.parseIso("2028-02-29")?.d,29,"calendar: leap day exists in a leap year");
+eq(ci.limitDecimals("12.345"),"12.34","cost input: a third decimal is not accepted");
+eq(ci.limitDecimals("12.3"),"12.3","cost input: one decimal stays");
+eq(ci.limitDecimals("12."),"12.","cost input: a trailing point stays while typing");
+eq(ci.limitDecimals("$1,234.567"),"1234.56","cost input: pasted symbols and commas are dropped, decimals limited");
+eq(ci.limitDecimals("1.2.3"),"1.23","cost input: only the first point counts");
+eq(ci.limitDecimals("abc"),"","cost input: letters are not accepted");
+eq(ci.limitDecimals("1234567890123"),"123456789","cost input: at most 9 digits before the point");
+eq(ci.limitDecimals("8.4125", 4),"8.4125","cost input: the limit can be widened");
+eq(ci.fmtCost(8.4),"8.40","cost format: 8.4 shows as 8.40");
+eq(ci.fmtCost(8),"8.00","cost format: whole numbers show 2 decimals");
+eq(ci.fmtCost(8.41),"8.41","cost format: two decimals stay");
+eq(ci.fmtCost(8.4125),"8.4125","cost format: an older 4-decimal cost shows in full");
+eq(ci.fmtCost(8.412),"8.412","cost format: an older 3-decimal cost shows in full");
+
 eq(cal.parseIso("2027-02-29"),null,"calendar: no leap day in a normal year");
 eq(cal.parseIso("12/13/2026"),null,"calendar: only YYYY-MM-DD is accepted");
 eq(cal.addDays("2026-12-31",1),"2027-01-01","calendar: a day after New Year's Eve");
