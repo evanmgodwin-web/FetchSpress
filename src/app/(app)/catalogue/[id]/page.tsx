@@ -1,3 +1,5 @@
+import { fmtCost } from "@/lib/costInput";
+import { CostInput } from "@/components/CostInput";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -204,7 +206,7 @@ export default async function ProductPage({ params, searchParams }: {
                     </label>
                   )}
                   <label>{available.length > 0 ? "Or a new supplier" : "New supplier name"}<input name="new_supplier" maxLength={200} placeholder="Company name" /></label>
-                  <label>Unit cost<input name="unit_cost" inputMode="decimal" placeholder="e.g. 8.4000" required className="mono" /></label>
+                  <label>Unit cost<CostInput name="unit_cost" placeholder="e.g. 8.40" required className="mono" /></label>
                   <label className="check"><input type="checkbox" name="use_for_margin" defaultChecked={prices.length === 0} disabled={prices.length === 0} /> Use for margin <span className="tip" tabIndex={0} role="note" aria-label={MARGIN_TIP} data-tip={MARGIN_TIP}>i</span></label>
                   {prices.length === 0 && <input type="hidden" name="use_for_margin" value="on" />}
                   <p className="muted small" style={{ margin: 0 }}>{prices.length === 0 ? "This is the first supplier price for this product, so it is always used for margin. You can choose a different one once there is more than one." : "Only one supplier price is used for margin. Ticking this replaces the one in use now."}</p>
@@ -222,7 +224,7 @@ export default async function ProductPage({ params, searchParams }: {
                     supplierId={p.supplier_id}
                     photoUrl={photos.get(p.supplier_id) ?? null}
                     name={supplierName.get(p.supplier_id) ?? "Supplier"}
-                    cost={Number(p.current_unit_cost).toFixed(4)}
+                    cost={fmtCost(Number(p.current_unit_cost))}
                   />
                 ))}
               </SupplierCarousel>

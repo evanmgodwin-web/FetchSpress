@@ -166,6 +166,15 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   check(/className="listpage"/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} is a list screen and uses the listpage wrapper`);
 }
 
+// Unit costs (decision 135): every unit cost box is the shared CostInput, which stops a third decimal being typed.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/CostInput\.tsx$/.test(x))) {
+  const t = readFileSync(f, 'utf8');
+  check(!/<input[^>]*name="unit_cost"/.test(t), `${rel(f)} uses CostInput, not a plain input, for a unit cost`);
+}
+for (const f of ["src/components/OrderLinesEditor.tsx", "src/components/NewOrderForm.tsx", "src/components/SupplierPriceCard.tsx"]) {
+  check(/<CostInput\b/.test(readFileSync(f, 'utf8')), `${f} uses the shared CostInput`);
+}
+
 // Start an order from a product (decision 137): the Catalogue rows and cards, the quick-view drawer and the product page each link to New order with the product.
 for (const f of ['catalogue/page.tsx', 'catalogue/[id]/page.tsx']) {
   check(/orders\/new\?product=/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} links to New order with the product`);
