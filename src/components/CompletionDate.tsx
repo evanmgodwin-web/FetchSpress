@@ -1,10 +1,12 @@
 import { fmtDate } from "@/lib/format";
+import { readyInfo, readyText } from "@/lib/forecast";
 
 /**
- * The "Estimated completion" cell (decision 114). An open order shows its estimated ready date as plain text; a delivered order shows
- * the actual delivery date with a green dot, because that date is confirmed, not an estimate; a canceled order shows a dash.
+ * The "Estimated completion" cell (decisions 114 and 124). The date is followed by a dot that says how the order is going:
+ * green = delivered (the date is the confirmed delivery date, not an estimate), red = past the estimated ready date,
+ * amber = ready within a few business days. An open order that is on track shows the date with no dot; a canceled order shows a dash.
  */
-export function CompletionDate({ status, estimated, deliveredOn }: { status: string; estimated: string | null; deliveredOn: string | null }) {
+export function CompletionDate({ status, estimated, deliveredOn, today }: { status: string; estimated: string | null; deliveredOn: string | null; today: string }) {
   if (status === "canceled") return <span className="muted">—</span>;
   if (status === "delivered" && deliveredOn) {
     return (
@@ -13,5 +15,15 @@ export function CompletionDate({ status, estimated, deliveredOn }: { status: str
       </span>
     );
   }
-  return estimated ? <span className="cdate">{fmtDate(estimated)}</span> : <span className="muted">—</span>;
+  if (!estimated) return <span className="muted">—</span>;
+  const ready = readyInfo(status, estimated, today);
+  if (ready?.state === "overdue" || ready?.state === "soon") {
+    const late = ready.state === "overdue";
+    return (
+      <span className="cdate done" data-tip={readyText(ready)} tabIndex={0}>
+        {fmtDate(estimated)}<i className={`ddot ${late ? "late" : "soon"}`} aria-hidden="true" /><span className="sr">{late ? "Past the estimated ready date" : "Ready soon"}</span>
+      </span>
+    );
+  }
+  return <span className="cdate">{fmtDate(estimated)}</span>;
 }
