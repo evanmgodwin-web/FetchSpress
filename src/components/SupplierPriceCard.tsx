@@ -1,5 +1,6 @@
 "use client";
 
+import { CostInput } from "@/components/CostInput";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
@@ -13,7 +14,7 @@ type Props = {
   supplierId: string;
   photoUrl: string | null; // the supplier's contact photo, if they have one
   name: string;
-  cost: string;           // current cost, already formatted to 4 decimals
+  cost: string;           // current cost, already formatted (at least 2 decimals)
 };
 
 /**
@@ -39,7 +40,7 @@ export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, na
         <input type="hidden" name="product_id" value={productId} />
         <input type="hidden" name="price_id" value={priceId} />
         <label>Current cost
-          <input key={cost} ref={costInput} name="unit_cost" inputMode="decimal" required readOnly={!editing} defaultValue={cost} className={editing ? "mono" : "mono readonly"} aria-readonly={!editing} />
+          <CostInput key={cost} ref={costInput} name="unit_cost" required readOnly={!editing} defaultValue={cost} className={editing ? "mono" : "mono readonly"} aria-readonly={!editing} />
         </label>
         {editing ? (
           <span className="row" style={{ gap: 8 }}>

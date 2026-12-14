@@ -1,3 +1,4 @@
+import { fmtCost } from "@/lib/costInput";
 import { DatePicker } from "@/components/DatePicker";
 import { InlineEdit } from "@/components/InlineEdit";
 import Link from "next/link";
@@ -252,7 +253,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <OrderLinesEditor
                 key={lines.map((l) => `${l.id}:${l.quantity}:${l.unit_cost}`).join("|")}
                 orderId={order.id} supplierId={order.supplier_id} supplierName={supplierName} currency={cur0} linked={linked}
-                lines={lines.map((l) => ({ id: l.id, productId: l.product_id, name: l.product_name_snapshot, sku: l.sku_snapshot, qty: String(l.quantity), cost: String(Number(l.unit_cost)), image: images.get(l.product_id) ?? null }))}
+                lines={lines.map((l) => ({ id: l.id, productId: l.product_id, name: l.product_name_snapshot, sku: l.sku_snapshot, qty: String(l.quantity), cost: fmtCost(Number(l.unit_cost)), image: images.get(l.product_id) ?? null }))}
               />
             )}
           </section>
