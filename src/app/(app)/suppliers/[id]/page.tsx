@@ -3,7 +3,7 @@ import { Chip } from "@/components/Chip";
 import { notFound, redirect } from "next/navigation";
 import { ImageUpload } from "@/components/ImageUpload";
 import { ActionForm } from "@/components/ActionForm";
-import { SupplierForm, type SupplierValues } from "@/components/SupplierForm";
+import type { SupplierValues } from "@/components/SupplierForm";
 import { STATUS_LABEL, UUID_RE, fmtDate, money } from "@/lib/format";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
@@ -32,6 +32,11 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   // This supplier's orders, one page at a time, newest first (decision 121).
   const history = await loadOrdersPage(supabase, workspace.id, { supplierId: id, search: search.trim(), limit: pageSize, offset });
   if (history.orders.length === 0 && pageNo > 1) redirect(pagingHref(`/suppliers/${id}`, { q: search.trim() || undefined }, 1, pageSize));
+  const [{ count: productsPriced }, { data: lastOrderRows }] = await Promise.all([
+    supabase.from("supplier_products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("supplier_id", id).is("archived_at", null),
+    supabase.from("orders").select("order_date").eq("workspace_id", workspace.id).eq("supplier_id", id).order("order_date", { ascending: false }).limit(1),
+  ]);
+  const lastOrder = ((lastOrderRows ?? []) as { order_date: string }[])[0]?.order_date ?? null;
   const [{ count }, spendRes] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("supplier_id", id),
     supabase.rpc("supplier_spend", { p_workspace: workspace.id, p_supplier_ids: [id] }),
@@ -43,61 +48,80 @@ export default async function SupplierPage({ params, searchParams }: { params: P
       <div className="pagehead">
         <div>
           <h1>{supplier.name}{supplier.archived_at && <Chip style={{ marginLeft: 10 }}>Archived</Chip>}</h1>
-          <p className="muted">{count ?? 0} order{count === 1 ? "" : "s"} with this supplier{spent !== null && <> · <span data-tip="Everything paid to this supplier so far: deposits, balances and shipping. Voided payments are left out." tabIndex={0}>{money(spent, workspace.currency)} total spend</span></>}</p>
+          <p className="muted">{supplier.contact_name ?? "No contact yet"}{supplier.phone && <> · <span className="mono">{supplier.phone}</span></>}</p>
         </div>
-        <Link className="btn" href="/suppliers">Back to suppliers</Link>
+        <div className="row">
+          <Link className="btn" href={`/suppliers/${id}/edit`}>Edit supplier</Link>
+          <Link className="btn" href="/suppliers">Back to suppliers</Link>
+        </div>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
-      <section className="card phero narrow" style={{ marginBottom: 16 }}>
-        {photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={photoUrl} alt={`Contact photo for ${supplier.name}`} />
-        ) : (
-          <div className="noimg"><span>No contact photo yet. A photo of the person or their business card helps at the dock.</span></div>
-        )}
-        <div className="row pheroctl">
-          <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
-          {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
+      <div className="cols rev">
+        <div className="stack">
+      <section className="card" id="order-history">
+          <header className="row spread" style={{ marginBottom: 8 }}>
+            <h3>Order history</h3>
+            {(count ?? 0) > 0 && <LiveSearch initial={search} server placeholder="Search order number, status or date" label="Search this supplier's orders" emptyText="No orders match" />}
+          </header>
+          {history.orders.length === 0 ? (
+            <div className="empty">{search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this supplier yet."}</div>
+          ) : (
+            <div className="tw">
+              <table>
+                <thead><tr><th>Order</th><th>Status</th><th>Est. completion</th><th className="num">Total</th><th className="num">Paid</th><th className="num">Balance</th></tr></thead>
+                <tbody>
+                  {history.orders.map((o) => (
+                    <tr key={o.id} {...searchAttrs(searchText(o.order_number, STATUS_LABEL[o.status], o.order_date), search)}>
+                      <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
+                      <td><StatusChip status={o.status} /></td>
+                      <td><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} /></td>
+                      <td className="num">{money(o.totals.grand, workspace.currency)}</td>
+                      <td className="num">{money(o.totals.paid, workspace.currency)}</td>
+                      <td className="num">{o.status === "canceled" ? "—" : <b className={o.totals.net < 0 ? "pass" : undefined}>{money(Math.abs(o.totals.net), workspace.currency)}{o.totals.net < 0 ? " credit" : ""}</b>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="empty" data-live-empty data-hide />
+          {history.orders.length > 0 && <Pagination base={`/suppliers/${id}`} params={{ q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={history.total} noun="orders" />}
+        </section>
         </div>
-      </section>
-      <section className="card" style={{ marginBottom: 16 }} id="order-history">
-        <header className="row spread" style={{ marginBottom: 8 }}>
-          <h3>Order history</h3>
-          {(count ?? 0) > 0 && <LiveSearch initial={search} server placeholder="Search order number, status or date" label="Search this supplier's orders" emptyText="No orders match" />}
-        </header>
-        {history.orders.length === 0 ? (
-          <div className="empty">{search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this supplier yet."}</div>
-        ) : (
-          <div className="tw">
-            <table>
-              <thead><tr><th>Order</th><th>Status</th><th>Est. completion</th><th className="num">Total</th><th className="num">Paid</th><th className="num">Balance</th></tr></thead>
-              <tbody>
-                {history.orders.map((o) => (
-                  <tr key={o.id} {...searchAttrs(searchText(o.order_number, STATUS_LABEL[o.status], o.order_date), search)}>
-                    <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
-                    <td><StatusChip status={o.status} /></td>
-                    <td><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} /></td>
-                    <td className="num">{money(o.totals.grand, workspace.currency)}</td>
-                    <td className="num">{money(o.totals.paid, workspace.currency)}</td>
-                    <td className="num">{o.status === "canceled" ? "—" : <b className={o.totals.net < 0 ? "pass" : undefined}>{money(Math.abs(o.totals.net), workspace.currency)}{o.totals.net < 0 ? " credit" : ""}</b>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <div className="stack">
+          <section className="card phero" aria-label="Contact photo">
+          {photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photoUrl} alt={`Contact photo for ${supplier.name}`} />
+          ) : (
+            <div className="noimg"><span>No contact photo yet. A photo of the person or their business card helps at the dock.</span></div>
+          )}
+          <div className="row pheroctl">
+            <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
+            {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
           </div>
-        )}
-        <div className="empty" data-live-empty data-hide />
-        {history.orders.length > 0 && <Pagination base={`/suppliers/${id}`} params={{ q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={history.total} noun="orders" />}
-      </section>
-      <div className="card narrow stack">
-        <SupplierForm name="suppliers.saveSupplier" supplier={supplier} submitLabel="Save changes" />
-        <hr />
-        <ActionForm name="suppliers.setSupplierArchived" success="Saved" className="row spread">
-          <input type="hidden" name="id" value={supplier.id} />
-          <input type="hidden" name="archive" value={supplier.archived_at ? "0" : "1"} />
-          <span className="muted small">{supplier.archived_at ? "Archived suppliers cannot be chosen for new prices." : "Archiving hides the supplier but keeps all order history."}</span>
-          <button type="submit">{supplier.archived_at ? "Restore supplier" : "Archive supplier"}</button>
-        </ActionForm>
+        </section>
+          <section className="card">
+            <header><h3>Summary</h3></header>
+            <dl className="kv">
+              <dt>Orders</dt><dd>{(count ?? 0).toLocaleString("en-US")}</dd>
+              <dt>Total spend</dt><dd>{spent === null ? "—" : money(spent, workspace.currency)}</dd>
+              <dt>Products priced</dt><dd>{(productsPriced ?? 0).toLocaleString("en-US")}</dd>
+              <dt>Last order</dt><dd>{lastOrder ? fmtDate(lastOrder) : "—"}</dd>
+            </dl>
+          </section>
+          <section className="card">
+            <header><h3>Details</h3></header>
+            <dl className="kv">
+              <dt>Contact</dt><dd>{supplier.contact_name ?? "—"}</dd>
+              <dt>Email</dt><dd>{supplier.email ? <a href={`mailto:${supplier.email}`}>{supplier.email}</a> : "—"}</dd>
+              <dt>Phone</dt><dd className="mono">{supplier.phone ?? "—"}</dd>
+              <dt>WhatsApp</dt><dd className="mono">{supplier.whatsapp ?? "—"}</dd>
+              <dt>Address</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.address ?? "—"}</dd>
+              <dt>Notes</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.notes ?? "—"}</dd>
+            </dl>
+          </section>
+        </div>
       </div>
     </>
   );

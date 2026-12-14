@@ -19,7 +19,7 @@ Placement (above, flipped below when there is no room, kept on screen, arrow poi
 | Product name and Details links on Catalogue | `data-tip` |
 | Orders: Track (no URL yet), paid percentage bar, Est. completion header and delivered-date dot | `data-tip` |
 | Order page lines: trash can (Remove / Remove row) | `data-tip` |
-| Suppliers: Total spend label on the card and in the profile line | `data-tip` |
+| Suppliers: Total spend label on the card | `data-tip` |
 | Side navigation (collapsed): each icon shows its section name; the expand button | `data-tip` |
 | Receipt phone page: Retry badge | `data-tip` |
 | Categories page: drag grip | `data-tip` |
