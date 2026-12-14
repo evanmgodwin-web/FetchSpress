@@ -115,6 +115,8 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           <ViewToggle initial={view === "cards" ? "cards" : "table"} targetId="viewroot" />
           <Link className="btn primary" href="/catalogue/new">New product</Link>
         </div>
+      </div>
+      <div className="toolrow">
         <LiveSearch initial={q} server placeholder="Search name, SKU, barcode, category or supplier" label="Search products" emptyText="No products match" />
       </div>
 
