@@ -175,6 +175,12 @@ for (const f of ["src/components/OrderLinesEditor.tsx", "src/components/NewOrder
   check(/<CostInput\b/.test(readFileSync(f, 'utf8')), `${f} uses the shared CostInput`);
 }
 
+// Start an order from a product (decision 137): the Catalogue rows and cards, the quick-view drawer and the product page each link to New order with the product.
+for (const f of ['catalogue/page.tsx', 'catalogue/[id]/page.tsx']) {
+  check(/orders\/new\?product=/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} links to New order with the product`);
+}
+check(/orders\/new\?product=/.test(readFileSync(join(root, 'src', 'components', 'ProductQuickView.tsx'), 'utf8')), 'the product quick-view drawer links to New order with the product');
+
 // Column sorting (decision 136): every list screen lets the person sort by clicking a column title (SortTh), or, for a list of cards,
 // by the sort chips (SortBar). A new list screen has to do the same.
 for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 'inventory/received/page.tsx', 'finances/page.tsx']) {

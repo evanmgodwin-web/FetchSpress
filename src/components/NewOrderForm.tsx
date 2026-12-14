@@ -23,6 +23,8 @@ type Props = {
   workspaceId: string; currency: string; today: string;
   suppliers: Supplier[];
   statuses: { value: string; label: string }[];
+  /** Set when the order is started from a product: that product is already a line, and its supplier (if it has one) is already chosen. */
+  start?: { product: { id: string; name: string; sku: string }; supplierId: string; cost: number | null } | null;
 };
 type Staged = { file: File; type: string; docType: string };
 
@@ -30,15 +32,15 @@ const moneyFmt = (n: number, cur: string) => new Intl.NumberFormat("en-US", { st
 const costFmt = fmtCost;
 const fmtDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses }: Props) {
+export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses, start = null }: Props) {
   const router = useRouter();
-  const [supplierId, setSupplierId] = useState("");
+  const [supplierId, setSupplierId] = useState(start?.supplierId ?? "");
   const [pendingSupplier, setPendingSupplier] = useState<string | null>(null);
   const [date, setDate] = useState(today);
   const [invoice, setInvoice] = useState("");
   const [status, setStatus] = useState("pending");
   const [days, setDays] = useState("");
-  const [lines, setLines] = useState<DraftLine[]>([]);
+  const [lines, setLines] = useState<DraftLine[]>(() => start ? [{ productId: start.product.id, qty: "", cost: start.cost === null ? "" : costFmt(start.cost), defaultCost: start.cost, update: false }] : []);
   const [q, setQ] = useState("");
   const [staged, setStaged] = useState<Staged[]>([]);
   const [docType, setDocType] = useState("invoice");
@@ -60,7 +62,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   const [results, setResults] = useState<OrderHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [known, setKnown] = useState<Record<string, { name: string; sku: string }>>({});
+  const [known, setKnown] = useState<Record<string, { name: string; sku: string }>>(() => start ? { [start.product.id]: { name: start.product.name, sku: start.product.sku } } : {});
   const byId = useMemo(() => new Map(Object.entries(known)), [known]);
   const seq = useRef(0);
   useEffect(() => {
@@ -122,11 +124,13 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   function changeSupplier(id: string) {
     if (id === supplierId) return;
     if (lines.length === 0) { setSupplierId(id); return; }
+    // Nothing is chosen yet and no cost has been typed (an order started from a product): fill in this supplier's prices without asking.
+    if (!supplierId && lines.every((l) => l.cost.trim() === "")) { void applySupplier(id); return; }
     setPendingSupplier(id);
   }
   const [changing, setChanging] = useState(false);
-  async function confirmSupplier() {
-    const id = pendingSupplier!;
+  async function confirmSupplier() { await applySupplier(pendingSupplier!); }
+  async function applySupplier(id: string) {
     setChanging(true);
     try {
       // Costs are reset to the new supplier's catalogue prices; pending catalogue updates are dropped.
@@ -264,7 +268,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
                     <button type="button" onClick={() => setLines((ls) => ls.filter((_, n) => n !== i))} aria-label={`Remove ${p?.name}`}>Remove</button>
                   </div>
                   <div className="grid3" style={{ marginTop: 8 }}>
-                    <label className="field"><span>Quantity</span><input inputMode="numeric" className={inv(`qty:${l.productId}`)} value={l.qty} onChange={(e) => { clr(`qty:${l.productId}`); patch(i, { qty: e.target.value }); }} />{ferr(`qty:${l.productId}`)}</label>
+                    <label className="field"><span>Quantity</span><input inputMode="numeric" autoFocus={!!start && l.productId === start.product.id} className={inv(`qty:${l.productId}`)} value={l.qty} onChange={(e) => { clr(`qty:${l.productId}`); patch(i, { qty: e.target.value }); }} />{ferr(`qty:${l.productId}`)}</label>
                     <label className="field"><span>Unit cost {l.defaultCost !== null ? <span className="muted">(default {costFmt(l.defaultCost)})</span> : <span className="muted">(not linked: enter manually)</span>}</span>
                       <CostInput className={inv(`cost:${l.productId}`)} value={l.cost} onChange={(e) => { clr(`cost:${l.productId}`); patch(i, { cost: e.target.value }); }} />{ferr(`cost:${l.productId}`)}</label>
                     <div className="field"><span>Line total</span>

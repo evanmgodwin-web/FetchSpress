@@ -788,6 +788,9 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
 .ccform .ccin{width:78px;text-align:right}
 .ccform .ferr{flex:0 0 100%;text-align:right}
 
+/* "New order" and "Details" links on a Catalogue row or card (decision 137) */
+.rowacts{display:inline-flex;align-items:center;gap:14px;justify-content:flex-end}
+
 /* Sortable column titles and the sort chips on card lists (decision 136) */
 .sorth{display:inline-flex;align-items:center;gap:5px;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;text-decoration:none;cursor:pointer}
 .sorth svg{width:8px;height:11px;flex:none;fill:currentColor;opacity:0;transition:opacity .12s}
