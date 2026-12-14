@@ -803,3 +803,6 @@ th:hover .sorth svg,.sorth:focus-visible svg{opacity:1}
 @media(hover:none){.sorth svg{opacity:.6}}
 .sortbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 4px}
 .sortarrow{margin-left:5px;font-size:12px}
+
+/* Daily summary sentences are running text: the order numbers and words flow in one line instead of being spread out like a two-column row (decision 139) */
+ul.plain.insights li{display:block}

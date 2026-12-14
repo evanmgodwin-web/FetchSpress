@@ -138,7 +138,7 @@ export default async function HomePage() {
 
       <section className="card">
         <div className="cardhead"><h3>Daily summary</h3><span className="muted small">Worked out from your orders each time you open Home</span></div>
-        <ul className="plain" style={{ gap: 8 }}>
+        <ul className="plain insights" style={{ gap: 8 }}>
           {insights.map((x, i) => <li key={i}>{x}</li>)}
         </ul>
       </section>

@@ -174,6 +174,13 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   check(!/body:has\(\.listpage\)\{height:100vh;/.test(css), 'the list-screen page is not a plain 100vh (that is 16px too tall)');
 }
 
+// Home's Daily summary (decision 139): sentences with order links are running text, not a two-column row.
+{
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(/ul\.plain\.insights li\{display:block\}/.test(css), 'the Daily summary sentences flow as running text (no spread-out order numbers)');
+  check(/className="plain insights"/.test(readFileSync(join(root, 'src', 'app', '(app)', 'home', 'page.tsx'), 'utf8')), 'Home uses the insights list style for the Daily summary');
+}
+
 // Unit costs (decision 135): every unit cost box is the shared CostInput, which stops a third decimal being typed.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/CostInput\.tsx$/.test(x))) {
   const t = readFileSync(f, 'utf8');
