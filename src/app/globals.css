@@ -462,6 +462,7 @@ tr.void td{opacity:.55;text-decoration:line-through}
 .otable tbody tr{position:relative}
 .otable a.rowlink::after{content:"";position:absolute;inset:0}
 .otable .trackbtn,.ocfoot .trackbtn{position:relative;z-index:1}
+.otable td [data-tip]{position:relative;z-index:1}
 span.trackbtn.off{background:var(--surface2);color:var(--muted);border:1px solid var(--line);opacity:.8;cursor:not-allowed}
 .sheetlist a.sheetlink{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 10px;border-radius:12px;color:var(--ink);font-size:16px;font-weight:600;text-decoration:none}
 .sheetlist a.sheetlink:hover{background:var(--surface2)}
