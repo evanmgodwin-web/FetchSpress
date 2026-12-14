@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { UUID_RE, isStatus } from "@/lib/format";
 import { Check, failFields, failTo, friendlyDbError, parseMoney, text, textOrNull } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
+import { parseIso } from "@/lib/calendar";
 
 function orderId(formData: FormData): string {
   const id = String(formData.get("order_id") ?? "");
@@ -223,6 +224,25 @@ export async function removeCharge(formData: FormData): Promise<void> {
   const supabase = await createClient();
   const { error } = await supabase.from("order_freight_charges").delete().eq("id", chargeId).eq("order_id", id);
   if (error) return failTo(here, friendlyDbError(error, "This freight charge"));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
+/**
+ * Changes the order date (decision 126). The estimated ready date, the balance due date and the cycle time all follow from it
+ * (the database derives them), so nothing else is edited here. A delivered order's date cannot move past its delivery date.
+ */
+export async function setOrderDate(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const date = text(formData, "order_date");
+  if (!parseIso(date)) return failFields(here, { order_date: "Choose the order date." });
+  const supabase = await createClient();
+  const { data: order } = await supabase.from("orders").select("delivered_on").eq("id", id).maybeSingle();
+  if (!order) return failTo(here, "That order could not be found.");
+  if (order.delivered_on && date > order.delivered_on) return failFields(here, { order_date: "The order date cannot be after the delivery date." });
+  const { error } = await supabase.from("orders").update({ order_date: date }).eq("id", id);
+  if (error) return failTo(here, friendlyDbError(error, "The order date"));
   revalidateOrder(id);
   return redirect(here);
 }
