@@ -166,7 +166,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <ul className="plain">
                 {freight.map((f) => (
                   <li key={f.id}>
-                    <ActionForm name="orders.saveCharge" success="Freight saved" className="row" style={{ alignItems: "flex-end", flexWrap: "wrap", width: "100%" }}>
+                    <ActionForm name="orders.saveCharge" success="Freight saved" guard className="row" style={{ alignItems: "flex-end", flexWrap: "wrap", width: "100%" }}>
                       <input type="hidden" name="order_id" value={order.id} />
                       <input type="hidden" name="charge_id" value={f.id} />
                       <label className="field"><span>Method</span>
@@ -180,7 +180,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 ))}
               </ul>
             )}
-            <ActionForm name="orders.addFreight" success="Freight added" reset className="stack" style={{ marginTop: 12 }}>
+            <ActionForm name="orders.addFreight" success="Freight added" reset guard className="stack" style={{ marginTop: 12 }}>
               <h3>Add a freight charge</h3>
               <input type="hidden" name="order_id" value={order.id} />
               <div className="grid2">
@@ -193,7 +193,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
           <section className="card" id="track-card">
             <header><h3>Tracking</h3>{order.tracking_url ? <a className="trackbtn sm" href={order.tracking_url} target="_blank" rel="noopener noreferrer">Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg></a> : <span className="muted small">No tracking URL yet</span>}</header>
-            <ActionForm name="orders.setTracking" success="Tracking link saved" className="stack">
+            <ActionForm name="orders.setTracking" success="Tracking link saved" className="stack" guard>
               <input type="hidden" name="order_id" value={order.id} />
               <label className="field"><span>Tracking URL</span><input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" /></label>
               <div className="row"><button type="submit">Save tracking URL</button></div>
@@ -288,7 +288,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </div>
             )}
             <hr style={{ margin: "16px 0" }} />
-            <ActionForm name="orders.recordPayment" success="Payment recorded" reset className="stack">
+            <ActionForm name="orders.recordPayment" success="Payment recorded" reset className="stack" guard>
               <h3>Record a payment</h3>
               <input type="hidden" name="order_id" value={order.id} />
               <input type="hidden" name="idempotency_key" value={randomUUID()} />

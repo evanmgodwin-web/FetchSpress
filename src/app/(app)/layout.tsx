@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/AppNav";
+import { UnsavedController } from "@/components/UnsavedGuard";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { requireWorkspace } from "@/lib/workspace";
 import { signOut } from "../login/actions";
@@ -22,6 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <AppNav />
+      <UnsavedController />
       <div className="wrap">
         <header className="appbar">
           <div className="logo" aria-hidden="true">F</div>

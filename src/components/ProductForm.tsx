@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { UnsavedGuard, navigateAfterSave } from "@/components/UnsavedGuard";
+import { useFormDirty } from "@/lib/useFormDirty";
 import { clearFieldErrors, showFieldErrors } from "@/lib/fieldErrorsDom";
 import { useToast } from "@/components/Toast";
 import { FunLoader } from "@/components/FunLoader";
@@ -29,11 +31,14 @@ export function ProductForm({ action, product, categories, subcategories, submit
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [imageNote, setImageNote] = useState<string | null>(null);
   const [wait, setWait] = useState<string | null>(null);
   const canAddImage = !product?.id && !!workspaceId;
+  const typed = useFormDirty(formRef);
+  const dirty = typed.dirty || !!image; // a chosen picture is an unsaved change too
 
   function chooseImage(file: File | undefined | null) {
     if (!file) return;
@@ -94,7 +99,7 @@ export function ProductForm({ action, product, categories, subcategories, submit
       const form = e.currentTarget;
       clearFieldErrors(form);
       const fd = new FormData(form);
-      if (canAddImage && image) fd.set("no_redirect", "1");
+      fd.set("no_redirect", "1"); // this form opens the product itself, after attaching any picture
       const res = await action(fd);
       if (res && "error" in res) {
         // Problems with fields show on the fields, all at once; anything else is a toast (decision 107).
@@ -104,7 +109,7 @@ export function ProductForm({ action, product, categories, subcategories, submit
       else if (res && "id" in res) {
         // The product exists now. A picture that fails to attach never undoes it.
         const problem = image ? await attachImage(res.id, image) : null;
-        router.push(`/catalogue/${res.id}${problem ? `?error=${encodeURIComponent(`The product was created, but its picture did not attach (${problem}) Add it here.`)}` : ""}`);
+        navigateAfterSave(router, `/catalogue/${res.id}${problem ? `?error=${encodeURIComponent(`The product was created, but its picture did not attach (${problem}) Add it here.`)}` : ""}`);
         return;
       }
     } catch (err) {
@@ -118,7 +123,9 @@ export function ProductForm({ action, product, categories, subcategories, submit
   }
 
   return (
-    <form onSubmit={submit} noValidate className="stack">
+    <>
+    <UnsavedGuard dirty={dirty} />
+    <form ref={formRef} onSubmit={submit} noValidate className="stack">
       {product?.id && <input type="hidden" name="id" value={product.id} />}
       <label>Name<input name="name" required defaultValue={product?.name ?? ""} maxLength={200} /></label>
       <label>SKU<input name="sku" required defaultValue={product?.sku ?? ""} maxLength={80} className="mono" /></label>
@@ -167,5 +174,6 @@ export function ProductForm({ action, product, categories, subcategories, submit
       <label>Notes<textarea name="notes" rows={3} defaultValue={product?.notes ?? ""} /></label>
       <div className="row"><button type="submit" className="primary" disabled={busy}>{busy ? "Saving…" : submitLabel}</button></div>
     </form>
+    </>
   );
 }

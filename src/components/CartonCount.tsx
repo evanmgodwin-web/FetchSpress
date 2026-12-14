@@ -44,7 +44,7 @@ export function CartonCount({ productId, productName, cartons, hasHistory }: { p
   return (
     <div ref={box} className="ccount editing">
       <ActionForm
-        name="inventory.setCartons" className="ccform" onDone={() => setEditing(false)}
+        name="inventory.setCartons" className="ccform" guard onDone={() => setEditing(false)}
         onKeyDown={(e) => {
           if (e.key === "Escape" && ask === null) { e.stopPropagation(); setEditing(false); }
           if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); review(); }

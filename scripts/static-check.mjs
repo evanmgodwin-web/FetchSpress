@@ -181,6 +181,30 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   check(/className="plain insights"/.test(readFileSync(join(root, 'src', 'app', '(app)', 'home', 'page.tsx'), 'utf8')), 'Home uses the insights list style for the Daily summary');
 }
 
+// Unsaved changes (decisions 118 and 140): every screen with a form that has several fields asks before it is left with typed changes.
+// A screen that has the guard opens the next screen after a save with navigateAfterSave, never router.push, so a save is not mistaken for walking away.
+{
+  const src = (f) => readFileSync(join(root, f), 'utf8');
+  for (const f of ['src/components/OrderLinesEditor.tsx', 'src/components/ProductForm.tsx', 'src/components/NewOrderForm.tsx']) {
+    check(/<UnsavedGuard dirty=\{/.test(src(f)), `${f} warns before leaving with unsaved changes`);
+  }
+  for (const f of ['src/components/ProductForm.tsx', 'src/components/NewOrderForm.tsx']) {
+    check(!/router\.push\(/.test(src(f)) && /navigateAfterSave\(router/.test(src(f)), `${f} opens the next screen after a save with navigateAfterSave`);
+  }
+  // Every ActionForm that has typed fields turns the guard on. Forms with only buttons (remove, cancel, void, archive, change role...) and the
+  // supplier price card (its Cancel leaves the typed value in the box) are left out on purpose.
+  const guardedForms = [
+    ['src/components/SupplierForm.tsx', 1], ['src/app/(app)/orders/[id]/receive/page.tsx', 1], ['src/components/InlineEdit.tsx', 1], ['src/components/CartonCount.tsx', 1],
+    ['src/app/(app)/catalogue/[id]/page.tsx', 1], ['src/app/(app)/catalogue/categories/page.tsx', 4], ['src/app/(app)/orders/[id]/page.tsx', 4], ['src/app/(app)/workspace/page.tsx', 2],
+  ];
+  for (const [f, n] of guardedForms) {
+    check((src(f).match(/<ActionForm[^>]*\bguard\b/g) || []).length >= n, `${f} has ${n} ActionForm${n > 1 ? 's' : ''} with the unsaved-changes guard on`);
+  }
+  check(/<UnsavedGuard dirty=\{/.test(src('src/components/ShopifyImport.tsx')), 'the Shopify import warns before leaving with a file loaded and not imported');
+  check(/<UnsavedController \/>/.test(src('src/app/(app)/layout.tsx')), 'the app layout mounts the one shared unsaved-changes controller');
+  check(/guard && <UnsavedGuard/.test(src('src/components/ActionForm.tsx')) && /navigateAfterSave\(router, res\.redirectTo\)/.test(src('src/components/ActionForm.tsx')), 'ActionForm guard option shows the warning and opens redirects with navigateAfterSave');
+}
+
 // Unit costs (decision 135): every unit cost box is the shared CostInput, which stops a third decimal being typed.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/CostInput\.tsx$/.test(x))) {
   const t = readFileSync(f, 'utf8');
