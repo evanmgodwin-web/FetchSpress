@@ -41,7 +41,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         <div className="stack">
           <section className="card">
             <header><h3>Settings</h3></header>
-            <ActionForm name="workspace.saveWorkspace" success="Workspace settings saved">
+            <ActionForm name="workspace.saveWorkspace" success="Workspace settings saved" guard>
               <div className="grid3">
                 <label className="field"><span>Name</span><input name="name" defaultValue={workspace.name} disabled={!isOwner} required /></label>
                 <label className="field"><span>Time zone</span><input name="timezone" list="zones" defaultValue={workspace.timezone} disabled={!isOwner} required /></label>
@@ -96,7 +96,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
             <>
               <section className="card">
                 <header><h3>Invite someone</h3></header>
-                <ActionForm name="workspace.inviteMember" success="Invite created" reset className="stack" style={{ gap: 10 }}>
+                <ActionForm name="workspace.inviteMember" success="Invite created" reset guard className="stack" style={{ gap: 10 }}>
                   <label className="field"><span>Email address</span><input name="email" type="email" inputMode="email" autoComplete="off" placeholder="name@company.com" required /></label>
                   <label className="field"><span>Role</span>
                     <select name="role" defaultValue="member"><option value="member">Member: manages catalogue and orders</option><option value="owner">Owner: also manages people and settings</option></select>

@@ -22,10 +22,14 @@ export function useFormDirty(ref: RefObject<HTMLFormElement | null>, enabled = t
     base.current = snapshot(f);
     const check = () => setDirty(base.current !== null && snapshot(f) !== base.current);
     const afterReset = () => { setTimeout(check, 0); };
+    // A form in a dialog: closing the dialog (saved or cancelled) ends the editing, so what is left in the boxes is not "unsaved work".
+    const dlg = f.closest("dialog");
+    const closed = () => { base.current = snapshot(f); setDirty(false); };
+    dlg?.addEventListener("close", closed);
     f.addEventListener("input", check);
     f.addEventListener("change", check);
     f.addEventListener("reset", afterReset);
-    return () => { f.removeEventListener("input", check); f.removeEventListener("change", check); f.removeEventListener("reset", afterReset); };
+    return () => { dlg?.removeEventListener("close", closed); f.removeEventListener("input", check); f.removeEventListener("change", check); f.removeEventListener("reset", afterReset); };
   }, [ref, enabled]);
 
   // After a save the values now on screen become the new starting point.

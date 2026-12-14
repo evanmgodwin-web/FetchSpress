@@ -42,7 +42,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
 
       <section className="card narrow" style={{ marginBottom: 16 }}>
         <header><h3>Add a category</h3></header>
-        <ActionForm name="categories.addCategory" success="Category added" reset className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <ActionForm name="categories.addCategory" success="Category added" reset guard className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <input name="name" placeholder="Category name, e.g. Nintendo" aria-label="Category name" required style={{ flex: "1 1 220px" }} />
           <button type="submit" className="primary">Add category</button>
         </ActionForm>
@@ -58,7 +58,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
           const node = (
             <section className="card">
               <header style={{ gap: 8, flexWrap: "wrap" }}>
-                <ActionForm name="categories.renameCategory" success="Category renamed" className="row" style={{ gap: 8, flex: "1 1 260px" }}>
+                <ActionForm name="categories.renameCategory" success="Category renamed" guard className="row" style={{ gap: 8, flex: "1 1 260px" }}>
                   <input type="hidden" name="id" value={b.id} />
                   <input name="name" defaultValue={b.name} aria-label={`Name of category ${b.name}`} required style={{ flex: 1, fontWeight: 700 }} />
                   <button type="submit">Save</button>
@@ -71,7 +71,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
                   const n = bySubcategory.get(s.id) ?? 0;
                   return { id: s.id, label: s.name, node: (
                     <>
-                      <ActionForm name="categories.renameSubcategory" success="Subcategory renamed" className="row" style={{ gap: 8, flex: "1 1 240px" }}>
+                      <ActionForm name="categories.renameSubcategory" success="Subcategory renamed" guard className="row" style={{ gap: 8, flex: "1 1 240px" }}>
                         <input type="hidden" name="id" value={s.id} />
                         <input name="name" defaultValue={s.name} aria-label={`Name of subcategory ${s.name}`} required style={{ flex: 1 }} />
                         <button type="submit">Save</button>
@@ -94,7 +94,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
                 })} />
               )}
 
-              <ActionForm name="categories.addSubcategory" success="Subcategory added" reset className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <ActionForm name="categories.addSubcategory" success="Subcategory added" reset guard className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                 <input type="hidden" name="category_id" value={b.id} />
                 <input name="name" placeholder={`Add a subcategory for ${b.name}`} aria-label={`New subcategory for ${b.name}`} required style={{ flex: "1 1 200px" }} />
                 <button type="submit">Add subcategory</button>

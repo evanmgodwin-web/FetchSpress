@@ -195,7 +195,7 @@ export default async function ProductPage({ params, searchParams }: {
           <section className="card">
             <header><h3>Supplier prices</h3>
               <AddSupplierPriceDialog>
-                <ActionForm name="catalogue.addSupplierPrice" success="Supplier price added" reset className="stack">
+                <ActionForm name="catalogue.addSupplierPrice" success="Supplier price added" reset className="stack" guard>
                   <input type="hidden" name="product_id" value={id} />
                   {available.length > 0 && (
                     <label>Existing supplier

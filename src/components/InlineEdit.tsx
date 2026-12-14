@@ -38,7 +38,7 @@ export function InlineEdit({ label, children, action, success, hidden, field, ca
       <dd ref={box} className={`ie${editing ? " editing" : ""}`}>
         {editing ? (
           <ActionForm
-            name={action} success={success} className="ieform" onDone={() => setEditing(false)}
+            name={action} success={success} className="ieform" guard onDone={() => setEditing(false)}
             onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(false); } }}
           >
             {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}

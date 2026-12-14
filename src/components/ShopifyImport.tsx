@@ -4,6 +4,7 @@ import { Chip, type ChipTone } from "@/components/Chip";
 import Link from "next/link";
 import { FunLoader } from "@/components/FunLoader";
 import { useMemo, useRef, useState } from "react";
+import { UnsavedGuard } from "@/components/UnsavedGuard";
 import { importBatch, importImages, type ImportResult } from "@/app/(app)/catalogue/import/actions";
 import { emptyUndo, saveUndo, undoSize } from "@/lib/importUndo";
 import {
@@ -122,6 +123,8 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
 
   return (
     <>
+      {/* A file is loaded (or the import is running) but nothing has been imported yet (decision 140). */}
+      <UnsavedGuard dirty={(step >= 2 && step <= 3) || !!progress} />
       <ol className="isteps" aria-label="Import steps">
         {steps.map((t, i) => (
           <li key={t} aria-current={i + 1 === step ? "step" : undefined} className={i + 1 < step ? "past" : ""}>

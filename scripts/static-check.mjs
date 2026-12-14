@@ -191,9 +191,17 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   for (const f of ['src/components/ProductForm.tsx', 'src/components/NewOrderForm.tsx']) {
     check(!/router\.push\(/.test(src(f)) && /navigateAfterSave\(router/.test(src(f)), `${f} opens the next screen after a save with navigateAfterSave`);
   }
-  for (const f of ['src/components/SupplierForm.tsx', 'src/app/(app)/orders/[id]/receive/page.tsx']) {
-    check(/<ActionForm[^>]*\bguard\b/.test(src(f)), `${f} is an ActionForm with the unsaved-changes guard on`);
+  // Every ActionForm that has typed fields turns the guard on. Forms with only buttons (remove, cancel, void, archive, change role...) and the
+  // supplier price card (its Cancel leaves the typed value in the box) are left out on purpose.
+  const guardedForms = [
+    ['src/components/SupplierForm.tsx', 1], ['src/app/(app)/orders/[id]/receive/page.tsx', 1], ['src/components/InlineEdit.tsx', 1], ['src/components/CartonCount.tsx', 1],
+    ['src/app/(app)/catalogue/[id]/page.tsx', 1], ['src/app/(app)/catalogue/categories/page.tsx', 4], ['src/app/(app)/orders/[id]/page.tsx', 4], ['src/app/(app)/workspace/page.tsx', 2],
+  ];
+  for (const [f, n] of guardedForms) {
+    check((src(f).match(/<ActionForm[^>]*\bguard\b/g) || []).length >= n, `${f} has ${n} ActionForm${n > 1 ? 's' : ''} with the unsaved-changes guard on`);
   }
+  check(/<UnsavedGuard dirty=\{/.test(src('src/components/ShopifyImport.tsx')), 'the Shopify import warns before leaving with a file loaded and not imported');
+  check(/<UnsavedController \/>/.test(src('src/app/(app)/layout.tsx')), 'the app layout mounts the one shared unsaved-changes controller');
   check(/guard && <UnsavedGuard/.test(src('src/components/ActionForm.tsx')) && /navigateAfterSave\(router, res\.redirectTo\)/.test(src('src/components/ActionForm.tsx')), 'ActionForm guard option shows the warning and opens redirects with navigateAfterSave');
 }
 

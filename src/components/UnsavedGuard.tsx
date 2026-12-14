@@ -1,32 +1,57 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
-/**
- * Warns before someone walks away from a screen with changes that are not saved (decision 118). Render it with `dirty` set while
- * there is something unsaved. It catches the three ways out: a link inside the app and the browser's Back button (both show the
- * "Leave without saving?" dialog), and closing or refreshing the tab (the browser's own warning, whose text cannot be changed).
- * Next.js has no built-in way to stop a page change, so links are caught on click, and Back is caught by keeping one extra history
- * entry while the screen is dirty. Nothing here runs while the screen is clean.
+/*
+ * Warns before someone walks away from a screen with changes that are not saved (decision 118, extended in 140).
+ *
+ * Any number of forms on a screen can have unsaved changes at the same time, so the work is split in two:
+ *  - <UnsavedGuard dirty={...} /> is what a form renders. It only reports "I have unsaved changes" (or not) to a small shared list.
+ *  - <UnsavedController /> is mounted once, in the app layout, and does the actual guarding while anything on that list is unsaved.
+ * It catches the three ways out: a link inside the app and the browser's Back button (both show the "Leave without saving?" dialog),
+ * and closing or refreshing the tab (the browser's own warning, whose text cannot be changed). Next.js has no built-in way to stop a
+ * page change, so links are caught on click, and Back is caught by keeping one extra history entry while something is unsaved.
+ * Nothing here runs while everything is clean.
  */
+
+const sources = new Map<string, boolean>();
+const listeners = new Set<() => void>();
+let unsaved = false;
+function report(id: string, dirty: boolean) {
+  if (dirty) sources.set(id, true); else sources.delete(id);
+  const now = sources.size > 0;
+  if (now !== unsaved) { unsaved = now; listeners.forEach((l) => l()); }
+}
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+
+/** Render this in a form (or editor) with `dirty` true while it holds changes that are not saved. */
+export function UnsavedGuard({ dirty }: { dirty: boolean }) {
+  const id = useId();
+  useEffect(() => { report(id, dirty); }, [id, dirty]);
+  useEffect(() => () => report(id, false), [id]);
+  return null;
+}
+
 let goAfterSave: ((path: string) => void) | null = null;
 
 /**
  * Opens another screen once a save has worked. Use this instead of router.push on a screen that has an UnsavedGuard: it steps off the
- * guard's extra history entry first, so the save is not treated as walking away and the Back button is not left pointing at a stale form.
+ * extra history entry first, so the save is not treated as walking away and the Back button is not left pointing at a stale form.
  */
 export function navigateAfterSave(router: { push: (path: string) => void }, path: string) {
   if (goAfterSave) goAfterSave(path); else router.push(path);
 }
 
-export function UnsavedGuard({ dirty }: { dirty: boolean }) {
+export function UnsavedController() {
   const router = useRouter();
+  const dirty = useSyncExternalStore(subscribe, () => unsaved, () => false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [target, setTarget] = useState<string | null>(null); // a path, or "back"
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const guarded = useRef(false); // an extra history entry is in place
+  const guardedAt = useRef(""); // the address the extra entry was added on
   const ignorePop = useRef(false); // the next Back/forward event was caused by us
   const pending = useRef<string | null>(null); // where to go once we are off the extra entry
   const leaving = useRef(false);
@@ -41,10 +66,13 @@ export function UnsavedGuard({ dirty }: { dirty: boolean }) {
 
   // The extra history entry exists only while something is unsaved.
   useEffect(() => {
-    if (dirty && !guarded.current) { window.history.pushState(window.history.state, "", window.location.href); guarded.current = true; }
-    if (!dirty && guarded.current && !leaving.current) { guarded.current = false; ignorePop.current = true; window.history.back(); }
+    if (dirty && !guarded.current) { window.history.pushState(window.history.state, "", window.location.href); guarded.current = true; guardedAt.current = window.location.href; }
+    if (!dirty && guarded.current && !leaving.current) {
+      guarded.current = false;
+      // Everything was saved or put back: take the extra entry away. If the screen already changed some other way, leave history alone.
+      if (window.location.href === guardedAt.current) { ignorePop.current = true; window.history.back(); }
+    }
   }, [dirty]);
-  useEffect(() => () => { if (guarded.current && !leaving.current) { guarded.current = false; window.history.back(); } }, []);
 
   useEffect(() => {
     // Links inside the app.
@@ -58,11 +86,12 @@ export function UnsavedGuard({ dirty }: { dirty: boolean }) {
       e.preventDefault(); e.stopPropagation();
       setTarget(u.pathname + u.search + u.hash);
     };
-    // The browser's Back button: put the page back and ask.
+    // The browser's Back button: put the page back and ask. Our own history moves are recognised and let through.
     const pop = () => {
       if (ignorePop.current) {
         ignorePop.current = false;
         const t = pending.current; pending.current = null;
+        if (leaving.current) { leaving.current = false; guarded.current = false; }
         if (t) router.push(t);
         return;
       }
