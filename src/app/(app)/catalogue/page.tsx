@@ -100,7 +100,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: workspace.currency });
 
   return (
-    <>
+    <div className="listpage">
       <ImportUndoBanner workspaceId={workspace.id} />
       <div className="pagehead">
         <div>
@@ -179,6 +179,6 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
       <div className="empty" data-live-empty data-hide />
       {totalAll > 0 && <Pagination base="/catalogue" params={{ q: q.trim() || undefined, view }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
       <ProductQuickView />
-    </>
+    </div>
   );
 }

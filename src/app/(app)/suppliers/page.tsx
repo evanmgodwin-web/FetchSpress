@@ -63,7 +63,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   const activeCount = activeRes.count ?? 0;
 
   return (
-    <>
+    <div className="listpage">
       <div className="pagehead">
         <div>
           <h1>Suppliers</h1>
@@ -99,6 +99,6 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
       )}
       <div className="empty" data-live-empty data-hide />
       {rows.length > 0 && <Pagination base="/suppliers" params={{ archived: showArchived ? "1" : undefined, q: q.trim() || undefined }} page={pageNo} pageSize={pageSize} total={total} noun="suppliers" />}
-    </>
+    </div>
   );
 }

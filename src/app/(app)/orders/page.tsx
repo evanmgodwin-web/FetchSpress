@@ -56,7 +56,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const hay = (o: OrderFinance) => searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status], o.order_date);
 
   return (
-    <>
+    <div className="listpage">
       <div className="pagehead">
         <div>
           <h1>Orders</h1>
@@ -144,6 +144,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       )}
       <div className="empty" data-live-empty data-hide />
       {orders.length > 0 && <Pagination base="/orders" params={{ status: status === "all" ? undefined : status, view, q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />}
-    </>
+    </div>
   );
 }
