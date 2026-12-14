@@ -175,6 +175,12 @@ for (const f of ["src/components/OrderLinesEditor.tsx", "src/components/NewOrder
   check(/<CostInput\b/.test(readFileSync(f, 'utf8')), `${f} uses the shared CostInput`);
 }
 
+// Start an order from a product (decision 137): the Catalogue rows and cards, the quick-view drawer and the product page each link to New order with the product.
+for (const f of ['catalogue/page.tsx', 'catalogue/[id]/page.tsx']) {
+  check(/orders\/new\?product=/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} links to New order with the product`);
+}
+check(/orders\/new\?product=/.test(readFileSync(join(root, 'src', 'components', 'ProductQuickView.tsx'), 'utf8')), 'the product quick-view drawer links to New order with the product');
+
 // Search placement (decision 132): every search box on a list screen is inside the shared SearchRow (the row under the title row),
 // never in the page header. The supplier page's order-history card is the one search that lives inside a card.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/LiveSearch\.tsx$|SearchRow\.tsx$/.test(x) && !/suppliers[\\/]\[id\][\\/]page\.tsx$/.test(x))) {
