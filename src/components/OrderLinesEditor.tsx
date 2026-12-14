@@ -1,5 +1,7 @@
 "use client";
 
+import { fmtCost } from "@/lib/costInput";
+import { CostInput } from "@/components/CostInput";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveOrderLines } from "@/app/(app)/orders/line-actions";
@@ -54,7 +56,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
   const patchLine = (id: string, p: Partial<{ qty: string; cost: string }>) => setVals((v) => ({ ...v, [id]: { ...v[id], ...p } }));
   const patchNew = (key: string, p: Partial<NewLine>) => setNews((ns) => ns.map((n) => (n.key === key ? { ...n, ...p } : n)));
   const addRow = () => setNews((ns) => [...ns, { key: crypto.randomUUID(), productId: "", qty: "", cost: "" }]);
-  const choose = (key: string, hit: OrderHit | null) => { setPicked((p) => { const { [key]: _x, ...rest } = p; return hit ? { ...rest, [key]: hit } : rest; }); patchNew(key, { productId: hit?.id ?? "", cost: hit?.linked ? String(hit.cost) : "", update: false }); clr(`product:${key}`); clr(`cost:${key}`); };
+  const choose = (key: string, hit: OrderHit | null) => { setPicked((p) => { const { [key]: _x, ...rest } = p; return hit ? { ...rest, [key]: hit } : rest; }); patchNew(key, { productId: hit?.id ?? "", cost: hit?.linked ? fmtCost(Number(hit.cost)) : "", update: false }); clr(`product:${key}`); clr(`cost:${key}`); };
   const dropRow = (key: string) => { setNews((ns) => ns.filter((n) => n.key !== key)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${key}`)))); };
   const removeLine = (id: string) => { setGone((g) => new Set(g).add(id)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${id}`)))); };
   const undoRemove = (id: string) => setGone((g) => { const n = new Set(g); n.delete(id); return n; });
@@ -94,7 +96,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
                   <td>{l.name}</td>
                   <td className="mono">{l.sku}</td>
                   <td className="num"><input inputMode="numeric" disabled={off} value={vals[l.id].qty} aria-label={`Quantity of ${l.name}`} className={inv(`qty:${l.id}`, `narrowin${qtyEdited(l) ? " edited" : ""}`)} style={{ textAlign: "right" }} onChange={(e) => { clr(`qty:${l.id}`); patchLine(l.id, { qty: e.target.value }); }} /><FieldError message={fe[`qty:${l.id}`]} /></td>
-                  <td className="num"><input inputMode="decimal" disabled={off} value={vals[l.id].cost} aria-label={`Unit cost of ${l.name}`} className={inv(`cost:${l.id}`, `narrowin${costEdited(l) ? " edited" : ""}`)} style={{ textAlign: "right" }} onChange={(e) => { clr(`cost:${l.id}`); patchLine(l.id, { cost: e.target.value }); }} /><FieldError message={fe[`cost:${l.id}`]} /></td>
+                  <td className="num"><CostInput disabled={off} value={vals[l.id].cost} aria-label={`Unit cost of ${l.name}`} className={inv(`cost:${l.id}`, `narrowin${costEdited(l) ? " edited" : ""}`)} style={{ textAlign: "right" }} onChange={(e) => { clr(`cost:${l.id}`); patchLine(l.id, { cost: e.target.value }); }} /><FieldError message={fe[`cost:${l.id}`]} /></td>
                   <td className="num">{off ? "—" : total(vals[l.id].qty, vals[l.id].cost)}</td>
                   <td className="num">
                     {off
@@ -124,7 +126,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
                   })()}
                 </td>
                 <td className="num"><input inputMode="numeric" aria-label="Quantity" placeholder="Qty" value={n.qty} className={inv(`qty:${n.key}`, `narrowin${n.qty.trim() !== "" ? " edited" : ""}`)} style={{ textAlign: "right" }} onChange={(e) => { clr(`qty:${n.key}`); patchNew(n.key, { qty: e.target.value }); }} /><FieldError message={fe[`qty:${n.key}`]} /></td>
-                <td className="num"><input inputMode="decimal" aria-label="Unit cost (blank is the supplier price)" placeholder={!picked[n.key] ? "Unit cost" : "Enter cost"} value={n.cost} className={inv(`cost:${n.key}`, `narrowin${newCostEdited(n) ? " edited" : ""}`)} style={{ textAlign: "right" }} onChange={(e) => { clr(`cost:${n.key}`); patchNew(n.key, { cost: e.target.value }); }} onBlur={() => { const h = picked[n.key]; if (h?.linked && n.cost.trim() === "") patchNew(n.key, { cost: String(h.cost) }); }} /><FieldError message={fe[`cost:${n.key}`]} /></td>
+                <td className="num"><CostInput aria-label="Unit cost (blank is the supplier price)" placeholder={!picked[n.key] ? "Unit cost" : "Enter cost"} value={n.cost} className={inv(`cost:${n.key}`, `narrowin${newCostEdited(n) ? " edited" : ""}`)} style={{ textAlign: "right" }} onChange={(e) => { clr(`cost:${n.key}`); patchNew(n.key, { cost: e.target.value }); }} onBlur={() => { const h = picked[n.key]; if (h?.linked && n.cost.trim() === "") patchNew(n.key, { cost: String(h.cost) }); }} /><FieldError message={fe[`cost:${n.key}`]} /></td>
                 <td className="num">{total(n.qty, n.cost.trim() === "" ? String(picked[n.key]?.cost ?? "") : n.cost)}</td>
                 <td className="num"><button type="button" className="icobtn" data-tip="Remove row" aria-label="Remove this new row" onClick={() => dropRow(n.key)}>{TRASH}</button></td>
               </tr>
