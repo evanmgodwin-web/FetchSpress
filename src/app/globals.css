@@ -216,7 +216,7 @@ hr{border:0;border-top:1px solid var(--line)}
   .chip[aria-pressed="true"] small{background:var(--accent);color:#fff}
 }
 /* ---- Apollo-style pass: icon rail, white work panel, quiet tables, pill buttons, quick actions ---- */
-:root{--side:216px}
+:root{--side:200px}
 h1{font-weight:500;letter-spacing:-.02em}
 h3{font-weight:600}
 button{border-radius:8px;border-color:transparent;background:var(--surface2)}
@@ -234,7 +234,7 @@ button.primary:hover{background:var(--accent-dk)}
 .pagehead button.primary{position:relative;margin-bottom:6px}
 .pagehead button.primary::after{content:"";position:absolute;left:3px;right:3px;bottom:-5px;height:6px;border-radius:0 0 8px 8px;background:linear-gradient(90deg,#869f77,#f9e0db 45%,#e7b5ac 70%,#588061);z-index:-1;opacity:.9}
 @media(min-width:900px){
-  body{padding-left:calc(var(--side) + 20px);padding-right:20px;padding-top:16px}
+  body{padding-left:calc(var(--side) + 8px);padding-right:20px;padding-top:16px}
   .wrap{background:var(--surface);border-radius:18px;padding:0 32px 32px;box-shadow:0 1px 2px rgba(36,48,42,.05),0 16px 40px rgba(36,48,42,.07);min-height:calc(100vh - 32px);max-width:none}
   h1{font-size:30px}
   /* side navigation: icon and label side by side */
@@ -765,3 +765,18 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
   .listpage>.tablewrap table th,.listpage .otable th{position:sticky;top:0;z-index:1;background:var(--surface)}
   .listpage .pager{margin:12px 0 0;padding-bottom:4px}
 }
+
+/* List screen headers (decision 131): the title and the buttons share the first row, and the count line ("120 products · 45 match ...")
+   sits on its own row below, so a longer count can never push the buttons or the search to another row. */
+@media(min-width:900px){
+  .listpage>.pagehead{row-gap:0;column-gap:14px;align-items:flex-start}
+  .listpage>.pagehead>div:first-child{display:contents}
+  .listpage>.pagehead>div:first-child>h1{order:1;flex:1 1 auto}
+  .listpage>.pagehead>div:first-child>p{order:3;flex:0 0 100%;margin:4px 0 0}
+  .listpage>.pagehead>:not(:first-child){order:2}
+}
+/* Catalogue's search row takes the place the tab/filter row has on the other list screens, so every list starts at the same height */
+.toolrow{margin:12px 0 0;padding:2px 0 8px}
+.toolrow .search input{width:min(380px,100%)}
+/* the "searching the rest of the warehouse" note belongs right under the search box, not at the far edge of the row */
+.toolrow .search{display:inline-flex}.toolrow .searchnote{left:0;right:auto}

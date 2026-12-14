@@ -1,3 +1,4 @@
+import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
@@ -63,11 +64,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <p className="muted">{allCount.toLocaleString("en-US")} purchase order{allCount === 1 ? "" : "s"}{search.trim() && <> · {total.toLocaleString("en-US")} match “{search.trim()}”</>}</p>
         </div>
         <div className="row">
-          <LiveSearch initial={search} server placeholder="Search order, supplier or status" label="Search orders" emptyText="No orders match" />
           <ViewToggle initial={cardsOnly ? "cards" : "table"} targetId="viewroot" />
           <Link className="btn primary hide-m" href="/orders/new">New order</Link>
         </div>
       </div>
+      <SearchRow>
+        <LiveSearch initial={search} server placeholder="Search order, supplier or status" label="Search orders" emptyText="No orders match" />
+      </SearchRow>
       <div className="chips scroll" role="group" aria-label="Filter by status">
         {filters.map(([key, label]) => (
           <Link key={key} data-keep-q href={q({ status: key === "all" ? undefined : key })} className={`chip${status === key ? " on" : ""}`} aria-current={status === key ? "true" : undefined}>
