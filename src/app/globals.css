@@ -748,14 +748,15 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
 /* List pages (Orders, Catalogue, Inventory, Suppliers) on a wide screen: the header, search, filters and column titles stay put,
    only the list itself scrolls, and the pager stays at the bottom (decision 128). On a phone the whole page scrolls as before. */
 @media(min-width:900px){
-  body:has(.listpage) .wrap{height:calc(100vh - 32px);min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  body:has(.listpage){height:100vh;box-sizing:border-box;padding-bottom:16px;overflow:hidden;display:flex;flex-direction:column}
+  body:has(.listpage) .wrap{flex:1 1 auto;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
   body:has(.listpage) .appbar{flex:none}
   body:has(.listpage) main.page{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
   .listpage{flex:1;min-height:0;display:flex;flex-direction:column}
   .listpage>*{flex:none}
   .listpage>#viewroot,.listpage>.cardgrid,.listpage>.tablewrap{flex:1 1 auto;min-height:0}
   .listpage>#viewroot{display:flex;flex-direction:column}
-  .listpage #viewroot .otablewrap{flex:1 1 auto;min-height:0;max-height:none}
+  .listpage #viewroot .otablewrap{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
   .listpage #viewroot .ocards{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;padding-bottom:4px}
   .listpage>.cardgrid{overflow-y:auto;align-content:start;padding-bottom:4px}
   .listpage>.tablewrap{overflow:auto}
