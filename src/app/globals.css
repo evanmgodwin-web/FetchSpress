@@ -778,3 +778,5 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
 /* Catalogue's search row takes the place the tab/filter row has on the other list screens, so every list starts at the same height */
 .toolrow{margin:12px 0 0;padding:2px 0 8px}
 .toolrow .search input{width:min(380px,100%)}
+/* the "searching the rest of the warehouse" note belongs right under the search box, not at the far edge of the row */
+.toolrow .search{display:inline-flex}.toolrow .searchnote{left:0;right:auto}
