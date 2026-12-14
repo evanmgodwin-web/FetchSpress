@@ -512,6 +512,48 @@ select tap.ok(public.receive_inventory(current_setting('tap.inv_o4')::uuid, json
 select tap.ok((select cartons_on_hand = 4 and not needs_reorder and stock_status = 'ok' from public.inventory_levels where product_id = current_setting('tap.inv_snes')::uuid), 'receiving more cartons clears the reorder flag');
 select tap.logout();
 
+-- Set cartons on hand (decision 134): a typed count is logged as an adjustment event.
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.ok((public.set_cartons_on_hand(current_setting('tap.inv_snes')::uuid, 10))->>'previous' = '4', 'setting the count reports the previous count');
+select tap.ok((select cartons_on_hand = 10 and stock_status = 'ok' and not needs_reorder from public.inventory_levels where product_id = current_setting('tap.inv_snes')::uuid), 'setting 10 raises cartons on hand to 10');
+select tap.ok((select count(*) = 1 and min(cartons) = 6 from public.inventory_events where product_id = current_setting('tap.inv_snes')::uuid and event_type::text = 'adjust_up'), 'raising the count logs one adjust_up event for the difference (6)');
+select tap.ok((public.set_cartons_on_hand(current_setting('tap.inv_snes')::uuid, 10))->>'changed' = 'false', 'entering the same number changes nothing');
+select tap.count_is($q$select 1 from public.inventory_events where product_id = current_setting('tap.inv_snes')::uuid and event_type::text like 'adjust%'$q$, 1, 'the unchanged count added no event');
+select tap.ok((public.set_cartons_on_hand(current_setting('tap.inv_snes')::uuid, 1))->>'needs_reorder' = 'true', 'lowering the count to 1 reports reorder');
+select tap.ok((select cartons_on_hand = 1 and needs_reorder and stock_status = 'reorder' from public.inventory_levels where product_id = current_setting('tap.inv_snes')::uuid), 'a count of 1 flags the product to reorder');
+select tap.ok((select min(cartons) = 9 from public.inventory_events where product_id = current_setting('tap.inv_snes')::uuid and event_type::text = 'adjust_down'), 'lowering the count logs one adjust_down event for the difference (9)');
+select tap.ok((public.set_cartons_on_hand(current_setting('tap.inv_snes')::uuid, 0))->>'cartons_on_hand' = '0', 'a count can be set to zero');
+select tap.ok((select stock_status = 'out' and needs_reorder from public.inventory_levels where product_id = current_setting('tap.inv_snes')::uuid), 'a count of 0 shows out of stock');
+select tap.ok((public.set_cartons_on_hand(current_setting('tap.inv_snes')::uuid, 3))->>'cartons_on_hand' = '3', 'the count can be raised again');
+select tap.ok((select stock_status = 'ok' and not needs_reorder from public.inventory_levels where product_id = current_setting('tap.inv_snes')::uuid), 'a count of 3 clears the reorder flag');
+select tap.ok((public.break_carton(current_setting('tap.inv_snes')::uuid))->>'cartons_on_hand' = '2', 'a break counts the adjusted cartons (3 - 1 = 2)');
+select set_config('tap.ev_d', (public.break_carton(current_setting('tap.inv_snes')::uuid))->>'event_id', false);
+select public.set_cartons_on_hand(current_setting('tap.inv_snes')::uuid, 7);
+select tap.throws($q$select public.undo_carton_break(current_setting('tap.ev_d')::uuid)$q$, '23514', 'a break cannot be undone after a newer count change');
+-- a product that was never stocked
+select tap.ok((public.set_cartons_on_hand(current_setting('tap.inv_ps2')::uuid, 0))->>'changed' = 'false', 'a count of 0 on a never-stocked product changes nothing');
+select tap.ok((select stock_status = 'none' from public.inventory_levels where product_id = current_setting('tap.inv_ps2')::uuid), 'it still shows no stock recorded');
+select tap.ok((public.set_cartons_on_hand(current_setting('tap.inv_ps2')::uuid, 5))->>'cartons_on_hand' = '5', 'opening stock can be entered for a never-stocked product');
+select tap.ok((select cartons_on_hand = 5 and stock_status = 'ok' from public.inventory_levels where product_id = current_setting('tap.inv_ps2')::uuid), 'opening stock of 5 shows in stock');
+select tap.throws($q$select public.set_cartons_on_hand(current_setting('tap.inv_ps2')::uuid, -1)$q$, '23514', 'a negative count is rejected');
+select tap.throws($q$select public.set_cartons_on_hand(current_setting('tap.inv_ps2')::uuid, 10000)$q$, '23514', 'more than 9999 cartons is rejected');
+select tap.throws($q$select public.set_cartons_on_hand(current_setting('tap.inv_ps2')::uuid, null)$q$, '23514', 'a missing count is rejected');
+select tap.throws($q$select public.set_cartons_on_hand('00000000-0000-4000-8000-000000000000', 1)$q$, 'P0002', 'an unknown product is rejected');
+select tap.ok((select count(*) = 5 from public.audit_events where record_id = current_setting('tap.inv_snes')::uuid and action = 'carton_count_set'), 'each count change is audited, a repeat is not (5 changes)');
+select tap.ok(exists (select 1 from public.audit_events where record_id = current_setting('tap.inv_snes')::uuid and action = 'carton_count_set' and (previous_values->>'cartons_on_hand')::int = 4 and (new_values->>'cartons_on_hand')::int = 10), 'the audit entry keeps the old and new count');
+select tap.logout();
+-- a total above 9999 (several receipts) is brought down in more than one event
+insert into public.inventory_events (workspace_id, product_id, event_type, cartons)
+  select current_setting('tap.ws_a')::uuid, current_setting('tap.inv_gen')::uuid, 'adjust_up', 9999 from generate_series(1, 2);
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.ok((public.set_cartons_on_hand(current_setting('tap.inv_gen')::uuid, 0))->>'previous' = '20001', 'a very large count (20001) is read back correctly');
+select tap.ok((select cartons_on_hand = 0 from public.inventory_levels where product_id = current_setting('tap.inv_gen')::uuid), 'and brought to zero in one go');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.throws($q$select public.set_cartons_on_hand(current_setting('tap.inv_snes')::uuid, 1)$q$, 'P0002', 'a person outside the workspace cannot set the count');
+select tap.logout();
+select tap.throws($q$select public.set_cartons_on_hand(current_setting('tap.inv_snes')::uuid, 1)$q$, '42501', 'signed-out callers cannot set the count');
+
 -- Photos (rows are written by the server) and their storage access.
 do $$
 declare ws constant uuid := current_setting('tap.ws_a')::uuid; v_line uuid; v_path text;

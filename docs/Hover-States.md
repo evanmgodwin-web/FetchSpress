@@ -18,6 +18,7 @@ Placement (above, flipped below when there is no room, kept on screen, arrow poi
 | Margin "i" help on a supplier price | `data-tip` |
 | Product name, New order and Details links on Catalogue | `data-tip` |
 | Orders: Track (no URL yet), paid percentage bar, Est. completion header and its green, amber and red dots | `data-tip` |
+| Inventory list: pencil beside the cartons on hand number (Correct the count, or Enter opening stock when none is recorded) | `data-tip` |
 | Order page Production card: pencil beside a value (Edit order date, Edit production days, Edit supplier invoice number) | `data-tip` |
 | Order page lines: trash can (Remove / Remove row) | `data-tip` |
 | Suppliers: Total spend label on the card | `data-tip` |
