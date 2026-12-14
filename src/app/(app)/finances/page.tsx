@@ -3,12 +3,15 @@ import { Chip } from "@/components/Chip";
 import { requireWorkspace } from "@/lib/workspace";
 import { BarChart } from "@/components/BarChart";
 import { SoonDrawer } from "@/components/SoonDrawer";
+import { Pagination } from "@/components/Pagination";
+import { chunk, pagingHref, parsePaging } from "@/lib/paging";
+import { redirect } from "next/navigation";
 import { fmtDate, money } from "@/lib/format";
 import { SOON_DAYS, forecastBuckets, historyBuckets, isoAdd, readyInfo, readyText, rollup, todayIn, type Paid, type Projected } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
 
-type Search = { tab?: string; f?: string; range?: string; group?: string };
+type Search = { tab?: string; f?: string; range?: string; group?: string; page?: string; pp?: string };
 const FORECAST_RANGES: [string, string][] = [["30", "30 days"], ["60", "60 days"], ["90", "90 days"], ["180", "6 months"], ["all", "All upcoming"]];
 const HISTORY_RANGES: [string, string][] = [["30", "30 days"], ["60", "60 days"], ["90", "90 days"], ["180", "6 months"], ["365", "12 months"], ["ytd", "Year to date"], ["all", "All time"]];
 const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
@@ -16,7 +19,7 @@ const METHOD: Record<string, string> = { express: "Express", ocean_freight: "Oce
 
 export default async function FinancesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const tab = sp.tab === "history" ? "history" : "projection";
+  const tab = sp.tab === "history" ? "history" : sp.tab === "payments" ? "payments" : "projection";
   const group = sp.group === "month" ? "month" : "week";
   const { supabase, workspace } = await requireWorkspace();
   const cur = workspace.currency;
@@ -36,6 +39,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
       <div className="chips scroll" role="group" aria-label="Finances view">
         <Link href="/finances" className={`chip${tab === "projection" ? " on" : ""}`}>Projection</Link>
         <Link href="/finances?tab=history" className={`chip${tab === "history" ? " on" : ""}`}>History</Link>
+        <Link href="/finances?tab=payments" className={`chip${tab === "payments" ? " on" : ""}`}>Payments</Link>
       </div>
     </>
   );
@@ -50,6 +54,53 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
       {ranges.map(([k, v]) => <Link key={k} href={href({ range: k })} className={active === k ? "on" : undefined}>{v}</Link>)}
     </div>
   );
+
+  // Payments tab: every recorded payment, newest first. A list screen (decision 128): the header stays put, only the rows scroll.
+  if (tab === "payments") {
+    const { page: pageNo, pageSize, offset } = parsePaging(sp);
+    const [payRes, supRes] = await Promise.all([
+      supabase.from("payments").select("id, order_id, type, amount, payment_date, confirmation_number, freight_method, voided_at", { count: "exact" }).eq("workspace_id", workspace.id)
+        .order("payment_date", { ascending: false }).order("created_at", { ascending: false }).range(offset, offset + pageSize - 1),
+      supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id),
+    ]);
+    if (payRes.error) throw new Error(`Could not load payments: ${payRes.error.message}`);
+    type PayRow = { id: string; order_id: string; type: string; amount: number | string; payment_date: string; confirmation_number: string | null; freight_method: string | null; voided_at: string | null };
+    const rowsP = (payRes.data ?? []) as PayRow[];
+    const totalP = payRes.count ?? rowsP.length;
+    if (rowsP.length === 0 && pageNo > 1) redirect(pagingHref("/finances", { tab: "payments" }, 1, pageSize));
+    const supName = new Map<string, string>(((supRes.data ?? []) as { id: string; name: string }[]).map((x): [string, string] => [x.id, x.name]));
+    const ids = [...new Set(rowsP.map((r) => r.order_id))];
+    const ordRes = await Promise.all(chunk(ids, 50).map((c) => supabase.from("orders").select("id, order_number, supplier_id").eq("workspace_id", workspace.id).in("id", c)));
+    const ordBy = new Map<string, { id: string; order_number: string; supplier_id: string }>(ordRes.flatMap((r) => (r.data ?? []) as { id: string; order_number: string; supplier_id: string }[]).map((o): [string, { id: string; order_number: string; supplier_id: string }] => [o.id, o]));
+    return (
+      <div className="listpage">
+        {head}
+        {rowsP.length === 0 ? <div className="empty">No payments recorded yet.</div> : (
+          <div className="tablewrap flat">
+            <table>
+              <thead><tr><th>Date</th><th>Order</th><th>Supplier</th><th>Type</th><th>Confirmation</th><th className="num">Amount</th></tr></thead>
+              <tbody>
+                {rowsP.map((p) => {
+                  const o = ordBy.get(p.order_id);
+                  return (
+                    <tr key={p.id} className={p.voided_at ? "void" : undefined}>
+                      <td>{fmtDate(p.payment_date)}</td>
+                      <td>{o ? <Link className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link> : "—"}</td>
+                      <td>{o ? supName.get(o.supplier_id) ?? "—" : "—"}</td>
+                      <td>{PAY_TYPE[p.type] ?? p.type}{p.freight_method ? ` · ${METHOD[p.freight_method] ?? p.freight_method}` : ""}{p.voided_at ? " (voided)" : ""}</td>
+                      <td>{p.confirmation_number ?? "—"}</td>
+                      <td className="num">{fmt(Number(p.amount))}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {rowsP.length > 0 && <Pagination base="/finances" params={{ tab: "payments" }} page={pageNo} pageSize={pageSize} total={totalP} noun="payments" />}
+      </div>
+    );
+  }
 
   const [suppliersRes, ordersRes] = await Promise.all([
     supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id),
@@ -180,31 +231,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
         ) : <div className="empty">No payments were recorded in this period.{chart.outsideCount ? ` ${plural(chart.outsideCount, "earlier payment")} not shown.` : ""}</div>}
         <p className="muted small">Each bar is the money paid out in that {group}, across every order and payment type, including freight. Voided payments are left out.</p>
       </section>
-      <section className="card">
-        <div className="cardhead"><h3>Recorded payments</h3><span className="muted small">All orders, newest first</span></div>
-        {pays.length ? (
-          <div className="tablewrap flat">
-            <table>
-              <thead><tr><th>Date</th><th>Order</th><th>Supplier</th><th>Type</th><th>Confirmation</th><th className="num">Amount</th></tr></thead>
-              <tbody>
-                {pays.map((p) => {
-                  const o = orderById.get(p.order_id);
-                  return (
-                    <tr key={p.id} className={p.voided_at ? "void" : undefined}>
-                      <td>{fmtDate(p.payment_date)}</td>
-                      <td>{o ? <Link className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link> : "—"}</td>
-                      <td>{o ? suppliers.get(o.supplier_id) ?? "—" : "—"}</td>
-                      <td>{PAY_TYPE[p.type] ?? p.type}{p.freight_method ? ` · ${METHOD[p.freight_method] ?? p.freight_method}` : ""}{p.voided_at ? " (voided)" : ""}</td>
-                      <td>{p.confirmation_number ?? "—"}</td>
-                      <td className="num">{fmt(Number(p.amount))}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : <div className="empty">No payments recorded yet.</div>}
-      </section>
+      <p className="muted small">Every payment, with its order, supplier and confirmation number, is on the <Link href="/finances?tab=payments">Payments</Link> tab.</p>
     </>
   );
 }

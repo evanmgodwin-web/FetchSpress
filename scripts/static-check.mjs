@@ -162,7 +162,7 @@ check(/\.field>\.ferr/.test(readFileSync(join(root, 'src', 'app', 'globals.css')
 
 // List screens (decision 128): every screen whose page IS a list uses the `listpage` wrapper, so the header, filters and column titles stay put
 // and only the list scrolls. Add a new list screen to this list.
-for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 'inventory/received/page.tsx', 'suppliers/page.tsx']) {
+for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 'inventory/received/page.tsx', 'suppliers/page.tsx', 'finances/page.tsx']) {
   check(/className="listpage"/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} is a list screen and uses the listpage wrapper`);
 }
 
