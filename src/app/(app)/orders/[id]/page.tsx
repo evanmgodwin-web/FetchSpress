@@ -1,3 +1,4 @@
+import { DatePicker } from "@/components/DatePicker";
 import Link from "next/link";
 import { chunk } from "@/lib/paging";
 import { Avatar } from "@/components/Avatar";
@@ -192,7 +193,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   <select name="type" defaultValue="deposit"><option value="deposit">Deposit</option><option value="balance">Balance</option><option value="shipping">Shipping</option></select>
                 </label>
                 <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
-                <label className="field"><span>Date</span><input name="payment_date" type="date" defaultValue={today} required /></label>
+                <label className="field"><span>Date</span><DatePicker name="payment_date" defaultValue={today} today={today} /></label>
                 <label className="field"><span>Confirmation number</span><input name="confirmation_number" /></label>
                 <label className="field"><span>Freight method (shipping only)</span>
                   <select name="freight_method" defaultValue=""><option value="">Not shipping</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
