@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/DatePicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createOrderDraft } from "@/app/(app)/orders/actions";
@@ -207,7 +208,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
                 <option value="" disabled>Choose a supplier</option>
                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>{ferr("supplier")}</label>
-            <label className="field"><span>Order date</span><input type="date" className={inv("date")} value={date} onChange={(e) => { clr("date"); setDate(e.target.value); }} />{ferr("date")}</label>
+            <label className="field"><span>Order date</span><DatePicker className={inv("date")} value={date} today={today} onChange={(v) => { clr("date"); setDate(v); }} />{ferr("date")}</label>
             <label className="field"><span>Supplier invoice number (optional)</span><input value={invoice} onChange={(e) => setInvoice(e.target.value)} /></label>
             <label className="field"><span>Status</span>
               <select value={status} onChange={(e) => setStatus(e.target.value)}>

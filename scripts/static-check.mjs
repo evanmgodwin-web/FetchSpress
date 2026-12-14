@@ -160,6 +160,11 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
 }
 check(/\.field>\.ferr/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'the field message style also wins inside .field labels');
 
+// Dates (decision 125): every date field is the shared DatePicker, never the browser's own calendar.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
+  check(!/<input\b[^>]*\stype=["']date["']/.test(readFileSync(f, 'utf8')), `${rel(f)} uses the shared DatePicker instead of an <input type="date">`);
+}
+
 // Small labels (decision 112): every status word, warning and category label is the shared Chip. Screens never hand-build one.
 //  - no screen writes the old tag / pill / itag classes itself
 //  - every tone the Chip component offers has a colour rule, and there are no leftover rules for the old classes

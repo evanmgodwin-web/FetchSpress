@@ -695,3 +695,31 @@ input.edited,select.edited{background:var(--warn-bg);border-color:var(--warn)}
 }
 @media(prefers-reduced-motion:reduce){nav.tabs,body,.navtoggle svg{transition:none}}
 
+/* The shared date picker (decision 125) */
+button.datefield{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:9px 12px;min-height:44px;font-size:16px;font-weight:400;color:var(--ink)}
+@media(min-width:900px){button.datefield{min-height:38px;font-size:14px}}
+button.datefield:hover{background:var(--surface)}button.datefield:active{transform:none}
+button.datefield:focus-visible,button.datefield[aria-expanded="true"]{border-color:var(--accent);outline:3px solid var(--accent-soft)}
+button.datefield .ph{color:var(--muted)}button.datefield svg{color:var(--muted);flex:none}
+button.datefield.invalid{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}
+.dpop{position:fixed;z-index:80;background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:0 12px 36px rgba(31,42,35,.18);padding:12px}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.dpop button.dnav{width:36px;height:36px;min-height:0;padding:0;display:grid;place-items:center;border-radius:8px;background:transparent;border:0;color:var(--ink)}
+.dpop button.dnav:hover{background:var(--accent-soft)}
+.dpop .dtitle{flex:1;text-align:center;font-weight:700;font-size:15px}
+.dpop button.dtitle{min-height:36px;background:transparent;border:0;border-radius:8px;padding:0 10px}
+.dpop button.dtitle:hover{background:var(--accent-soft)}
+.dweek,.dgrid{display:grid;grid-template-columns:repeat(7,1fr)}
+.dweek span{text-align:center;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;padding:4px 0 6px}
+.dpop button.dday{min-height:0;height:36px;width:100%;padding:0;border:0;border-radius:8px;background:transparent;font-size:14px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.dpop button.dday.out{color:#a4aea7}
+.dpop button.dday:hover{background:var(--accent-soft)}
+.dpop button.dday.today{box-shadow:inset 0 0 0 1.5px var(--sage);font-weight:700}
+.dpop button.dday.sel,.dpop button.dday.sel:hover{background:var(--accent);color:var(--accent-ink);box-shadow:none;font-weight:700}
+.dpop button.dday:focus-visible,.dpop button.dmon:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.dmonths{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 0}
+.dpop button.dmon{min-height:44px;border:0;border-radius:8px;background:transparent;font-size:14px;font-weight:600;color:var(--ink)}
+.dpop button.dmon:hover{background:var(--accent-soft)}.dpop button.dmon.sel{background:var(--accent);color:var(--accent-ink)}
+.dfoot{display:flex;justify-content:space-between;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.dpop button.dlink{min-height:0;background:none;border:0;padding:4px 6px;color:var(--accent);font-size:13px;font-weight:700;border-radius:6px}
+.dpop button.dlink:hover{background:var(--accent-soft)}.dpop button.dlink.muted{color:var(--muted)}

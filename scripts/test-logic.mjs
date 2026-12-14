@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -27,6 +27,7 @@ const wp = await import(pathToFileURL(path.join(tmp, "wspick.mjs")).href);
 fs.writeFileSync(path.join(tmp, "orderDraft.mjs"), ts.transpileModule(fs.readFileSync("src/lib/orderDraft.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const od = await import(pathToFileURL(path.join(tmp, "orderDraft.mjs")).href);
 const le = await import(pathToFileURL(path.join(tmp, "orderLineEdit.mjs")).href);
+const cal = await import(pathToFileURL(path.join(tmp, "calendar.mjs")).href);
 const fc = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 fs.writeFileSync(path.join(tmp, "redirectDigest.mjs"), ts.transpileModule(fs.readFileSync("src/lib/redirectDigest.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const rdg = await import(pathToFileURL(path.join(tmp, "redirectDigest.mjs")).href);
@@ -274,3 +275,24 @@ eq(le.checkLineRows([],[{key:"n1",productId:U1,qty:"1",cost:""},{key:"n2",produc
 eq(le.checkLineRows([{id:"a",qty:"5",cost:"1.23456"}],[])["cost:a"]?.startsWith("Unit cost must"),true,"lines: more than 4 decimals is refused");
 eq(le.checkLineRows([],[{key:"n1",productId:U2,qty:"10000000",cost:""}])["qty:n1"]?.startsWith("Quantity"),true,"lines: quantity above 7 digits is refused");
 
+// date picker arithmetic (decision 125)
+eq(cal.parseIso("2026-12-13"),{y:2026,m:12,d:13},"calendar: a real date parses");
+eq(cal.parseIso("2026-02-30"),null,"calendar: an impossible date is refused");
+eq(cal.parseIso("2028-02-29")?.d,29,"calendar: leap day exists in a leap year");
+eq(cal.parseIso("2027-02-29"),null,"calendar: no leap day in a normal year");
+eq(cal.parseIso("12/13/2026"),null,"calendar: only YYYY-MM-DD is accepted");
+eq(cal.addDays("2026-12-31",1),"2027-01-01","calendar: a day after New Year's Eve");
+eq(cal.addDays("2026-03-01",-1),"2026-02-28","calendar: a day before March 1");
+eq(cal.addMonths("2026-01-31",1),"2026-02-28","calendar: Jan 31 plus a month lands on Feb 28");
+eq(cal.addMonths("2028-01-31",1),"2028-02-29","calendar: Jan 31 plus a month in a leap year");
+eq(cal.addMonths("2026-12-15",1),"2027-01-15","calendar: December plus a month rolls the year");
+eq(cal.addMonths("2026-01-15",-1),"2025-12-15","calendar: January minus a month rolls the year back");
+eq(cal.addMonths("2026-03-31",-12),"2025-03-31","calendar: a year back");
+eq(cal.weekday("2026-12-13"),0,"calendar: Dec 13 2026 is a Sunday");
+const g=cal.monthGrid(2026,12);
+eq(g.length,42,"calendar: the grid is always six weeks");
+eq(g[0].iso,"2026-11-29","calendar: December 2026 grid starts on Sunday Nov 29");
+eq(g.filter(c=>c.inMonth).length,31,"calendar: 31 days are in December");
+eq(g[41].iso,"2027-01-09","calendar: grid ends on Jan 9");
+eq(cal.monthGrid(2026,2)[0].iso,"2026-02-01","calendar: Feb 2026 starts on a Sunday so no lead-in days");
+eq(cal.longDate("2026-12-13"),"Sunday, December 13, 2026","calendar: long date for screen readers");
