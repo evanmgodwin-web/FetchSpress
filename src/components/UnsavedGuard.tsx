@@ -10,6 +10,16 @@ import { useRouter } from "next/navigation";
  * Next.js has no built-in way to stop a page change, so links are caught on click, and Back is caught by keeping one extra history
  * entry while the screen is dirty. Nothing here runs while the screen is clean.
  */
+let goAfterSave: ((path: string) => void) | null = null;
+
+/**
+ * Opens another screen once a save has worked. Use this instead of router.push on a screen that has an UnsavedGuard: it steps off the
+ * guard's extra history entry first, so the save is not treated as walking away and the Back button is not left pointing at a stale form.
+ */
+export function navigateAfterSave(router: { push: (path: string) => void }, path: string) {
+  if (goAfterSave) goAfterSave(path); else router.push(path);
+}
+
 export function UnsavedGuard({ dirty }: { dirty: boolean }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -63,6 +73,19 @@ export function UnsavedGuard({ dirty }: { dirty: boolean }) {
     document.addEventListener("click", click, true);
     window.addEventListener("popstate", pop);
     return () => { document.removeEventListener("click", click, true); window.removeEventListener("popstate", pop); };
+  }, [router]);
+
+  // navigateAfterSave: leave without asking, because the changes were just saved.
+  useEffect(() => {
+    const go = (path: string) => {
+      if (!guarded.current) { router.push(path); return; }
+      leaving.current = true;
+      ignorePop.current = true;
+      pending.current = path;
+      window.history.back();
+    };
+    goAfterSave = go;
+    return () => { if (goAfterSave === go) goAfterSave = null; };
   }, [router]);
 
   useEffect(() => {

@@ -35,7 +35,7 @@ export default async function ReceivePage({ params, searchParams }: { params: Pr
         <Link className="btn" href={`/orders/${id}`}>Cancel</Link>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
-      <ActionForm name="orders.receiveInventory" className="card stack narrow">
+      <ActionForm name="orders.receiveInventory" className="card stack narrow" guard>
         <input type="hidden" name="order_id" value={id} />
         {lines.map((l) => (
           <label key={l.product_id} className="qtyrow">

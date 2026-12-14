@@ -6,7 +6,7 @@ export type SupplierValues = {
 
 export function SupplierForm({ name, supplier, submitLabel }: { name: string; supplier?: SupplierValues; submitLabel: string }) {
   return (
-    <ActionForm name={name} success="Supplier saved" className="stack">
+    <ActionForm name={name} success="Supplier saved" className="stack" guard>
       {supplier?.id && <input type="hidden" name="id" value={supplier.id} />}
       <label>Company name<input name="name" required defaultValue={supplier?.name ?? ""} maxLength={200} /></label>
       <label>Contact name<input name="contact_name" defaultValue={supplier?.contact_name ?? ""} /></label>

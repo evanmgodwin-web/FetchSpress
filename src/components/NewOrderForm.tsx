@@ -5,6 +5,7 @@ import { CostInput } from "@/components/CostInput";
 import { DatePicker } from "@/components/DatePicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { UnsavedGuard, navigateAfterSave } from "@/components/UnsavedGuard";
 import { createOrderDraft } from "@/app/(app)/orders/actions";
 import { addOrderDocument } from "@/app/(app)/orders/document-actions";
 import { productThumbnails } from "@/app/(app)/orders/thumb-actions";
@@ -52,6 +53,9 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   const ferr = (k: string) => <FieldError message={fe[k]} />;
   const inv = (k: string) => (fe[k] ? "invalid" : undefined);
   const [busy, setBusy] = useState(false);
+  // Anything typed or chosen beyond how the screen opened counts as unsaved work (decision 118). A product line that came with "New order" from a product does not.
+  const dirty = supplierId !== (start?.supplierId ?? "") || date !== today || invoice !== "" || status !== "pending" || days !== "" || staged.length > 0
+    || lines.length !== (start ? 1 : 0) || lines.some((l) => l.qty !== "" || l.cost !== (l.defaultCost === null ? "" : costFmt(l.defaultCost)));
   const [wait, setWait] = useState<{ label: string; done?: number; total?: number }>({ label: "Saving your order…" });
   const key = useRef(crypto.randomUUID());
   const fileInput = useRef<HTMLInputElement>(null);
@@ -195,7 +199,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
         }
       }
       const notes = [...res.warnings, ...(failed.length ? [`These files did not attach, so add them on the order page: ${failed.join(", ")}.`] : [])];
-      router.push(`/orders/${res.orderId}${notes.length ? `?error=${encodeURIComponent(notes.join(" "))}` : ""}`);
+      navigateAfterSave(router, `/orders/${res.orderId}${notes.length ? `?error=${encodeURIComponent(notes.join(" "))}` : ""}`);
     } catch {
       setErrors(["The order could not be saved. Check your connection and try again. Retrying will not create a duplicate."]);
     } finally {
@@ -204,6 +208,8 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   }
 
   return (
+    <>
+    <UnsavedGuard dirty={dirty} />
     <div className="cols">
       <div className="stack">
         <section className="card">
@@ -321,5 +327,6 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
         </section>
       </div>
     </div>
+    </>
   );
 }

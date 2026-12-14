@@ -57,13 +57,15 @@ export async function saveProduct(formData: FormData): Promise<{ error: string; 
     const { error } = await supabase.from("products").update(row).eq("id", id);
     if (error) return error.code === "23505" ? { error: "Another product already uses that SKU.", fields: { sku: "Another product already uses that SKU." } } : { error: friendlyDbError(error, "This product") };
     revalidatePath("/catalogue");
+    // The product form asks to stay put and opens the product itself, so it can step off the unsaved-changes guard first (decision 118).
+    if (formData.get("no_redirect") === "1") return { id };
     return redirect(`/catalogue/${id}`);
   }
   const { data, error } = await supabase.from("products").insert({ ...row, workspace_id: workspace.id }).select("id").single();
   if (error) return error.code === "23505" ? { error: "Another product already uses that SKU.", fields: { sku: "Another product already uses that SKU." } } : { error: friendlyDbError(error, "This product") };
   revalidatePath("/catalogue");
   const newId = (data as { id: string }).id;
-  // The new-product screen asks to stay on the page when it has a picture to attach, then opens the product itself.
+  // The product form asks to stay on the page, then opens the product itself (it may have a picture to attach first).
   if (formData.get("no_redirect") === "1") return { id: newId };
   return redirect(`/catalogue/${newId}`);
 }
