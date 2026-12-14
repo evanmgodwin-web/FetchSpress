@@ -749,7 +749,7 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
    only the list itself scrolls, and the pager stays at the bottom (decision 128). On a phone the whole page scrolls as before. */
 @media(min-width:900px){
   body:has(.listpage){height:100vh;box-sizing:border-box;padding-bottom:16px;overflow:hidden;display:flex;flex-direction:column}
-  body:has(.listpage) .wrap{flex:1 1 auto;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  body:has(.listpage) .wrap{flex:1 1 auto;align-self:stretch;margin:0;width:auto;max-width:none;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
   body:has(.listpage) .appbar{flex:none}
   body:has(.listpage) main.page{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
   .listpage{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -760,6 +760,7 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
   .listpage #viewroot .ocards{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;padding-bottom:4px}
   .listpage>.cardgrid{overflow-y:auto;align-content:start;padding-bottom:4px}
   .listpage>.tablewrap{overflow:auto}
-  .listpage>.tablewrap table th{position:sticky;top:0;z-index:1;background:var(--surface2)}
+  /* column titles stay at the top of the scrolling list; same look as before (white, like the card), opaque so rows never show through */
+  .listpage>.tablewrap table th,.listpage .otable th{position:sticky;top:0;z-index:1;background:var(--surface)}
   .listpage .pager{margin:12px 0 0;padding-bottom:4px}
 }
