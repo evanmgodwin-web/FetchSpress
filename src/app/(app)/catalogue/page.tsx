@@ -16,6 +16,7 @@ import { Pagination } from "@/components/Pagination";
 import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
+import { timedPage } from "@/lib/timingPage";
 
 type Product = { id: string; name: string; sku: string; gtin: string | null; msrp: number | null; category_id: string | null; subcategory_id: string | null; primary_image_file_id: string | null };
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
@@ -50,7 +51,7 @@ function SupplierCell({ names }: { names: string[] }) {
   );
 }
 
-export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
+async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { q = "", view } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
@@ -190,3 +191,5 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
     </div>
   );
 }
+
+export default timedPage("catalogue list", CataloguePage);

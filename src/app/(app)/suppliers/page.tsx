@@ -13,6 +13,7 @@ import { Avatar } from "@/components/Avatar";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { money } from "@/lib/format";
 import { requireWorkspace } from "@/lib/workspace";
+import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ async function countBySupplier(supabase: SupabaseClient, table: string, ws: stri
   return m;
 }
 
-export default async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archived?: string; q?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
+async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archived?: string; q?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { archived, q = "" } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
@@ -112,3 +113,5 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
     </div>
   );
 }
+
+export default timedPage("suppliers list", SuppliersPage);

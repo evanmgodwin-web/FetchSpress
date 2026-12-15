@@ -20,6 +20,7 @@ import { RemoveDocumentButton } from "@/components/RemoveDocumentButton";
 import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
 import { addOrderDocument } from "../document-actions";
 import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
+import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
@@ -33,12 +34,12 @@ type FreightRow = { id: string; method: string | null; amount: number | string }
 type DocRow = { id: string; storage_path: string; original_name: string; size_bytes: number; created_at: string; document_type: string | null };
 type AuditRow = { id: string; action: string; occurred_at: string; previous_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null };
 const AUDIT_LABEL: Record<string, string> = {
-  production_days_change: "Production days changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
+  production_days_change: "Production days changed", order_date_change: "Order date changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
   order_line_changed: "Line changed", freight_adjustment: "Freight adjusted", payment_void: "Payment voided", order_line_added: "Line added", order_line_removed: "Line removed",
 };
 const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
 
-export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
+async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const { id } = await params;
   const { error } = await searchParams;
   if (!UUID_RE.test(id)) notFound();
@@ -309,7 +310,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
           <section className="card">
             <header><h3>History</h3></header>
-            {history.length === 0 ? <p className="muted">No audited changes yet. Freight adjustments, production-day changes and voids appear here.</p> : (
+            {history.length === 0 ? <p className="muted">No audited changes yet. Freight adjustments, order-date and production-day changes and voids appear here.</p> : (
               <ul className="audit">
                 {history.map((e) => {
                   const next = e.new_values ?? {};
@@ -336,3 +337,5 @@ function projectedLeft(lines: LineRow[], payments: PaymentRow[]): number {
   const paid = payments.filter((p) => !p.voided_at && p.type !== "shipping").reduce((n, p) => n + Math.round(Number(p.amount) * 100), 0);
   return Math.max(0, sub - paid) / 100;
 }
+
+export default timedPage("order", OrderPage);

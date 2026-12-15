@@ -5,12 +5,13 @@ import { requireWorkspace } from "@/lib/workspace";
 import { loadOrders } from "@/lib/orderData";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Projected } from "@/lib/forecast";
+import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
 type Level = { product_id: string; cartons_on_hand: number; stock_status: string };
 
-export default async function HomePage() {
+async function HomePage() {
   const { supabase, workspace } = await requireWorkspace();
   const ws = workspace.id;
   const cur = workspace.currency;
@@ -145,3 +146,5 @@ export default async function HomePage() {
     </>
   );
 }
+
+export default timedPage("home", HomePage);

@@ -24,6 +24,7 @@ import { orderTotals } from "@/lib/totals";
 import { requireWorkspace } from "@/lib/workspace";
 import { setProductImage } from "../image-actions";
 import { addProductAttachment } from "../attachment-actions";
+import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ type OrderRow = { id: string; order_number: string; order_date: string; status: 
 const MM: Record<string, number> = { mm: 1, cm: 10, in: 25.4 };
 const num = (n: number | string | null | undefined): number | null => (n === null || n === undefined || n === "" ? null : Number(n));
 
-export default async function ProductPage({ params, searchParams }: {
+async function ProductPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; chart?: string; range?: string; freight?: string }>;
 }) {
   const { id } = await params;
@@ -353,3 +354,5 @@ export default async function ProductPage({ params, searchParams }: {
     </>
   );
 }
+
+export default timedPage("product", ProductPage);

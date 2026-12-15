@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import type { CookieToSet } from "@/lib/supabase/cookies";
+import { SLOW_MIDDLEWARE_MS, logTiming, timedFetch, timingMode } from "@/lib/timing";
 
 // Keeps the Supabase session fresh and sends signed-out visitors to /login.
 export async function middleware(request: NextRequest) {
@@ -10,6 +11,7 @@ export async function middleware(request: NextRequest) {
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.url, config.key, {
+    global: { fetch: timedFetch() },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -24,6 +26,7 @@ export async function middleware(request: NextRequest) {
 
   // getUser() re-validates the token with Supabase Auth; do not replace it with getSession() here.
   let user: { id: string } | null = null;
+  const t0 = performance.now();
   try {
     const result = await supabase.auth.getUser();
     user = result.data.user;
@@ -33,6 +36,8 @@ export async function middleware(request: NextRequest) {
   }
 
   const path = request.nextUrl.pathname;
+  const authMs = Math.round(performance.now() - t0);
+  if (timingMode() === "verbose" || (timingMode() === "slow" && authMs >= SLOW_MIDDLEWARE_MS)) logTiming({ kind: "middleware", path, ms: authMs });
   // /capture/<link> is the phone page behind a carton-photo QR code: it works without signing in (decision 69).
   const isPublic = path === "/login" || path.startsWith("/auth/") || path.startsWith("/capture/");
   const redirectTo = (to: string) => {

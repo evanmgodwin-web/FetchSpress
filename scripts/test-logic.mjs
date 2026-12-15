@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -31,6 +31,7 @@ const od = await import(pathToFileURL(path.join(tmp, "orderDraft.mjs")).href);
 const le = await import(pathToFileURL(path.join(tmp, "orderLineEdit.mjs")).href);
 const cal = await import(pathToFileURL(path.join(tmp, "calendar.mjs")).href);
 const ci = await import(pathToFileURL(path.join(tmp, "costInput.mjs")).href);
+const tm = await import(pathToFileURL(path.join(tmp, "timing.mjs")).href);
 const fc = await import(pathToFileURL(path.join(tmp, "forecast.mjs")).href);
 fs.writeFileSync(path.join(tmp, "redirectDigest.mjs"), ts.transpileModule(fs.readFileSync("src/lib/redirectDigest.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const rdg = await import(pathToFileURL(path.join(tmp, "redirectDigest.mjs")).href);
@@ -332,3 +333,9 @@ eq(g.filter(c=>c.inMonth).length,31,"calendar: 31 days are in December");
 eq(g[41].iso,"2027-01-09","calendar: grid ends on Jan 9");
 eq(cal.monthGrid(2026,2)[0].iso,"2026-02-01","calendar: Feb 2026 starts on a Sunday so no lead-in days");
 eq(cal.longDate("2026-12-13"),"Sunday, December 13, 2026","calendar: long date for screen readers");
+// timing logs (decision 142): short readable names for calls
+eq(tm.callLabel("GET","https://x.supabase.co/rest/v1/products?select=id&limit=50"),"GET db/products","timing: a table read");
+eq(tm.callLabel("POST","https://x.supabase.co/rest/v1/rpc/search_products"),"POST rpc/search_products","timing: a database function");
+eq(tm.callLabel("get","https://x.supabase.co/auth/v1/user"),"GET auth/user","timing: the sign-in check");
+eq(tm.callLabel("POST","https://x.supabase.co/storage/v1/object/sign/workspace-files/a/b.png"),"POST storage/object/sign","timing: file storage");
+eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an unknown address keeps its first three parts");

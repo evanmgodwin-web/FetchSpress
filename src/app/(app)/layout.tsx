@@ -4,11 +4,12 @@ import { UnsavedController } from "@/components/UnsavedGuard";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { requireWorkspace } from "@/lib/workspace";
 import { signOut } from "../login/actions";
+import { timedPage } from "@/lib/timingPage";
 
 // Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
 export const dynamic = "force-dynamic";
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
+async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user, workspace, workspaces } = await requireWorkspace();
   // An invitation that arrived while the person was already signed in (and already in another workspace) is applied here.
   // Accepted invitations are removed, so this only redirects once; the new workspace then appears in the switcher.
@@ -37,3 +38,5 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     </>
   );
 }
+
+export default timedPage("app layout", AppLayout);

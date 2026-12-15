@@ -16,10 +16,11 @@ import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { loadOrdersPage } from "@/lib/orderData";
 import { pagingHref, parsePaging } from "@/lib/paging";
 import { setSupplierPhoto } from "../photo-actions";
+import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
-export default async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; q?: string; page?: string; pp?: string }> }) {
+async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; q?: string; page?: string; pp?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const { error, q: search = "" } = sp;
@@ -128,3 +129,5 @@ export default async function SupplierPage({ params, searchParams }: { params: P
     </>
   );
 }
+
+export default timedPage("supplier", SupplierPage);
