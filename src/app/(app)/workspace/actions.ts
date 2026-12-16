@@ -87,13 +87,16 @@ export async function checkShopify(): Promise<void> {
   const conn = await supabase.from("shopify_connections").select("shop_domain").eq("workspace_id", workspace.id).maybeSingle();
   const shop = (conn.data as { shop_domain?: string } | null)?.shop_domain;
   if (!shop) return failTo(HERE, "Shopify is not connected.");
+  // done() and failTo() redirect by throwing, so they must stay outside the try (otherwise the catch swallows the redirect).
+  let message: string;
   try {
     const token = await accessTokenFor(supabase, workspace.id, shop);
     const o = await shopifyOverview(shop, token);
-    return done(`Connection works: ${o.name} has ${o.products} product${o.products === 1 ? "" : "s"}.`);
+    message = `Connection works: ${o.name} has ${o.products} product${o.products === 1 ? "" : "s"}.`;
   } catch (e) {
     return failTo(HERE, e instanceof Error ? e.message : "The connection could not be checked.");
   }
+  return done(message);
 }
 
 export async function disconnectShopify(): Promise<void> {
