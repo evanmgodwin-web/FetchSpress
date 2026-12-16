@@ -369,6 +369,14 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   eq(gq.products[0].variants[1].shopifyId,"gid://shopify/ProductVariant/12","shopify sync: the Shopify variant id is kept for linking later");
   const shm = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
   const rv = shm.buildReview(gq.products, { map: shm.SYNC_MAP, variants: "each", create: true, update: true, drafts: false }, [], { categories: [], subcategories: [] });
+  const ex1 = { id: "p1", shopifyVariantId: "gid://shopify/ProductVariant/11", sku: "RD-S-OLD", name: "Retro Drawer – Small / Clear", gtin: null, msrp: 24.99, categoryName: "", subcategoryName: "", hasImage: true };
+  const ex2 = { id: "p2", shopifyVariantId: null, sku: "RD-L", name: "Retro Drawer – Large", gtin: "012345678905", msrp: 29, categoryName: "", subcategoryName: "", hasImage: true };
+  const rl = shm.buildReview(gq.products, { map: shm.SYNC_MAP, variants: "each", create: true, update: true, drafts: false }, [ex1, ex2], { categories: [], subcategories: [] });
+  const r1 = rl.find((r) => r.variantId === "gid://shopify/ProductVariant/11"), r2 = rl.find((r) => r.variantId === "gid://shopify/ProductVariant/12");
+  eq(r1.existingId + "|" + r1.status,"p1|update","shopify sync: a variant is matched by its Shopify link even when the SKU changed");
+  eq(r1.changes.includes("SKU"),true,"shopify sync: a changed SKU on a linked product is flagged as a change");
+  eq(r2.existingId + "|" + r2.changes.join(","),"p2|Shopify link","shopify sync: a product matched by SKU gets its Shopify link added");
+  eq(rl.find((r) => r.sku === "C9").status,"new","shopify sync: a product not in the catalogue is new");
   eq(rv.find((r) => r.sku === "C9").category,"Storage","shopify sync: with the sync mapping the collection fills Category");
   eq(rv.map((r) => r.sku + ":" + r.name).join(","),"RD-S:Retro Drawer – Small / Clear,RD-L:Retro Drawer – Large,C9:Col","shopify sync: a synced feed goes through the same review as a file (drafts excluded)");
   eq(sh.normalizeShop("bitlounger"),"bitlounger.myshopify.com","shopify: a bare store name gets the Shopify domain");

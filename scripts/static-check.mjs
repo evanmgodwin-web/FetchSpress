@@ -71,7 +71,7 @@ for (const t of tables) {
   if (t === 'workspaces') continue;
   const b = body(t);
   check(/workspace_id\s+uuid\s+(not null|primary key)/.test(b), `public.${t} has workspace_id uuid not null (or as primary key)`);
-  if (['workspace_members', 'order_counters', 'inventory_counters', 'capture_links', 'shopify_connections'].includes(t)) continue;
+  if (['workspace_members', 'order_counters', 'inventory_counters', 'capture_links', 'shopify_connections', 'shopify_ignored'].includes(t)) continue;
   check(/unique \(workspace_id, id\)/.test(b), `public.${t} has UNIQUE (workspace_id, id) for composite FKs`);
 }
 for (const t of tables) {
