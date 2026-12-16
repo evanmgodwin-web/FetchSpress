@@ -119,7 +119,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
         <div className="row">
           <Link href="/catalogue/categories" className="btn">Categories &amp; subcategories</Link>
           <Link href="/catalogue/import" className="btn">Import</Link>
-          <ViewToggle initial={view === "cards" ? "cards" : "table"} targetId="viewroot" />
+          <ViewToggle initial={view === "cards" ? "cards" : "table"} targetId="viewroot" listKey="catalogue" />
           <Link className="btn primary" href="/catalogue/new">New product</Link>
         </div>
       </div>

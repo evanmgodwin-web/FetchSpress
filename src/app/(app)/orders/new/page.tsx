@@ -13,8 +13,8 @@ async function NewOrderPage({ searchParams }: { searchParams: Promise<{ product?
   const { supabase, workspace } = await requireWorkspace();
   const ws = workspace.id;
   // Only the suppliers are loaded up front; products are searched in the database as the person types (decision 111).
-  const { data: supplierData } = await supabase.from("suppliers").select("id, name").eq("workspace_id", ws).is("archived_at", null).order("name");
-  const suppliers = (supplierData ?? []) as { id: string; name: string }[];
+  const { data: supplierData } = await supabase.from("suppliers").select("id, name, default_production_days").eq("workspace_id", ws).is("archived_at", null).order("name");
+  const suppliers = (supplierData ?? []) as { id: string; name: string; default_production_days: number | null }[];
 
   // Started from a product (decision 137): the product is already on the order, with the supplier whose price is used for margin
   // (or, failing that, the first supplier added) and that supplier's cost. A product nobody supplies yet starts with no supplier chosen.

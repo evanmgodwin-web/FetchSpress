@@ -20,7 +20,7 @@ import { subtotalCents } from "@/lib/totals";
 import { searchOrderProducts, supplierPrices } from "@/app/(app)/orders/product-search-actions";
 import { costPrompt, parseCost, parseQty, type DraftLine, type OrderHit } from "@/lib/orderDraft";
 
-type Supplier = { id: string; name: string };
+type Supplier = { id: string; name: string; default_production_days: number | null };
 type Props = {
   workspaceId: string; currency: string; today: string;
   suppliers: Supplier[];
@@ -41,7 +41,10 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   const [date, setDate] = useState(today);
   const [invoice, setInvoice] = useState("");
   const [status, setStatus] = useState("pending");
-  const [days, setDays] = useState("");
+  // Production days start from the chosen supplier's default (decision 145) until the person types their own number.
+  const defaultDaysOf = (id: string) => suppliers.find((x) => x.id === id)?.default_production_days ?? null;
+  const [days, setDays] = useState(() => { const d = start?.supplierId ? defaultDaysOf(start.supplierId) : null; return d ? String(d) : ""; });
+  const [daysTyped, setDaysTyped] = useState(false);
   const [lines, setLines] = useState<DraftLine[]>(() => start ? [{ productId: start.product.id, qty: "", cost: start.cost === null ? "" : costFmt(start.cost), defaultCost: start.cost, update: false }] : []);
   const [q, setQ] = useState("");
   const [staged, setStaged] = useState<Staged[]>([]);
@@ -55,7 +58,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   const inv = (k: string) => (fe[k] ? "invalid" : undefined);
   const [busy, setBusy] = useState(false);
   // Anything typed or chosen beyond how the screen opened counts as unsaved work (decision 118). A product line that came with "New order" from a product does not.
-  const dirty = supplierId !== (start?.supplierId ?? "") || date !== today || invoice !== "" || status !== "pending" || days !== "" || staged.length > 0
+  const dirty = supplierId !== (start?.supplierId ?? "") || date !== today || invoice !== "" || status !== "pending" || daysTyped || staged.length > 0
     || lines.length !== (start ? 1 : 0) || lines.some((l) => l.qty !== "" || l.cost !== (l.defaultCost === null ? "" : costFmt(l.defaultCost)));
   const [wait, setWait] = useState<{ label: string; done?: number; total?: number }>({ label: "Saving your order…" });
   const key = useRef(crypto.randomUUID());
@@ -125,6 +128,13 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
     clr("lines");
   }
   const patch = (i: number, p: Partial<DraftLine>) => setLines((ls) => ls.map((l, n) => (n === i ? { ...l, ...p } : l)));
+
+  useEffect(() => {
+    if (daysTyped) return;
+    const d = defaultDaysOf(supplierId);
+    setDays(d ? String(d) : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supplierId]);
 
   function changeSupplier(id: string) {
     if (id === supplierId) return;
@@ -228,7 +238,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
                 {statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select></label>
             <label className="field"><span>Production days (business days)</span>
-              <input inputMode="numeric" className={inv("days")} value={days} onChange={(e) => { clr("days"); setDays(e.target.value); }} placeholder="e.g. 20" />{ferr("days")}</label>
+              <input inputMode="numeric" className={inv("days")} value={days} onChange={(e) => { clr("days"); setDaysTyped(true); setDays(e.target.value); }} placeholder="e.g. 20" />{ferr("days")}</label>
           </div>
           <div className="small muted" style={{ marginTop: 8 }}>
             {dayOk && date

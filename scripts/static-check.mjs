@@ -87,7 +87,11 @@ for (const t of tables) {
 
 // 5. storage policy is membership + files-row based; helper functions are locked down
 check(/create policy "[^"]+" on storage\.objects[\s\S]*?public\.files[\s\S]*?member_workspace_ids/.test(allRaw), 'storage.objects read policy requires a files row in a member workspace');
-check(!/create policy[^;]*on storage\.objects[^;]*for\s+(update|delete|all)/i.test(allRaw), 'no client update/delete/all policies on storage.objects');
+check(!/create policy[^;]*on storage\.objects[^;]*for\s+(update|all)/i.test(allRaw), 'no client update/all policies on storage.objects');
+// Decision 144: the one thing a client may delete from storage is an order document of its own workspace.
+const storageDeletes = allRaw.match(/create policy[^;]*on storage\.objects\s+for\s+delete[\s\S]*?;/gi) ?? [];
+check(storageDeletes.every((q) => /to authenticated/i.test(q) && /bucket_id = 'workspace-files'/.test(q) && /purpose = 'order_document'/.test(q) && /member_workspace_ids/.test(q)),
+  'the only client delete policy on storage.objects is for order documents in a member workspace');
 const storageInserts = allRaw.match(/create policy[^;]*on storage\.objects\s+for\s+insert[\s\S]*?;/gi) ?? [];
 const memberInserts = storageInserts.filter((q) => /to authenticated/i.test(q));
 const anonInserts = storageInserts.filter((q) => /to anon/i.test(q));
