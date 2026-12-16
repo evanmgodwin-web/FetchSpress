@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { Chip } from "@/components/Chip";
+import { ToastFromUrl } from "@/components/ToastFromUrl";
 import { ActionForm } from "@/components/ActionForm";
 import { DisconnectShopifyButton, ShopifyConnectForm } from "@/components/ShopifyConnect";
 import { fmtDate } from "@/lib/format";
@@ -38,8 +39,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
           <p className="muted">{workspace.name}</p>
         </div>
       </div>
-      {error && <p className="alert" role="alert">{error}</p>}
-      {ok && <p className="okmsg" role="status">{ok}</p>}
+      <ToastFromUrl ok={ok} error={error} />
 
       <div className="cols">
         <div className="stack">
