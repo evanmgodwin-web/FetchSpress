@@ -16,9 +16,11 @@ import { Pagination } from "@/components/Pagination";
 import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
+import { parseShow } from "@/lib/productShow";
+import { AllCheck, BulkBar, RowCheck, SelectionProvider } from "@/components/ProductSelection";
 import { timedPage } from "@/lib/timingPage";
 
-type Product = { id: string; name: string; sku: string; gtin: string | null; msrp: number | null; category_id: string | null; subcategory_id: string | null; primary_image_file_id: string | null };
+type Product = { archived_at?: string | null; id: string; name: string; sku: string; gtin: string | null; msrp: number | null; category_id: string | null; subcategory_id: string | null; primary_image_file_id: string | null };
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
 
 // Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
@@ -51,20 +53,24 @@ function SupplierCell({ names }: { names: string[] }) {
   );
 }
 
-async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
+async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string; page?: string; pp?: string; sort?: string; dir?: string; show?: string }> }) {
   const sp = await searchParams;
   const { q = "", view } = sp;
+  const show = parseShow(sp.show);
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
   const sort = parseSort(sp, ["name", "category", "supplier", "msrp", "cartons"]);
-  const keep = { q: q.trim() || undefined, view };
+  const keep = { q: q.trim() || undefined, view, show: show === "active" ? undefined : show };
   const th = (label: string, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/catalogue", keep, sort, col, pageSize)} />;
   const { supabase, workspace } = await requireWorkspace();
 
   // One page of products at a time. A search looks through every product (decision 99); the live filter in the browser only
   // covers the rows already on screen, so it is followed by this.
-  const [pageRes, countRes, categoriesRes, subcategoriesRes] = await Promise.all([
-    supabase.rpc("search_products", { p_workspace: workspace.id, p_query: q.trim(), p_limit: pageSize, p_offset: offset, ...(sort ? { p_sort: sort.key, p_dir: sort.dir } : {}) }),
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id),
+  const [pageRes, countRes, archivedRes, categoriesRes, subcategoriesRes] = await Promise.all([
+    supabase.rpc("search_products", { p_workspace: workspace.id, p_query: q.trim(), p_limit: pageSize, p_offset: offset, p_archived: show, ...(sort ? { p_sort: sort.key, p_dir: sort.dir } : {}) }),
+    show === "all" ? supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id)
+      : show === "archived" ? supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).not("archived_at", "is", null)
+      : supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).is("archived_at", null),
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).not("archived_at", "is", null),
     supabase.from("categories").select("id, name").eq("workspace_id", workspace.id),
     supabase.from("subcategories").select("id, name").eq("workspace_id", workspace.id),
   ]);
@@ -74,6 +80,8 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   // Asked for a page past the end (a stale link, or a search that now has fewer results): go to the first page.
   if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/catalogue", { ...keep, ...sortParams(sort) }, 1, pageSize));
   const totalAll = countRes.count ?? matching;
+  const archivedCount = archivedRes.count ?? 0;
+  const showLabel = show === "archived" ? "archived product" : "product";
   const all: Product[] = rows;
   const ids = all.map((p) => p.id);
 
@@ -108,12 +116,13 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
 
   return (
     <div className="listpage">
+      <SelectionProvider>
       <ImportUndoBanner workspaceId={workspace.id} />
       <div className="pagehead">
         <div>
           <h1>Catalogue</h1>
           <p className="muted">
-            {totalAll.toLocaleString("en-US")} product{totalAll === 1 ? "" : "s"} in {workspace.name}{q.trim() && <> · {matching.toLocaleString("en-US")} match “{q.trim()}”</>}
+            {totalAll.toLocaleString("en-US")} {showLabel}{totalAll === 1 ? "" : "s"} in {workspace.name}{q.trim() && <> · {matching.toLocaleString("en-US")} match “{q.trim()}”</>}
           </p>
         </div>
         <div className="row">
@@ -126,23 +135,32 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
       <SearchRow>
         <LiveSearch initial={q} server placeholder="Search name, SKU, barcode, category or supplier" label="Search products" emptyText="No products match" />
       </SearchRow>
+      {(archivedCount > 0 || show !== "active") && (
+        <div className="chips" role="group" aria-label="Show">
+          {([["active", "Active"], ["archived", `Archived ${archivedCount}`], ["all", "All"]] as const).map(([k, l]) => (
+            <Link key={k} data-keep-q href={pagingHref("/catalogue", { ...keep, ...sortParams(sort), show: k === "active" ? undefined : k }, 1, pageSize)} className={`chip${show === k ? " on" : ""}`} aria-current={show === k ? "true" : undefined}>{l}</Link>
+          ))}
+        </div>
+      )}
+      <BulkBar archivedView={show === "archived"} />
 
       {totalAll === 0 ? (
-        <div className="empty">No products yet. Use New product to add your first one. The Shopify import comes in a later slice.</div>
+        <div className="empty">{show === "archived" ? "No archived products." : "No products yet. Use New product to add your first one, or import them from Shopify."}</div>
       ) : (
         <div id="viewroot" className={view === "cards" ? "cardsview" : undefined}>
           <div className="otablewrap">
             <table className="otable qvtable">
               <thead>
-                <tr>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("Cartons on hand", "cartons", "num")}<th>Stock</th><th><span className="sr">Open</span></th></tr>
+                <tr><th className="selcol"><AllCheck ids={ids} /></th>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("Cartons on hand", "cartons", "num")}<th>Stock</th><th><span className="sr">Open</span></th></tr>
               </thead>
               <tbody>
                 {products.map((p) => {
                   const lv = levels.get(p.id);
                   return (
-                    <tr key={p.id} className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : undefined} data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
+                    <tr key={p.id} className={[lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : "", p.archived_at ? "archived" : ""].join(" ").trim() || undefined} data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
+                      <td className="selcol"><RowCheck id={p.id} name={p.name} /></td>
                       <td className="sup">
-                        <div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span></div>
+                        <div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span>{p.archived_at && <Chip>Archived</Chip>}</div>
                       </td>
                       <td className="sup">
                         {p.category_id ? categories.get(p.category_id) ?? "—" : "—"}
@@ -164,13 +182,15 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
               const lv = levels.get(p.id);
               const [bg, fg] = productPalette(p.name);
               return (
-                <div key={p.id} className="pcard" data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
+                <div key={p.id} className={`pcard${p.archived_at ? " archived" : ""}`} data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
+                  <span className="cardsel"><RowCheck id={p.id} name={p.name} /></span>
                   <div className="pimg" style={{ background: bg, color: fg }}>{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span>}</div>
                   <div className="pbody">
                     <div className="pname"><b data-tip={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
                     <div className="tags">
                       {p.category_id && <Chip>{categories.get(p.category_id) ?? ""}</Chip>}
                       {p.subcategory_id && <Chip>{subcategories.get(p.subcategory_id) ?? ""}</Chip>}
+                      {p.archived_at && <Chip>Archived</Chip>}
                       {!p.category_id && <Chip>No category</Chip>}
                       <StockTag lv={lv} />
                     </div>
@@ -188,6 +208,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
       <div className="empty" data-live-empty data-hide />
       {totalAll > 0 && <Pagination base="/catalogue" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
       <ProductQuickView />
+      </SelectionProvider>
     </div>
   );
 }
