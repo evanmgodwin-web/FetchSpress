@@ -27,7 +27,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
   if (!UUID_RE.test(id)) notFound();
   const { supabase, workspace } = await requireWorkspace();
-  const { data } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, whatsapp, address, notes, archived_at, contact_photo_file_id").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const { data } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, whatsapp, address, notes, default_production_days, archived_at, contact_photo_file_id").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   const supplier = data as (SupplierValues & { id: string; name: string; archived_at: string | null; contact_photo_file_id: string | null }) | null;
   if (!supplier) notFound();
   const photoUrl = (await supplierPhotoUrls(supabase, workspace.id, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }])).get(supplier.id) ?? null;
@@ -121,6 +121,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
               <dt>Phone</dt><dd className="mono">{supplier.phone ?? "—"}</dd>
               <dt>WhatsApp</dt><dd className="mono">{supplier.whatsapp ?? "—"}</dd>
               <dt>Address</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.address ?? "—"}</dd>
+              <dt>Default production days</dt><dd>{supplier.default_production_days ? `${supplier.default_production_days} business days` : "—"}</dd>
               <dt>Notes</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.notes ?? "—"}</dd>
             </dl>
           </section>

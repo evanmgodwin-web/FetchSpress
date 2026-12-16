@@ -17,10 +17,13 @@ export async function saveSupplier(formData: FormData): Promise<void> {
   if (!name) c.add("name", "Enter the supplier's company name.");
   const email = textOrNull(formData, "email");
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) c.add("email", "Enter a valid email address.");
+  const daysRaw = text(formData, "default_production_days");
+  if (daysRaw && (!/^\d{1,3}$/.test(daysRaw) || Number(daysRaw) < 1 || Number(daysRaw) > 365)) c.add("default_production_days", "Enter whole business days from 1 to 365, or leave it empty.");
   c.failIfAny(here);
   const row = {
     name, contact_name: textOrNull(formData, "contact_name"), email, phone: textOrNull(formData, "phone"),
     whatsapp: textOrNull(formData, "whatsapp"), address: textOrNull(formData, "address"), notes: textOrNull(formData, "notes"),
+    default_production_days: daysRaw ? Number(daysRaw) : null,
   };
   const { supabase, workspace } = await requireWorkspace();
   if (editing) {

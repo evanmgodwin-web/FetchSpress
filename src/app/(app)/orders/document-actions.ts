@@ -24,11 +24,25 @@ export async function addOrderDocument(orderId: string, documentType: string, fi
   return null;
 }
 
-/** Removes a document from an order's list. The stored file is kept. */
+/**
+ * Removes a document from an order and deletes the stored file for good (decision 144). Order: the stored object first, then
+ * the files row, so a failure never leaves a row pointing at a missing file. A file that another record still points at is
+ * never deleted from storage (only this order's entry goes).
+ */
 export async function removeOrderDocument(orderId: string, fileId: string): Promise<void> {
   if (!UUID_RE.test(orderId) || !UUID_RE.test(fileId)) return;
   const { supabase, workspace } = await requireWorkspace();
-  await supabase.from("files").update({ removed_at: new Date().toISOString() })
-    .eq("workspace_id", workspace.id).eq("id", fileId).eq("order_id", orderId).eq("purpose", "order_document");
+  const found = await supabase.from("files").select("id, storage_path")
+    .eq("workspace_id", workspace.id).eq("id", fileId).eq("order_id", orderId).eq("purpose", "order_document").maybeSingle();
+  const file = found.data as { id: string; storage_path: string } | null;
+  if (!file) return;
+  const shared = await supabase.from("files").select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspace.id).eq("storage_path", file.storage_path).neq("id", fileId);
+  if (!shared.error && (shared.count ?? 0) === 0) {
+    const gone = await supabase.storage.from("workspace-files").remove([file.storage_path]);
+    if (gone.error) throw new Error("The document could not be deleted. Try again.");
+  }
+  const del = await supabase.from("files").delete().eq("workspace_id", workspace.id).eq("id", fileId);
+  if (del.error) throw new Error("The document could not be deleted. Try again.");
   revalidatePath(`/orders/${orderId}`);
 }

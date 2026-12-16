@@ -12,7 +12,7 @@ export default async function EditSupplierPage({ params, searchParams }: { param
   const { error } = await searchParams;
   if (!UUID_RE.test(id)) notFound();
   const { supabase, workspace } = await requireWorkspace();
-  const { data } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, whatsapp, address, notes, archived_at").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const { data } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, whatsapp, address, notes, default_production_days, archived_at").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   const supplier = data as (SupplierValues & { id: string; name: string; archived_at: string | null }) | null;
   if (!supplier) notFound();
   return (

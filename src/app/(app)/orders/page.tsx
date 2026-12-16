@@ -70,7 +70,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
           <p className="muted">{allCount.toLocaleString("en-US")} purchase order{allCount === 1 ? "" : "s"}{search.trim() && <> · {total.toLocaleString("en-US")} match “{search.trim()}”</>}</p>
         </div>
         <div className="row">
-          <ViewToggle initial={cardsOnly ? "cards" : "table"} targetId="viewroot" />
+          <ViewToggle initial={cardsOnly ? "cards" : "table"} targetId="viewroot" listKey="orders" />
           <Link className="btn primary hide-m" href="/orders/new">New order</Link>
         </div>
       </div>
