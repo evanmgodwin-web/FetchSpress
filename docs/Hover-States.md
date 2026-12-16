@@ -26,3 +26,4 @@ Placement (above, flipped below when there is no room, kept on screen, arrow poi
 | Receipt phone page: Retry badge | `data-tip` |
 | Categories page: drag grip | `data-tip` |
 | Trend charts: dots and bars | `data-tip` |
+| Orders list: document paperclip (count, or none) | `data-tip` |

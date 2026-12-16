@@ -30,6 +30,18 @@ function Track({ url, number, small }: { url: string | null; number: string; sma
   );
 }
 
+/** The paperclip on an order: its document count, or a faint one when it has none (decision 147). */
+function Docs({ names }: { names: string[] }) {
+  const n = names.length;
+  const tip = n === 0 ? "No documents attached yet" : `${n} document${n === 1 ? "" : "s"}: ${names.slice(0, 4).join(", ")}${n > 4 ? `, and ${n - 4} more` : ""}`;
+  return (
+    <span className={`docbadge${n === 0 ? " none" : ""}`} data-tip={tip} tabIndex={0} aria-label={n === 0 ? "No documents attached" : `${n} document${n === 1 ? "" : "s"} attached`}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 01-7.1-7.1l8.6-8.6a3.4 3.4 0 014.8 4.8l-8.6 8.6a1.8 1.8 0 01-2.5-2.5l7.9-7.9" /></svg>
+      {n > 0 ? <b>{n}</b> : null}
+    </span>
+  );
+}
+
 async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; view?: string; q?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { status = "all", view, q: search = "" } = sp;
@@ -92,7 +104,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
           <div className="otablewrap">
             <table className="otable">
               <thead>
-                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Tracking</th></tr>
+                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => {
@@ -113,6 +125,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                           <div className="bal"><b className={t.net < 0 ? "pass" : undefined}>{money(Math.abs(t.net), cur)}{t.net < 0 ? " credit" : ""}</b><span className="mini" data-tip={`${paidPct}% paid`} tabIndex={0}><i style={{ width: `${paidPct}%` }} /></span></div>
                         )}
                       </td>
+                      <td><Docs names={o.documents ?? []} /></td>
                       <td><Track url={o.tracking_url} number={o.order_number} small /></td>
                     </tr>
                   );
@@ -144,7 +157,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                       </div>
                     )}
                   </Link>
-                  <div className="ocfoot"><Track url={o.tracking_url} number={o.order_number} /></div>
+                  <div className="ocfoot"><Docs names={o.documents ?? []} /><Track url={o.tracking_url} number={o.order_number} /></div>
                 </div>
               );
             })}
