@@ -183,7 +183,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
               const [bg, fg] = productPalette(p.name);
               return (
                 <div key={p.id} className={`pcard${p.archived_at ? " archived" : ""}`} data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
-                  <span className="cardsel"><RowCheck id={p.id} name={p.name} /></span>
+                  <span className="cardsel" data-qv-ignore><RowCheck id={p.id} name={p.name} /></span>
                   <div className="pimg" style={{ background: bg, color: fg }}>{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span>}</div>
                   <div className="pbody">
                     <div className="pname"><b data-tip={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>

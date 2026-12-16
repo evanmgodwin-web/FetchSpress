@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
@@ -13,13 +13,78 @@ import { archiveProducts, deleteProducts } from "@/app/(app)/catalogue/product-b
 type Sel = { ids: Set<string>; toggle: (id: string) => void; setMany: (ids: string[], on: boolean) => void; clear: () => void };
 const Ctx = createContext<Sel>({ ids: new Set(), toggle: () => {}, setMany: () => {}, clear: () => {} });
 
+const LONG_PRESS_MS = 500, MOVE_PX = 10;
+// Things inside a row or card that do their own job when pressed.
+const OWN_JOB = "a, button, input, select, textarea, label, summary, [data-qv-ignore]";
+
+/**
+ * Holds the selection and the "selecting" mode. Checkboxes are hidden until the person points at the corner where one belongs
+ * (or focuses it with the keyboard); once ANY product is selected, every row and card shows an empty checkbox so a bulk action
+ * can be built up. On a touch screen a long press on a row or card starts selecting it. While selecting, tapping a row or card
+ * toggles it instead of opening the quick view. Escape clears the selection.
+ */
 export function SelectionProvider({ children }: { children: ReactNode }) {
   const [ids, setIds] = useState<Set<string>>(new Set());
   const toggle = useCallback((id: string) => setIds((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   const setMany = useCallback((list: string[], on: boolean) => setIds((s) => { const n = new Set(s); for (const id of list) { if (on) n.add(id); else n.delete(id); } return n; }), []);
   const clear = useCallback(() => setIds(new Set()), []);
   const value = useMemo(() => ({ ids, toggle, setMany, clear }), [ids, toggle, setMany, clear]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const root = useRef<HTMLDivElement>(null);
+  const selecting = ids.size > 0;
+  const live = useRef({ selecting, toggle, setMany });
+  live.current = { selecting, toggle, setMany };
+
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    let timer: number | undefined, startX = 0, startY = 0, swallowUntil = 0;
+    const hostOf = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.<HTMLElement>("[data-qv]") ?? null;
+    const cancel = () => { if (timer !== undefined) { window.clearTimeout(timer); timer = undefined; } };
+    const down = (e: TouchEvent) => {
+      const host = hostOf(e.target);
+      if (!host || (e.target as HTMLElement).closest(OWN_JOB) || e.touches.length !== 1) return;
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      cancel();
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        const id = host.getAttribute("data-qv");
+        if (!id) return;
+        live.current.setMany([id], true);
+        swallowUntil = Date.now() + 800; // the finger lifting after a long press must not also open the quick view
+        try { navigator.vibrate?.(12); } catch { /* not every phone allows it */ }
+      }, LONG_PRESS_MS);
+    };
+    const move = (e: TouchEvent) => { if (timer !== undefined && Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > MOVE_PX) cancel(); };
+    const click = (e: MouseEvent) => {
+      if (Date.now() < swallowUntil) { e.stopPropagation(); e.preventDefault(); return; }
+      if (!live.current.selecting) return;
+      const host = hostOf(e.target);
+      if (!host || (e.target as HTMLElement).closest(OWN_JOB)) return;
+      const id = host.getAttribute("data-qv");
+      if (id) { e.stopPropagation(); e.preventDefault(); live.current.toggle(id); }
+    };
+    const menu = (e: Event) => { if (Date.now() < swallowUntil || timer !== undefined) e.preventDefault(); };
+    el.addEventListener("touchstart", down, { passive: true });
+    el.addEventListener("touchmove", move, { passive: true });
+    el.addEventListener("touchend", cancel); el.addEventListener("touchcancel", cancel);
+    el.addEventListener("click", click, true);
+    el.addEventListener("contextmenu", menu);
+    return () => {
+      cancel();
+      el.removeEventListener("touchstart", down); el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", cancel); el.removeEventListener("touchcancel", cancel);
+      el.removeEventListener("click", click, true); el.removeEventListener("contextmenu", menu);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selecting) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) clear(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [selecting, clear]);
+
+  return <Ctx.Provider value={value}><div ref={root} className={`selwrap${selecting ? " selecting" : ""}`}>{children}</div></Ctx.Provider>;
 }
 
 export function RowCheck({ id, name }: { id: string; name: string }) {
@@ -73,7 +138,7 @@ export function BulkBar({ archivedView }: { archivedView: boolean }) {
 
   return (
     <div className="bulkbar" role="region" aria-label="Selected products">
-      <b>{n} selected</b>
+      <b>{n} selected</b><span className="muted small selhint">Tap or click any product to add or remove it. Esc clears.</span>
       <button type="button" disabled={busy} onClick={() => void archive()}>{archivedView ? "Restore" : "Archive"}</button>
       <button type="button" className="danger" disabled={busy} onClick={() => setAsking(true)}>Delete</button>
       <button type="button" className="linkbtn" disabled={busy} onClick={clear}>Clear</button>
