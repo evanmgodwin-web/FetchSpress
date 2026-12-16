@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FieldError } from "@/components/FieldError";
-import { normalizeShop } from "@/lib/shopifyShop";
+import { SHOP_HELP, normalizeShop } from "@/lib/shopifyShop";
 
 /** The "Connect Shopify" box (decision 148): name the store, then Shopify asks you to approve read-only access to products. */
 export function ShopifyConnectForm({ reconnect }: { reconnect?: boolean }) {
@@ -14,7 +14,7 @@ export function ShopifyConnectForm({ reconnect }: { reconnect?: boolean }) {
   function go(e: React.FormEvent) {
     e.preventDefault();
     const clean = normalizeShop(shop);
-    if (!clean) { setProblem("Enter your store's Shopify address, for example your-store.myshopify.com."); return; }
+    if (!clean) { setProblem(shop.trim() ? SHOP_HELP : "Enter your store's Shopify address, for example your-store.myshopify.com."); return; }
     setProblem(null);
     setGoing(true);
     window.location.assign(`/api/shopify/start?shop=${encodeURIComponent(clean)}`);

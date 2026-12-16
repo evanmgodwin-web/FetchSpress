@@ -350,6 +350,8 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   const sa = await import(pathToFileURL(path.join(tmp, "shopifyAuth.mjs")).href);
   eq(sh.normalizeShop("bitlounger"),"bitlounger.myshopify.com","shopify: a bare store name gets the Shopify domain");
   eq(sh.normalizeShop("  https://BitLounger.myshopify.com/admin "),"bitlounger.myshopify.com","shopify: a pasted address is cleaned up");
+  eq(sh.normalizeShop("https://admin.shopify.com/store/BitLounger/products?x=1"),"bitlounger.myshopify.com","shopify: a pasted admin address gives the store");
+  eq(sh.normalizeShop("https://bitlounger.com/"),null,"shopify: a store's own public website is refused");
   eq(sh.normalizeShop("evil.example.com"),null,"shopify: a store outside myshopify.com is refused");
   eq(sh.normalizeShop("a.myshopify.com.evil.com"),null,"shopify: a look-alike address is refused");
   eq(sh.normalizeShop(""),null,"shopify: nothing typed is refused");
