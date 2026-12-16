@@ -11,7 +11,7 @@ import { fetchShopifyFeed } from "@/lib/shopifyProducts";
 import { accessTokenFor } from "@/lib/shopifyToken";
 import { requireWorkspace } from "@/lib/workspace";
 
-export type ImportRow = { sku: string; name: string; gtin: string; msrp: number | null; category: string; subcategory: string };
+export type ImportRow = { shopifyProductId?: string; shopifyVariantId?: string; sku: string; name: string; gtin: string; msrp: number | null; category: string; subcategory: string };
 export type ImportResult = {
   ok: boolean; message?: string;
   created: number; updated: number; same: number; skipped: number; categories: number; subcategories: number;
@@ -24,7 +24,7 @@ const MAX_BATCH = 200;
 const lc = (s: string) => s.toLowerCase();
 const empty = (message?: string): ImportResult => ({ ok: !message, message, created: 0, updated: 0, same: 0, skipped: 0, categories: 0, subcategories: 0, failed: [], createdItems: [], updatedItems: [], newCategoryIds: [], newSubcategoryIds: [] });
 
-type Product = { id: string; sku: string; name: string; gtin: string | null; msrp: number | string | null; category_id: string | null; subcategory_id: string | null };
+type Product = { id: string; shopify_variant_id: string | null; sku: string; name: string; gtin: string | null; msrp: number | string | null; category_id: string | null; subcategory_id: string | null };
 
 /**
  * Writes one batch of reviewed rows. The browser sends batches of up to 200; everything is checked again here
@@ -41,13 +41,14 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
   const [catRes, subRes, products] = await Promise.all([
     supabase.from("categories").select("id, name").eq("workspace_id", ws),
     supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", ws),
-    allProducts<Product>(supabase, ws, "id, sku, name, gtin, msrp, category_id, subcategory_id"),
+    allProducts<Product>(supabase, ws, "id, shopify_variant_id, sku, name, gtin, msrp, category_id, subcategory_id"),
   ]);
   if (catRes.error || subRes.error || products === null) return empty("The catalogue could not be read. Please try again.");
   const cats = new Map((catRes.data as { id: string; name: string }[]).map((c) => [lc(c.name), c.id]));
   const subs = new Map((subRes.data as { id: string; name: string; category_id: string }[]).map((s) => [`${s.category_id}|${lc(s.name)}`, s.id]));
   const subCat = new Map((subRes.data as { id: string; category_id: string }[]).map((s) => [s.id, s.category_id]));
   const bySku = new Map(products.map((p) => [lc(p.sku), { ...p, msrp: p.msrp === null ? null : Number(p.msrp) }]));
+  const byVariant = new Map(products.filter((p) => p.shopify_variant_id).map((p) => [p.shopify_variant_id as string, bySku.get(lc(p.sku))!]));
 
   async function categoryId(name: string): Promise<string | null> {
     if (!name) return null;
@@ -86,7 +87,7 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
     return (data as { id: string }).id;
   }
 
-  type NewRow = { workspace_id: string; name: string; sku: string; gtin: string | null; msrp: number | null; category_id: string | null; subcategory_id: string | null };
+  type NewRow = { shopify_product_id: string | null; shopify_variant_id: string | null; workspace_id: string; name: string; sku: string; gtin: string | null; msrp: number | null; category_id: string | null; subcategory_id: string | null };
   const inserts: NewRow[] = [];
   const seen = new Set<string>();
 
@@ -99,11 +100,17 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
     const msrp = typeof raw.msrp === "number" && Number.isFinite(raw.msrp) && raw.msrp >= 0 && raw.msrp < 1e10 ? Math.round(raw.msrp * 100) / 100 : null;
     const catName = String(raw.category ?? "").trim().slice(0, 200);
     const subName = String(raw.subcategory ?? "").trim().slice(0, 200);
-    const ex = bySku.get(lc(sku));
+    const vId = typeof raw.shopifyVariantId === "string" && raw.shopifyVariantId.trim() ? raw.shopifyVariantId.trim().slice(0, 200) : null;
+    const pId = typeof raw.shopifyProductId === "string" && raw.shopifyProductId.trim() ? raw.shopifyProductId.trim().slice(0, 200) : null;
+    const linked = vId ? byVariant.get(vId) : undefined;
+    const ex = linked ?? bySku.get(lc(sku));
 
     if (ex) {
       if (!input.update) { out.skipped++; continue; }
       const patch: Record<string, string | number | null> = {};
+      // A SKU changed in Shopify follows the link, unless another product already uses the new SKU.
+      if (linked && lc(sku) !== lc(ex.sku) && !bySku.has(lc(sku))) patch.sku = sku;
+      if (vId && !ex.shopify_variant_id && !byVariant.has(vId)) { patch.shopify_variant_id = vId; patch.shopify_product_id = pId; }
       if (name !== ex.name) patch.name = name;
       if (gtin && gtin !== (ex.gtin ?? "")) patch.gtin = gtin;
       if (msrp !== null && msrp !== ex.msrp) patch.msrp = msrp;
@@ -128,7 +135,7 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
 
     const cid = await categoryId(catName);
     const sid = await subcategoryId(subName, cid);
-    inserts.push({ workspace_id: ws, name, sku, gtin: gtin || null, msrp, category_id: cid, subcategory_id: cid ? sid : null });
+    inserts.push({ shopify_product_id: vId ? pId : null, shopify_variant_id: vId, workspace_id: ws, name, sku, gtin: gtin || null, msrp, category_id: cid, subcategory_id: cid ? sid : null });
   }
 
   if (inserts.length > 0) {
@@ -276,11 +283,34 @@ export async function undoImportChunk(chunk: UndoChunk): Promise<UndoResult> {
 }
 
 
+export type IgnoreItem = { variantId: string; productId?: string; title: string; sku: string };
+
+/** Remembers variants the person never wants to see in a sync again ("Ignore permanently"). Any member can. */
+export async function ignoreVariants(items: IgnoreItem[]): Promise<{ ok: boolean; message?: string }> {
+  if (!Array.isArray(items) || items.length === 0 || items.length > 200) return { ok: false, message: "Nothing to ignore." };
+  const { supabase, workspace } = await requireWorkspace();
+  const rows = items.filter((i) => i && typeof i.variantId === "string" && i.variantId.trim()).map((i) => ({
+    workspace_id: workspace.id, shopify_variant_id: i.variantId.trim().slice(0, 200), shopify_product_id: i.productId ? String(i.productId).slice(0, 200) : null,
+    title: String(i.title ?? "").slice(0, 300), sku: String(i.sku ?? "").slice(0, 200),
+  }));
+  if (rows.length === 0) return { ok: false, message: "Nothing to ignore." };
+  const { error } = await supabase.from("shopify_ignored").upsert(rows, { onConflict: "workspace_id,shopify_variant_id", ignoreDuplicates: true });
+  return error ? { ok: false, message: "That could not be saved. Please try again." } : { ok: true };
+}
+
+/** Puts variants back so a sync shows them again as normal products. */
+export async function restoreVariants(variantIds: string[]): Promise<{ ok: boolean; message?: string }> {
+  if (!Array.isArray(variantIds) || variantIds.length === 0 || variantIds.length > 200) return { ok: false, message: "Nothing to restore." };
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.from("shopify_ignored").delete().eq("workspace_id", workspace.id).in("shopify_variant_id", variantIds.map(String));
+  return error ? { ok: false, message: "That could not be saved. Please try again." } : { ok: true };
+}
+
 /**
  * Reads the products from the connected Shopify store for the same mapping and review steps the CSV uses. Nothing is saved here.
  * Only an Owner can read the stored connection (the database says so), so Members use the CSV for now.
  */
-export async function loadShopifyFeed(): Promise<{ ok: boolean; message?: string; shop?: string; products?: FeedProduct[]; notes?: string[] }> {
+export async function loadShopifyFeed(includeIgnored = false): Promise<{ ok: boolean; message?: string; shop?: string; products?: FeedProduct[]; notes?: string[] }> {
   const { supabase, workspace } = await requireWorkspace();
   const conn = await supabase.from("shopify_connections").select("shop_domain").eq("workspace_id", workspace.id).maybeSingle();
   const shop = (conn.data as { shop_domain?: string } | null)?.shop_domain;
@@ -290,9 +320,24 @@ export async function loadShopifyFeed(): Promise<{ ok: boolean; message?: string
     const feed = await fetchShopifyFeed(shop, token);
     if (feed.products.length === 0) return { ok: false, message: "No products were found in the store." };
     const notes: string[] = [];
+    // Variants ignored for good are left out, unless the person asked to see them again (they are then marked).
+    const ign = await supabase.from("shopify_ignored").select("shopify_variant_id").eq("workspace_id", workspace.id);
+    const ignored = new Set(((ign.error ? [] : ign.data) as { shopify_variant_id: string }[]).map((r) => r.shopify_variant_id));
+    let hidden = 0;
+    const products: FeedProduct[] = [];
+    for (const p of feed.products) {
+      const variants = p.variants.filter((v) => {
+        if (!v.shopifyId || !ignored.has(v.shopifyId)) return true;
+        if (includeIgnored) { v.ignored = true; return true; }
+        hidden++; return false;
+      });
+      if (variants.length > 0) products.push({ ...p, variants });
+    }
+    if (hidden > 0) notes.push(`${hidden} previously ignored product${hidden === 1 ? " was" : "s were"} left out. Tick “Include products I ignored before” on the Sync card to see them again.`);
+    if (products.length === 0) return { ok: false, message: "Every product in the store is ignored. Tick “Include products I ignored before” to see them." };
     if (feed.truncated > 0) notes.push(`${feed.truncated} product${feed.truncated === 1 ? " has" : "s have"} more than 50 variants; only the first 50 of each were read.`);
     if (feed.capped) notes.push("The store has more than 5,000 products; only the first 5,000 were read.");
-    return { ok: true, shop, products: feed.products, notes };
+    return { ok: true, shop, products, notes };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "The products could not be read from Shopify." };
   }

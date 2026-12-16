@@ -33,7 +33,7 @@ export const DEFAULT_MAP: Record<SourceKey, TargetKey> = {
 /** Defaults for products read from the store: the first collection is the Category (decision 80b) and Vendor is left out, so Category is not mapped twice. */
 export const SYNC_MAP: Record<SourceKey, TargetKey> = { ...DEFAULT_MAP, vendor: "skip", collection: "category" };
 
-export type FeedVariant = { shopifyId?: string; sku: string; barcode: string; price: string; cost: string; variantTitle: string; image: string };
+export type FeedVariant = { shopifyId?: string; ignored?: boolean; sku: string; barcode: string; price: string; cost: string; variantTitle: string; image: string };
 export type FeedProduct = { shopifyId?: string; collection?: string; handle: string; title: string; vendor: string; type: string; status: string; image: string; variants: FeedVariant[] };
 
 export const MAX_ROWS = 20000;
@@ -115,13 +115,13 @@ export function shopifyImageUrl(raw: string): string | null {
 
 // ---- the review ----
 
-export type Existing = { id: string; sku: string; name: string; gtin: string | null; msrp: number | null; categoryName: string; subcategoryName: string; hasImage: boolean };
+export type Existing = { id: string; shopifyVariantId?: string | null; sku: string; name: string; gtin: string | null; msrp: number | null; categoryName: string; subcategoryName: string; hasImage: boolean };
 export type Lookups = { categories: { id: string; name: string }[]; subcategories: { id: string; name: string; category_id: string }[] };
 export type Options = { map: Record<SourceKey, TargetKey>; variants: "each" | "first"; create: boolean; update: boolean; drafts: boolean };
 export type Issue = { level: "err" | "warn" | "info"; text: string };
 export type ReviewRow = {
   key: string; handle: string; sku: string; name: string; gtin: string; msrp: number | null; category: string; subcategory: string; notes: string; image: string;
-  cost: string; issues: Issue[]; status: "new" | "update" | "same" | "err" | "skip"; changes: string[]; existingId?: string;
+  cost: string; variantId?: string; productId?: string; ignored?: boolean; issues: Issue[]; status: "new" | "update" | "same" | "err" | "skip"; changes: string[]; existingId?: string;
 };
 
 export function mapErrors(map: Record<SourceKey, TargetKey>): string[] {
@@ -139,6 +139,7 @@ export function buildReview(feed: FeedProduct[], opt: Options, existing: Existin
   const inverse: Partial<Record<TargetKey, SourceKey>> = {};
   for (const [src, t] of Object.entries(opt.map) as [SourceKey, TargetKey][]) if (t !== "skip") inverse[t] = src;
   const bySku = new Map(existing.map((e) => [lc(e.sku), e]));
+  const byVariant = new Map(existing.filter((e) => e.shopifyVariantId).map((e) => [e.shopifyVariantId as string, e]));
   const catByName = new Map(lookups.categories.map((c) => [lc(c.name), c]));
   const seen = new Set<string>();
   const rows: ReviewRow[] = [];
@@ -181,12 +182,16 @@ export function buildReview(feed: FeedProduct[], opt: Options, existing: Existin
       if (image && !shopifyImageUrl(image)) { issues.push({ level: "warn", text: "The image address is not a Shopify image link, so no image is imported." }); image = ""; }
       const row: ReviewRow = {
         key: `${p.handle}#${idx}`, handle: p.handle, sku, name, gtin, msrp, category, subcategory, notes: val.notes ?? "", image,
-        cost: v.cost, issues, status: "new", changes: [],
+        cost: v.cost, variantId: v.shopifyId, productId: p.shopifyId, ignored: v.ignored, issues, status: "new", changes: [],
       };
-      const ex = sku ? bySku.get(lc(sku)) : undefined;
+      // The Shopify link is checked first (so a SKU changed in Shopify updates the product instead of creating a copy), then the SKU.
+      const linked = v.shopifyId ? byVariant.get(v.shopifyId) : undefined;
+      const ex = linked ?? (sku ? bySku.get(lc(sku)) : undefined);
       if (ex && !issues.some((i) => i.level === "err")) {
         row.existingId = ex.id;
         const ch: string[] = [];
+        if (linked && sku && lc(sku) !== lc(ex.sku)) ch.push("SKU");
+        if (v.shopifyId && !ex.shopifyVariantId) ch.push("Shopify link"); // first sync of a product that was imported before links existed
         if (name && name !== ex.name) ch.push("Name");
         if (gtin && gtin !== (ex.gtin ?? "")) ch.push("GTIN");
         if (msrp !== null && msrp !== ex.msrp) ch.push("MSRP");

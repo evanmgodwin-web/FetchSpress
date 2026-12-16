@@ -5,11 +5,13 @@ import Link from "next/link";
 import { FunLoader } from "@/components/FunLoader";
 import { useMemo, useRef, useState } from "react";
 import { UnsavedGuard } from "@/components/UnsavedGuard";
-import { importBatch, importImages, loadShopifyFeed, type ImportResult } from "@/app/(app)/catalogue/import/actions";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useToast } from "@/components/Toast";
+import { ignoreVariants, importBatch, importImages, loadShopifyFeed, restoreVariants, type ImportResult } from "@/app/(app)/catalogue/import/actions";
 import { emptyUndo, saveUndo, undoSize } from "@/lib/importUndo";
 import {
   DEFAULT_MAP, SOURCES, SYNC_MAP, TARGETS, buildReview, mapErrors, readShopifyCsv, willImport,
-  type Existing, type FeedProduct, type Lookups, type SourceKey, type TargetKey,
+  type Existing, type FeedProduct, type Lookups, type ReviewRow, type SourceKey, type TargetKey,
 } from "@/lib/shopifyImport";
 
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -19,7 +21,8 @@ const SHOW = 300;
 type Step = 1 | 2 | 3 | 4;
 type Filter = "all" | "new" | "update" | "att";
 
-export function ShopifyImport({ existing, lookups, currency, workspaceId, connectedShop }: { existing: Existing[]; lookups: Lookups; currency: string; workspaceId: string; connectedShop?: string | null }) {
+export function ShopifyImport({ existing, lookups, currency, workspaceId, connectedShop, ignoredCount = 0 }: { existing: Existing[]; lookups: Lookups; currency: string; workspaceId: string; connectedShop?: string | null; ignoredCount?: number }) {
+  const { toast } = useToast();
   const [step, setStep] = useState<Step>(1);
   const [feed, setFeed] = useState<FeedProduct[]>([]);
   const [fileName, setFileName] = useState("");
@@ -33,6 +36,11 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
   const [filter, setFilter] = useState<Filter>("all");
   const [reading, setReading] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [includeIgnored, setIncludeIgnored] = useState(false);
+  const [hidden, setHidden] = useState<Record<string, true>>({}); // ignored in this review (until the next load) or for good
+  const [restored, setRestored] = useState<Record<string, true>>({});
+  const [ignoreFor, setIgnoreFor] = useState<ReviewRow | null>(null);
+  const [ignoring, setIgnoring] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number; what: string } | null>(null);
   const [images, setImages] = useState<{ added: number; failed: number; undoable: boolean } | null>(null);
@@ -41,10 +49,11 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
 
   const fromStore = feed.some((p) => p.shopifyId !== undefined);
   const errs = mapErrors(map);
-  const rows = useMemo(
+  const allRows = useMemo(
     () => (step >= 3 ? buildReview(feed, { map, variants, create, update, drafts }, existing, lookups) : []),
     [step, feed, map, variants, create, update, drafts, existing, lookups],
   );
+  const rows = useMemo(() => allRows.filter((r) => !hidden[r.key]), [allRows, hidden]);
   const count = (s: string) => rows.filter((r) => r.status === s).length;
   const attention = rows.filter((r) => r.status === "err" || r.issues.some((i) => i.level === "warn"));
   const chosen = rows.filter((r) => willImport(r, excluded));
@@ -70,11 +79,30 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
   async function sync() {
     setError(""); setSyncing(true);
     try {
-      const res = await loadShopifyFeed();
+      const res = await loadShopifyFeed(includeIgnored);
       if (!res.ok || !res.products) { setError(res.message ?? "The products could not be read from Shopify."); return; }
-      setFeed(res.products); setFileName(`Shopify store ${res.shop}`); setNotes(res.notes ?? []); setMap({ ...SYNC_MAP }); setStep(2);
+      setFeed(res.products); setFileName(`Shopify store ${res.shop}`); setNotes(res.notes ?? []); setMap({ ...SYNC_MAP }); setHidden({}); setRestored({}); setStep(2);
     } catch { setError("The connection was interrupted. Try again."); }
     finally { setSyncing(false); }
+  }
+
+  const itemOf = (r: ReviewRow) => ({ variantId: r.variantId ?? "", productId: r.productId, title: r.name, sku: r.sku });
+  function ignoreNow(r: ReviewRow) { setHidden((h) => ({ ...h, [r.key]: true })); setIgnoreFor(null); toast("Ignored until the next load."); }
+  async function ignoreForGood(r: ReviewRow) {
+    setIgnoring(true);
+    try {
+      const res = await ignoreVariants([itemOf(r)]);
+      if (!res.ok) { toast(res.message ?? "That could not be saved.", { kind: "error" }); return; }
+      setHidden((h) => ({ ...h, [r.key]: true })); setIgnoreFor(null); toast("Ignored. It will not come back in future syncs.");
+    } catch { toast("The connection was interrupted.", { kind: "error" }); }
+    finally { setIgnoring(false); }
+  }
+  async function restore(r: ReviewRow) {
+    try {
+      const res = await restoreVariants([r.variantId ?? ""]);
+      if (!res.ok) { toast(res.message ?? "That could not be saved.", { kind: "error" }); return; }
+      setRestored((x) => ({ ...x, [r.key]: true })); toast("Restored. It will show up normally in future syncs.");
+    } catch { toast("The connection was interrupted.", { kind: "error" }); }
   }
 
   async function run() {
@@ -89,7 +117,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
       try {
         res = await importBatch({
           create, update,
-          rows: slice.map((r) => ({ sku: r.sku, name: r.name, gtin: r.gtin, msrp: r.msrp, category: r.category, subcategory: r.subcategory })),
+          rows: slice.map((r) => ({ shopifyVariantId: r.variantId, shopifyProductId: r.productId, sku: r.sku, name: r.name, gtin: r.gtin, msrp: r.msrp, category: r.category, subcategory: r.subcategory })),
         });
       } catch {
         res = { ok: false, message: "The connection was interrupted.", created: 0, updated: 0, same: 0, skipped: 0, categories: 0, subcategories: 0, failed: [], createdItems: [], updatedItems: [], newCategoryIds: [], newSubcategoryIds: [] };
@@ -123,7 +151,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
   }
 
   function again() {
-    setStep(1); setFeed([]); setFileName(""); setNotes([]); setMap({ ...DEFAULT_MAP }); setExcluded({}); setFilter("all"); setResult(null); setImages(null); setError("");
+    setStep(1); setFeed([]); setFileName(""); setNotes([]); setHidden({}); setRestored({}); setMap({ ...DEFAULT_MAP }); setExcluded({}); setFilter("all"); setResult(null); setImages(null); setError("");
     if (input.current) input.current.value = "";
   }
 
@@ -152,6 +180,9 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
           <p className="muted">Reads the products straight from <b>{connectedShop}</b>, then takes you through the same mapping and review as a file. Nothing is saved until you confirm, and nothing in Shopify is changed.</p>
           {error && <div className="errs" role="alert">{error}</div>}
           {syncing && <FunLoader kind="import" label="Reading your Shopify store…" compact />}
+          {ignoredCount > 0 && (
+            <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={includeIgnored} onChange={(e) => setIncludeIgnored(e.target.checked)} /><span>Include products I ignored before <span className="muted small">({ignoredCount} ignored; they are marked in the review and can be restored there)</span></span></label>
+          )}
           <div><button type="button" className="btn primary" disabled={syncing} onClick={() => void sync()}>Sync now</button></div>
         </section>
       )}
@@ -254,7 +285,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
           </div>
           <div className="tw">
             <table className="impt">
-              <thead><tr><th><span className="sr">Include</span></th><th>Product</th><th>SKU</th><th>Result</th><th className="num">MSRP</th><th className="num">Suggested cost</th><th>Notes</th></tr></thead>
+              <thead><tr><th><span className="sr">Include</span></th><th>Product</th><th>SKU</th><th>Result</th><th className="num">MSRP</th><th className="num">Suggested cost</th><th>Notes</th>{fromStore && <th><span className="sr">Ignore</span></th>}</tr></thead>
               <tbody>
                 {shown.slice(0, SHOW).map((x) => {
                   const canInclude = x.status === "new" || x.status === "update";
@@ -271,10 +302,17 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
                       <td className="num">{money(x.msrp)}</td>
                       <td className="num muted">{x.cost ? money(Number(x.cost)) : "—"}</td>
                       <td className="small">{x.issues.map((i, n) => <div key={n} className={`iss ${i.level}`}>{i.text}</div>)}</td>
+                      {fromStore && (
+                        <td className="small">
+                          {x.ignored && !restored[x.key]
+                            ? <><Chip tone="neutral">Ignored</Chip> <button type="button" className="linkbtn" onClick={() => void restore(x)}>Restore</button></>
+                            : x.status === "new" && x.variantId ? <button type="button" className="linkbtn" onClick={() => setIgnoreFor(x)}>Ignore</button> : null}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
-                {shown.length === 0 && <tr><td colSpan={7} className="muted">Nothing in this view.</td></tr>}
+                {shown.length === 0 && <tr><td colSpan={fromStore ? 8 : 7} className="muted">Nothing in this view.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -288,6 +326,13 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
           </div>
         </section>
       )}
+
+      <ConfirmDialog open={ignoreFor !== null} heading="Ignore this product?" confirmLabel="Ignore permanently" busy={ignoring}
+        onConfirm={() => { if (ignoreFor) void ignoreForGood(ignoreFor); }} onCancel={() => { if (!ignoring) setIgnoreFor(null); }}>
+        <p className="muted" style={{ marginTop: 0 }}><b>{ignoreFor?.name}</b>{ignoreFor?.sku ? ` (${ignoreFor.sku})` : ""} will not be imported now.</p>
+        <p className="muted small">“Ignore permanently” leaves it out of every future sync until you restore it (tick “Include products I ignored before” on the Sync card). Or skip it only for this review and see it again the next time you sync.</p>
+        <button type="button" disabled={ignoring} onClick={() => { if (ignoreFor) ignoreNow(ignoreFor); }}>Ignore until next load</button>
+      </ConfirmDialog>
 
       {step === 4 && result && (
         <section className="card istep idone">
@@ -307,7 +352,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
               <ul>{result.failed.slice(0, 20).map((f) => <li key={f.sku}>{f.sku}: {f.message}</li>)}</ul>
             </div>
           )}
-          <p className="small muted">Run it again any time. Products are matched by SKU, so nothing is duplicated.{images?.undoable && " Not what you wanted? Open the product list and choose Undo import."}</p>
+          <p className="small muted">Run it again any time. Products are matched by their Shopify link and then by SKU, so nothing is duplicated.{images?.undoable && " Not what you wanted? Open the product list and choose Undo import."}</p>
           <div className="row"><Link className="btn primary" href="/catalogue">View catalogue</Link><button type="button" onClick={again}>Import another file</button></div>
         </section>
       )}

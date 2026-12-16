@@ -1111,5 +1111,28 @@ select tap.count_is($q$select 1 from public.shopify_connections$q$, 0, 'an Owner
 select tap.ok(exists (select 1 from public.audit_events where table_name = 'shopify_connections' and action = 'shopify_disconnect'), 'disconnecting Shopify is written to the History');
 select tap.logout();
 
+-- Shopify links and ignored variants (decision 152)
+select tap.login('22222222-2222-4222-8222-222222222222');
+insert into public.products (workspace_id, name, sku, shopify_variant_id, shopify_product_id) values (current_setting('tap.ws_a')::uuid, 'Linked', 'link-1', 'gid://shopify/ProductVariant/1', 'gid://shopify/Product/1');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, shopify_variant_id) values (current_setting('tap.ws_a')::uuid, 'Copy', 'link-2', 'gid://shopify/ProductVariant/1')$q$, '23505', 'a Shopify variant can be linked to only one product in a workspace');
+select tap.throws($q$insert into public.products (workspace_id, name, sku, shopify_variant_id) values (current_setting('tap.ws_a')::uuid, 'Blank', 'link-3', '  ')$q$, '23514', 'a blank Shopify variant id is refused');
+insert into public.products (workspace_id, name, sku) values (current_setting('tap.ws_a')::uuid, 'Not linked 1', 'nl-1'), (current_setting('tap.ws_a')::uuid, 'Not linked 2', 'nl-2');
+select tap.ok(true, 'many products can have no Shopify link');
+insert into public.shopify_ignored (workspace_id, shopify_variant_id, shopify_product_id, title, sku) values (current_setting('tap.ws_a')::uuid, 'gid://shopify/ProductVariant/9', 'gid://shopify/Product/9', 'Ignored thing', 'ig-1');
+select tap.count_is($q$select 1 from public.shopify_ignored$q$, 1, 'a Member can ignore a Shopify variant and see it');
+select tap.throws($q$insert into public.shopify_ignored (workspace_id, shopify_variant_id) values (current_setting('tap.ws_a')::uuid, 'gid://shopify/ProductVariant/9')$q$, '23505', 'ignoring the same variant twice is refused at the table (the app ignores the duplicate)');
+select tap.throws($q$insert into public.shopify_ignored (workspace_id, shopify_variant_id) values (current_setting('tap.ws_a')::uuid, '')$q$, '23514', 'a blank ignored id is refused');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.shopify_ignored$q$, 0, 'another workspace cannot see the ignored list');
+select tap.throws($q$insert into public.shopify_ignored (workspace_id, shopify_variant_id) values (current_setting('tap.ws_a')::uuid, 'gid://shopify/ProductVariant/77')$q$, '42501', 'another workspace cannot ignore into this one (RLS)');
+delete from public.shopify_ignored;
+select tap.logout();
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.count_is($q$select 1 from public.shopify_ignored$q$, 1, 'another workspace deleting rows did not touch this list');
+delete from public.shopify_ignored where shopify_variant_id = 'gid://shopify/ProductVariant/9';
+select tap.count_is($q$select 1 from public.shopify_ignored$q$, 0, 'a Member can restore an ignored variant');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
