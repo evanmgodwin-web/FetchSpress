@@ -39,6 +39,31 @@ export function authorizeUrl(shop: string, clientId: string, redirectUri: string
   return `https://${shop}/admin/oauth/authorize?${q.toString()}`;
 }
 
+/**
+ * Shopify only accepts expiring access tokens for its Admin API (decision 149): an access token that lasts about an hour, and a
+ * refresh token (about 90 days) that gets a new one. Both are kept together, encrypted, as one small JSON value.
+ */
+export type TokenBundle = { accessToken: string; expiresAt: number; refreshToken: string; refreshExpiresAt: number };
+
+export function bundleFromResponse(body: { access_token?: string; expires_in?: number; refresh_token?: string; refresh_token_expires_in?: number }, now = Date.now()): TokenBundle | null {
+  if (!body.access_token || !body.refresh_token || !body.expires_in) return null;
+  return {
+    accessToken: body.access_token, expiresAt: now + body.expires_in * 1000,
+    refreshToken: body.refresh_token, refreshExpiresAt: now + (body.refresh_token_expires_in ?? 7776000) * 1000,
+  };
+}
+/** True once the access token is expired or within two minutes of it. */
+export const needsRefresh = (b: TokenBundle, now = Date.now(), marginMs = 120_000) => now >= b.expiresAt - marginMs;
+export const refreshExpired = (b: TokenBundle, now = Date.now()) => now >= b.refreshExpiresAt;
+export const packBundle = (b: TokenBundle) => JSON.stringify(b);
+/** Null for anything that is not a bundle: an older, permanent token saved before this change is just a plain string. */
+export function unpackBundle(saved: string): TokenBundle | null {
+  try {
+    const b = JSON.parse(saved) as Partial<TokenBundle>;
+    return typeof b.accessToken === "string" && typeof b.refreshToken === "string" && typeof b.expiresAt === "number" && typeof b.refreshExpiresAt === "number" ? (b as TokenBundle) : null;
+  } catch { return null; }
+}
+
 /** Asks the store for a quick health check: its name and how many products it has. */
 export async function shopifyOverview(shop: string, token: string): Promise<{ name: string; products: number }> {
   const res = await fetch(`https://${shop}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {

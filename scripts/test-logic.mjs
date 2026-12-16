@@ -381,5 +381,14 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   const tampered = cookie.slice(0, 5) + (cookie[5] === "A" ? "B" : "A") + cookie.slice(6);
   eq(sa.readAttempt(tampered, secret, 1000),null,"shopify: a changed attempt cookie is refused");
   eq(sa.readAttempt(cookie, "other-secret", 1000),null,"shopify: an attempt cookie signed with another secret is refused");
+  const b = sa.bundleFromResponse({ access_token: "a1", expires_in: 3600, refresh_token: "r1", refresh_token_expires_in: 7776000 }, 1_000_000);
+  eq(b.accessToken + "|" + b.refreshToken,"a1|r1","shopify: an expiring token response is kept as a bundle");
+  eq(b.expiresAt,1_000_000 + 3_600_000,"shopify: the access token expiry is worked out from expires_in");
+  eq(sa.bundleFromResponse({ access_token: "a1" }, 0),null,"shopify: a permanent token (no refresh token) is not accepted");
+  eq(sa.needsRefresh(b, 1_000_000 + 3_400_000),false,"shopify: a token with plenty of time left is used as it is");
+  eq(sa.needsRefresh(b, 1_000_000 + 3_500_000),true,"shopify: a token within two minutes of expiring is renewed first");
+  eq(sa.refreshExpired(b, 1_000_000 + 7_776_001_000),true,"shopify: an expired refresh token is noticed");
+  eq(JSON.stringify(sa.unpackBundle(sa.packBundle(b))),JSON.stringify(b),"shopify: a bundle survives saving and reading back");
+  eq(sa.unpackBundle("shpat_oldpermanenttoken"),null,"shopify: an older plain token is recognised as the old kind");
   eq(sa.authorizeUrl("bitlounger.myshopify.com","cid","https://x.app/api/shopify/callback","st").startsWith("https://bitlounger.myshopify.com/admin/oauth/authorize?client_id=cid&scope=read_products"),true,"shopify: the approve link asks only for read_products");
 }
