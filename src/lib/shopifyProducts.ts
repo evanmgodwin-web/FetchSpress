@@ -10,6 +10,7 @@ export const PRODUCTS_QUERY = `query Products($first: Int!, $after: String) {
     pageInfo { hasNextPage endCursor }
     nodes {
       id handle title vendor productType status
+      collections(first: 5) { nodes { title } }
       featuredMedia { preview { image { url } } }
       variants(first: ${VARIANTS_PER_PRODUCT}) {
         pageInfo { hasNextPage }
@@ -20,12 +21,19 @@ export const PRODUCTS_QUERY = `query Products($first: Int!, $after: String) {
 }`;
 
 export type GqlProduct = {
+  collections?: { nodes?: { title?: string | null }[] } | null;
   id?: string; handle?: string | null; title?: string | null; vendor?: string | null; productType?: string | null; status?: string | null;
   featuredMedia?: { preview?: { image?: { url?: string | null } | null } | null } | null;
   variants?: { pageInfo?: { hasNextPage?: boolean }; nodes?: {
     id?: string; sku?: string | null; barcode?: string | null; price?: string | null; title?: string | null;
     selectedOptions?: { value?: string | null }[]; image?: { url?: string | null } | null }[] } | null;
 };
+
+/** Shopify's built-in "Home page" collection holds nearly everything, so it is not a useful Category: the first other collection is used. */
+export function firstCollection(n: GqlProduct): string {
+  const titles = (n.collections?.nodes ?? []).map((c) => (c.title ?? "").trim()).filter(Boolean);
+  return titles.find((t) => t.toLowerCase() !== "home page") ?? "";
+}
 
 /** Shopify's reply, shaped like the rows the CSV reader produces. `truncated` counts products with more variants than we read. */
 export function feedFromProducts(nodes: GqlProduct[]): { products: FeedProduct[]; truncated: number } {
@@ -44,7 +52,7 @@ export function feedFromProducts(nodes: GqlProduct[]): { products: FeedProduct[]
     if (variants.length === 0) continue;
     products.push({
       shopifyId: n.id, handle: n.handle ?? n.id ?? "", title: (n.title ?? "").trim(), vendor: (n.vendor ?? "").trim(), type: (n.productType ?? "").trim(),
-      status: (n.status ?? "active").toLowerCase(), image: n.featuredMedia?.preview?.image?.url ?? "", variants,
+      collection: firstCollection(n), status: (n.status ?? "active").toLowerCase(), image: n.featuredMedia?.preview?.image?.url ?? "", variants,
     });
   }
   return { products, truncated };
