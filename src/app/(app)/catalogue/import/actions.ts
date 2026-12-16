@@ -6,7 +6,9 @@ import { IMAGE_TYPES, storagePath } from "@/lib/files";
 import { UUID_RE } from "@/lib/format";
 import type { CreatedItem, ImageItem, PrevValues, UpdatedItem } from "@/lib/importUndo";
 import { allProducts } from "@/lib/pagedProducts";
-import { gtinValid, shopifyImageUrl } from "@/lib/shopifyImport";
+import { gtinValid, shopifyImageUrl, type FeedProduct } from "@/lib/shopifyImport";
+import { fetchShopifyFeed } from "@/lib/shopifyProducts";
+import { accessTokenFor } from "@/lib/shopifyToken";
 import { requireWorkspace } from "@/lib/workspace";
 
 export type ImportRow = { sku: string; name: string; gtin: string; msrp: number | null; category: string; subcategory: string };
@@ -271,4 +273,27 @@ export async function undoImportChunk(chunk: UndoChunk): Promise<UndoResult> {
 
   revalidatePath("/catalogue", "layout");
   return res;
+}
+
+
+/**
+ * Reads the products from the connected Shopify store for the same mapping and review steps the CSV uses. Nothing is saved here.
+ * Only an Owner can read the stored connection (the database says so), so Members use the CSV for now.
+ */
+export async function loadShopifyFeed(): Promise<{ ok: boolean; message?: string; shop?: string; products?: FeedProduct[]; notes?: string[] }> {
+  const { supabase, workspace } = await requireWorkspace();
+  const conn = await supabase.from("shopify_connections").select("shop_domain").eq("workspace_id", workspace.id).maybeSingle();
+  const shop = (conn.data as { shop_domain?: string } | null)?.shop_domain;
+  if (!shop) return { ok: false, message: "Shopify is not connected. An Owner can connect it on the Workspace page." };
+  try {
+    const token = await accessTokenFor(supabase, workspace.id, shop);
+    const feed = await fetchShopifyFeed(shop, token);
+    if (feed.products.length === 0) return { ok: false, message: "No products were found in the store." };
+    const notes: string[] = [];
+    if (feed.truncated > 0) notes.push(`${feed.truncated} product${feed.truncated === 1 ? " has" : "s have"} more than 50 variants; only the first 50 of each were read.`);
+    if (feed.capped) notes.push("The store has more than 5,000 products; only the first 5,000 were read.");
+    return { ok: true, shop, products: feed.products, notes };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "The products could not be read from Shopify." };
+  }
 }
