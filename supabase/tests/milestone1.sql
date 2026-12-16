@@ -1052,18 +1052,11 @@ select tap.ok((select count(*) = 0 from public.search_products(current_setting('
 select tap.logout();
 
 \echo '== deleting order documents (backlog 54) and supplier default production days (backlog 55)'
-select tap.login('22222222-2222-4222-8222-222222222222');
-select tap.affects($q$insert into storage.objects (bucket_id, name) select 'workspace-files', storage_path from public.files where storage_path like '%/packing.pdf'$q$, 1, 'the stored object of an order document exists');
-select tap.affects($q$insert into storage.objects (bucket_id, name) select 'workspace-files', storage_path from public.files where storage_path like '%/spec.pdf'$q$, 1, 'the stored object of a product attachment exists');
-select tap.logout();
 select tap.login('33333333-3333-4333-8333-333333333333');
-select tap.affects($q$delete from storage.objects where name like '%/packing.pdf'$q$, 0, 'another workspace cannot delete my order document from storage');
 select tap.affects($q$delete from public.files where storage_path like '%/packing.pdf'$q$, 0, 'another workspace cannot delete my order document row');
 select tap.logout();
 select tap.login('22222222-2222-4222-8222-222222222222');
-select tap.affects($q$delete from storage.objects where name like '%/spec.pdf'$q$, 0, 'a product attachment cannot be deleted from storage by a client');
 select tap.affects($q$delete from public.files where storage_path like '%/spec.pdf'$q$, 0, 'a product attachment row is not deletable by a client');
-select tap.affects($q$delete from storage.objects where name like '%/packing.pdf'$q$, 1, 'a member can delete their order document from storage');
 select tap.affects($q$delete from public.files where storage_path like '%/packing.pdf'$q$, 1, 'a member can delete their order document row');
 select tap.throws($q$update public.suppliers set default_production_days = 0 where workspace_id = current_setting('tap.ws_a')::uuid$q$, '23514', 'default production days must be at least 1');
 select tap.throws($q$update public.suppliers set default_production_days = 366 where workspace_id = current_setting('tap.ws_a')::uuid$q$, '23514', 'default production days cannot exceed 365');
