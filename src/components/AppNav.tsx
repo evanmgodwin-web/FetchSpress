@@ -1,5 +1,6 @@
 "use client";
 
+import { Sheet } from "@/components/Sheet";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -45,12 +46,6 @@ export function AppNav() {
     try { if (next) localStorage.setItem("fs:nav", "collapsed"); else localStorage.removeItem("fs:nav"); } catch { /* the choice just is not remembered */ }
   }
   useEffect(() => { setOpen(false); }, [path]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); moreRef.current?.focus(); } };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
 
   return (
     <>
@@ -68,26 +63,19 @@ export function AppNav() {
         </button>
       </nav>
       {showFab && <Link href="/orders/new" className="fab btn primary">+ New order</Link>}
-      {open && (
-        <>
-          <div className="scrim sheetscrim" onClick={() => setOpen(false)} />
-          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-            <div className="sheethandle" aria-hidden="true" />
-            <div className="sheethead"><h3 id="sheetTitle">Menu</h3><button type="button" className="drawerx" aria-label="Close menu" autoFocus onClick={() => { setOpen(false); moreRef.current?.focus(); }}>✕</button></div>
-            <nav aria-label="All sections">
-              <ul className="sheetlist">
-                {ITEMS.map((i) => (
-                  <li key={i.key}>
-                    <Link href={i.href} onClick={() => setOpen(false)} aria-current={active === i.key ? "page" : undefined} className="sheetlink">
-                      <span className="si"><Icon name={i.key} /></span><span>{i.label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          </div>
-        </>
-      )}
+      <Sheet open={open} onClose={() => setOpen(false)} heading="Menu" closeLabel="Close menu">
+        <nav aria-label="All sections">
+          <ul className="sheetlist">
+            {ITEMS.map((i) => (
+              <li key={i.key}>
+                <Link href={i.href} onClick={() => setOpen(false)} aria-current={active === i.key ? "page" : undefined} className="sheetlink">
+                  <span className="si"><Icon name={i.key} /></span><span>{i.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </Sheet>
     </>
   );
 }

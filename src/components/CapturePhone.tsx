@@ -1,5 +1,6 @@
 "use client";
 
+import { Sheet } from "@/components/Sheet";
 import { useEffect, useRef, useState } from "react";
 import { FunLoader } from "@/components/FunLoader";
 import { MAX_FILE_BYTES, PHOTO_EXT, photoPath } from "@/lib/files";
@@ -151,24 +152,19 @@ export function CapturePhone({ token }: { token: string }) {
       {items.some((i) => i.status === "failed") && <p className="alert" role="alert" style={{ margin: 0 }}>{items.find((i) => i.status === "failed")?.note} Tap Retry on the photo.</p>}
       <button type="button" onClick={() => setConfirming(true)}>I&rsquo;m done</button>
       <p className="muted small" style={{ margin: 0 }}>Photos go straight to the receipt on the computer. Keep taking photos while others send.</p>
-      {confirming && (
-        <div className="bsheet-back" onClick={() => setConfirming(false)}>
-          <div className="bsheet" role="dialog" aria-modal="true" aria-labelledby="done-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") setConfirming(false); }}>
-            <h2 id="done-title" style={{ fontSize: 18, margin: "0 0 6px" }}>Finish on this phone?</h2>
-            {sending > 0 ? (
-              <p className="alert" role="alert">{sending} photo{sending === 1 ? " is" : "s are"} still sending. Wait until they say Sent.</p>
-            ) : failed > 0 ? (
-              <p className="alert" role="alert">{failed} photo{failed === 1 ? " did" : "s did"} not send. Go back and tap Retry, or finish anyway to leave {failed === 1 ? "it" : "them"} out.</p>
-            ) : (
-              <p className="muted" style={{ marginTop: 0 }}>{count} photo{count === 1 ? "" : "s"} saved on the receipt. Photos you already sent stay saved.</p>
-            )}
-            <div className="stack" style={{ gap: 8 }}>
-              <button type="button" className="primary bigbtn" onClick={finish} disabled={sending > 0}>Yes, I&rsquo;m done</button>
-              <button type="button" onClick={() => setConfirming(false)}>Keep taking photos</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Sheet open={confirming} onClose={() => setConfirming(false)} heading="Finish on this phone?"
+        footer={<>
+          <button type="button" className="primary bigbtn" onClick={finish} disabled={sending > 0}>Yes, I&rsquo;m done</button>
+          <button type="button" onClick={() => setConfirming(false)}>Keep taking photos</button>
+        </>}>
+        {sending > 0 ? (
+          <p className="alert" role="alert">{sending} photo{sending === 1 ? " is" : "s are"} still sending. Wait until they say Sent.</p>
+        ) : failed > 0 ? (
+          <p className="alert" role="alert">{failed} photo{failed === 1 ? " did" : "s did"} not send. Go back and tap Retry, or finish anyway to leave {failed === 1 ? "it" : "them"} out.</p>
+        ) : (
+          <p className="muted" style={{ marginTop: 0 }}>{count} photo{count === 1 ? "" : "s"} saved on the receipt. Photos you already sent stay saved.</p>
+        )}
+      </Sheet>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Sheet } from "@/components/Sheet";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
@@ -69,28 +70,15 @@ export function ProductQuickView() {
     return () => { document.removeEventListener("click", onClick); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  useEffect(() => {
-    if (!id) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [id, close]);
-
   if (!id) return null;
   const money = (n: number, digits = 2) => new Intl.NumberFormat("en-US", { style: "currency", currency: data?.currency ?? "USD", minimumFractionDigits: 2, maximumFractionDigits: digits }).format(n);
 
   return (
-    <>
-      <div className="scrim" onClick={close} />
-      <aside className="drawer right" role="dialog" aria-modal="true" aria-labelledby="qvTitle">
-        <header>
-          <div style={{ minWidth: 0 }}>
-            <h3 id="qvTitle" style={{ overflowWrap: "anywhere" }}>{data?.name ?? "Product"}</h3>
-            {data && <div className="mono muted small">{data.sku}{data.gtin ? ` · ${data.gtin}` : ""}</div>}
-          </div>
-          <button type="button" className="drawerx" aria-label="Close" autoFocus onClick={close}>✕</button>
-        </header>
-        <div className="drawerbody">
+    <Sheet open onClose={close} side="right" heading={data?.name ?? "Product"} subtitle={data ? <span className="mono">{data.sku}{data.gtin ? ` · ${data.gtin}` : ""}</span> : undefined}
+      footer={<>
+          <Link className="btn primary" href={`/catalogue/${id}`}>View full details</Link>
+          <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link>
+          <button type="button" onClick={close}>Close</button></>}>
           {error && <p className="alert" role="alert">{error} <button type="button" className="linkbtn" onClick={() => open(id, opener.current)}>Try again</button></p>}
           {!data && !error && <p className="muted" role="status">Loading…</p>}
           {data && (
@@ -145,13 +133,6 @@ export function ProductQuickView() {
               {data.notes && <div><div className="small muted">Notes</div><div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{data.notes}</div></div>}
             </div>
           )}
-        </div>
-        <footer className="qvfoot">
-          <Link className="btn primary" href={`/catalogue/${id}`}>View full details</Link>
-          <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link>
-          <button type="button" onClick={close}>Close</button>
-        </footer>
-      </aside>
-    </>
+    </Sheet>
   );
 }

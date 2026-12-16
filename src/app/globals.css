@@ -325,12 +325,8 @@ body.portalmode{padding:0!important}
 button.statbtn{font:inherit;text-align:left;width:100%;cursor:pointer;min-height:0;align-items:flex-start}
 button.statbtn:hover{border-color:var(--accent)}button.statbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .scrim{position:fixed;inset:0;background:rgba(31,42,35,.4);z-index:60;animation:scrimIn .2s ease}
-.drawer{position:fixed;top:0;bottom:0;left:0;width:min(400px,92vw);background:var(--surface);z-index:61;display:flex;flex-direction:column;box-shadow:12px 0 40px rgba(31,42,35,.2);animation:drawerIn .25s ease;padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-left,0px)}
-.drawer>header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:20px 20px 14px;border-bottom:1px solid var(--line)}.drawer h3{margin:0}
-.drawerx{min-height:36px;min-width:36px;border-radius:50%;padding:0}
-.drawerbody{overflow:auto;padding:12px 20px calc(20px + env(safe-area-inset-bottom,0px));flex:1}
-@keyframes drawerIn{from{transform:translateX(-100%)}}@keyframes scrimIn{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){.drawer,.scrim{animation:none}}
+@keyframes scrimIn{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.scrim{animation:none}}
 /* ---- order card footer, track button ---- */
 .ocwrap{position:relative;display:flex;flex-direction:column;min-width:0}
 .ocwrap>a.ocard{flex:1;padding-bottom:58px}
@@ -348,10 +344,6 @@ button.trackbtn:disabled{background:var(--surface2);color:var(--muted);border:1p
 .morebtn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 @media(max-width:899px){nav.tabs a.sec{display:none}nav.tabs{padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}nav.tabs a,.morebtn{font-size:11.5px}}
 @media(min-width:900px){.morebtn,#sheetHost{display:none!important}}
-.sheetscrim{z-index:60}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--surface);border-radius:20px 20px 0 0;box-shadow:0 -12px 40px rgba(31,42,35,.22);padding:8px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:80vh;overflow:auto;animation:sheetIn .26s ease}
-.sheethandle{width:40px;height:4px;border-radius:2px;background:var(--line2);margin:0 auto 8px}
-.sheethead{display:flex;justify-content:space-between;align-items:center;padding:0 4px 8px}.sheethead h3{margin:0}
 .sheetlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .sheetlist button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-align:left;cursor:pointer}
 .sheetlist button:hover{background:var(--surface2)}
@@ -359,8 +351,6 @@ button.trackbtn:disabled{background:var(--surface2);color:var(--muted);border:1p
 .sheetlist .si{width:36px;height:36px;border-radius:10px;background:var(--surface2);display:grid;place-items:center;flex:none}
 .sheetlist button[aria-current="page"] .si{background:var(--surface)}
 .sheetlist svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-@keyframes sheetIn{from{transform:translateY(100%)}}
-@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
 /* ---- inventory and receive dialog ---- */
 .bigno{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.bigno small{font-size:13px;font-weight:600;color:var(--muted)}
 .icard{display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;color:var(--ink);text-decoration:none;min-width:0}
@@ -468,7 +458,6 @@ span.trackbtn.off{background:var(--surface2);color:var(--muted);border:1px solid
 .sheetlist a.sheetlink:hover{background:var(--surface2)}
 .sheetlist a.sheetlink[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
 .sheetlist a.sheetlink[aria-current="page"] .si{background:var(--surface)}
-.sheet{animation:sheetIn .22s ease}
 .appbar .logo{text-decoration:none}
 .appbar form{margin:0}
 .cardsview .otablewrap{display:none}
@@ -501,11 +490,6 @@ button.linkbtn{background:none;border:0;padding:4px 0;min-height:0;color:var(--m
 .pcell{position:relative}.pcell.sending img{opacity:.6}
 .pbadge{position:absolute;left:6px;bottom:6px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;border:0}
 .pbadge.ok{background:#2f6b3f}.pbadge.bad{background:#a33;cursor:pointer}
-.bsheet-back{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:bsfade .18s ease-out}
-.bsheet{width:100%;max-width:480px;background:var(--surface,#fff);border-radius:20px 20px 0 0;padding:20px 16px max(20px,env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.2);animation:bsup .22s ease-out}
-@keyframes bsup{from{transform:translateY(100%)}to{transform:none}}
-@keyframes bsfade{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.bsheet,.bsheet-back{animation:none}}
 .thumb.round{border-radius:50%}
 .thumbcell{width:56px;padding-right:0}
 .pcell .px{position:absolute;top:4px;right:4px;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center}
@@ -545,10 +529,7 @@ form[aria-busy="true"]{opacity:.6;pointer-events:none}
 [data-hide]{display:none!important}
 
 /* product quick view (decision 89) */
-.drawer.right{left:auto;right:0;box-shadow:-12px 0 40px rgba(31,42,35,.2);animation-name:drawerInR;padding-left:0;padding-right:env(safe-area-inset-right,0px)}
-@keyframes drawerInR{from{transform:translateX(100%)}}
 .qvimg{border-radius:10px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);aspect-ratio:4/3;display:grid;place-items:center}.qvimg img{width:100%;height:100%;object-fit:contain;display:block}
-.qvfoot{display:flex;gap:10px;align-items:center;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 tr[data-qv],.pcard[data-qv]{cursor:pointer}
 tr[data-qv]:hover td{background:var(--surface2)}
 tr[data-qv]:focus-visible,.pcard[data-qv]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
@@ -831,3 +812,33 @@ tr.archived>td.selcol{opacity:1}
 .selhint{margin-left:4px}
 @media (pointer:coarse){.pcard[data-qv],tr[data-qv]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
 .bulkbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+
+/* The shared Sheet (decision 154): a side drawer on a computer, a bottom sheet on a phone. */
+.sx{position:fixed;z-index:61;background:var(--surface);display:flex;flex-direction:column;top:0;bottom:0;width:min(400px,92vw);padding-top:env(safe-area-inset-top,0px)}
+.sx-right{right:0;padding-right:env(safe-area-inset-right,0px);box-shadow:-12px 0 40px rgba(31,42,35,.2);animation:sxInR .25s ease}
+.sx-left{left:0;padding-left:env(safe-area-inset-left,0px);box-shadow:12px 0 40px rgba(31,42,35,.2);animation:sxInL .25s ease}
+.sx-grip{touch-action:none}
+.sx-handle{display:none}
+.sx-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:20px 20px 14px;border-bottom:1px solid var(--line)}
+.sx-title{min-width:0}.sx-title h3{margin:0;overflow-wrap:anywhere}
+.sx-sub{color:var(--muted);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.sx-x{min-height:36px;min-width:36px;border-radius:50%;padding:0;flex:none}
+.sx-body{overflow:auto;padding:12px 20px 20px;flex:1;overscroll-behavior:contain}
+.sx-foot{display:flex;gap:10px;align-items:center;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.sx:not(:has(.sx-foot)) .sx-body{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+@keyframes sxInR{from{transform:translateX(100%)}}
+@keyframes sxInL{from{transform:translateX(-100%)}}
+@keyframes sxInUp{from{transform:translateY(100%)}}
+/* Phones: the same panel becomes a bottom sheet (grab handle, centered title, rounded top, full-width buttons). */
+@media(max-width:899px){
+  .sx,.sx-right,.sx-left{top:auto;left:0;right:0;bottom:0;width:auto;max-height:88dvh;border-radius:20px 20px 0 0;box-shadow:0 -12px 40px rgba(31,42,35,.22);padding:0;animation:sxInUp .26s ease;transition:transform .2s ease}
+  .sx-handle{display:block;width:40px;height:4px;border-radius:2px;background:var(--line2);margin:8px auto 0}
+  .sx-head{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;padding:6px 12px 10px;border-bottom:0;text-align:center}
+  .sx-title{grid-column:2}
+  .sx-x{grid-column:3;grid-row:1}
+  .sx-body{padding:4px 16px 16px}
+  .sx-foot{flex-direction:column;align-items:stretch;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+  .sx-foot>*{width:100%;justify-content:center;text-align:center}
+  .sx:not(:has(.sx-foot)) .sx-body{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+}
+@media (prefers-reduced-motion:reduce){.sx{animation:none;transition:none}}
