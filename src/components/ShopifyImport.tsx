@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FunLoader } from "@/components/FunLoader";
 import { useMemo, useRef, useState } from "react";
 import { UnsavedGuard } from "@/components/UnsavedGuard";
-import { importBatch, importImages, type ImportResult } from "@/app/(app)/catalogue/import/actions";
+import { importBatch, importImages, loadShopifyFeed, type ImportResult } from "@/app/(app)/catalogue/import/actions";
 import { emptyUndo, saveUndo, undoSize } from "@/lib/importUndo";
 import {
   DEFAULT_MAP, SOURCES, TARGETS, buildReview, mapErrors, readShopifyCsv, willImport,
@@ -19,7 +19,7 @@ const SHOW = 300;
 type Step = 1 | 2 | 3 | 4;
 type Filter = "all" | "new" | "update" | "att";
 
-export function ShopifyImport({ existing, lookups, currency, workspaceId }: { existing: Existing[]; lookups: Lookups; currency: string; workspaceId: string }) {
+export function ShopifyImport({ existing, lookups, currency, workspaceId, connectedShop }: { existing: Existing[]; lookups: Lookups; currency: string; workspaceId: string; connectedShop?: string | null }) {
   const [step, setStep] = useState<Step>(1);
   const [feed, setFeed] = useState<FeedProduct[]>([]);
   const [fileName, setFileName] = useState("");
@@ -32,6 +32,8 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
   const [excluded, setExcluded] = useState<Record<string, true>>({});
   const [filter, setFilter] = useState<Filter>("all");
   const [reading, setReading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [notes, setNotes] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number; what: string } | null>(null);
   const [images, setImages] = useState<{ added: number; failed: number; undoable: boolean } | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -62,6 +64,16 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
     setFeed(read.products);
     setFileName(file.name);
     setStep(2);
+  }
+
+  async function sync() {
+    setError(""); setSyncing(true);
+    try {
+      const res = await loadShopifyFeed();
+      if (!res.ok || !res.products) { setError(res.message ?? "The products could not be read from Shopify."); return; }
+      setFeed(res.products); setFileName(`Shopify store ${res.shop}`); setNotes(res.notes ?? []); setStep(2);
+    } catch { setError("The connection was interrupted. Try again."); }
+    finally { setSyncing(false); }
   }
 
   async function run() {
@@ -110,7 +122,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
   }
 
   function again() {
-    setStep(1); setFeed([]); setFileName(""); setExcluded({}); setFilter("all"); setResult(null); setImages(null); setError("");
+    setStep(1); setFeed([]); setFileName(""); setNotes([]); setExcluded({}); setFilter("all"); setResult(null); setImages(null); setError("");
     if (input.current) input.current.value = "";
   }
 
@@ -133,9 +145,19 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
         ))}
       </ol>
 
+      {step === 1 && connectedShop && (
+        <section className="card istep">
+          <h3>Sync from your Shopify store</h3>
+          <p className="muted">Reads the products straight from <b>{connectedShop}</b>, then takes you through the same mapping and review as a file. Nothing is saved until you confirm, and nothing in Shopify is changed.</p>
+          {error && <div className="errs" role="alert">{error}</div>}
+          {syncing && <FunLoader kind="import" label="Reading your Shopify store…" compact />}
+          <div><button type="button" className="btn primary" disabled={syncing} onClick={() => void sync()}>Sync now</button></div>
+        </section>
+      )}
+
       {step === 1 && (
         <section className="card istep">
-          <h3>Upload your Shopify products file</h3>
+          <h3>{connectedShop ? "Or upload a products file" : "Upload your Shopify products file"}</h3>
           <p className="muted">The file stays in your browser until you confirm the import. Nothing in Shopify is changed, and no store password is needed.</p>
           <details className="ihelp" open>
             <summary>How to get the file from Shopify</summary>
@@ -159,7 +181,8 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId }: { ex
 
       {step === 2 && (
         <section className="card istep">
-          <div className="conn small"><span className="dot" />File <b>{fileName}</b> · {feed.length} product{feed.length === 1 ? "" : "s"} found</div>
+          <div className="conn small"><span className="dot" />{/^Shopify store /.test(fileName) ? "" : "File "}<b>{fileName}</b> · {feed.length} product{feed.length === 1 ? "" : "s"} found</div>
+          {notes.map((n) => <div key={n} className="errs" role="status">{n}</div>)}
           <h3>Map fields</h3>
           <p className="muted">Choose where each Shopify field goes. The defaults suit most stores.</p>
           <div className="tw">

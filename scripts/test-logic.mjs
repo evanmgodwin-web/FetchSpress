@@ -348,6 +348,25 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   const sh = await import(pathToFileURL(path.join(tmp, "shopifyShop.mjs")).href);
   const sb = await import(pathToFileURL(path.join(tmp, "secretBox.mjs")).href);
   const sa = await import(pathToFileURL(path.join(tmp, "shopifyAuth.mjs")).href);
+  fs.writeFileSync(path.join(tmp, "shopifyProducts.mjs"), tsm("shopifyProducts").replace(/from "@\/lib\/shopifyAuth"/g, 'from "./shopifyAuth.mjs"').replace(/from "@\/lib\/shopifyImport"/g, 'from "./shopify.mjs"'));
+  const sp = await import(pathToFileURL(path.join(tmp, "shopifyProducts.mjs")).href);
+  const gq = sp.feedFromProducts([
+    { id: "gid://shopify/Product/1", handle: "retro-drawer", title: " Retro Drawer ", vendor: "BitLounger", productType: "Storage", status: "ACTIVE", featuredMedia: { preview: { image: { url: "https://cdn.shopify.com/a.jpg" } } },
+      variants: { pageInfo: { hasNextPage: false }, nodes: [
+        { id: "gid://shopify/ProductVariant/11", sku: "RD-S", barcode: "", price: "24.99", selectedOptions: [{ value: "Small" }, { value: "Clear" }], image: null },
+        { id: "gid://shopify/ProductVariant/12", sku: "RD-L", barcode: "012345678905", price: "29.00", selectedOptions: [{ value: "Large" }], image: { url: "https://cdn.shopify.com/b.jpg" } } ] } },
+    { id: "gid://shopify/Product/2", handle: "plain", title: "Plain", status: "DRAFT", variants: { pageInfo: { hasNextPage: true }, nodes: [{ id: "v", sku: "P", price: "1.00", selectedOptions: [{ value: "Default Title" }] }] } },
+    { id: "gid://shopify/Product/3", handle: "empty", title: "No variants", variants: { nodes: [] } },
+  ]);
+  eq(gq.products.length,2,"shopify sync: a product with no variants is left out");
+  eq(gq.truncated,1,"shopify sync: a product with more variants than were read is counted");
+  eq(gq.products[0].variants[0].variantTitle,"Small / Clear","shopify sync: option values make the variant title");
+  eq(gq.products[1].variants[0].variantTitle,"","shopify sync: the Default Title option is not a variant title");
+  eq(gq.products[0].title + "|" + gq.products[0].status,"Retro Drawer|active","shopify sync: title is trimmed and the status is lower case");
+  eq(gq.products[0].image + "|" + gq.products[0].variants[1].image,"https://cdn.shopify.com/a.jpg|https://cdn.shopify.com/b.jpg","shopify sync: product and variant pictures are carried over");
+  eq(gq.products[0].variants[1].shopifyId,"gid://shopify/ProductVariant/12","shopify sync: the Shopify variant id is kept for linking later");
+  const rv = (await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href)).buildReview(gq.products, { map: { title: "name", sku: "sku", barcode: "gtin", price: "msrp", vendor: "category", type: "subcategory", image: "image" }, variants: "each", create: true, update: true, drafts: false }, [], { categories: [], subcategories: [] });
+  eq(rv.map((r) => r.sku + ":" + r.name).join(","),"RD-S:Retro Drawer – Small / Clear,RD-L:Retro Drawer – Large","shopify sync: a synced feed goes through the same review as a file (drafts excluded)");
   eq(sh.normalizeShop("bitlounger"),"bitlounger.myshopify.com","shopify: a bare store name gets the Shopify domain");
   eq(sh.normalizeShop("  https://BitLounger.myshopify.com/admin "),"bitlounger.myshopify.com","shopify: a pasted address is cleaned up");
   eq(sh.normalizeShop("https://admin.shopify.com/store/BitLounger/products?x=1"),"bitlounger.myshopify.com","shopify: a pasted admin address gives the store");

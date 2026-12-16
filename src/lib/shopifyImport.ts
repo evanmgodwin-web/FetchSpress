@@ -30,8 +30,8 @@ export const DEFAULT_MAP: Record<SourceKey, TargetKey> = {
   title: "name", sku: "sku", barcode: "gtin", price: "msrp", vendor: "category", type: "subcategory", image: "image",
 };
 
-export type FeedVariant = { sku: string; barcode: string; price: string; cost: string; variantTitle: string; image: string };
-export type FeedProduct = { handle: string; title: string; vendor: string; type: string; status: string; image: string; variants: FeedVariant[] };
+export type FeedVariant = { shopifyId?: string; sku: string; barcode: string; price: string; cost: string; variantTitle: string; image: string };
+export type FeedProduct = { shopifyId?: string; handle: string; title: string; vendor: string; type: string; status: string; image: string; variants: FeedVariant[] };
 
 export const MAX_ROWS = 20000;
 
