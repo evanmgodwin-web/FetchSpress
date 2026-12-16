@@ -47,8 +47,12 @@ export async function shopifyOverview(shop: string, token: string): Promise<{ na
     body: JSON.stringify({ query: "{ shop { name } productsCount { count } }" }),
     cache: "no-store",
   });
-  if (res.status === 401 || res.status === 403) throw new Error("Shopify no longer accepts this connection. Disconnect and connect again.");
-  if (!res.ok) throw new Error(`Shopify answered with an error (${res.status}). Try again in a moment.`);
+  if (!res.ok) {
+    // Say what Shopify said (its reply never contains our secrets), so a refusal can be understood instead of guessed at.
+    const said = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 240);
+    const why = res.status === 401 ? "Shopify says the access token is not valid" : res.status === 403 ? "Shopify refused access" : `Shopify answered with an error`;
+    throw new Error(`${why} (${res.status})${said ? `: ${said}` : ""}. If this keeps happening, disconnect and connect again.`);
+  }
   const json = (await res.json()) as { data?: { shop?: { name?: string }; productsCount?: { count?: number } }; errors?: { message?: string }[] };
   if (json.errors?.length || !json.data?.shop) throw new Error(`Shopify could not answer: ${json.errors?.[0]?.message ?? "no data came back"}.`);
   return { name: json.data.shop.name ?? shop, products: json.data.productsCount?.count ?? 0 };
