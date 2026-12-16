@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireWorkspace } from "@/lib/workspace";
 import { encryptSecret } from "@/lib/secretBox";
-import { SHOPIFY_SCOPES, normalizeShop, readAttempt, verifyShopifyHmac } from "@/lib/shopifyAuth";
+import { SHOPIFY_SCOPES, normalizeShop, packBundle, readAttempt, verifyShopifyHmac } from "@/lib/shopifyAuth";
+import { exchangeCode } from "@/lib/shopifyToken";
 
 export const dynamic = "force-dynamic";
 
@@ -32,18 +33,13 @@ export async function GET(request: NextRequest) {
     return done("error", "That connection attempt could not be verified (it may have expired). Start again from the Workspace page.");
   }
 
-  const tokenRes = await fetch(`https://${shop}/admin/oauth/access_token`, {
-    method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ client_id: clientId, client_secret: secret, code: params.get("code") }), cache: "no-store",
-  });
-  if (!tokenRes.ok) return done("error", "Shopify would not give out access. Check that the app is installed on this store, then try again.");
-  const body = (await tokenRes.json()) as { access_token?: string; scope?: string };
-  if (!body.access_token) return done("error", "Shopify did not return an access token. Try again.");
-  const granted = (body.scope ?? "").split(",").map((s) => s.trim());
+  const got = await exchangeCode(shop, clientId, secret, params.get("code") ?? "");
+  if ("error" in got) return done("error", got.error);
+  const granted = got.scope.split(",").map((s) => s.trim());
   if (!SHOPIFY_SCOPES.split(",").every((s) => granted.includes(s))) return done("error", "Shopify did not grant permission to read products. Try again and approve the access it asks for.");
 
   let encrypted: string;
-  try { encrypted = encryptSecret(body.access_token); } catch { return done("error", "Shopify is not fully set up on this server (the token key is missing or wrong)."); }
+  try { encrypted = encryptSecret(packBundle(got.bundle)); } catch { return done("error", "Shopify is not fully set up on this server (the token key is missing or wrong)."); }
   const saved = await supabase.rpc("shopify_save_connection", { p_workspace_id: attempt.workspaceId, p_shop: shop, p_token: encrypted, p_scopes: granted.join(",") });
   if (saved.error) return done("error", saved.error.code === "42501" ? "Only an Owner can connect Shopify." : "The connection could not be saved. Try again.");
   return done("ok", `Connected to ${shop}. Use "Check connection" to see what the app can read.`);

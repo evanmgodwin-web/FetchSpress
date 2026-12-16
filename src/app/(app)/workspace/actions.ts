@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { UUID_RE } from "@/lib/format";
 import { Check, failFields, failTo, friendlyDbError, text } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
-import { decryptSecret } from "@/lib/secretBox";
+import { accessTokenFor } from "@/lib/shopifyToken";
 import { shopifyOverview } from "@/lib/shopifyAuth";
 
 const HERE = "/workspace";
@@ -87,10 +87,9 @@ export async function checkShopify(): Promise<void> {
   const conn = await supabase.from("shopify_connections").select("shop_domain").eq("workspace_id", workspace.id).maybeSingle();
   const shop = (conn.data as { shop_domain?: string } | null)?.shop_domain;
   if (!shop) return failTo(HERE, "Shopify is not connected.");
-  const secret = await supabase.rpc("shopify_connection_secret", { p_workspace_id: workspace.id });
-  if (secret.error || !secret.data) return failTo(HERE, secret.error?.code === "42501" ? "Only an Owner can use the Shopify connection." : "The saved connection could not be read. Disconnect and connect again.");
   try {
-    const o = await shopifyOverview(shop, decryptSecret(String(secret.data)));
+    const token = await accessTokenFor(supabase, workspace.id, shop);
+    const o = await shopifyOverview(shop, token);
     return done(`Connection works: ${o.name} has ${o.products} product${o.products === 1 ? "" : "s"}.`);
   } catch (e) {
     return failTo(HERE, e instanceof Error ? e.message : "The connection could not be checked.");
