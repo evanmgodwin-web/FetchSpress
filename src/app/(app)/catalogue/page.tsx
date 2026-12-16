@@ -115,8 +115,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: workspace.currency });
 
   return (
-    <div className="listpage">
-      <SelectionProvider>
+    <SelectionProvider className="listpage">
       <ImportUndoBanner workspaceId={workspace.id} />
       <div className="pagehead">
         <div>
@@ -208,8 +207,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
       <div className="empty" data-live-empty data-hide />
       {totalAll > 0 && <Pagination base="/catalogue" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
       <ProductQuickView />
-      </SelectionProvider>
-    </div>
+    </SelectionProvider>
   );
 }
 

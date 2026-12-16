@@ -23,7 +23,7 @@ const OWN_JOB = "a, button, input, select, textarea, label, summary, [data-qv-ig
  * can be built up. On a touch screen a long press on a row or card starts selecting it. While selecting, tapping a row or card
  * toggles it instead of opening the quick view. Escape clears the selection.
  */
-export function SelectionProvider({ children }: { children: ReactNode }) {
+export function SelectionProvider({ children, className = "" }: { children: ReactNode; className?: string }) {
   const [ids, setIds] = useState<Set<string>>(new Set());
   const toggle = useCallback((id: string) => setIds((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   const setMany = useCallback((list: string[], on: boolean) => setIds((s) => { const n = new Set(s); for (const id of list) { if (on) n.add(id); else n.delete(id); } return n; }), []);
@@ -84,7 +84,7 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", key);
   }, [selecting, clear]);
 
-  return <Ctx.Provider value={value}><div ref={root} className={`selwrap${selecting ? " selecting" : ""}`}>{children}</div></Ctx.Provider>;
+  return <Ctx.Provider value={value}><div ref={root} className={`${className}${selecting ? " selecting" : ""}`.trim()}>{children}</div></Ctx.Provider>;
 }
 
 export function RowCheck({ id, name }: { id: string; name: string }) {

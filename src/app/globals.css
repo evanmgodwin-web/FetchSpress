@@ -816,7 +816,6 @@ ul.plain.insights li{display:block}
 /* Select, archive and delete products (decision 153).
    Checkboxes are hidden until the person points at the corner where one belongs or focuses it; once anything is selected every
    row and card shows an empty box. The space is always reserved, so nothing shifts when a box appears. */
-.selwrap{display:contents}
 .selcol{width:36px;padding-right:0}
 .selbox{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent);opacity:0;transition:opacity .12s}
 .selbox:checked,.selbox:focus-visible,.selecting .selbox{opacity:1}
