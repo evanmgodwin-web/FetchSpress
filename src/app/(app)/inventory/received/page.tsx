@@ -8,12 +8,13 @@ import { fmtDate } from "@/lib/format";
 import { redirect } from "next/navigation";
 import { Pagination } from "@/components/Pagination";
 import { chunk, pagingHref, parsePaging } from "@/lib/paging";
+import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
 type Summary = { receipt_id: string; receipt_number: string; order_id: string; created_at: string; product_count: number; total_cartons: number; photos_missing: number };
 
-export default async function ReceivedPage({ searchParams }: { searchParams: Promise<{ page?: string; pp?: string; sort?: string; dir?: string }> }) {
+async function ReceivedPage({ searchParams }: { searchParams: Promise<{ page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
   const sort = parseSort(sp, ["receipt", "received", "order", "products", "cartons", "photos"]);
@@ -64,3 +65,5 @@ export default async function ReceivedPage({ searchParams }: { searchParams: Pro
     </div>
   );
 }
+
+export default timedPage("inventory received", ReceivedPage);

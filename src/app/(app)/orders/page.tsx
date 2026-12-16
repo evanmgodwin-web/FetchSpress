@@ -15,6 +15,7 @@ import { Pagination } from "@/components/Pagination";
 import { pagingHref, parsePaging } from "@/lib/paging";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
+import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ function Track({ url, number, small }: { url: string | null; number: string; sma
   );
 }
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; view?: string; q?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
+async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; view?: string; q?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { status = "all", view, q: search = "" } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
@@ -155,3 +156,5 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     </div>
   );
 }
+
+export default timedPage("orders list", OrdersPage);

@@ -13,13 +13,14 @@ import { Pagination } from "@/components/Pagination";
 import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { allRows } from "@/lib/pagedProducts";
 import { undoBreak } from "./actions";
+import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
 type ProductRow = { id: string; name: string; sku: string };
 
-export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: string; note?: string; undo?: string; error?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
+async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: string; note?: string; undo?: string; error?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { q = "", note, undo, error } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
@@ -113,3 +114,5 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
     </div>
   );
 }
+
+export default timedPage("inventory on hand", InventoryPage);

@@ -10,6 +10,7 @@ import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { redirect } from "next/navigation";
 import { fmtDate, money } from "@/lib/format";
 import { SOON_DAYS, forecastBuckets, historyBuckets, isoAdd, readyInfo, readyText, rollup, todayIn, type Paid, type Projected } from "@/lib/forecast";
+import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ const HISTORY_RANGES: [string, string][] = [["30", "30 days"], ["60", "60 days"]
 const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
 const METHOD: Record<string, string> = { express: "Express", ocean_freight: "Ocean freight" };
 
-export default async function FinancesPage({ searchParams }: { searchParams: Promise<Search> }) {
+async function FinancesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const tab = sp.tab === "history" ? "history" : sp.tab === "payments" ? "payments" : "projection";
   const group = sp.group === "month" ? "month" : "week";
@@ -241,3 +242,5 @@ export default async function FinancesPage({ searchParams }: { searchParams: Pro
     </>
   );
 }
+
+export default timedPage("finances", FinancesPage);

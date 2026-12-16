@@ -414,6 +414,15 @@ select tap.affects($q$update public.orders set production_days = 25 where id = c
 select tap.ok((select production_ends_on = public.add_business_days(order_date, 25) from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date follows the new production days');
 select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'production_days_change'), 'production day change is audited');
 select tap.ok((select due_on = public.add_business_days(order_date, 25) from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projected due date moves with it');
+-- Order date changes are audited (backlog 50, decision 143). The date is put back afterwards so the checks below see what they expect.
+select set_config('tap.proj_odate', (select order_date::text from public.orders where id = current_setting('tap.proj_order')::uuid), false);
+select tap.affects($q$update public.orders set order_date = date '2026-11-02' where id = current_setting('tap.proj_order')::uuid$q$, 1, 'owner can change the order date');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'order_date_change'), 'order date change is audited');
+select tap.ok((select previous_values->>'order_date' = current_setting('tap.proj_odate') and new_values->>'order_date' = '2026-11-02' from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'order_date_change'), 'the order date audit entry holds the old and the new date');
+select tap.affects($q$update public.orders set order_date = date '2026-11-02' where id = current_setting('tap.proj_order')::uuid$q$, 1, 'saving the same order date again is allowed');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'order_date_change'), 'saving the same order date again adds no history entry');
+select tap.affects($q$update public.orders set order_date = current_setting('tap.proj_odate')::date where id = current_setting('tap.proj_order')::uuid$q$, 1, 'the order date can be put back');
+select tap.ok((select count(*) = 2 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'order_date_change'), 'putting it back is audited too');
 select tap.affects($q$update public.orders set tracking_url = 'https://www.carrier.example/track?id=123' where id = current_setting('tap.proj_order')::uuid$q$, 1, 'owner can set a tracking URL');
 select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'tracking_url_change'), 'tracking URL change is audited');
 select tap.throws($q$update public.orders set tracking_url = 'javascript:alert(1)' where id = current_setting('tap.proj_order')::uuid$q$, '23514', 'tracking URL must be an http or https link');
@@ -966,7 +975,8 @@ select tap.logout();
 \echo '== supplier spend'
 select tap.login('22222222-2222-4222-8222-222222222222');
 -- two active payments and one voided payment on a throwaway order of the first supplier
-select set_config('tap.sp_order', (select id::text from public.orders where workspace_id = current_setting('tap.ws_a')::uuid order by id limit 1), true);
+-- always the seeded first order (ids are random, so "order by id" sometimes picked an order that later checks depend on)
+select set_config('tap.sp_order', (select id::text from public.orders where workspace_id = current_setting('tap.ws_a')::uuid order by order_number limit 1), true);
 select set_config('tap.sp_supplier', (select supplier_id::text from public.orders where id = current_setting('tap.sp_order')::uuid), true);
 select set_config('tap.sp_before', (select coalesce(sum(spend), 0)::text from public.supplier_spend(current_setting('tap.ws_a')::uuid, array[current_setting('tap.sp_supplier')::uuid])), true);
 insert into public.payments (workspace_id, order_id, type, amount, payment_date) values

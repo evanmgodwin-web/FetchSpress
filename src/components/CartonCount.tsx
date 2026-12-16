@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 /**
  * The cartons-on-hand number on the Inventory list, editable in place (decisions 127 and 134): a pencil appears beside the
@@ -12,14 +13,7 @@ import { ActionForm } from "@/components/ActionForm";
 export function CartonCount({ productId, productName, cartons, hasHistory }: { productId: string; productName: string; cartons: number; hasHistory: boolean }) {
   const [editing, setEditing] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const [ask, setAsk] = useState<number | null>(null); // the new count waiting for confirmation
-  useEffect(() => {
-    const d = dialog.current;
-    if (!d) return;
-    if (ask !== null && !d.open) d.showModal();
-    if (ask === null && d.open) d.close();
-  }, [ask]);
   // Save: a number that is not valid goes straight to the server so its message shows under the box; the same number just closes the box.
   function review() {
     const raw = box.current?.querySelector<HTMLInputElement>("input[name=cartons]")?.value.trim() ?? "";
@@ -55,15 +49,10 @@ export function CartonCount({ productId, productName, cartons, hasHistory }: { p
           onInput={(e) => { e.currentTarget.value = e.currentTarget.value.replace(/\D/g, ""); }} />
         <button type="button" className="primary sm" onClick={review}>Save</button>
         <button type="button" className="sm" onClick={() => setEditing(false)}>Cancel</button>
-        <dialog ref={dialog} className="modal" aria-labelledby={`cc-title-${productId}`} onCancel={() => setAsk(null)} onClick={(e) => { if (e.target === e.currentTarget) setAsk(null); }}>
-          <h3 id={`cc-title-${productId}`} style={{ marginBottom: 8 }}>Change cartons on hand?</h3>
+        <ConfirmDialog open={ask !== null} heading="Change cartons on hand?" confirmLabel={`Change to ${ask ?? ""}`} afterSubmit={() => setAsk(null)} onCancel={() => setAsk(null)}>
           <p style={{ marginTop: 0 }}><b>{productName}</b> will go from <b>{cartons}</b> to <b>{ask ?? ""}</b> carton{ask === 1 ? "" : "s"} on hand.</p>
           <p className="muted" style={{ marginTop: 0 }}>This is saved in the carton history as a count correction ({ask !== null && ask > cartons ? "+" : "−"}{ask === null ? 0 : Math.abs(ask - cartons)}). You can change the count again at any time.</p>
-          <div className="row" style={{ justifyContent: "flex-end", marginTop: 14 }}>
-            <button type="button" onClick={() => setAsk(null)}>Cancel</button>
-            <button type="submit" className="primary" onClick={() => setTimeout(() => setAsk(null), 0)}>Change to {ask ?? ""}</button>
-          </div>
-        </dialog>
+        </ConfirmDialog>
       </ActionForm>
     </div>
   );

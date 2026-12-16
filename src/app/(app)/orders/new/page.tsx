@@ -4,10 +4,11 @@ import { STATUS_LABEL } from "@/lib/format";
 import { todayIn } from "@/lib/forecast";
 import { NewOrderForm } from "@/components/NewOrderForm";
 import { UUID_RE } from "@/lib/format";
+import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewOrderPage({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
+async function NewOrderPage({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
   const sp = await searchParams;
   const { supabase, workspace } = await requireWorkspace();
   const ws = workspace.id;
@@ -52,3 +53,5 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
     </>
   );
 }
+
+export default timedPage("new order", NewOrderPage);

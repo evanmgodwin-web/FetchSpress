@@ -205,6 +205,36 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   check(/guard && <UnsavedGuard/.test(src('src/components/ActionForm.tsx')) && /navigateAfterSave\(router, res\.redirectTo\)/.test(src('src/components/ActionForm.tsx')), 'ActionForm guard option shows the warning and opens redirects with navigateAfterSave');
 }
 
+// Confirmations are modals (backlog 39, decision 141): one shared ConfirmDialog, never an inline "are you sure" on the page.
+{
+  const src = (f) => readFileSync(join(root, f), 'utf8');
+  for (const f of ['src/components/NewOrderForm.tsx', 'src/components/RemoveDocumentButton.tsx', 'src/components/CartonCount.tsx']) {
+    check(/<ConfirmDialog\b/.test(src(f)), `${f} asks for confirmation in the shared modal`);
+  }
+  check(!/className="note">Changing supplier/.test(src('src/components/NewOrderForm.tsx')), 'New order does not show the supplier-change notice inline');
+  check(!/Remove this document from the order\?<\/span>/.test(src('src/components/RemoveDocumentButton.tsx')), 'Remove document does not ask inline');
+  // Only the shared pieces draw their own <dialog>: the confirmation, the unsaved-changes warning, and the add-a-supplier-price form.
+  const dialogOwners = new Set(['src/components/ConfirmDialog.tsx', 'src/components/UnsavedGuard.tsx', 'src/components/AddSupplierPriceDialog.tsx']);
+  const stray = [];
+  const walk = (d) => { for (const e of readdirSync(join(root, d), { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk(p); else if (/\.tsx$/.test(e.name) && /<dialog\b/.test(src(p)) && !dialogOwners.has(p)) stray.push(p); } };
+  walk('src');
+  check(stray.length === 0, `no screen draws its own <dialog> (use ConfirmDialog)${stray.length ? ': ' + stray.join(', ') : ''}`);
+}
+
+// Timing logs (backlog 38, decision 142): every database call is timed and the main screens log one line per load.
+{
+  const src = (f) => readFileSync(join(root, f), 'utf8');
+  check(/global: \{ fetch: timedFetch\(\) \}/.test(src('src/lib/supabase/server.ts')), 'the server Supabase client times every call');
+  check(/global: \{ fetch: timedFetch\(\) \}/.test(src('src/middleware.ts')), 'the sign-in check in the middleware is timed');
+  for (const f of ['layout.tsx', 'home/page.tsx', 'catalogue/page.tsx', 'catalogue/[id]/page.tsx', 'inventory/page.tsx', 'inventory/received/page.tsx', 'orders/page.tsx', 'orders/[id]/page.tsx', 'orders/new/page.tsx', 'suppliers/page.tsx', 'suppliers/[id]/page.tsx', 'finances/page.tsx']) {
+    check(/export default timedPage\(/.test(src(`src/app/(app)/${f}`)), `(app)/${f} logs its load time`);
+  }
+  check(!/from "node:async_hooks"/.test(src('src/lib/timing.ts')), 'timing.ts has no Node-only imports (it runs in the middleware)');
+}
+
+// The order History shows an order-date change (backlog 50, decision 143).
+check(/order_date_change: "Order date changed"/.test(readFileSync(join(root, 'src', 'app', '(app)', 'orders', '[id]', 'page.tsx'), 'utf8')), 'the order History labels an order-date change');
+
 // Unit costs (decision 135): every unit cost box is the shared CostInput, which stops a third decimal being typed.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/CostInput\.tsx$/.test(x))) {
   const t = readFileSync(f, 'utf8');
