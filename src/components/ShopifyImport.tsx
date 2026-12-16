@@ -8,7 +8,7 @@ import { UnsavedGuard } from "@/components/UnsavedGuard";
 import { importBatch, importImages, loadShopifyFeed, type ImportResult } from "@/app/(app)/catalogue/import/actions";
 import { emptyUndo, saveUndo, undoSize } from "@/lib/importUndo";
 import {
-  DEFAULT_MAP, SOURCES, TARGETS, buildReview, mapErrors, readShopifyCsv, willImport,
+  DEFAULT_MAP, SOURCES, SYNC_MAP, TARGETS, buildReview, mapErrors, readShopifyCsv, willImport,
   type Existing, type FeedProduct, type Lookups, type SourceKey, type TargetKey,
 } from "@/lib/shopifyImport";
 
@@ -39,6 +39,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
   const [result, setResult] = useState<ImportResult | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
+  const fromStore = feed.some((p) => p.shopifyId !== undefined);
   const errs = mapErrors(map);
   const rows = useMemo(
     () => (step >= 3 ? buildReview(feed, { map, variants, create, update, drafts }, existing, lookups) : []),
@@ -71,7 +72,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
     try {
       const res = await loadShopifyFeed();
       if (!res.ok || !res.products) { setError(res.message ?? "The products could not be read from Shopify."); return; }
-      setFeed(res.products); setFileName(`Shopify store ${res.shop}`); setNotes(res.notes ?? []); setStep(2);
+      setFeed(res.products); setFileName(`Shopify store ${res.shop}`); setNotes(res.notes ?? []); setMap({ ...SYNC_MAP }); setStep(2);
     } catch { setError("The connection was interrupted. Try again."); }
     finally { setSyncing(false); }
   }
@@ -122,7 +123,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
   }
 
   function again() {
-    setStep(1); setFeed([]); setFileName(""); setNotes([]); setExcluded({}); setFilter("all"); setResult(null); setImages(null); setError("");
+    setStep(1); setFeed([]); setFileName(""); setNotes([]); setMap({ ...DEFAULT_MAP }); setExcluded({}); setFilter("all"); setResult(null); setImages(null); setError("");
     if (input.current) input.current.value = "";
   }
 
@@ -130,7 +131,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
   const example = (k: SourceKey): string => {
     const p = feed[0]; const v = p?.variants[0];
     if (!p || !v) return "";
-    return ({ title: p.title, sku: v.sku, barcode: v.barcode, price: v.price, vendor: p.vendor, type: p.type } as Record<SourceKey, string>)[k];
+    return ({ title: p.title, sku: v.sku, barcode: v.barcode, price: v.price, vendor: p.vendor, type: p.type, image: v.image || p.image, collection: p.collection ?? "" } as Record<SourceKey, string>)[k];
   };
 
   return (
@@ -189,7 +190,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
             <table className="mapt">
               <thead><tr><th>Shopify field</th><th>Example</th><th>Our field</th></tr></thead>
               <tbody>
-                {SOURCES.map((s) => (
+                {SOURCES.filter((s) => s.key !== "collection" || fromStore).map((s) => (
                   <tr key={s.key}>
                     <td><b>{s.label}</b></td>
                     <td className="mono small muted">{example(s.key) || "—"}</td>
@@ -200,7 +201,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
                     </td>
                   </tr>
                 ))}
-                <tr aria-disabled="true">
+                {!fromStore && <tr aria-disabled="true">
                   <td><b>Collections</b></td>
                   <td className="mono small muted">Not in the CSV file</td>
                   <td>
@@ -208,13 +209,17 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
                       <option value="category">Category</option>
                     </select>
                   </td>
-                </tr>
+                </tr>}
               </tbody>
             </table>
           </div>
+          {fromStore ? (
+            <p className="small muted notes-i"><b>Collections → Category:</b> each product is placed in the first collection it belongs to (Shopify's automatic “Home page” collection is skipped). Products in no collection get no category from this field. Vendor is set to “Do not import” so Category is not filled twice; change either one if you prefer.</p>
+          ) : (
           <p id="collections-note" className="small muted notes-i">
             <b>Collections → Category</b> is only available when you import through a direct Shopify connection. Shopify leaves collections out of its product CSV export, so this is a limit of the file, not of FetchSpress. With the connection, each product is placed in the first collection it belongs to, and you can change it before importing.
           </p>
+          )}
           {errs.length > 0 && <div className="errs" role="alert">{errs.join(" ")}</div>}
           <fieldset className="opts">
             <legend>Variants</legend>

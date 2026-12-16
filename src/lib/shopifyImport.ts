@@ -3,7 +3,7 @@
 // (review step) and is easy to test. The server re-checks everything before it writes.
 import { parseCsv } from "@/lib/csv";
 
-export type SourceKey = "title" | "sku" | "barcode" | "price" | "vendor" | "type" | "image";
+export type SourceKey = "title" | "sku" | "barcode" | "price" | "vendor" | "type" | "image" | "collection";
 export type TargetKey = "name" | "sku" | "gtin" | "msrp" | "category" | "subcategory" | "image" | "notes" | "skip";
 
 export const SOURCES: { key: SourceKey; label: string }[] = [
@@ -14,6 +14,7 @@ export const SOURCES: { key: SourceKey; label: string }[] = [
   { key: "vendor", label: "Vendor" },
   { key: "type", label: "Type" },
   { key: "image", label: "Image Src" },
+  { key: "collection", label: "Collections" }, // only when the products come from the store connection (decision 151)
 ];
 export const TARGETS: { key: TargetKey; label: string }[] = [
   { key: "name", label: "Name" },
@@ -27,11 +28,13 @@ export const TARGETS: { key: TargetKey; label: string }[] = [
   { key: "skip", label: "Do not import" },
 ];
 export const DEFAULT_MAP: Record<SourceKey, TargetKey> = {
-  title: "name", sku: "sku", barcode: "gtin", price: "msrp", vendor: "category", type: "subcategory", image: "image",
+  title: "name", sku: "sku", barcode: "gtin", price: "msrp", vendor: "category", type: "subcategory", image: "image", collection: "skip",
 };
+/** Defaults for products read from the store: the first collection is the Category (decision 80b) and Vendor is left out, so Category is not mapped twice. */
+export const SYNC_MAP: Record<SourceKey, TargetKey> = { ...DEFAULT_MAP, vendor: "skip", collection: "category" };
 
 export type FeedVariant = { shopifyId?: string; sku: string; barcode: string; price: string; cost: string; variantTitle: string; image: string };
-export type FeedProduct = { shopifyId?: string; handle: string; title: string; vendor: string; type: string; status: string; image: string; variants: FeedVariant[] };
+export type FeedProduct = { shopifyId?: string; collection?: string; handle: string; title: string; vendor: string; type: string; status: string; image: string; variants: FeedVariant[] };
 
 export const MAX_ROWS = 20000;
 
@@ -144,7 +147,7 @@ export function buildReview(feed: FeedProduct[], opt: Options, existing: Existin
     const variants = opt.variants === "first" ? p.variants.slice(0, 1) : p.variants;
     variants.forEach((v, idx) => {
       const title = p.title + (opt.variants === "each" && v.variantTitle ? " – " + v.variantTitle : "");
-      const src: Record<SourceKey, string> = { title, sku: v.sku, barcode: v.barcode, price: v.price, vendor: p.vendor, type: p.type, image: v.image || p.image };
+      const src: Record<SourceKey, string> = { title, sku: v.sku, barcode: v.barcode, price: v.price, vendor: p.vendor, type: p.type, image: v.image || p.image, collection: p.collection ?? "" };
       const val: Partial<Record<TargetKey, string>> = {};
       for (const [t, s] of Object.entries(inverse) as [TargetKey, SourceKey][]) val[t] = src[s].trim();
       const issues: Issue[] = [];
