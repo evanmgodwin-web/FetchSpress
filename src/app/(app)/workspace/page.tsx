@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { Chip } from "@/components/Chip";
 import { ActionForm } from "@/components/ActionForm";
+import { DisconnectShopifyButton, ShopifyConnectForm } from "@/components/ShopifyConnect";
 import { fmtDate } from "@/lib/format";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -20,6 +21,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const invitesRes = isOwner ? await supabase.from("workspace_invites").select("id, email, role, expires_at").eq("workspace_id", workspace.id).order("created_at") : null;
   const invites = (invitesRes && !invitesRes.error ? (invitesRes.data ?? []) : []) as Invite[];
   const owners = members.filter((m) => m.role === "owner").length;
+  // Who is connected is visible to every member; the access token is never readable by the browser (decision 148).
+  const shopifyRes = await supabase.from("shopify_connections").select("shop_domain, connected_at").eq("workspace_id", workspace.id).maybeSingle();
+  const shopify = (shopifyRes.error ? null : shopifyRes.data) as { shop_domain: string; connected_at: string } | null;
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
@@ -92,6 +96,25 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         </div>
 
         <div className="stack">
+          <section className="card">
+            <header><h3>Shopify</h3>{shopify && <Chip tone="good">Connected</Chip>}</header>
+            {shopify ? (
+              <>
+                <p style={{ marginTop: 0 }}><b>{shopify.shop_domain}</b><span className="small muted" style={{ display: "block" }}>Connected {fmtDate(new Date(shopify.connected_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))} · read-only access to products</span></p>
+                {isOwner ? (
+                  <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                    <ActionForm name="workspace.checkShopify"><button type="submit">Check connection</button></ActionForm>
+                    <DisconnectShopifyButton shop={shopify.shop_domain} />
+                  </div>
+                ) : <p className="muted small" style={{ marginBottom: 0 }}>Only an Owner can check or change the connection.</p>}
+              </>
+            ) : isOwner ? (
+              <>
+                <p className="muted" style={{ marginTop: 0 }}>Connect your Shopify store so products can be brought in without a CSV. FetchSpress only gets permission to read products. It never changes anything in Shopify.</p>
+                <ShopifyConnectForm />
+              </>
+            ) : <p className="muted" style={{ margin: 0 }}>Not connected. An Owner can connect a Shopify store here.</p>}
+          </section>
           {isOwner ? (
             <>
               <section className="card">

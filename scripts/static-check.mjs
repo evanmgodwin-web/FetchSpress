@@ -71,7 +71,7 @@ for (const t of tables) {
   if (t === 'workspaces') continue;
   const b = body(t);
   check(/workspace_id\s+uuid\s+(not null|primary key)/.test(b), `public.${t} has workspace_id uuid not null (or as primary key)`);
-  if (['workspace_members', 'order_counters', 'inventory_counters', 'capture_links'].includes(t)) continue;
+  if (['workspace_members', 'order_counters', 'inventory_counters', 'capture_links', 'shopify_connections'].includes(t)) continue;
   check(/unique \(workspace_id, id\)/.test(b), `public.${t} has UNIQUE (workspace_id, id) for composite FKs`);
 }
 for (const t of tables) {
@@ -288,6 +288,19 @@ const tones = (/export type ChipTone = ([^;]+);/.exec(chipSrc)?.[1].match(/"(\w+
 check(tones.length >= 6, 'the Chip component lists its tones');
 for (const tn of tones.filter((x) => x !== 'neutral')) check(new RegExp(`\\.lbl-${tn}\\{`).test(cssAll), `the Chip tone "${tn}" has a colour rule`);
 check(!/\.(tag|pill|itag)\b[.:{\s]|\.s-(pending|in_production|shipped|delivered|canceled|archived|voided)\b/.test(cssAll), 'no leftover styles for the old label classes');
+
+// Shopify connection (decision 148): the secrets stay on the server and the redirect is verified.
+{
+  const read = (f) => readFileSync(f, 'utf8');
+  const touchesToken = srcFiles.filter((f) => /access_token_encrypted/.test(read(f)));
+  check(touchesToken.length === 0, 'the saved Shopify token column is never read by app code (only the owner-only functions touch it)');
+  const clientSide = srcFiles.filter((f) => /^['"]use client['"]/.test(read(f)));
+  check(clientSide.every((f) => !/SHOPIFY_CLIENT_SECRET|SHOPIFY_TOKEN_KEY|secretBox|node:crypto/.test(read(f))), 'no browser code touches the Shopify secrets, the token key or the crypto helpers');
+  check(srcFiles.every((f) => !/NEXT_PUBLIC_SHOPIFY/.test(read(f))), 'no Shopify setting is exposed to the browser (nothing named NEXT_PUBLIC_SHOPIFY)');
+  const cb = read(join(root, 'src', 'app', 'api', 'shopify', 'callback', 'route.ts'));
+  check(/verifyShopifyHmac/.test(cb) && /readAttempt/.test(cb) && /attempt\.state/.test(cb) && /encryptSecret/.test(cb), 'the Shopify callback verifies the signature and the attempt, and saves the token encrypted');
+  check(/SHOPIFY_SCOPES\s*=\s*"read_products"/.test(read(join(root, 'src', 'lib', 'shopifyAuth.ts'))), 'the Shopify connection asks for read-only product access and nothing more');
+}
 
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
 for (const f of failures) console.log('FAIL', f);

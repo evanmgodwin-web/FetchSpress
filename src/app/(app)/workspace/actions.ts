@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { UUID_RE } from "@/lib/format";
 import { Check, failFields, failTo, friendlyDbError, text } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
+import { decryptSecret } from "@/lib/secretBox";
+import { shopifyOverview } from "@/lib/shopifyAuth";
 
 const HERE = "/workspace";
 const done = (note: string): never => failTo(HERE, note, "ok");
@@ -77,4 +79,28 @@ export async function removeMember(formData: FormData): Promise<void> {
   if (!data || data.length === 0) return failTo(HERE, "Only an Owner can remove people.");
   revalidatePath(HERE);
   return done("Member removed. Their access ended right away; the orders and files they created stay.");
+}
+
+/** Asks the connected Shopify store for its name and product count, to prove the connection works (decision 148). */
+export async function checkShopify(): Promise<void> {
+  const { supabase, workspace } = await requireWorkspace();
+  const conn = await supabase.from("shopify_connections").select("shop_domain").eq("workspace_id", workspace.id).maybeSingle();
+  const shop = (conn.data as { shop_domain?: string } | null)?.shop_domain;
+  if (!shop) return failTo(HERE, "Shopify is not connected.");
+  const secret = await supabase.rpc("shopify_connection_secret", { p_workspace_id: workspace.id });
+  if (secret.error || !secret.data) return failTo(HERE, secret.error?.code === "42501" ? "Only an Owner can use the Shopify connection." : "The saved connection could not be read. Disconnect and connect again.");
+  try {
+    const o = await shopifyOverview(shop, decryptSecret(String(secret.data)));
+    return done(`Connection works: ${o.name} has ${o.products} product${o.products === 1 ? "" : "s"}.`);
+  } catch (e) {
+    return failTo(HERE, e instanceof Error ? e.message : "The connection could not be checked.");
+  }
+}
+
+export async function disconnectShopify(): Promise<void> {
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.rpc("shopify_disconnect", { p_workspace_id: workspace.id });
+  if (error) return failTo(HERE, error.code === "42501" ? "Only an Owner can disconnect Shopify." : explain(error, "The disconnect"));
+  revalidatePath(HERE);
+  return done("Shopify disconnected.");
 }

@@ -339,3 +339,45 @@ eq(tm.callLabel("POST","https://x.supabase.co/rest/v1/rpc/search_products"),"POS
 eq(tm.callLabel("get","https://x.supabase.co/auth/v1/user"),"GET auth/user","timing: the sign-in check");
 eq(tm.callLabel("POST","https://x.supabase.co/storage/v1/object/sign/workspace-files/a/b.png"),"POST storage/object/sign","timing: file storage");
 eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an unknown address keeps its first three parts");
+// Shopify connection (decision 148): the shop name rule, the secret box and the signed redirect checks
+{
+  const tsm = (f) => ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
+  fs.writeFileSync(path.join(tmp, "shopifyShop.mjs"), tsm("shopifyShop"));
+  fs.writeFileSync(path.join(tmp, "secretBox.mjs"), tsm("secretBox"));
+  fs.writeFileSync(path.join(tmp, "shopifyAuth.mjs"), tsm("shopifyAuth").replace(/from "@\/lib\/shopifyShop"/g, 'from "./shopifyShop.mjs"'));
+  const sh = await import(pathToFileURL(path.join(tmp, "shopifyShop.mjs")).href);
+  const sb = await import(pathToFileURL(path.join(tmp, "secretBox.mjs")).href);
+  const sa = await import(pathToFileURL(path.join(tmp, "shopifyAuth.mjs")).href);
+  eq(sh.normalizeShop("bitlounger"),"bitlounger.myshopify.com","shopify: a bare store name gets the Shopify domain");
+  eq(sh.normalizeShop("  https://BitLounger.myshopify.com/admin "),"bitlounger.myshopify.com","shopify: a pasted address is cleaned up");
+  eq(sh.normalizeShop("evil.example.com"),null,"shopify: a store outside myshopify.com is refused");
+  eq(sh.normalizeShop("a.myshopify.com.evil.com"),null,"shopify: a look-alike address is refused");
+  eq(sh.normalizeShop(""),null,"shopify: nothing typed is refused");
+  const key = Buffer.alloc(32, 7).toString("base64");
+  const enc = sb.encryptSecret("shpat_abc123", key);
+  eq(enc.startsWith("v1.") && !enc.includes("shpat_abc123"),true,"secret box: the saved form hides the token");
+  eq(sb.decryptSecret(enc, key),"shpat_abc123","secret box: decrypts what it encrypted");
+  eq(sb.encryptSecret("shpat_abc123", key)===enc,false,"secret box: a fresh random value each time");
+  let threw = false; try { sb.decryptSecret(enc, Buffer.alloc(32, 8).toString("base64")); } catch { threw = true; }
+  eq(threw,true,"secret box: the wrong key does not decrypt");
+  threw = false; try { sb.decryptSecret(enc.slice(0, -2) + "xx", key); } catch { threw = true; }
+  eq(threw,true,"secret box: a changed value does not decrypt");
+  threw = false; try { sb.encryptSecret("x", "short"); } catch { threw = true; }
+  eq(threw,true,"secret box: a missing or short key is refused");
+  const { createHmac } = await import("node:crypto");
+  const secret = "app-secret";
+  const q = new URLSearchParams({ code: "abc", shop: "bitlounger.myshopify.com", state: "s1", timestamp: "1700000000" });
+  const msg = [...q.entries()].sort(([a],[b]) => a < b ? -1 : 1).map(([k,v]) => `${k}=${v}`).join("&");
+  q.set("hmac", createHmac("sha256", secret).update(msg).digest("hex"));
+  eq(sa.verifyShopifyHmac(q, secret),true,"shopify: a genuine redirect passes the signature check");
+  q.set("shop", "other.myshopify.com");
+  eq(sa.verifyShopifyHmac(q, secret),false,"shopify: an altered redirect fails the signature check");
+  eq(sa.verifyShopifyHmac(new URLSearchParams({ code: "abc" }), secret),false,"shopify: a redirect with no signature fails");
+  const cookie = sa.signAttempt({ state: "s1", workspaceId: "w1", shop: "bitlounger.myshopify.com", exp: 2000 }, secret);
+  eq(sa.readAttempt(cookie, secret, 1000)?.state,"s1","shopify: a fresh attempt cookie is read back");
+  eq(sa.readAttempt(cookie, secret, 3000),null,"shopify: an expired attempt cookie is refused");
+  const tampered = cookie.slice(0, 5) + (cookie[5] === "A" ? "B" : "A") + cookie.slice(6);
+  eq(sa.readAttempt(tampered, secret, 1000),null,"shopify: a changed attempt cookie is refused");
+  eq(sa.readAttempt(cookie, "other-secret", 1000),null,"shopify: an attempt cookie signed with another secret is refused");
+  eq(sa.authorizeUrl("bitlounger.myshopify.com","cid","https://x.app/api/shopify/callback","st").startsWith("https://bitlounger.myshopify.com/admin/oauth/authorize?client_id=cid&scope=read_products"),true,"shopify: the approve link asks only for read_products");
+}

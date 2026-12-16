@@ -1065,5 +1065,43 @@ select tap.login_anon();
 select tap.throws($q$delete from public.files$q$, '42501', 'anon cannot delete files');
 select tap.logout();
 
+\echo '== Shopify connection (backlog 64, decision 148)'
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.throws($q$select public.shopify_save_connection(current_setting('tap.ws_a')::uuid, 'bitlounger.myshopify.com', 'v1.x.y.z', 'read_products')$q$, '42501', 'a Member cannot connect Shopify');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.throws($q$select public.shopify_save_connection(current_setting('tap.ws_a')::uuid, 'bitlounger.myshopify.com', 'v1.x.y.z', 'read_products')$q$, '42501', 'an Owner of another workspace cannot connect Shopify to mine');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.throws($q$select public.shopify_save_connection(current_setting('tap.ws_a')::uuid, 'not-a-shop.example.com', 'v1.x.y.z', 'read_products')$q$, '23514', 'only a myshopify.com address can be saved');
+select tap.throws($q$select public.shopify_save_connection(current_setting('tap.ws_a')::uuid, 'bitlounger.myshopify.com', '  ', 'read_products')$q$, '23514', 'an empty token cannot be saved');
+select public.shopify_save_connection(current_setting('tap.ws_a')::uuid, 'bitlounger.myshopify.com', 'v1.aaa.bbb.ccc', 'read_products');
+select tap.count_is($q$select 1 from public.shopify_connections$q$, 1, 'an Owner can connect Shopify and see the connection');
+select tap.ok(public.shopify_connection_secret(current_setting('tap.ws_a')::uuid) = 'v1.aaa.bbb.ccc', 'an Owner gets the encrypted token for the server to use');
+select public.shopify_save_connection(current_setting('tap.ws_a')::uuid, 'second.myshopify.com', 'v1.ddd.eee.fff', 'read_products');
+select tap.count_is($q$select 1 from public.shopify_connections$q$, 1, 'connecting again replaces the connection (one store per workspace)');
+select tap.throws($q$select access_token_encrypted from public.shopify_connections$q$, '42501', 'even an Owner cannot read the token column directly');
+select tap.throws($q$insert into public.shopify_connections (workspace_id, shop_domain, access_token_encrypted) values (gen_random_uuid(), 'x.myshopify.com', 'v1.a.b.c')$q$, '42501', 'a client cannot write the table directly');
+select tap.logout();
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.count_is($q$select 1 from public.shopify_connections$q$, 1, 'a Member can see which store is connected');
+select tap.throws($q$select access_token_encrypted from public.shopify_connections$q$, '42501', 'a Member cannot read the token column');
+select tap.throws($q$select public.shopify_connection_secret(current_setting('tap.ws_a')::uuid)$q$, '42501', 'a Member cannot get the token');
+select tap.throws($q$select public.shopify_disconnect(current_setting('tap.ws_a')::uuid)$q$, '42501', 'a Member cannot disconnect Shopify');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.shopify_connections$q$, 0, 'another workspace cannot see my Shopify connection');
+select tap.logout();
+select tap.login_anon();
+select tap.throws($q$select public.shopify_connection_secret(current_setting('tap.ws_a')::uuid)$q$, '42501', 'anonymous visitors cannot get the token');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok(exists (select 1 from public.audit_events where table_name = 'shopify_connections' and action = 'shopify_connect'), 'connecting Shopify is written to the History');
+select tap.ok(not exists (select 1 from public.audit_events where table_name = 'shopify_connections' and (previous_values::text like '%v1.%' or new_values::text like '%v1.%')), 'the token never appears in the History');
+select public.shopify_disconnect(current_setting('tap.ws_a')::uuid);
+select tap.count_is($q$select 1 from public.shopify_connections$q$, 0, 'an Owner can disconnect Shopify');
+select tap.ok(exists (select 1 from public.audit_events where table_name = 'shopify_connections' and action = 'shopify_disconnect'), 'disconnecting Shopify is written to the History');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

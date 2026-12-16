@@ -29,7 +29,7 @@ const REGISTRY: Record<string, Act> = {
   "categories.renameSubcategory": categories.renameSubcategory, "categories.deleteSubcategory": categories.deleteSubcategory,
   "suppliers.saveSupplier": suppliers.saveSupplier, "suppliers.setSupplierArchived": suppliers.setSupplierArchived,
   "workspace.saveWorkspace": workspace.saveWorkspace, "workspace.inviteMember": workspace.inviteMember,
-  "workspace.cancelInvite": workspace.cancelInvite, "workspace.changeRole": workspace.changeRole, "workspace.removeMember": workspace.removeMember,
+  "workspace.cancelInvite": workspace.cancelInvite, "workspace.changeRole": workspace.changeRole, "workspace.checkShopify": () => workspace.checkShopify(), "workspace.disconnectShopify": () => workspace.disconnectShopify(), "workspace.removeMember": workspace.removeMember,
   // Actions that take ids and return an error text (or nothing) are wrapped to read their ids from the form.
   "suppliers.removePhoto": (fd) => clearSupplierPhoto(String(fd.get("id") ?? "")),
   "catalogue.removeImage": (fd) => clearProductImage(String(fd.get("id") ?? "")),
