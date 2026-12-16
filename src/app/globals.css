@@ -806,3 +806,9 @@ th:hover .sorth svg,.sorth:focus-visible svg{opacity:1}
 
 /* Daily summary sentences are running text: the order numbers and words flow in one line instead of being spread out like a two-column row (decision 139) */
 ul.plain.insights li{display:block}
+
+/* The document paperclip on the Orders list (backlog 61, decision 147) */
+.docbadge{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-size:13px;position:relative;z-index:1}
+.docbadge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.docbadge.none{color:var(--muted);opacity:.45}
+.ocfoot{justify-content:space-between;align-items:center}

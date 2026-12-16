@@ -6,6 +6,8 @@ import { chunk, searchWords } from "@/lib/paging";
 export type OrderFinance = {
   id: string; order_number: string; order_date: string; status: OrderStatus; supplier_id: string; supplier_name: string;
   tracking_url: string | null; production_ends_on: string | null; delivered_on: string | null; totals: OrderTotals;
+  /** Names of the documents attached to the order (backlog 61), newest first. Only the Orders list loads them. */
+  documents?: string[];
 };
 
 type Row = { order_id: string };
@@ -29,6 +31,17 @@ async function rowsForOrders<T>(supabase: SupabaseClient, table: string, columns
   return out;
 }
 
+
+/** The names of each order's documents (not removed ones), newest first, for the file indicator on the Orders list (decision 147). */
+async function documentNames(supabase: SupabaseClient, ws: string, ids: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  for (const ids50 of chunk(ids, 50)) {
+    const { data } = await supabase.from("files").select("order_id, original_name").eq("workspace_id", ws).eq("purpose", "order_document").is("removed_at", null)
+      .in("order_id", ids50).order("created_at", { ascending: false }).limit(1000);
+    for (const f of (data ?? []) as { order_id: string; original_name: string }[]) { const a = out.get(f.order_id); if (a) a.push(f.original_name); else out.set(f.order_id, [f.original_name]); }
+  }
+  return out;
+}
 
 type Opts = { status?: string; search?: string; supplierId?: string; limit?: number; offset?: number; sort?: { key: string; dir: "asc" | "desc" } | null };
 
@@ -75,12 +88,14 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
     rowsForOrders<Row & { type: string; amount: number | string; voided_at: string | null }>(supabase, "payments", "id, order_id, type, amount, voided_at", ws, ids),
   ]);
   const lines = group(linesAll), freight = group(freightAll), pays = group(paysAll);
+  const docs = await documentNames(supabase, ws, ids);
   return {
     total: ordersRes.count ?? rows.length,
     orders: rows.map((o) => ({
       ...o,
       supplier_name: names.get(o.supplier_id) ?? "—",
       totals: orderTotals(lines.get(o.id) ?? [], freight.get(o.id) ?? [], pays.get(o.id) ?? []),
+      documents: docs.get(o.id) ?? [],
     })),
   };
 }
