@@ -2,6 +2,7 @@ import { fmtCost } from "@/lib/costInput";
 import { CostInput } from "@/components/CostInput";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ProductActions } from "@/components/ProductSelection";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { AddSupplierPriceDialog } from "@/components/AddSupplierPriceDialog";
@@ -45,8 +46,8 @@ async function ProductPage({ params, searchParams }: {
   const ws = workspace.id;
   const cur = workspace.currency;
 
-  const productRes = await supabase.from("products").select("id, name, sku, category_id, subcategory_id, gtin, msrp, length_value, width_value, height_value, dimension_unit, notes, primary_image_file_id").eq("workspace_id", ws).eq("id", id).maybeSingle();
-  const product = productRes.data as { id: string; name: string; sku: string; category_id: string | null; subcategory_id: string | null; gtin: string | null; msrp: number | string | null; length_value: number | string | null; width_value: number | string | null; height_value: number | string | null; dimension_unit: string; notes: string | null; primary_image_file_id: string | null } | null;
+  const productRes = await supabase.from("products").select("id, name, sku, category_id, subcategory_id, gtin, msrp, length_value, width_value, height_value, dimension_unit, notes, primary_image_file_id, archived_at").eq("workspace_id", ws).eq("id", id).maybeSingle();
+  const product = productRes.data as { id: string; name: string; sku: string; category_id: string | null; subcategory_id: string | null; gtin: string | null; msrp: number | string | null; length_value: number | string | null; width_value: number | string | null; height_value: number | string | null; dimension_unit: string; notes: string | null; primary_image_file_id: string | null; archived_at: string | null } | null;
   if (!product) notFound();
 
   const [categoriesRes, subcategoriesRes, pricesRes, suppliersRes, levelRes, linesRes] = await Promise.all([
@@ -179,12 +180,13 @@ async function ProductPage({ params, searchParams }: {
     <>
       <div className="pagehead">
         <div>
-          <h1>{product.name}</h1>
+          <h1>{product.name}{product.archived_at && <> <Chip>Archived</Chip></>}</h1>
           <p className="muted"><span className="mono">{product.sku}</span>{level && <> · <Link href="/inventory">{level.cartons_on_hand} carton{level.cartons_on_hand === 1 ? "" : "s"} on hand</Link></>}</p>
         </div>
         <div className="row">
           <Link className="btn primary" href={`/orders/new?product=${id}`}>New order</Link>
           <Link className="btn" href={`/catalogue/${id}/edit`}>Edit product</Link>
+          <ProductActions id={id} name={product.name} archived={!!product.archived_at} />
           <Link className="btn" href="/catalogue">Back to catalogue</Link>
         </div>
       </div>

@@ -812,3 +812,22 @@ ul.plain.insights li{display:block}
 .docbadge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .docbadge.none{color:var(--muted);opacity:.45}
 .ocfoot{justify-content:space-between;align-items:center}
+
+/* Select, archive and delete products (decision 153).
+   Checkboxes are hidden until the person points at the corner where one belongs or focuses it; once anything is selected every
+   row and card shows an empty box. The space is always reserved, so nothing shifts when a box appears. */
+.selcol{width:36px;padding-right:0}
+.selbox{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent);opacity:0;transition:opacity .12s}
+.selbox:checked,.selbox:focus-visible,.selecting .selbox{opacity:1}
+@media (hover:hover){
+  .selcol:hover .selbox,.cardsel:hover .selbox,tr:hover>.selcol:hover .selbox{opacity:1}
+}
+.pcard{position:relative}
+.cardsel{position:absolute;top:0;left:0;z-index:2;width:56px;height:56px;padding:8px;line-height:0;display:flex;align-items:flex-start;justify-content:flex-start}
+.cardsel .selbox{background:var(--surface);border-radius:4px;box-shadow:0 0 0 4px var(--surface)}
+tr.archived>td,.pcard.archived .pbody,.pcard.archived .pimg{opacity:.6}
+tr.archived>td.selcol{opacity:1}
+.selecting tr[data-qv],.selecting .pcard[data-qv]{cursor:default}
+.selhint{margin-left:4px}
+@media (pointer:coarse){.pcard[data-qv],tr[data-qv]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
+.bulkbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px}

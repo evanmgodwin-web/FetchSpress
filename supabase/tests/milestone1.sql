@@ -1134,5 +1134,35 @@ delete from public.shopify_ignored where shopify_variant_id = 'gid://shopify/Pro
 select tap.count_is($q$select 1 from public.shopify_ignored$q$, 0, 'a Member can restore an ignored variant');
 select tap.logout();
 
+-- Archive and delete products (decision 153)
+select tap.login('22222222-2222-4222-8222-222222222222');
+with ins as (insert into public.products (workspace_id, name, sku) values (current_setting('tap.ws_a')::uuid, 'Archive me', 'arc-1') returning id) select set_config('tap.arc_p', id::text, false) from ins;
+select tap.ok((select count(*) from public.search_products(current_setting('tap.ws_a')::uuid, 'archive me', 50, 0)) = 1, 'an active product is found by the default search');
+select tap.ok(public.set_products_archived(current_setting('tap.ws_a')::uuid, array[current_setting('tap.arc_p')::uuid], true) = 1, 'a Member can archive a product');
+select tap.ok((select count(*) from public.search_products(current_setting('tap.ws_a')::uuid, 'archive me', 50, 0)) = 0, 'an archived product is hidden from the default search');
+select tap.ok((select count(*) from public.search_products(current_setting('tap.ws_a')::uuid, 'archive me', 50, 0, null, 'asc', 'archived')) = 1, 'the archived view finds it');
+select tap.ok((select count(*) from public.search_products(current_setting('tap.ws_a')::uuid, 'archive me', 50, 0, null, 'asc', 'all')) = 1, 'the all view finds it');
+select tap.ok(public.set_products_archived(current_setting('tap.ws_a')::uuid, array[current_setting('tap.arc_p')::uuid], true) = 0, 'archiving an already archived product changes nothing');
+select tap.ok(public.set_products_archived(current_setting('tap.ws_a')::uuid, array[current_setting('tap.arc_p')::uuid], false) = 1, 'a Member can restore a product');
+select tap.ok((select count(*) from public.search_products(current_setting('tap.ws_a')::uuid, 'archive me', 50, 0)) = 1, 'a restored product is back in the default search');
+select tap.throws($q$select public.set_products_archived(current_setting('tap.ws_a')::uuid, (select array_agg(gen_random_uuid()) from generate_series(1, 201)), true)$q$, '22023', 'more than 200 products in one archive request is refused');
+-- a product nothing refers to is deleted, with its supplier price
+insert into public.supplier_products (workspace_id, product_id, supplier_id, current_unit_cost) values (current_setting('tap.ws_a')::uuid, current_setting('tap.arc_p')::uuid, current_setting('tap.a_supplier')::uuid, 1.00);
+select tap.ok(cardinality(public.delete_products(current_setting('tap.ws_a')::uuid, array[current_setting('tap.arc_p')::uuid])) = 0, 'a product nothing depends on is deleted (supplier price included)');
+select tap.count_is($q$select 1 from public.products where sku = 'arc-1'$q$, 0, 'the deleted product is gone');
+-- a product on an order is kept
+select tap.ok(current_setting('tap.a_p_gen')::uuid = (select (public.delete_products(current_setting('tap.ws_a')::uuid, array[current_setting('tap.a_p_gen')::uuid]))[1]), 'a product used by an order is kept and reported');
+select tap.count_is($q$select 1 from public.products where id = current_setting('tap.a_p_gen')::uuid$q$, 1, 'the kept product is still there');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.throws($q$select public.delete_products(current_setting('tap.ws_a')::uuid, array[current_setting('tap.a_p_gen')::uuid])$q$, '42501', 'another workspace cannot delete this one''s products');
+select tap.throws($q$select public.set_products_archived(current_setting('tap.ws_a')::uuid, array[current_setting('tap.a_p_gen')::uuid], true)$q$, '42501', 'another workspace cannot archive this one''s products');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok(exists (select 1 from public.audit_events where table_name = 'products' and action = 'product_archive'), 'archiving is written to the History');
+select tap.ok(exists (select 1 from public.audit_events where table_name = 'products' and action = 'product_unarchive'), 'restoring is written to the History');
+select tap.ok(exists (select 1 from public.audit_events where table_name = 'products' and action = 'product_delete' and previous_values->>'sku' = 'arc-1'), 'deleting is written to the History with the SKU');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

@@ -16,7 +16,7 @@ export async function searchOrderProducts(supplierId: string, query: string): Pr
   const q = String(query ?? "").trim().slice(0, 100);
   if (!q) return { ok: true, hits: [] };
   const { supabase, workspace } = await requireWorkspace();
-  const { data, error } = await supabase.rpc("search_products", { p_workspace: workspace.id, p_query: q, p_limit: 60, p_offset: 0 });
+  const { data, error } = await supabase.rpc("search_products", { p_workspace: workspace.id, p_query: q, p_limit: 60, p_offset: 0, p_archived: "active" });
   if (error) return { ok: false, error: "The product search is not available right now. Try again in a moment." };
   const rows = (data ?? []) as Row[];
   const costs = await pricesFor(supplierId, rows.map((r) => r.id));

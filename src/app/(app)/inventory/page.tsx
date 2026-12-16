@@ -32,7 +32,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
 
   // One page of products (a search looks through every product, decision 99), plus the totals across the whole workspace.
   const [pageRes, countRes, allLevels] = await Promise.all([
-    supabase.rpc("search_products", { p_workspace: ws, p_query: q.trim(), p_limit: pageSize, p_offset: offset, ...(sort ? { p_sort: sort.key, p_dir: sort.dir } : {}) }),
+    supabase.rpc("search_products", { p_workspace: ws, p_query: q.trim(), p_limit: pageSize, p_offset: offset, p_archived: "all", ...(sort ? { p_sort: sort.key, p_dir: sort.dir } : {}) }),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
     allRows<Level>(supabase, "inventory_levels", ws, "product_id, cartons_on_hand, needs_reorder, stock_status", "product_id"),
   ]);
