@@ -1164,5 +1164,53 @@ select tap.ok(exists (select 1 from public.audit_events where table_name = 'prod
 select tap.ok(exists (select 1 from public.audit_events where table_name = 'products' and action = 'product_delete' and previous_values->>'sku' = 'arc-1'), 'deleting is written to the History with the SKU');
 select tap.logout();
 
+-- Products in several categories (decision 156)
+select tap.login('22222222-2222-4222-8222-222222222222');
+with c as (insert into public.categories (workspace_id, name, sort_order) values (current_setting('tap.ws_a')::uuid, 'MC System', -20) returning id) select set_config('tap.mc_sys', id::text, false) from c;
+with c as (insert into public.categories (workspace_id, name, sort_order) values (current_setting('tap.ws_a')::uuid, 'MC Brand', -10) returning id) select set_config('tap.mc_brand', id::text, false) from c;
+with c as (insert into public.categories (workspace_id, name, sort_order) values (current_setting('tap.ws_a')::uuid, 'MC Pre-Order', -5) returning id) select set_config('tap.mc_pre', id::text, false) from c;
+with c as (insert into public.subcategories (workspace_id, category_id, name, sort_order) values (current_setting('tap.ws_a')::uuid, current_setting('tap.mc_sys')::uuid, 'MC NES', 1) returning id) select set_config('tap.mc_nes', id::text, false) from c;
+with c as (insert into public.subcategories (workspace_id, category_id, name, sort_order) values (current_setting('tap.ws_a')::uuid, current_setting('tap.mc_sys')::uuid, 'MC SNES', 2) returning id) select set_config('tap.mc_snes', id::text, false) from c;
+with c as (insert into public.subcategories (workspace_id, category_id, name, sort_order) values (current_setting('tap.ws_a')::uuid, current_setting('tap.mc_brand')::uuid, 'MC Nintendo', 1) returning id) select set_config('tap.mc_nin', id::text, false) from c;
+with ins as (insert into public.products (workspace_id, name, sku) values (current_setting('tap.ws_a')::uuid, 'Multi cat', 'mc-1') returning id) select set_config('tap.mc_p', id::text, false) from ins;
+select public.set_product_categories(current_setting('tap.ws_a')::uuid, current_setting('tap.mc_p')::uuid,
+  jsonb_build_array(jsonb_build_object('c', current_setting('tap.mc_pre'), 's', null),
+                    jsonb_build_object('c', current_setting('tap.mc_brand'), 's', current_setting('tap.mc_nin')),
+                    jsonb_build_object('c', current_setting('tap.mc_sys'), 's', current_setting('tap.mc_nes')),
+                    jsonb_build_object('c', current_setting('tap.mc_sys'), 's', current_setting('tap.mc_snes'))));
+select tap.count_is($q$select 1 from public.product_categories where product_id = current_setting('tap.mc_p')::uuid$q$, 4, 'a product can sit in several categories and several subcategories of one category');
+select tap.ok((select category_id from public.products where id = current_setting('tap.mc_p')::uuid) = current_setting('tap.mc_sys')::uuid
+          and (select subcategory_id from public.products where id = current_setting('tap.mc_p')::uuid) = current_setting('tap.mc_nes')::uuid, 'the main category is the first membership in the arranged order');
+select tap.ok((select count(*) from public.search_products(current_setting('tap.ws_a')::uuid, 'mc snes', 50, 0)) = 1, 'search finds a product by any of its subcategories');
+select tap.ok((select count(*) from public.search_products(current_setting('tap.ws_a')::uuid, 'mc pre-order', 50, 0)) >= 1, 'search finds a product by a category-only membership');
+-- replacing the list
+select public.set_product_categories(current_setting('tap.ws_a')::uuid, current_setting('tap.mc_p')::uuid, jsonb_build_array(jsonb_build_object('c', current_setting('tap.mc_brand'), 's', null)));
+select tap.count_is($q$select 1 from public.product_categories where product_id = current_setting('tap.mc_p')::uuid$q$, 1, 'saving a new list replaces the old memberships');
+select tap.ok((select category_id from public.products where id = current_setting('tap.mc_p')::uuid) = current_setting('tap.mc_brand')::uuid and (select subcategory_id from public.products where id = current_setting('tap.mc_p')::uuid) is null, 'the main category follows the list');
+select public.set_product_categories(current_setting('tap.ws_a')::uuid, current_setting('tap.mc_p')::uuid, '[]'::jsonb);
+select tap.ok((select category_id is null and subcategory_id is null from public.products where id = current_setting('tap.mc_p')::uuid), 'an empty list clears the main category');
+-- bad input
+select tap.throws($q$select public.set_product_categories(current_setting('tap.ws_a')::uuid, current_setting('tap.mc_p')::uuid, jsonb_build_array(jsonb_build_object('c', current_setting('tap.mc_brand'), 's', current_setting('tap.mc_nes'))))$q$, '23503', 'a subcategory must belong to its category');
+select tap.throws($q$select public.set_product_categories(current_setting('tap.ws_a')::uuid, current_setting('tap.mc_p')::uuid, '{}'::jsonb)$q$, '22023', 'the list must be a JSON array');
+select tap.throws($q$select public.set_product_categories(current_setting('tap.ws_a')::uuid, gen_random_uuid(), '[]'::jsonb)$q$, 'P0002', 'an unknown product is refused');
+-- setting the columns directly (the Shopify import) records the membership
+update public.products set category_id = current_setting('tap.mc_sys')::uuid, subcategory_id = current_setting('tap.mc_snes')::uuid where id = current_setting('tap.mc_p')::uuid;
+select tap.count_is($q$select 1 from public.product_categories where product_id = current_setting('tap.mc_p')::uuid and subcategory_id = current_setting('tap.mc_snes')::uuid$q$, 1, 'setting category_id and subcategory_id directly adds that membership');
+update public.products set category_id = current_setting('tap.mc_sys')::uuid, subcategory_id = current_setting('tap.mc_snes')::uuid where id = current_setting('tap.mc_p')::uuid;
+select tap.count_is($q$select 1 from public.product_categories where product_id = current_setting('tap.mc_p')::uuid$q$, 1, 'doing it again does not duplicate the membership');
+-- the table is read-only for the app
+select tap.throws($q$insert into public.product_categories (workspace_id, product_id, category_id) values (current_setting('tap.ws_a')::uuid, current_setting('tap.mc_p')::uuid, current_setting('tap.mc_pre')::uuid)$q$, '42501', 'the app cannot write memberships directly');
+-- deleting a product takes its memberships with it
+select tap.ok(cardinality(public.delete_products(current_setting('tap.ws_a')::uuid, array[current_setting('tap.mc_p')::uuid])) = 0, 'a product with categories can be deleted');
+select tap.count_is($q$select 1 from public.product_categories where product_id = current_setting('tap.mc_p')::uuid$q$, 0, 'its memberships are gone with it');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.product_categories$q$, 0, 'another workspace cannot see memberships');
+select tap.throws($q$select public.set_product_categories(current_setting('tap.ws_a')::uuid, current_setting('tap.a_p_gen')::uuid, '[]'::jsonb)$q$, '42501', 'another workspace cannot change this one''s product categories');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok(exists (select 1 from public.audit_events where table_name = 'products' and action = 'product_categories'), 'changing a product''s categories is written to the History');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

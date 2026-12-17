@@ -13,7 +13,7 @@ import { shrink } from "@/lib/shrink";
 import { setProductImage } from "@/app/(app)/catalogue/image-actions";
 
 export type ProductValues = {
-  id?: string; name?: string; sku?: string; category_id?: string | null; subcategory_id?: string | null; gtin?: string | null; msrp?: number | string | null;
+  id?: string; name?: string; sku?: string; gtin?: string | null; msrp?: number | string | null;
   length_value?: number | string | null; width_value?: number | string | null; height_value?: number | string | null; dimension_unit?: string; notes?: string | null;
 };
 type Named = { id: string; name: string };
@@ -21,12 +21,20 @@ type Subcategory = Named & { category_id: string };
 
 const v = (x: number | string | null | undefined): string => (x === null || x === undefined ? "" : String(x));
 
-export function ProductForm({ action, product, categories, subcategories, submitLabel, workspaceId }: {
-  action: (formData: FormData) => Promise<{ error: string; fields?: Record<string, string> } | { id: string } | void>; product?: ProductValues; categories: Named[]; subcategories: Subcategory[]; submitLabel: string;
+export function ProductForm({ action, product, categories, subcategories, memberships, submitLabel, workspaceId }: {
+  action: (formData: FormData) => Promise<{ error: string; fields?: Record<string, string> } | { id: string } | void>; product?: ProductValues; categories: Named[]; subcategories: Subcategory[];
+  /** The product's categories now, as keys ("b:<category>" or "s:<category>:<subcategory>"); none for a new product. */
+  memberships?: string[]; submitLabel: string;
   /** Given on the new-product screen: lets the person choose or paste a picture to attach once the product is created. */
   workspaceId?: string;
 }) {
-  const current = product?.subcategory_id ? `s:${product.category_id}:${product.subcategory_id}` : product?.category_id ? `b:${product.category_id}` : "";
+  const [picked, setPicked] = useState<string[]>(memberships ?? []);
+  const labelOf = (key: string): string => {
+    const p = key.split(":");
+    const c = categories.find((x) => x.id === p[1])?.name ?? "";
+    const s = p[0] === "s" ? subcategories.find((x) => x.id === p[2])?.name : null;
+    return s ? `${c} · ${s}` : c;
+  };
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -38,6 +46,12 @@ export function ProductForm({ action, product, categories, subcategories, submit
   const [wait, setWait] = useState<string | null>(null);
   const canAddImage = !product?.id && !!workspaceId;
   const typed = useFormDirty(formRef);
+  const firstPick = useRef(true);
+  // Adding or removing a category is not a typed change, so tell the unsaved-changes check about it.
+  useEffect(() => {
+    if (firstPick.current) { firstPick.current = false; return; }
+    formRef.current?.dispatchEvent(new Event("change", { bubbles: true }));
+  }, [picked]);
   const dirty = typed.dirty || !!image; // a chosen picture is an unsaved change too
 
   function chooseImage(file: File | undefined | null) {
@@ -129,21 +143,37 @@ export function ProductForm({ action, product, categories, subcategories, submit
       {product?.id && <input type="hidden" name="id" value={product.id} />}
       <label>Name<input name="name" required defaultValue={product?.name ?? ""} maxLength={200} /></label>
       <label>SKU<input name="sku" required defaultValue={product?.sku ?? ""} maxLength={80} className="mono" /></label>
-      <label>
-        Category / subcategory
-        <select name="category_subcategory" defaultValue={current}>
-          <option value="">None</option>
+      <fieldset className="catpick">
+        <legend>Categories</legend>
+        <div className="tags" aria-live="polite">
+          {picked.length === 0 && <span className="muted small">Not in any category yet.</span>}
+          {picked.map((k) => (
+            <span key={k} className="chip catchip">
+              <input type="hidden" name="membership" value={k} />
+              {labelOf(k)}
+              <button type="button" aria-label={`Remove from ${labelOf(k)}`} onClick={() => setPicked((p) => p.filter((x) => x !== k))}>×</button>
+            </span>
+          ))}
+        </div>
+        <select name="membership_pick" aria-label="Add to a category" defaultValue="" onChange={(e) => {
+          // Not a controlled select: the unsaved-changes check re-renders on the "input" event that comes just before "change", and a
+          // controlled value would reset the choice before it could be read. Read it, then put the box back to its first line.
+          const k = e.target.value;
+          e.target.value = "";
+          if (k) setPicked((p) => (p.includes(k) ? p : [...p.filter((x) => !(k.startsWith("s:") && x === `b:${k.split(":")[1]}`)), k]));
+        }}>
+          <option value="">Add to a category…</option>
           {categories.map((b) => (
             <optgroup key={b.id} label={b.name}>
-              <option value={`b:${b.id}`}>{b.name} (category only)</option>
-              {subcategories.filter((s) => s.category_id === b.id).map((s) => (
+              {!picked.includes(`b:${b.id}`) && !picked.some((k) => k.startsWith(`s:${b.id}:`)) && <option value={`b:${b.id}`}>{b.name} (category only)</option>}
+              {subcategories.filter((s) => s.category_id === b.id && !picked.includes(`s:${b.id}:${s.id}`)).map((s) => (
                 <option key={s.id} value={`s:${b.id}:${s.id}`}>{b.name} › {s.name}</option>
               ))}
             </optgroup>
           ))}
         </select>
-        <span className="muted small"><a href="/catalogue/categories">Manage categories and subcategories</a></span>
-      </label>
+        <span className="muted small">A product can be in as many categories and subcategories as fit. <a href="/catalogue/categories">Manage categories and subcategories</a></span>
+      </fieldset>
       <div className="two">
         <label>MSRP<input name="msrp" inputMode="decimal" defaultValue={v(product?.msrp)} placeholder="0.00" /></label>
         <label>GTIN / barcode<input name="gtin" inputMode="numeric" defaultValue={product?.gtin ?? ""} placeholder="8, 12, 13 or 14 digits" className="mono" /></label>

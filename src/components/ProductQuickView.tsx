@@ -118,8 +118,7 @@ export function ProductQuickView() {
                 {data.imageUrl /* eslint-disable-next-line @next/next/no-img-element */ ? <img src={data.imageUrl} alt={data.name} /> : <div className="noimg"><Avatar name={data.name} /><span>No product image yet</span></div>}
               </div>}
               <div className="tags">
-                {data.category ? <Chip>{data.category}</Chip> : <Chip>No category</Chip>}
-                {data.subcategory && <Chip>{data.subcategory}</Chip>}
+                {data.categories.length === 0 ? <Chip>No category</Chip> : data.categories.map((c) => <Chip key={c}>{c}</Chip>)}
                 {!docked && data.stock && <Chip tone={(STOCK[data.stock.status] ?? STOCK.none).tone}>{(STOCK[data.stock.status] ?? STOCK.none).label}</Chip>}
               </div>
               <div className="pfoot">
