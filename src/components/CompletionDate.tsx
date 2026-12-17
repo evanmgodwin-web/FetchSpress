@@ -6,6 +6,11 @@ import { readyInfo, readyText } from "@/lib/forecast";
  * green = delivered (the date is the confirmed delivery date, not an estimate), red = past the estimated ready date,
  * amber = ready within a few business days. An open order that is on track shows the date with no dot; a canceled order shows a dash.
  */
+/** The label for a completion date: "Delivered on" when a delivery date is recorded (a confirmed date), otherwise "Est. completion" (the production estimate). */
+export function completionLabel(status: string, deliveredOn: string | null): string {
+  return status === "delivered" && deliveredOn ? "Delivered on" : "Est. completion";
+}
+
 export function CompletionDate({ status, estimated, deliveredOn, today }: { status: string; estimated: string | null; deliveredOn: string | null; today: string }) {
   if (status === "canceled") return <span className="muted">—</span>;
   if (status === "delivered" && deliveredOn) {
