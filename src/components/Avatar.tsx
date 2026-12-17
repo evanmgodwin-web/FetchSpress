@@ -1,4 +1,4 @@
-const PALETTE: [string, string][] = [["#e3ecdc", "#46663c"], ["#dcebdd", "#2f6a45"], ["#f9e0db", "#8c4a3e"], ["#e8f0e9", "#588061"], ["#d5e3d3", "#3d5a3a"]];
+const PALETTE: [string, string][] = [["#fdecec", "#a3262a"], ["#e4edff", "#1b4db3"], ["#fff0d2", "#7a4a00"], ["#def3e6", "#1b6b3a"], ["#ece6f8", "#5b3f8a"]];
 
 function hue(s: string): number {
   let h = 0;

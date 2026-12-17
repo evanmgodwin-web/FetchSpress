@@ -8,7 +8,7 @@ export function confetti(ox = 0.5, oy = 0.35, n = 44): void {
     host.setAttribute("aria-hidden", "true");
     document.body.appendChild(host);
   }
-  const colors = ["#588061", "#869f77", "#e7b5ac", "#f9e0db", "#d8a93a", "#a23a2c"];
+  const colors = ["#d6393f", "#f4a6a8", "#fdecec", "#e08a00", "#3b7bf2", "#1b6b3a"];
   const W = window.innerWidth;
   const H = window.innerHeight;
   for (let i = 0; i < n; i++) {
