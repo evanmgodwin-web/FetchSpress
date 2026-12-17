@@ -304,6 +304,12 @@ check(!/\.(tag|pill|itag)\b[.:{\s]|\.s-(pending|in_production|shipped|delivered|
 
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
 for (const f of failures) console.log('FAIL', f);
+// Shared Sheet (decision 154): side drawers and bottom sheets all come from components/Sheet.tsx, never hand-built.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Sheet\.tsx$/.test(x))) {
+  const t = readFileSync(f, 'utf8');
+  check(!/className="(drawer|sheet|bsheet)[ "-]/.test(t), `${rel(f)} uses the shared Sheet, not its own drawer or bottom sheet`);
+}
+
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 
