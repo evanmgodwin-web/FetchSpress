@@ -8,6 +8,8 @@ import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { Chip, StatusChip } from "@/components/Chip";
+import { OrderThumbStrip } from "@/components/OrderThumbStrip";
+import { loadOrderThumbs } from "@/lib/orderThumbs";
 import { CompletionDate } from "@/components/CompletionDate";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
@@ -69,6 +71,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
     for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
     return p.toString() ? `/orders?${p.toString()}` : "/orders";
   };
+  const thumbs = await loadOrderThumbs(supabase, workspace.id, orders.map((o) => o.id));
   const cardsOnly = view === "cards";
   const keep = { status: status === "all" ? undefined : status, view, q: search.trim() || undefined };
   const th = (label: React.ReactNode, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/orders", keep, sort, col, pageSize)} />;
@@ -142,9 +145,10 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                   <Link className="ocard" href={`/orders/${o.id}`}>
                     <div className="otop">
                       <div className="onum"><b className="mono">{o.order_number}</b><span className="small muted">{fmtDate(o.order_date)}</span></div>
-                      <div className="ocycle"><span>Cycle time</span><b>{cycleLabel(cycleDays(o, today))}</b></div>
                       <StatusChip status={o.status} />
+                      <div className="ocycle"><span>Cycle time</span><b>{cycleLabel(cycleDays(o, today))}</b></div>
                     </div>
+                    <OrderThumbStrip thumbs={thumbs.get(o.id)} />
                     <div className="osup">{o.supplier_name}</div>
                     <div className="oest small muted"><span>Est. completion</span><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} today={today} /></div>
                     <div className="ostats">
