@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
 import { Sortable } from "@/components/Sortable";
-import { allProducts } from "@/lib/pagedProducts";
+import { allRows } from "@/lib/pagedProducts";
 import { requireWorkspace } from "@/lib/workspace";
 import { reorderCategories, reorderSubcategories } from "./actions";
 
@@ -16,14 +16,16 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
   const [categoriesRes, subcategoriesRes, productsRes] = await Promise.all([
     supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("sort_order"),
     supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", workspace.id).order("sort_order"),
-    allProducts<{ category_id: string | null; subcategory_id: string | null }>(supabase, workspace.id, "category_id, subcategory_id"),
+    allRows<{ product_id: string; category_id: string; subcategory_id: string | null }>(supabase, "product_categories", workspace.id, "product_id, category_id, subcategory_id"),
   ]);
   const categories = (categoriesRes.data ?? []) as Category[];
   const subcategories = (subcategoriesRes.data ?? []) as Subcategory[];
   const byCategory = new Map<string, number>();
   const bySubcategory = new Map<string, number>();
+  // A product in two subcategories of one category counts once for that category (decision 156).
+  const seenCategory = new Set<string>();
   for (const p of productsRes ?? []) {
-    if (p.category_id) byCategory.set(p.category_id, (byCategory.get(p.category_id) ?? 0) + 1);
+    if (!seenCategory.has(`${p.product_id}:${p.category_id}`)) { seenCategory.add(`${p.product_id}:${p.category_id}`); byCategory.set(p.category_id, (byCategory.get(p.category_id) ?? 0) + 1); }
     if (p.subcategory_id) bySubcategory.set(p.subcategory_id, (bySubcategory.get(p.subcategory_id) ?? 0) + 1);
   }
   const plural = (n: number, w: string) => `${n} ${n === 1 ? w : w === "category" ? "categories" : w === "subcategory" ? "subcategories" : w + "s"}`;

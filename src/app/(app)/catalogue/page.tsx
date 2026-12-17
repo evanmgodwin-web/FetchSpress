@@ -1,3 +1,5 @@
+import { loadMemberships } from "@/lib/productMemberships";
+import { describe, type Named } from "@/lib/memberships";
 import { SortTh } from "@/components/SortTh";
 import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
@@ -71,8 +73,8 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
       : show === "archived" ? supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).not("archived_at", "is", null)
       : supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).is("archived_at", null),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).not("archived_at", "is", null),
-    supabase.from("categories").select("id, name").eq("workspace_id", workspace.id),
-    supabase.from("subcategories").select("id, name").eq("workspace_id", workspace.id),
+    supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("sort_order"),
+    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", workspace.id).order("sort_order"),
   ]);
   if (pageRes.error) return <div className="empty">Products could not be loaded ({pageRes.error.message}). If this is a new database, the latest database change (search_products) may not have been applied yet.</div>;
   const rows = (pageRes.data ?? []) as (Product & { total: number | string })[];
@@ -91,8 +93,10 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   ]);
   const supplierRes = await supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id);
 
-  const categories = new Map<string, string>((categoriesRes.data ?? []).map((b): [string, string] => [b.id as string, b.name as string]));
-  const subcategories = new Map<string, string>((subcategoriesRes.data ?? []).map((s): [string, string] => [s.id as string, s.name as string]));
+  const memberOf = await loadMemberships(supabase, workspace.id, ids);
+  const catList = ((categoriesRes.data ?? []) as Named[]);
+  const subList = ((subcategoriesRes.data ?? []) as { id: string; name: string; category_id: string }[]);
+  const labelsOf = (id: string) => describe(memberOf.get(id) ?? [], catList, subList);
   // inventory_levels comes from the inventory migration; if it is not applied yet the column just shows a dash.
   const levelRows: Level[] = levelChunks.flatMap((r) => (r.error ? [] : ((r.data ?? []) as Level[])));
   const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));
@@ -110,7 +114,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   }
 
   const products = all; // the search box filters the rows on screen at once, then searches every product (decision 99)
-  const hay = (p: Product) => searchText(p.name, p.sku, p.gtin, ...(suppliersOf.get(p.id) ?? []), p.category_id ? categories.get(p.category_id) : null, p.subcategory_id ? subcategories.get(p.subcategory_id) : null);
+  const hay = (p: Product) => searchText(p.name, p.sku, p.gtin, ...(suppliersOf.get(p.id) ?? []), ...labelsOf(p.id).flatMap((d) => [d.category, d.subcategory]));
   const images = await productImageUrls(supabase, workspace.id, products);
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: workspace.currency });
 
@@ -162,8 +166,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                         <div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span>{p.archived_at && <Chip>Archived</Chip>}</div>
                       </td>
                       <td className="sup">
-                        {p.category_id ? categories.get(p.category_id) ?? "—" : "—"}
-                        {p.subcategory_id && <span className="muted small"> · {subcategories.get(p.subcategory_id)}</span>}
+                        {labelsOf(p.id).length === 0 ? "—" : labelsOf(p.id).map((d) => <div key={d.key}>{d.category}{d.subcategory && <span className="muted small"> · {d.subcategory}</span>}</div>)}
                       </td>
                       <td className="sup"><SupplierCell names={suppliersOf.get(p.id) ?? []} /></td>
                       <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
@@ -187,10 +190,9 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                   <div className="pbody">
                     <div className="pname"><b data-tip={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
                     <div className="tags">
-                      {p.category_id && <Chip>{categories.get(p.category_id) ?? ""}</Chip>}
-                      {p.subcategory_id && <Chip>{subcategories.get(p.subcategory_id) ?? ""}</Chip>}
+                      {labelsOf(p.id).map((d) => <Chip key={d.key}>{d.label}</Chip>)}
                       {p.archived_at && <Chip>Archived</Chip>}
-                      {!p.category_id && <Chip>No category</Chip>}
+                      {labelsOf(p.id).length === 0 && <Chip>No category</Chip>}
                       <StockTag lv={lv} />
                     </div>
                     <div className="psup small"><span className="muted">Supplier</span> <SupplierCell names={suppliersOf.get(p.id) ?? []} /></div>

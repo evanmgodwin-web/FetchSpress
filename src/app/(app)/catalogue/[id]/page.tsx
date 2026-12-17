@@ -1,3 +1,5 @@
+import { loadMemberships } from "@/lib/productMemberships";
+import { describe, type Named, type SubNamed } from "@/lib/memberships";
 import { fmtCost } from "@/lib/costInput";
 import { CostInput } from "@/components/CostInput";
 import type { ReactNode } from "react";
@@ -51,8 +53,8 @@ async function ProductPage({ params, searchParams }: {
   if (!product) notFound();
 
   const [categoriesRes, subcategoriesRes, pricesRes, suppliersRes, levelRes, linesRes] = await Promise.all([
-    supabase.from("categories").select("id, name").eq("workspace_id", ws),
-    supabase.from("subcategories").select("id, name").eq("workspace_id", ws),
+    supabase.from("categories").select("id, name").eq("workspace_id", ws).order("sort_order"),
+    supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", ws).order("sort_order"),
     supabase.from("supplier_products").select("id, supplier_id, current_unit_cost, use_for_margin, margin_flagged_at, archived_at").eq("workspace_id", ws).eq("product_id", id).order("created_at"),
     supabase.from("suppliers").select("id, name, archived_at, contact_photo_file_id").eq("workspace_id", ws).order("name"),
     supabase.from("inventory_levels").select("cartons_on_hand, stock_status").eq("workspace_id", ws).eq("product_id", id).maybeSingle(),
@@ -88,8 +90,7 @@ async function ProductPage({ params, searchParams }: {
     const signed = await supabase.storage.from("workspace-files").createSignedUrls(attachments.map((a) => a.storage_path), 3600);
     for (const r of signed.data ?? []) if (r.path && r.signedUrl) attUrls.set(r.path, r.signedUrl);
   }
-  const category = (categoriesRes.data ?? []).find((b: { id: string }) => b.id === product.category_id) as { name: string } | undefined;
-  const subcategory = (subcategoriesRes.data ?? []).find((s: { id: string }) => s.id === product.subcategory_id) as { name: string } | undefined;
+  const memberships = describe((await loadMemberships(supabase, ws, [id])).get(id) ?? [], (categoriesRes.data ?? []) as Named[], (subcategoriesRes.data ?? []) as SubNamed[]);
 
   // Orders for this product, with the whole order's lines, freight and payments so freight per unit can be worked out.
   const myLines = (linesRes.data ?? []) as LineRow[];
@@ -298,8 +299,7 @@ async function ProductPage({ params, searchParams }: {
             <dl className="kv">
               <dt>MSRP</dt><dd>{msrp === null ? "—" : money(msrp, cur)}</dd>
               <dt>Margin</dt><dd><MarginPct /></dd>
-              <dt>Category</dt><dd>{category?.name ?? "—"}</dd>
-              <dt>Subcategory</dt><dd>{subcategory?.name ?? "—"}</dd>
+              <dt>Categories</dt><dd>{memberships.length === 0 ? "—" : <span className="tags">{memberships.map((d) => <Chip key={d.key}>{d.label}</Chip>)}</span>}</dd>
               <dt>GTIN</dt><dd className="mono">{product.gtin ?? "—"}</dd>
               <dt>Cartons on hand</dt><dd>{level ? level.cartons_on_hand : "—"}</dd>
               <dt>Size (L × W × H)</dt><dd>{dimText ? <>{dimText}{dimMm && <span className="muted small"> ({dimMm})</span>}</> : "—"}</dd>

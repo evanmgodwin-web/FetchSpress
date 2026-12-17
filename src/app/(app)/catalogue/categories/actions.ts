@@ -35,11 +35,12 @@ export async function deleteCategory(formData: FormData): Promise<void> {
   const id = text(formData, "id");
   if (!UUID_RE.test(id)) return failTo(HERE, "That category could not be found.");
   const { supabase, workspace } = await requireWorkspace();
-  const [{ count: products }, { count: subcategories }] = await Promise.all([
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("category_id", id),
+  const [inCat, { count: subcategories }] = await Promise.all([
+    supabase.from("product_categories").select("product_id").eq("workspace_id", workspace.id).eq("category_id", id).limit(5000),
     supabase.from("subcategories").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("category_id", id),
   ]);
-  if ((products ?? 0) > 0) return failTo(HERE, `That category is used by ${products} product${products === 1 ? "" : "s"}. Move or edit them first.`);
+  const products = new Set(((inCat.data ?? []) as { product_id: string }[]).map((r) => r.product_id)).size;
+  if (products > 0) return failTo(HERE, `That category is used by ${products} product${products === 1 ? "" : "s"}. Move or edit them first.`);
   if ((subcategories ?? 0) > 0) return failTo(HERE, "Delete or move this category's subcategories first.");
   const { error } = await supabase.from("categories").delete().eq("workspace_id", workspace.id).eq("id", id);
   if (error) return failTo(HERE, error.code === "23503" ? "That category is still in use." : friendlyDbError(error, "The category"));
@@ -73,7 +74,7 @@ export async function deleteSubcategory(formData: FormData): Promise<void> {
   const id = text(formData, "id");
   if (!UUID_RE.test(id)) return failTo(HERE, "That subcategory could not be found.");
   const { supabase, workspace } = await requireWorkspace();
-  const { count } = await supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("subcategory_id", id);
+  const { count } = await supabase.from("product_categories").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("subcategory_id", id);
   if ((count ?? 0) > 0) return failTo(HERE, `That subcategory is used by ${count} product${count === 1 ? "" : "s"}. Move or edit them first.`);
   const { error } = await supabase.from("subcategories").delete().eq("workspace_id", workspace.id).eq("id", id);
   if (error) return failTo(HERE, error.code === "23503" ? "That subcategory is still in use." : friendlyDbError(error, "The subcategory"));

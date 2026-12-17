@@ -7,13 +7,7 @@ import { UUID_RE } from "@/lib/format";
 import { Check, failFields, failTo, friendlyDbError, parseMoney, parsePositive, text, textOrNull, type FieldErrors } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
 
-function parseCategorySubcategory(raw: string): { category_id: string | null; subcategory_id: string | null; error?: string } {
-  if (raw === "") return { category_id: null, subcategory_id: null };
-  const parts = raw.split(":");
-  if (parts[0] === "b" && parts.length === 2 && UUID_RE.test(parts[1])) return { category_id: parts[1], subcategory_id: null };
-  if (parts[0] === "s" && parts.length === 3 && UUID_RE.test(parts[1]) && UUID_RE.test(parts[2])) return { category_id: parts[1], subcategory_id: parts[2] };
-  return { category_id: null, subcategory_id: null, error: "Choose a category and subcategory from the list." };
-}
+import { parseKeys, toRpc } from "@/lib/memberships";
 
 /** Returns an error to show as a toast (the form keeps what was typed), or redirects to the product on success (decision 85). */
 export async function saveProduct(formData: FormData): Promise<{ error: string; fields?: FieldErrors } | { id: string } | void> {
@@ -27,8 +21,8 @@ export async function saveProduct(formData: FormData): Promise<{ error: string; 
   const sku = text(formData, "sku");
   if (!name) c.add("name", "Enter a product name.");
   if (!sku) c.add("sku", "Enter a SKU.");
-  const bs = parseCategorySubcategory(text(formData, "category_subcategory"));
-  c.addIf("category_subcategory", bs.error);
+  const cats = parseKeys(formData.getAll("membership"));
+  c.addIf("membership_pick", cats.error);
   const msrp = parseMoney(text(formData, "msrp"), 2, "MSRP");
   c.addIf("msrp", msrp.error);
   const gtin = textOrNull(formData, "gtin");
@@ -49,13 +43,15 @@ export async function saveProduct(formData: FormData): Promise<{ error: string; 
   if (!c.ok) return { error: Object.values(c.fields)[0], fields: c.fields };
 
   const row = {
-    name, sku, category_id: bs.category_id, subcategory_id: bs.subcategory_id, gtin, msrp: msrp.value, notes: textOrNull(formData, "notes"),
+    name, sku, gtin, msrp: msrp.value, notes: textOrNull(formData, "notes"),
     length_value: l.value, width_value: w.value, height_value: h.value, dimension_unit: unit,
   };
   const { supabase, workspace } = await requireWorkspace();
   if (editing) {
     const { error } = await supabase.from("products").update(row).eq("id", id);
     if (error) return error.code === "23505" ? { error: "Another product already uses that SKU.", fields: { sku: "Another product already uses that SKU." } } : { error: friendlyDbError(error, "This product") };
+    const setCats = await supabase.rpc("set_product_categories", { p_workspace: workspace.id, p_product: id, p_items: toRpc(cats.items) });
+    if (setCats.error) return { error: `The product was saved, but its categories were not. ${friendlyDbError(setCats.error, "The categories")}` };
     revalidatePath("/catalogue");
     // The product form asks to stay put and opens the product itself, so it can step off the unsaved-changes guard first (decision 118).
     if (formData.get("no_redirect") === "1") return { id };
@@ -63,8 +59,12 @@ export async function saveProduct(formData: FormData): Promise<{ error: string; 
   }
   const { data, error } = await supabase.from("products").insert({ ...row, workspace_id: workspace.id }).select("id").single();
   if (error) return error.code === "23505" ? { error: "Another product already uses that SKU.", fields: { sku: "Another product already uses that SKU." } } : { error: friendlyDbError(error, "This product") };
-  revalidatePath("/catalogue");
   const newId = (data as { id: string }).id;
+  if (cats.items.length > 0) {
+    const setCats = await supabase.rpc("set_product_categories", { p_workspace: workspace.id, p_product: newId, p_items: toRpc(cats.items) });
+    if (setCats.error) return { error: `The product was created, but its categories were not. ${friendlyDbError(setCats.error, "The categories")} Open it to add them.` };
+  }
+  revalidatePath("/catalogue");
   // The product form asks to stay on the page, then opens the product itself (it may have a picture to attach first).
   if (formData.get("no_redirect") === "1") return { id: newId };
   return redirect(`/catalogue/${newId}`);

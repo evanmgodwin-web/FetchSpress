@@ -39,6 +39,8 @@ fs.writeFileSync(path.join(tmp, "liveSearch.mjs"), ts.transpileModule(fs.readFil
 const ls = await import(pathToFileURL(path.join(tmp, "liveSearch.mjs")).href);
 fs.writeFileSync(path.join(tmp, "quickView.mjs"), ts.transpileModule(fs.readFileSync("src/lib/quickView.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const qv = await import(pathToFileURL(path.join(tmp, "quickView.mjs")).href);
+fs.writeFileSync(path.join(tmp, "memberships.mjs"), ts.transpileModule(fs.readFileSync("src/lib/memberships.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const mem = await import(pathToFileURL(path.join(tmp, "memberships.mjs")).href);
 fs.writeFileSync(path.join(tmp, "fun.mjs"), ts.transpileModule(fs.readFileSync("src/lib/fun.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const fun = await import(pathToFileURL(path.join(tmp, "fun.mjs")).href);
 fs.writeFileSync(path.join(tmp, "reorder.mjs"), ts.transpileModule(fs.readFileSync("src/lib/reorder.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
@@ -206,6 +208,23 @@ eq([ls.matchesSearch(lh,""),ls.matchesSearch(lh,"hdmi"),ls.matchesSearch(lh,"CAB
 eq([ls.matchesSearch("zorbix game boy pocket case","gameboy"),ls.matchesSearch("zorbix gameboy case","game boy"),ls.matchesSearch("bl-cvr-gbcs-001","blcvr"),ls.matchesSearch("game boy color","gameboy colour"),ls.matchesSearch("game boy","---"),ls.squash("Game-Boy 2!")],[true,true,true,false,false,"gameboy2"],"live search: spaces and punctuation are ignored (gameboy finds Game Boy)");
 eq([ls.searchAttrs(lh,"hdmi")["data-hide"],ls.searchAttrs(lh,"nope")["data-hide"],ls.searchAttrs(lh,"nope")["data-search"]===lh],[undefined,"",true],"live search: non-matching items start hidden");
 
+// ---- product memberships (decision 156) ----
+{
+  const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222", S1 = "33333333-3333-4333-8333-333333333333", S2 = "44444444-4444-4444-8444-444444444444";
+  eq(mem.keyOf({ categoryId: A, subcategoryId: null }), "b:" + A, "memberships: a bare category key");
+  eq(mem.keyOf({ categoryId: A, subcategoryId: S1 }), "s:" + A + ":" + S1, "memberships: a subcategory key");
+  eq(mem.fromKey("x:" + A), null, "memberships: an unknown key is refused");
+  eq(mem.fromKey("s:" + A), null, "memberships: a subcategory key needs both ids");
+  eq(mem.fromKey("b:not-a-uuid"), null, "memberships: a bad id is refused");
+  eq(mem.parseKeys(["b:" + A, "b:" + A, "b:" + B]).items.length, 2, "memberships: repeats are dropped");
+  eq(mem.parseKeys(["b:" + A, "s:" + A + ":" + S1, "s:" + A + ":" + S2]).items.map(mem.keyOf), ["s:" + A + ":" + S1, "s:" + A + ":" + S2], "memberships: a bare category is dropped when a subcategory of it is chosen; several subcategories stay");
+  eq(mem.parseKeys(["b:" + A, "nope"]).error, "Choose categories from the list.", "memberships: a bad key is an error");
+  eq(mem.parseKeys([]).items, [], "memberships: no categories is fine");
+  eq(mem.toRpc([{ categoryId: A, subcategoryId: S1 }, { categoryId: B, subcategoryId: null }]), [{ c: A, s: S1 }, { c: B, s: null }], "memberships: the database list shape");
+  const cats = [{ id: B, name: "System" }, { id: A, name: "Brand" }], subs = [{ id: S2, name: "NES", category_id: B }, { id: S1, name: "Nintendo", category_id: A }];
+  eq(mem.describe([{ categoryId: A, subcategoryId: S1 }, { categoryId: B, subcategoryId: S2 }, { categoryId: B, subcategoryId: null }], cats, subs).map((d) => d.label), ["System", "System · NES", "Brand · Nintendo"], "memberships: labels follow the arranged order, a bare category first");
+  eq(mem.describe([{ categoryId: "99999999-9999-4999-8999-999999999999", subcategoryId: null }], cats, subs), [], "memberships: unknown categories are left out");
+}
 // ---- quick view ----
 eq([qv.sizeLabel(120,"80","40","cm"),qv.sizeLabel(null,null,null,"mm"),qv.sizeLabel(10,20,null,"mm"),qv.sizeLabel("12.5",1,1,"in")],["120 × 80 × 40 cm",null,null,"12.5 × 1 × 1 in"],"quick view: size shown only when all three sides are set");
 

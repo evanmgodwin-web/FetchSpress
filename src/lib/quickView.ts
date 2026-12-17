@@ -2,6 +2,8 @@
 export type QuickViewData = {
   id: string; name: string; sku: string; gtin: string | null;
   category: string | null; subcategory: string | null;
+  /** Every category the product is in, as "System · NES" (decision 156); category and subcategory above are the first of these. */
+  categories: string[];
   msrp: number | null; currency: string; imageUrl: string | null;
   size: string | null; notes: string | null;
   stock: { cartons: number; status: string } | null;
