@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ShopifyImport } from "@/components/ShopifyImport";
 import type { Existing, Lookups } from "@/lib/shopifyImport";
-import { allProducts } from "@/lib/pagedProducts";
+import { allProducts, allRows } from "@/lib/pagedProducts";
 import { requireWorkspace } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,11 @@ export default async function ImportPage() {
   };
   const catName = new Map(lookups.categories.map((c) => [c.id, c.name]));
   const subName = new Map(lookups.subcategories.map((s) => [s.id, s.name]));
+  const pcRows = (await allRows<{ product_id: string; category_id: string; subcategory_id: string | null }>(supabase, "product_categories", workspace.id, "product_id, category_id, subcategory_id")) ?? [];
+  const memberOf = new Map<string, { categoryId: string; subcategoryId: string | null }[]>();
+  for (const r of pcRows) memberOf.set(r.product_id, [...(memberOf.get(r.product_id) ?? []), { categoryId: r.category_id, subcategoryId: r.subcategory_id }]);
   const existing: Existing[] = (products ?? []).map((p) => ({
+    memberships: (memberOf.get(p.id) ?? []).flatMap((m) => { const c = catName.get(m.categoryId); return c ? [{ category: c, subcategory: m.subcategoryId ? subName.get(m.subcategoryId) ?? "" : "" }] : []; }),
     id: p.id, shopifyVariantId: p.shopify_variant_id, sku: p.sku, name: p.name, gtin: p.gtin, msrp: p.msrp === null ? null : Number(p.msrp),
     categoryName: p.category_id ? catName.get(p.category_id) ?? "" : "", subcategoryName: p.subcategory_id ? subName.get(p.subcategory_id) ?? "" : "", hasImage: p.primary_image_file_id !== null,
   }));

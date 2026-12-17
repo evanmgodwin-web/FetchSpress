@@ -155,6 +155,12 @@ const opt={map:sh.DEFAULT_MAP,variants:"each",create:true,update:true,drafts:fal
 const rv=sh.buildReview(rd.products,opt,ex,lk);
 eq(rv.map((r)=>r.status),["update","new","new","err","err"],"review: existing SKU updates (case-insensitive), repeats and missing SKUs are errors, drafts excluded");
 eq([rv[0].changes,rv[0].existingId],[["GTIN","MSRP","Subcategory"],"p1"],"review: an update lists only the fields that change (the picture link is not a Shopify address here, so no image)");
+{
+  const exM=[{...ex[0],categoryName:"Sega",subcategoryName:"Saturn",memberships:[{category:"Sega",subcategory:"Saturn"},{category:"Nintendo",subcategory:"Super Nintendo"}]}];
+  eq(sh.buildReview(rd.products,opt,exM,lk)[0].changes,["GTIN","MSRP"],"review (decision 156): a category the product is already in, as any of its several, is not a change");
+  const exN=[{...ex[0],memberships:[{category:"Sega",subcategory:""}]}];
+  eq(sh.buildReview(rd.products,opt,exN,lk)[0].changes.filter((c)=>c==="Category"||c==="Subcategory"),["Category","Subcategory"],"review (decision 156): a category the product is not in yet is a change, and adding never removes the others");
+}
 eq(rv[1].name,"Logo Shirt – S","review: variant title is appended to the name");
 eq(rv[1].issues.map((i)=>i.text),["New category “BitLounger” will be created.","New subcategory “Apparel” under BitLounger will be created."],"review: new category and subcategory are announced");
 eq(sh.buildReview(rd.products,{...opt,drafts:true},ex,lk).map((r)=>[r.sku,r.gtin,r.issues.some((i)=>i.text.startsWith("Barcode"))]).filter((r)=>r[0]==="BL-OLD"),[["BL-OLD","",true]],"review: an invalid barcode is imported blank with a warning");

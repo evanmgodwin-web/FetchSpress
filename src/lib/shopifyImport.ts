@@ -115,7 +115,9 @@ export function shopifyImageUrl(raw: string): string | null {
 
 // ---- the review ----
 
-export type Existing = { id: string; shopifyVariantId?: string | null; sku: string; name: string; gtin: string | null; msrp: number | null; categoryName: string; subcategoryName: string; hasImage: boolean };
+export type Existing = { id: string; shopifyVariantId?: string | null; sku: string; name: string; gtin: string | null; msrp: number | null; categoryName: string; subcategoryName: string;
+  /** Every category the product is in, by name (decision 156). When absent, the single pair above is used. */
+  memberships?: { category: string; subcategory: string }[]; hasImage: boolean };
 export type Lookups = { categories: { id: string; name: string }[]; subcategories: { id: string; name: string; category_id: string }[] };
 export type Options = { map: Record<SourceKey, TargetKey>; variants: "each" | "first"; create: boolean; update: boolean; drafts: boolean };
 export type Issue = { level: "err" | "warn" | "info"; text: string };
@@ -195,8 +197,10 @@ export function buildReview(feed: FeedProduct[], opt: Options, existing: Existin
         if (name && name !== ex.name) ch.push("Name");
         if (gtin && gtin !== (ex.gtin ?? "")) ch.push("GTIN");
         if (msrp !== null && msrp !== ex.msrp) ch.push("MSRP");
-        if (category && lc(category) !== lc(ex.categoryName)) ch.push("Category");
-        if (subcategory && lc(subcategory) !== lc(ex.subcategoryName)) ch.push("Subcategory");
+        // An import only ever adds a category; it never takes one away (decision 156). So it is a change only when the product is not already in it.
+        const mine = ex.memberships ?? (ex.categoryName ? [{ category: ex.categoryName, subcategory: ex.subcategoryName }] : []);
+        if (category && !mine.some((m) => lc(m.category) === lc(category))) ch.push("Category");
+        if (subcategory && !mine.some((m) => lc(m.category) === lc(category) && lc(m.subcategory) === lc(subcategory))) ch.push("Subcategory");
         if (image && !ex.hasImage) ch.push("Image"); // an existing image is never replaced
         row.changes = ch;
         row.status = !opt.update ? "skip" : ch.length ? "update" : "same";
