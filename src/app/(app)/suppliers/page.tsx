@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Chip } from "@/components/Chip";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Pagination } from "@/components/Pagination";
+import { PageInfo, Pagination } from "@/components/Pagination";
 import { chunk, pagingHref, parsePaging, searchWords } from "@/lib/paging";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
@@ -83,6 +83,7 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
       </div>
       <SearchRow>
         <LiveSearch initial={q} server placeholder="Search name, contact, email or phone" label="Search suppliers" emptyText="No suppliers match" />
+        <PageInfo base="/suppliers" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="suppliers" />
       </SearchRow>
       <div className="chips scroll" role="group" aria-label="Archived suppliers">
         <Link className={`chip${!showArchived ? " on" : ""}`} href={pagingHref("/suppliers", sortParams(sort), 1)} data-keep-q>Active</Link>
@@ -109,7 +110,7 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
         </div>
       )}
       <div className="empty" data-live-empty data-hide />
-      {rows.length > 0 && <Pagination base="/suppliers" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="suppliers" />}
+      {rows.length > 0 && <Pagination base="/suppliers" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="suppliers" info={false} />}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { BreakCarton } from "@/components/BreakCarton";
 import { CartonCount } from "@/components/CartonCount";
-import { Pagination } from "@/components/Pagination";
+import { PageInfo, Pagination } from "@/components/Pagination";
 import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { allRows } from "@/lib/pagedProducts";
 import { undoBreak } from "./actions";
@@ -58,6 +58,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
       </div>
       <SearchRow>
         <LiveSearch initial={q} server placeholder="Search name, SKU, barcode, category or supplier" label="Search products" emptyText="No products match" />
+        <PageInfo base="/inventory" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />
       </SearchRow>
       <InventoryTabs active="onhand" />
       {error && <p className="alert" role="alert">{error}</p>}
@@ -110,7 +111,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
       )}
       {totalAll > 0 && products.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
       <div className="empty" data-live-empty data-hide />
-      {totalAll > 0 && <Pagination base="/inventory" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
+      {totalAll > 0 && <Pagination base="/inventory" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" info={false} />}
     </div>
   );
 }

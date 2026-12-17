@@ -11,7 +11,7 @@ import { Chip, StatusChip } from "@/components/Chip";
 import { CompletionDate } from "@/components/CompletionDate";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
-import { Pagination } from "@/components/Pagination";
+import { PageInfo, Pagination } from "@/components/Pagination";
 import { pagingHref, parsePaging } from "@/lib/paging";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
@@ -88,6 +88,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
       </div>
       <SearchRow>
         <LiveSearch initial={search} server placeholder="Search order, supplier or status" label="Search orders" emptyText="No orders match" />
+        <PageInfo base="/orders" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />
       </SearchRow>
       <div className="chips scroll" role="group" aria-label="Filter by status">
         {filters.map(([key, label]) => (
@@ -165,7 +166,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
         </div>
       )}
       <div className="empty" data-live-empty data-hide />
-      {orders.length > 0 && <Pagination base="/orders" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />}
+      {orders.length > 0 && <Pagination base="/orders" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="orders" info={false} />}
     </div>
   );
 }
