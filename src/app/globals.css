@@ -858,7 +858,13 @@ tr.archived>td.selcol{opacity:1}
   .listpage.qvsplit>*:not(.qvpanel){width:100%;max-width:400px;align-self:flex-start;box-sizing:border-box}
   .listpage.qvsplit>.pagehead .row>*:not(.primary){display:none}
   .listpage.qvsplit #viewroot .otablewrap,.listpage.qvsplit #viewroot .ocards{display:none!important}
-  .listpage.qvsplit #viewroot .qvlist{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:4px}
+  .listpage.qvsplit #viewroot .qvlist{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+  .listpage.qvsplit #viewroot .qvlist::-webkit-scrollbar{display:none}
+  /* the pager in the narrow column: pages on top, then where you are and the page size on one line */
+  .listpage.qvsplit>.pager{gap:10px 12px;margin-top:10px;justify-content:space-between}
+  .listpage.qvsplit>.pager .pagerpages{order:1;flex:0 0 100%;justify-content:center}
+  .listpage.qvsplit>.pager .pagerrange{order:2}
+  .listpage.qvsplit>.pager .pagersize{order:3;margin-left:auto}
   .listpage.qvsplit>.qvpanel{display:block;position:absolute;top:0;right:0;bottom:0;left:424px;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px 28px;animation:qvin .22s ease}
   .qvphead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
   .qvptitle{display:flex;flex-direction:column;gap:4px;min-width:0}.qvptitle h2{margin:0;font-size:22px;overflow-wrap:anywhere}
