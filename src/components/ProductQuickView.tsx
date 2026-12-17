@@ -16,10 +16,13 @@ const STOCK: Record<string, { label: string; tone: ChipTone }> = {
 const IGNORE = "a, button, input, select, textarea, label, summary, [data-qv-ignore]";
 
 /**
- * Quick view for products (decision 89). Any element on the page marked data-qv="<product id>" opens a slide-out drawer
- * when clicked (or when Enter or Space is pressed on it); links and buttons inside it keep doing their own thing, so the
- * product name still goes straight to the full page. The drawer has its own "View full details" button.
+ * Quick view for products (decisions 89, 155). Any element on the page marked data-qv="<product id>" opens the preview when
+ * clicked (or when Enter or Space is pressed on it); links and buttons inside it keep doing their own thing, so the product
+ * name still goes straight to the full page. On a wide screen the list slides over into a narrow scrolling column of
+ * preview rows and the details show to the right (a docked panel); on a narrower screen it is the shared Sheet (side drawer
+ * or bottom sheet). Either way there is a "View full details" button.
  */
+const WIDE = "(min-width:1100px)";
 export function ProductQuickView() {
   const [id, setId] = useState<string | null>(null);
   const [data, setData] = useState<QuickViewData | null>(null);
@@ -27,6 +30,17 @@ export function ProductQuickView() {
   const cache = useRef(new Map<string, QuickViewData>());
   const opener = useRef<HTMLElement | null>(null);
   const seq = useRef(0);
+  const [wide, setWide] = useState(false);
+  const idRef = useRef<string | null>(null);
+  const wideRef = useRef(false);
+  idRef.current = id; wideRef.current = wide;
+
+  useEffect(() => {
+    const mq = window.matchMedia(WIDE);
+    const sync = () => setWide(mq.matches);
+    sync(); mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const open = useCallback((productId: string, from: HTMLElement | null) => {
     opener.current = from;
@@ -63,33 +77,50 @@ export function ProductQuickView() {
       if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLElement && e.target.dataset.qv) {
         e.preventDefault();
         open(e.target.dataset.qv, e.target);
+        return;
+      }
+      if (!idRef.current || !wideRef.current || document.querySelector("dialog[open]")) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest("input, textarea, select") || t.isContentEditable)) return;
+      if (e.key === "Escape") { close(); return; }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        // Up and down move through the products in the narrow list while the details are showing.
+        const items = Array.from(document.querySelectorAll<HTMLElement>(".qvlist [data-qv]")).filter((el) => !el.hasAttribute("data-hide"));
+        const at = items.findIndex((el) => el.dataset.qv === idRef.current);
+        const next = items[at + (e.key === "ArrowDown" ? 1 : -1)];
+        if (next && at >= 0) { e.preventDefault(); open(next.dataset.qv as string, next); next.scrollIntoView({ block: "nearest" }); }
       }
     };
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("click", onClick); document.removeEventListener("keydown", onKey); };
-  }, [open]);
+  }, [open, close]);
+
+  // On a wide screen the page switches to the split layout while a product is open (the list narrows, this panel docks at the right).
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>(".listpage");
+    const split = wide && !!id;
+    root?.classList.toggle("qvsplit", split);
+    document.querySelectorAll<HTMLElement>("[data-qv]").forEach((el) => { if (split && el.dataset.qv === id) el.setAttribute("data-qv-on", ""); else el.removeAttribute("data-qv-on"); });
+    return () => { root?.classList.remove("qvsplit"); };
+  }, [id, wide]);
 
   if (!id) return null;
   const money = (n: number, digits = 2) => new Intl.NumberFormat("en-US", { style: "currency", currency: data?.currency ?? "USD", minimumFractionDigits: 2, maximumFractionDigits: digits }).format(n);
 
-  return (
-    <Sheet open onClose={close} side="right" heading={data?.name ?? "Product"} subtitle={data ? <span className="mono">{data.sku}{data.gtin ? ` · ${data.gtin}` : ""}</span> : undefined}
-      footer={<>
-          <Link className="btn primary" href={`/catalogue/${id}`}>View full details</Link>
-          <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link>
-          <button type="button" onClick={close}>Close</button></>}>
+  const bodyFor = (docked: boolean) => (
+    <>
           {error && <p className="alert" role="alert">{error} <button type="button" className="linkbtn" onClick={() => open(id, opener.current)}>Try again</button></p>}
           {!data && !error && <p className="muted" role="status">Loading…</p>}
           {data && (
             <div className="stack" style={{ gap: 16 }}>
-              <div className="qvimg">
+              {!docked && <div className="qvimg">
                 {data.imageUrl /* eslint-disable-next-line @next/next/no-img-element */ ? <img src={data.imageUrl} alt={data.name} /> : <div className="noimg"><Avatar name={data.name} /><span>No product image yet</span></div>}
-              </div>
+              </div>}
               <div className="tags">
                 {data.category ? <Chip>{data.category}</Chip> : <Chip>No category</Chip>}
                 {data.subcategory && <Chip>{data.subcategory}</Chip>}
-                {data.stock && <Chip tone={(STOCK[data.stock.status] ?? STOCK.none).tone}>{(STOCK[data.stock.status] ?? STOCK.none).label}</Chip>}
+                {!docked && data.stock && <Chip tone={(STOCK[data.stock.status] ?? STOCK.none).tone}>{(STOCK[data.stock.status] ?? STOCK.none).label}</Chip>}
               </div>
               <div className="pfoot">
                 <div><span>MSRP</span><b>{data.msrp === null ? "—" : money(data.msrp)}</b></div>
@@ -133,6 +164,46 @@ export function ProductQuickView() {
               {data.notes && <div><div className="small muted">Notes</div><div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{data.notes}</div></div>}
             </div>
           )}
+    </>
+  );
+
+  if (wide) {
+    const stock = data?.stock ? (STOCK[data.stock.status] ?? STOCK.none) : null;
+    return (
+      <aside className="qvpanel" aria-label={`Preview of ${data?.name ?? "product"}`}>
+        <div className="qvcrumb">
+          <nav aria-label="Breadcrumb">
+            <button type="button" className="linkbtn" onClick={close}>Catalogue</button>
+            {data?.category && <><span aria-hidden="true">›</span><span>{data.category}</span></>}
+            {data?.subcategory && <><span aria-hidden="true">›</span><span>{data.subcategory}</span></>}
+            {data && <><span aria-hidden="true">›</span><b className="mono">{data.sku}</b></>}
+          </nav>
+          <button type="button" className="qvclose" aria-label="Close preview" onClick={close}>✕</button>
+        </div>
+        <div className="qvhero">
+          <div className="qvhimg">{data?.imageUrl /* eslint-disable-next-line @next/next/no-img-element */ ? <img src={data.imageUrl} alt={data.name} /> : data ? <Avatar name={data.name} /> : null}</div>
+          <div className="qvhtext">
+            {stock && <div><Chip tone={stock.tone}>{stock.label}</Chip></div>}
+            <h2>{data?.name ?? "Product"}</h2>
+            {data && <span className="mono muted small">{data.sku}{data.gtin ? ` · ${data.gtin}` : ""}</span>}
+            <div className="qvpacts">
+              <Link className="btn primary" href={`/catalogue/${id}`}>View full details</Link>
+              <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link>
+            </div>
+          </div>
+        </div>
+        {bodyFor(true)}
+      </aside>
+    );
+  }
+
+  return (
+    <Sheet open onClose={close} side="right" heading={data?.name ?? "Product"} subtitle={data ? <span className="mono">{data.sku}{data.gtin ? ` · ${data.gtin}` : ""}</span> : undefined}
+      footer={<>
+          <Link className="btn primary" href={`/catalogue/${id}`}>View full details</Link>
+          <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link>
+          <button type="button" onClick={close}>Close</button></>}>
+      {bodyFor(false)}
     </Sheet>
   );
 }
