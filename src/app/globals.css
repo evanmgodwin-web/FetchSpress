@@ -864,7 +864,9 @@ tr.archived>td.selcol{opacity:1}
   .listpage.qvsplit #viewroot .qvlist::-webkit-scrollbar{display:none}
   /* in the narrow column the page size drops under the search box */
   .listpage.qvsplit .pageinfo{margin-left:0;flex:0 0 100%}
-  .listpage.qvsplit>.qvpanel{display:block;position:absolute;top:0;right:0;bottom:0;left:424px;overflow-y:auto;background:none;border:0;border-left:1px solid var(--line);border-radius:0;padding:4px 8px 28px 28px;animation:qvin .22s ease}
+  .listpage.qvsplit>.qvpanel{display:block;position:absolute;top:0;right:0;bottom:0;left:424px;overflow-y:auto;background:none;border:0;border-left:1px solid var(--line);border-radius:0;padding:4px 8px 28px 28px;animation:qvin .3s cubic-bezier(.2,.8,.2,1)}
+  .listpage.qvsplit>.qvpanel[data-leaving]{animation:qvout .2s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
+  .qvswap{animation:qvswap .2s ease}
   .qvcrumb{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--muted);min-height:36px}
   .qvcrumb nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
   .qvcrumb b{color:var(--ink);font-weight:600}
@@ -877,8 +879,10 @@ tr.archived>td.selcol{opacity:1}
   .qvhtext h2{margin:0;font-size:26px;line-height:1.2;overflow-wrap:anywhere}
   .qvpacts{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
 }
-@keyframes qvin{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.qvpanel{animation:none!important}}
+@keyframes qvin{from{opacity:0;transform:translateX(44px)}to{opacity:1;transform:none}}
+@keyframes qvout{from{opacity:1;transform:none}to{opacity:0;transform:translateX(44px)}}
+@keyframes qvswap{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.qvpanel,.qvswap{animation:none!important}}
 
 fieldset.catpick{border:1px solid var(--line2);border-radius:10px;padding:8px 12px 12px;display:grid;gap:8px;margin:0}fieldset.catpick legend{font-weight:700;font-size:13px;padding:0 6px}
 .catchip{display:inline-flex;align-items:center;gap:4px}.catchip button{border:0;background:none;cursor:pointer;font-size:15px;line-height:1;padding:0 2px;color:inherit;opacity:.65}.catchip button:hover{opacity:1}
