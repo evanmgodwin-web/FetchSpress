@@ -5,7 +5,8 @@ import { friendlyDbError } from "@/lib/forms";
 import { IMAGE_TYPES, storagePath } from "@/lib/files";
 import { UUID_RE } from "@/lib/format";
 import type { CreatedItem, ImageItem, PrevValues, UpdatedItem } from "@/lib/importUndo";
-import { allProducts } from "@/lib/pagedProducts";
+import { allProducts, allRows } from "@/lib/pagedProducts";
+import { toRpc, type Membership } from "@/lib/memberships";
 import { gtinValid, shopifyImageUrl, type FeedProduct } from "@/lib/shopifyImport";
 import { fetchShopifyFeed } from "@/lib/shopifyProducts";
 import { accessTokenFor } from "@/lib/shopifyToken";
@@ -46,7 +47,11 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
   if (catRes.error || subRes.error || products === null) return empty("The catalogue could not be read. Please try again.");
   const cats = new Map((catRes.data as { id: string; name: string }[]).map((c) => [lc(c.name), c.id]));
   const subs = new Map((subRes.data as { id: string; name: string; category_id: string }[]).map((s) => [`${s.category_id}|${lc(s.name)}`, s.id]));
-  const subCat = new Map((subRes.data as { id: string; category_id: string }[]).map((s) => [s.id, s.category_id]));
+  // Every product's categories now (decision 156). An import only adds to them, and undo puts the earlier list back.
+  const pcRows = await allRows<{ product_id: string; category_id: string; subcategory_id: string | null }>(supabase, "product_categories", ws, "product_id, category_id, subcategory_id");
+  if (pcRows === null) return empty("The catalogue could not be read. Please try again.");
+  const memberOf = new Map<string, Membership[]>();
+  for (const r of pcRows) memberOf.set(r.product_id, [...(memberOf.get(r.product_id) ?? []), { categoryId: r.category_id, subcategoryId: r.subcategory_id }]);
   const bySku = new Map(products.map((p) => [lc(p.sku), { ...p, msrp: p.msrp === null ? null : Number(p.msrp) }]));
   const byVariant = new Map(products.filter((p) => p.shopify_variant_id).map((p) => [p.shopify_variant_id as string, bySku.get(lc(p.sku))!]));
 
@@ -83,7 +88,6 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
     out.subcategories++;
     out.newSubcategoryIds.push((data as { id: string }).id);
     subs.set(k, (data as { id: string }).id);
-    subCat.set((data as { id: string }).id, catId);
     return (data as { id: string }).id;
   }
 
@@ -114,22 +118,35 @@ export async function importBatch(input: { rows: ImportRow[]; create: boolean; u
       if (name !== ex.name) patch.name = name;
       if (gtin && gtin !== (ex.gtin ?? "")) patch.gtin = gtin;
       if (msrp !== null && msrp !== ex.msrp) patch.msrp = msrp;
+      // The category is added next to the ones the product already has (never replacing them); a bare category is not added
+      // when the product is already in one of its subcategories.
+      const before = memberOf.get(ex.id) ?? [];
+      let after = before;
       if (catName) {
         const cid = await categoryId(catName);
         if (cid) {
           const sid = await subcategoryId(subName, cid);
-          if (cid !== ex.category_id) {
-            patch.category_id = cid;
-            // keep the subcategory in step with the category (a subcategory must belong to its category)
-            patch.subcategory_id = sid ?? (ex.subcategory_id && subCat.get(ex.subcategory_id) === cid ? ex.subcategory_id : null);
-          } else if (sid && sid !== ex.subcategory_id) patch.subcategory_id = sid;
+          const want: Membership = { categoryId: cid, subcategoryId: sid };
+          const have = before.some((m) => m.categoryId === cid && (sid ? m.subcategoryId === sid : true));
+          if (!have) after = [...before.filter((m) => !(sid && m.categoryId === cid && m.subcategoryId === null)), want];
         }
       }
-      if (Object.keys(patch).length === 0) { out.same++; continue; }
-      const prev: PrevValues = { name: ex.name, gtin: ex.gtin, msrp: ex.msrp, category_id: ex.category_id, subcategory_id: ex.subcategory_id };
-      const { data: upd, error } = await supabase.from("products").update(patch).eq("workspace_id", ws).eq("id", ex.id).select("row_version").single();
-      if (error) out.failed.push({ sku, message: friendlyDbError(error, "This product") });
-      else { out.updated++; out.updatedItems.push({ id: ex.id, sku, prev, rowVersion: Number((upd as { row_version: number }).row_version) }); }
+      const catChanged = after !== before;
+      if (Object.keys(patch).length === 0 && !catChanged) { out.same++; continue; }
+      const prev: PrevValues = { name: ex.name, gtin: ex.gtin, msrp: ex.msrp, category_id: ex.category_id, subcategory_id: ex.subcategory_id, memberships: before.map((m) => ({ c: m.categoryId, s: m.subcategoryId })) };
+      // The categories are written first: setting them can touch the product row, and the version number kept for undo must be the last one.
+      if (catChanged) {
+        const setCats = await supabase.rpc("set_product_categories", { p_workspace: ws, p_product: ex.id, p_items: toRpc(after) });
+        if (setCats.error) { out.failed.push({ sku, message: friendlyDbError(setCats.error, "The categories") }); continue; }
+      }
+      const upd = Object.keys(patch).length > 0
+        ? await supabase.from("products").update(patch).eq("workspace_id", ws).eq("id", ex.id).select("row_version").single()
+        : await supabase.from("products").select("row_version").eq("workspace_id", ws).eq("id", ex.id).single();
+      if (upd.error) out.failed.push({ sku, message: friendlyDbError(upd.error, "This product") });
+      else {
+        out.updated++; out.updatedItems.push({ id: ex.id, sku, prev, rowVersion: Number((upd.data as { row_version: number }).row_version) });
+        memberOf.set(ex.id, after);
+      }
       continue;
     }
 
@@ -251,13 +268,19 @@ export async function undoImportChunk(chunk: UndoChunk): Promise<UndoResult> {
     handled.add(u.id);
     const img = imageByProduct.get(u.id);
     const expected = img ? img.rowVersion : u.rowVersion;
-    const patch: Record<string, string | number | null> = { name: u.prev.name, gtin: u.prev.gtin, msrp: u.prev.msrp, category_id: u.prev.category_id, subcategory_id: u.prev.subcategory_id };
+    const patch: Record<string, string | number | null> = { name: u.prev.name, gtin: u.prev.gtin, msrp: u.prev.msrp };
+    // An import made after decision 156 remembers the whole list of categories; an older record only knows the main one.
+    if (!Array.isArray(u.prev.memberships)) { patch.category_id = u.prev.category_id; patch.subcategory_id = u.prev.subcategory_id; }
     if (img) patch.primary_image_file_id = null;
     const { data, error } = await supabase.from("products").update(patch).eq("workspace_id", ws).eq("id", u.id).eq("row_version", expected).select("id");
     if (error) res.failed++;
     else if (!data || data.length === 0) res.changedSince++;
     else {
       res.restored++;
+      if (Array.isArray(u.prev.memberships)) {
+        const back = await supabase.rpc("set_product_categories", { p_workspace: ws, p_product: u.id, p_items: u.prev.memberships });
+        if (back.error) res.failed++;
+      }
       if (img) await supabase.from("files").update({ removed_at: new Date().toISOString() }).eq("workspace_id", ws).eq("id", img.fileId);
     }
   }
