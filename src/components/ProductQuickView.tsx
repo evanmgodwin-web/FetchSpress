@@ -33,7 +33,12 @@ export function ProductQuickView() {
   const [wide, setWide] = useState(false);
   const idRef = useRef<string | null>(null);
   const wideRef = useRef(false);
-  idRef.current = id; wideRef.current = wide;
+  // Closing on a wide screen slides the panel out first (decision 160); the product stays "open" until that finishes.
+  const [leaving, setLeaving] = useState(false);
+  const leavingRef = useRef(false);
+  const leaveTimer = useRef<number | undefined>(undefined);
+  idRef.current = id; wideRef.current = wide; leavingRef.current = leaving;
+  useEffect(() => () => window.clearTimeout(leaveTimer.current), []);
 
   useEffect(() => {
     const mq = window.matchMedia(WIDE);
@@ -44,6 +49,7 @@ export function ProductQuickView() {
 
   const open = useCallback((productId: string, from: HTMLElement | null) => {
     opener.current = from;
+    window.clearTimeout(leaveTimer.current); setLeaving(false); // opening again while it is sliding out brings it back
     setError(null);
     setData(cache.current.get(productId) ?? null); // show what we already know while the latest loads
     setId(productId);
@@ -54,11 +60,18 @@ export function ProductQuickView() {
     }).catch(() => { if (mine === seq.current) setError("This could not be loaded. Check your connection and try again."); });
   }, []);
 
-  const close = useCallback(() => {
+  const finish = useCallback(() => {
     seq.current++;
-    setId(null); setData(null); setError(null);
+    setLeaving(false); setId(null); setData(null); setError(null);
     opener.current?.focus();
   }, []);
+  const close = useCallback(() => {
+    if (!idRef.current || leavingRef.current) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!wideRef.current || calm) { finish(); return; }
+    setLeaving(true);
+    leaveTimer.current = window.setTimeout(finish, 220);
+  }, [finish]);
 
   useEffect(() => {
     const target = (e: Event): HTMLElement | null => {
@@ -79,7 +92,7 @@ export function ProductQuickView() {
         open(e.target.dataset.qv, e.target);
         return;
       }
-      if (!idRef.current || !wideRef.current || document.querySelector("dialog[open]")) return;
+      if (!idRef.current || !wideRef.current || leavingRef.current || document.querySelector("dialog[open]")) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.closest("input, textarea, select") || t.isContentEditable)) return;
       if (e.key === "Escape") { close(); return; }
@@ -169,7 +182,7 @@ export function ProductQuickView() {
   if (wide) {
     const stock = data?.stock ? (STOCK[data.stock.status] ?? STOCK.none) : null;
     return (
-      <aside className="qvpanel" aria-label={`Preview of ${data?.name ?? "product"}`}>
+      <aside className="qvpanel" data-leaving={leaving ? "" : undefined} aria-label={`Preview of ${data?.name ?? "product"}`}>
         <div className="qvcrumb">
           <nav aria-label="Breadcrumb">
             <button type="button" className="linkbtn" onClick={close}>Catalogue</button>
@@ -179,6 +192,7 @@ export function ProductQuickView() {
           </nav>
           <button type="button" className="qvclose" aria-label="Close preview" onClick={close}>✕</button>
         </div>
+        <div className="qvswap" key={id}>
         <div className="qvhero">
           <div className="qvhimg">{data?.imageUrl /* eslint-disable-next-line @next/next/no-img-element */ ? <img src={data.imageUrl} alt={data.name} /> : data ? <Avatar name={data.name} /> : null}</div>
           <div className="qvhtext">
@@ -192,6 +206,7 @@ export function ProductQuickView() {
           </div>
         </div>
         {bodyFor(true)}
+        </div>
       </aside>
     );
   }
