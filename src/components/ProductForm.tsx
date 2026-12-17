@@ -155,8 +155,11 @@ export function ProductForm({ action, product, categories, subcategories, member
             </span>
           ))}
         </div>
-        <select name="membership_pick" aria-label="Add to a category" value="" onChange={(e) => {
+        <select name="membership_pick" aria-label="Add to a category" defaultValue="" onChange={(e) => {
+          // Not a controlled select: the unsaved-changes check re-renders on the "input" event that comes just before "change", and a
+          // controlled value would reset the choice before it could be read. Read it, then put the box back to its first line.
           const k = e.target.value;
+          e.target.value = "";
           if (k) setPicked((p) => (p.includes(k) ? p : [...p.filter((x) => !(k.startsWith("s:") && x === `b:${k.split(":")[1]}`)), k]));
         }}>
           <option value="">Add to a category…</option>
