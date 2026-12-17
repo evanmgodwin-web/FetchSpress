@@ -865,12 +865,18 @@ tr.archived>td.selcol{opacity:1}
   .listpage.qvsplit>.pager .pagerpages{order:1;flex:0 0 100%;justify-content:center}
   .listpage.qvsplit>.pager .pagerrange{order:2}
   .listpage.qvsplit>.pager .pagersize{order:3;margin-left:auto}
-  .listpage.qvsplit>.qvpanel{display:block;position:absolute;top:0;right:0;bottom:0;left:424px;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px 28px;animation:qvin .22s ease}
-  .qvphead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-  .qvptitle{display:flex;flex-direction:column;gap:4px;min-width:0}.qvptitle h2{margin:0;font-size:22px;overflow-wrap:anywhere}
+  .listpage.qvsplit>.qvpanel{display:block;position:absolute;top:0;right:0;bottom:0;left:424px;overflow-y:auto;background:none;border:0;border-left:1px solid var(--line);border-radius:0;padding:4px 8px 28px 28px;animation:qvin .22s ease}
+  .qvcrumb{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--muted);min-height:36px}
+  .qvcrumb nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+  .qvcrumb b{color:var(--ink);font-weight:600}
+  .qvcrumb .linkbtn{font-size:14px;color:var(--muted)}.qvcrumb .linkbtn:hover{color:var(--ink)}
   .qvclose{min-height:36px;min-width:36px;border-radius:50%;padding:0;flex:none}
-  .qvpacts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 18px}
-  .qvpanel .qvimg{max-width:320px}
+  .qvhero{display:flex;gap:22px;align-items:flex-start;margin:14px 0 22px}
+  .qvhimg{width:150px;height:150px;flex:none;border-radius:14px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center}
+  .qvhimg img{width:100%;height:100%;object-fit:cover;display:block}.qvhimg .avatar{width:64px;height:64px;font-size:26px}
+  .qvhtext{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1}
+  .qvhtext h2{margin:0;font-size:26px;line-height:1.2;overflow-wrap:anywhere}
+  .qvpacts{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
 }
 @keyframes qvin{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.qvpanel{animation:none!important}}

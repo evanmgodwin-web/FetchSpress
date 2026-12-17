@@ -108,19 +108,19 @@ export function ProductQuickView() {
   if (!id) return null;
   const money = (n: number, digits = 2) => new Intl.NumberFormat("en-US", { style: "currency", currency: data?.currency ?? "USD", minimumFractionDigits: 2, maximumFractionDigits: digits }).format(n);
 
-  const body = (
+  const bodyFor = (docked: boolean) => (
     <>
           {error && <p className="alert" role="alert">{error} <button type="button" className="linkbtn" onClick={() => open(id, opener.current)}>Try again</button></p>}
           {!data && !error && <p className="muted" role="status">Loading…</p>}
           {data && (
             <div className="stack" style={{ gap: 16 }}>
-              <div className="qvimg">
+              {!docked && <div className="qvimg">
                 {data.imageUrl /* eslint-disable-next-line @next/next/no-img-element */ ? <img src={data.imageUrl} alt={data.name} /> : <div className="noimg"><Avatar name={data.name} /><span>No product image yet</span></div>}
-              </div>
+              </div>}
               <div className="tags">
                 {data.category ? <Chip>{data.category}</Chip> : <Chip>No category</Chip>}
                 {data.subcategory && <Chip>{data.subcategory}</Chip>}
-                {data.stock && <Chip tone={(STOCK[data.stock.status] ?? STOCK.none).tone}>{(STOCK[data.stock.status] ?? STOCK.none).label}</Chip>}
+                {!docked && data.stock && <Chip tone={(STOCK[data.stock.status] ?? STOCK.none).tone}>{(STOCK[data.stock.status] ?? STOCK.none).label}</Chip>}
               </div>
               <div className="pfoot">
                 <div><span>MSRP</span><b>{data.msrp === null ? "—" : money(data.msrp)}</b></div>
@@ -168,17 +168,31 @@ export function ProductQuickView() {
   );
 
   if (wide) {
+    const stock = data?.stock ? (STOCK[data.stock.status] ?? STOCK.none) : null;
     return (
       <aside className="qvpanel" aria-label={`Preview of ${data?.name ?? "product"}`}>
-        <div className="qvphead">
-          <div className="qvptitle"><h2>{data?.name ?? "Product"}</h2>{data && <span className="mono muted small">{data.sku}{data.gtin ? ` · ${data.gtin}` : ""}</span>}</div>
+        <div className="qvcrumb">
+          <nav aria-label="Breadcrumb">
+            <button type="button" className="linkbtn" onClick={close}>Catalogue</button>
+            {data?.category && <><span aria-hidden="true">›</span><span>{data.category}</span></>}
+            {data?.subcategory && <><span aria-hidden="true">›</span><span>{data.subcategory}</span></>}
+            {data && <><span aria-hidden="true">›</span><b className="mono">{data.sku}</b></>}
+          </nav>
           <button type="button" className="qvclose" aria-label="Close preview" onClick={close}>✕</button>
         </div>
-        <div className="qvpacts">
-          <Link className="btn primary" href={`/catalogue/${id}`}>View full details</Link>
-          <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link>
+        <div className="qvhero">
+          <div className="qvhimg">{data?.imageUrl /* eslint-disable-next-line @next/next/no-img-element */ ? <img src={data.imageUrl} alt={data.name} /> : data ? <Avatar name={data.name} /> : null}</div>
+          <div className="qvhtext">
+            {stock && <div><Chip tone={stock.tone}>{stock.label}</Chip></div>}
+            <h2>{data?.name ?? "Product"}</h2>
+            {data && <span className="mono muted small">{data.sku}{data.gtin ? ` · ${data.gtin}` : ""}</span>}
+            <div className="qvpacts">
+              <Link className="btn primary" href={`/catalogue/${id}`}>View full details</Link>
+              <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link>
+            </div>
+          </div>
         </div>
-        {body}
+        {bodyFor(true)}
       </aside>
     );
   }
@@ -189,7 +203,7 @@ export function ProductQuickView() {
           <Link className="btn primary" href={`/catalogue/${id}`}>View full details</Link>
           <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link>
           <button type="button" onClick={close}>Close</button></>}>
-      {body}
+      {bodyFor(false)}
     </Sheet>
   );
 }
