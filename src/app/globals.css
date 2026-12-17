@@ -616,7 +616,7 @@ a[data-tip],button[data-tip]{cursor:pointer}
 td.sup .supcell{max-width:220px}
 
 /* paging (decision 99) */
-.pager{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin:16px 0 4px;font-size:13px}
+.pager{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:center;margin:16px 0 4px;font-size:13px}.pager>.pageinfo{flex:0 0 100%;justify-content:center;margin-left:0}
 .pagerrange{color:var(--muted);font-weight:600}
 .pagerpages,.pagersize{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
 .pgbtn{min-width:34px;padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font-weight:600;text-align:center;text-decoration:none;line-height:1.2}
@@ -757,10 +757,12 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
   .listpage>.pagehead>:not(:first-child){order:2}
 }
 /* Catalogue's search row takes the place the tab/filter row has on the other list screens, so every list starts at the same height */
-.toolrow{margin:12px 0 0;padding:2px 0 8px}
-.toolrow .search input{width:min(380px,100%)}
+.toolrow{margin:12px 0 0;padding:2px 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+/* the search box stretches across the row; where you are and the page size sit at its right (decision 159), or wrap under it when narrow */
+.toolrow>.search{flex:1 1 280px;min-width:0;display:flex}.toolrow .search input{width:100%}
 /* the "searching the rest of the warehouse" note belongs right under the search box, not at the far edge of the row */
-.toolrow .search{display:inline-flex}.toolrow .searchnote{left:0;right:auto}
+.toolrow .searchnote{left:0;right:auto}
+.pageinfo{display:inline-flex;align-items:center;gap:6px 16px;flex-wrap:wrap;font-size:13px;margin-left:auto}
 
 /* Cartons on hand, editable in place on the Inventory list (decision 134) */
 .ccount{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px}
@@ -860,11 +862,8 @@ tr.archived>td.selcol{opacity:1}
   .listpage.qvsplit #viewroot .otablewrap,.listpage.qvsplit #viewroot .ocards{display:none!important}
   .listpage.qvsplit #viewroot .qvlist{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
   .listpage.qvsplit #viewroot .qvlist::-webkit-scrollbar{display:none}
-  /* the pager in the narrow column: pages on top, then where you are and the page size on one line */
-  .listpage.qvsplit>.pager{gap:10px 12px;margin-top:10px;justify-content:space-between}
-  .listpage.qvsplit>.pager .pagerpages{order:1;flex:0 0 100%;justify-content:center}
-  .listpage.qvsplit>.pager .pagerrange{order:2}
-  .listpage.qvsplit>.pager .pagersize{order:3;margin-left:auto}
+  /* in the narrow column the page size drops under the search box */
+  .listpage.qvsplit .pageinfo{margin-left:0;flex:0 0 100%}
   .listpage.qvsplit>.qvpanel{display:block;position:absolute;top:0;right:0;bottom:0;left:424px;overflow-y:auto;background:none;border:0;border-left:1px solid var(--line);border-radius:0;padding:4px 8px 28px 28px;animation:qvin .22s ease}
   .qvcrumb{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--muted);min-height:36px}
   .qvcrumb nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}

@@ -271,6 +271,15 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/LiveSearch\.tsx$|Se
   check(inside === all, `${rel(f)} puts every search box in the shared SearchRow (under the title row, not in the page header)`);
 }
 
+// Paging (decision 159): a paged list screen with a search row shows where you are and the page size in that row (PageInfo, right of the
+// search box), and its Pagination at the bottom is only the centered page buttons (info={false}).
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
+  const t = readFileSync(f, 'utf8');
+  if (!/<Pagination\b/.test(t) || !/<SearchRow>/.test(t)) continue;
+  const row = (t.match(/<SearchRow>([\s\S]*?)<\/SearchRow>/) || [])[1] || '';
+  check(/<PageInfo\b/.test(row) && /<Pagination\b[^\n]*info=\{false\}/.test(t), `${rel(f)} puts the page count and page size in its search row (PageInfo) and centers the page buttons at the bottom`);
+}
+
 // Dates (decision 125): every date field is the shared DatePicker, never the browser's own calendar.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
   check(!/<input\b[^>]*\stype=["']date["']/.test(readFileSync(f, 'utf8')), `${rel(f)} uses the shared DatePicker instead of an <input type="date">`);

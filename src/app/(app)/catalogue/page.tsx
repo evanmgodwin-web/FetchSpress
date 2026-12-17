@@ -14,7 +14,7 @@ import { ProductQuickView } from "@/components/ProductQuickView";
 import { HoverCard } from "@/components/HoverCard";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { supplierSummary } from "@/lib/hoverPosition";
-import { Pagination } from "@/components/Pagination";
+import { PageInfo, Pagination } from "@/components/Pagination";
 import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
@@ -137,6 +137,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
       </div>
       <SearchRow>
         <LiveSearch initial={q} server placeholder="Search name, SKU, barcode, category or supplier" label="Search products" emptyText="No products match" />
+        <PageInfo base="/catalogue" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />
       </SearchRow>
       {(archivedCount > 0 || show !== "active") && (
         <div className="chips" role="group" aria-label="Show">
@@ -220,7 +221,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
       )}
       {totalAll > 0 && all.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
       <div className="empty" data-live-empty data-hide />
-      {totalAll > 0 && <Pagination base="/catalogue" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />}
+      {totalAll > 0 && <Pagination base="/catalogue" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" info={false} />}
       <ProductQuickView />
     </SelectionProvider>
   );
