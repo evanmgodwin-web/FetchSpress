@@ -210,6 +210,7 @@ dl.sum .rule{grid-column:1/-1;border-top:1px solid var(--line);margin:2px 0}
 .pick[aria-pressed="true"]{background:var(--accent-soft)}.pick[aria-pressed="true"] .pickbox{background:var(--accent);border-color:var(--accent)}
 .pickbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}.pickbar .grow{flex:1}
 .pickbtn{border:0;background:none;min-height:0;padding:6px 4px;font-weight:600;color:var(--accent-text,var(--accent));cursor:pointer}.pickbtn:hover{text-decoration:underline}
+.pickbar.sticky{position:sticky;bottom:0;margin:0;padding:8px 10px;background:var(--surface);border-top:1px solid var(--line2)}
 .insights{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px}.insights a.mono{font-size:inherit}
 .audit li{margin-bottom:8px}.audit{padding-left:20px;margin:0}
 hr{border:0;border-top:1px solid var(--line)}
