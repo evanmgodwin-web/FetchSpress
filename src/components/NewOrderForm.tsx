@@ -18,7 +18,7 @@ import { createBrowserSupabase } from "@/lib/supabase/client";
 import { addBizDays } from "@/lib/forecast";
 import { subtotalCents } from "@/lib/totals";
 import { searchOrderProducts, supplierPrices } from "@/app/(app)/orders/product-search-actions";
-import { costPrompt, parseCost, parseQty, type DraftLine, type OrderHit } from "@/lib/orderDraft";
+import { addPickedLines, costPrompt, parseCost, parseQty, type DraftLine, type OrderHit } from "@/lib/orderDraft";
 
 type Supplier = { id: string; name: string; default_production_days: number | null };
 type Props = {
@@ -95,6 +95,10 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
     }, 250);
     return () => clearTimeout(t);
   }, [q, supplierId]);
+  // Several products can be ticked, across searches, and added together (decision 163). Ticks are dropped when the supplier changes (prices differ).
+  const [sel, setSel] = useState<Record<string, OrderHit>>({});
+  useEffect(() => { setSel({}); }, [supplierId]);
+  const selCount = Object.keys(sel).length;
   const hits = useMemo(() => results.map((h) => ({ product: h, linked: h.linked, cost: h.cost, taken: taken.has(h.id) })), [results, taken]);
   // Pictures are fetched only for the products on screen (search results and lines), then kept. "" means no picture.
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
@@ -121,9 +125,20 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   const dn = days.trim();
   const dayOk = /^[1-9]\d{0,2}$/.test(dn) && Number(dn) <= 365;
 
-  function addLine(productId: string) {
-    const def = results.find((h) => h.id === productId)?.cost ?? null;
-    setLines((ls) => ls.some((l) => l.productId === productId) ? ls : [...ls, { productId, qty: "", cost: def === null ? "" : costFmt(def), defaultCost: def, update: false }]);
+  function toggle(h: OrderHit) {
+    setSel((s) => { if (h.id in s) { const { [h.id]: _off, ...rest } = s; return rest; } return { ...s, [h.id]: h }; });
+  }
+  const shown = hits.filter((h) => !h.taken);
+  const allShown = shown.length > 0 && shown.every((h) => h.product.id in sel);
+  function toggleShown() {
+    setSel((s) => {
+      if (allShown) { const next = { ...s }; shown.forEach((h) => delete next[h.product.id]); return next; }
+      return { ...s, ...Object.fromEntries(shown.map((h) => [h.product.id, h.product])) };
+    });
+  }
+  function addSelected() {
+    setLines((ls) => addPickedLines(ls, Object.values(sel), costFmt));
+    setSel({});
     setQ("");
     clr("lines");
   }
@@ -260,16 +275,24 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
             {searchError && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{searchError}</div>}
             {q.trim() && !searching && !searchError && hits.length === 0 && <div className="muted small" style={{ padding: 10 }}>No products match.</div>}
             {hits.map((h) => (
-              <button type="button" className="pick" key={h.product.id} disabled={h.taken} onClick={() => addLine(h.product.id)}>
-                <span className="row" style={{ minWidth: 0, gap: 10, flexWrap: "nowrap" }}>{pic(h.product.id, h.product.name)}<span style={{ minWidth: 0 }}><b>{h.product.name}</b> <span className="mono muted">{h.product.sku}</span></span></span>
+              <button type="button" className="pick" key={h.product.id} disabled={h.taken} aria-pressed={h.product.id in sel} onClick={() => toggle(h.product)}>
+                <span className="row" style={{ minWidth: 0, gap: 10, flexWrap: "nowrap" }}><span className="pickbox" aria-hidden="true">{h.product.id in sel ? "✓" : ""}</span>{pic(h.product.id, h.product.name)}<span style={{ minWidth: 0 }}><b>{h.product.name}</b> <span className="mono muted">{h.product.sku}</span></span></span>
                 <span className={`small ${h.linked ? "pass" : "muted"}`} style={{ whiteSpace: "nowrap" }}>
                   {h.taken ? "Already added" : h.linked ? `Linked · ${moneyFmt(h.cost ?? 0, currency)}` : "Not linked"}
                 </span>
               </button>
             ))}
           </div>
+          {(selCount > 0 || shown.length > 1) && (
+            <div className="pickbar">
+              {shown.length > 1 && <button type="button" className="pickbtn" onClick={toggleShown}>{allShown ? "Clear these" : `Select all ${shown.length} shown`}</button>}
+              <span className="grow" />
+              {selCount > 0 && <button type="button" className="pickbtn" onClick={() => setSel({})}>Clear</button>}
+              <button type="button" className="primary" disabled={selCount === 0} onClick={addSelected}>{selCount === 0 ? "Add selected" : `Add ${selCount} product${selCount === 1 ? "" : "s"}`}</button>
+            </div>
+          )}
           <div style={{ marginTop: 14 }}>
-            {lines.length === 0 && <div className="muted">No products added yet. Search above to add one.</div>}
+            {lines.length === 0 && <div className="muted">No products added yet. Search above and tick one or more to add.</div>}
             <FieldError message={fe.lines} />
             {lines.map((l, i) => {
               const p = byId.get(l.productId);

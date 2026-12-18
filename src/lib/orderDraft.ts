@@ -18,6 +18,18 @@ export function rankHits(hits: OrderHit[], limit = 30): OrderHit[] {
   return [...hits].sort((a, b) => Number(b.linked) - Number(a.linked) || a.name.localeCompare(b.name)).slice(0, limit);
 }
 
+/** Lines for the products picked in one go (decision 163): each gets the supplier's catalogue price (blank when not linked); a product already on the order is skipped; the pick order is kept. */
+export function addPickedLines(lines: DraftLine[], picked: OrderHit[], fmt: (n: number) => string): DraftLine[] {
+  const have = new Set(lines.map((l) => l.productId));
+  const add: DraftLine[] = [];
+  for (const h of picked) {
+    if (have.has(h.id)) continue;
+    have.add(h.id);
+    add.push({ productId: h.id, qty: "", cost: h.cost === null ? "" : fmt(h.cost), defaultCost: h.cost, update: false });
+  }
+  return add.length ? [...lines, ...add] : lines;
+}
+
 /** What to ask about a line's cost: nothing, or whether to save the edited cost as the supplier's catalogue price. */
 export function costPrompt(line: DraftLine): "none" | "change" | "link" {
   const c = parseCost(line.cost);

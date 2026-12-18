@@ -192,7 +192,17 @@ eq([od.parseCost("1.2345").value,od.parseCost("1.23456").error!==undefined,od.pa
 eq([od.parseQty("12"),od.parseQty("0"),od.parseQty("1.5"),od.parseQty("")],[12,null,null,null],"order quantity: whole numbers of 1 or more");
 const ln=(cost,def)=>({productId:"p1",qty:"1",cost,defaultCost:def,update:false});
 eq([od.costPrompt(ln("2.5",2.5)),od.costPrompt(ln("3",2.5)),od.costPrompt(ln("3",null)),od.costPrompt(ln("",2.5)),od.costPrompt(ln("2.50",2.5))],["none","change","link","none","none"],"order cost prompt: asks only when the cost differs or the product is not linked");
-eq([fc.addBizDays("2026-12-04",1),fc.addBizDays("2026-12-04",5),fc.addBizDays("2026-12-04",20)],["2026-12-07","2026-12-11","2027-01-01"],"addBizDays skips weekends");
+
+{
+  const H=(id,cost)=>({id,name:id,sku:id,gtin:null,linked:cost!==null,cost});
+  const f=(n)=>n.toFixed(2);
+  const base=[{productId:"a",qty:"5",cost:"1.00",defaultCost:1,update:false}];
+  const out=od.addPickedLines(base,[H("a",9),H("b",2.5),H("c",null),H("b",2.5)],f);
+  eq(out.map((l)=>l.productId).join(),"a,b,c","order multi-pick: adds each new product once, in pick order, skipping ones already on the order");
+  eq(out[0].qty,"5","order multi-pick: existing lines are untouched");
+  eq(JSON.stringify([out[1].cost,out[1].defaultCost,out[2].cost,out[2].defaultCost]),JSON.stringify(["2.50",2.5,"",null]),"order multi-pick: linked products get the supplier price, unlinked start blank");
+  eq(od.addPickedLines(base,[H("a",1)],f)===base,true,"order multi-pick: nothing new returns the same lines");
+}eq([fc.addBizDays("2026-12-04",1),fc.addBizDays("2026-12-04",5),fc.addBizDays("2026-12-04",20)],["2026-12-07","2026-12-11","2027-01-01"],"addBizDays skips weekends");
 
 // ---- saving in place ----
 const dg=(u)=>({digest:`NEXT_REDIRECT;replace;${u};307;`});
