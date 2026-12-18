@@ -10,7 +10,7 @@ import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/lib/workspace";
 import { Chip, StatusChip } from "@/components/Chip";
 import { STATUSES, STATUS_LABEL, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
-import { orderTotals, subtotalCents } from "@/lib/totals";
+import { orderRevenue, orderTotals, subtotalCents } from "@/lib/totals";
 import { randomUUID } from "node:crypto";
 
 import { DocumentUpload } from "@/components/DocumentUpload";
@@ -67,7 +67,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const supplierName = (supplierRes.data as { name: string } | null)?.name ?? "—";
   const onOrder = new Set(lines.map((l) => l.product_id));
   // Pictures only for the products on this order (decision 113).
-  const lineProducts = lines.length ? (((await supabase.from("products").select("id, primary_image_file_id").eq("workspace_id", ws).in("id", [...onOrder])).data ?? []) as { id: string; primary_image_file_id: string | null }[]) : [];
+  const lineProducts = lines.length ? (((await supabase.from("products").select("id, primary_image_file_id, msrp").eq("workspace_id", ws).in("id", [...onOrder])).data ?? []) as { id: string; primary_image_file_id: string | null; msrp: number | string | null }[]) : [];
   const images = await productImageUrls(supabase, ws, lineProducts);
   // The supplier's own priced products are loaded up front for the add-a-product picker (decision 117); the rest of the catalogue is searched on demand.
   const linkedRes = await supabase.from("supplier_products").select("product_id, current_unit_cost").eq("workspace_id", ws).eq("supplier_id", order.supplier_id).is("archived_at", null).limit(1000);
@@ -93,6 +93,9 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
 
   const totals = orderTotals(lines, freight, payments);
   const cur0 = cur;
+  // Projected revenue uses each product's current catalogue MSRP (decision 165).
+  const msrpOf = new Map(lineProducts.map((p) => [p.id, p.msrp]));
+  const rev = orderRevenue(lines.map((l) => ({ quantity: l.quantity, unit_cost: l.unit_cost, msrp: msrpOf.get(l.product_id) ?? null })), totals.charge, totals.basis);
   const paidPct = totals.grand > 0 ? Math.max(0, Math.min(100, Math.round((totals.paid / totals.grand) * 100))) : 0;
   const editable = ["pending", "in_production", "shipped"].includes(order.status);
   const dueLeft = projectedLeft(lines, payments);
@@ -159,6 +162,21 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
             {totals.basis === "unrecorded" && order.status !== "canceled" && <div className="note">Freight is unrecorded. Add a freight charge, record a shipping payment, or add a $0 charge.</div>}
             {totals.discrepancy > 0 && <div className="note">Shipping payments exceed the entered freight charges by {money(totals.discrepancy, cur0)}. Add the missing charge below.</div>}
             {order.status === "canceled" && <div className="note">Canceled. The order and its payment history are kept.</div>}
+          </section>
+
+          <section className="card">
+            <header><h3>Projected revenue</h3></header>
+            <dl className="sum">
+              <dt>Revenue at MSRP<div className="small">Quantity × each product&apos;s MSRP</div></dt><dd>{order.status === "canceled" ? "—" : money(rev.revenue, cur0)}</dd>
+              <dt>Product cost</dt><dd>{order.status === "canceled" ? "—" : money(rev.cost, cur0)}</dd>
+              <dt>Shipping charge<div className="small">{rev.shippingKnown ? basisTxt : "Not recorded yet"}</div></dt><dd>{order.status === "canceled" ? "—" : money(rev.shipping, cur0)}</dd>
+              <div className="rule" />
+              <dt>Projected net revenue{rev.marginPct !== null && order.status !== "canceled" && <div className="small">{rev.marginPct.toFixed(1)}% of revenue</div>}</dt>
+              <dd className={`big${rev.net < 0 && order.status !== "canceled" ? " bad" : ""}`}>{order.status === "canceled" || rev.priced === 0 ? "—" : money(rev.net, cur0)}</dd>
+            </dl>
+            {order.status !== "canceled" && rev.missing > 0 && <div className="note">{rev.missing} of {lines.length} product{lines.length === 1 ? " has" : "s have"} no MSRP, so {rev.missing === 1 ? "it is" : "they are"} left out of revenue and cost. Set the MSRP on the product to include {rev.missing === 1 ? "it" : "them"}.</div>}
+            {order.status !== "canceled" && !rev.shippingKnown && rev.priced > 0 && <div className="note">Shipping is not recorded yet, so net revenue is before shipping. It updates when a freight charge or shipping payment is added.</div>}
+            <p className="muted small" style={{ margin: "10px 0 0" }}>Uses each product&apos;s current MSRP, so it moves if the MSRP changes.</p>
           </section>
 
           <section className="card" id="add-freight">
