@@ -192,7 +192,31 @@ eq([od.parseCost("1.2345").value,od.parseCost("1.23456").error!==undefined,od.pa
 eq([od.parseQty("12"),od.parseQty("0"),od.parseQty("1.5"),od.parseQty("")],[12,null,null,null],"order quantity: whole numbers of 1 or more");
 const ln=(cost,def)=>({productId:"p1",qty:"1",cost,defaultCost:def,update:false});
 eq([od.costPrompt(ln("2.5",2.5)),od.costPrompt(ln("3",2.5)),od.costPrompt(ln("3",null)),od.costPrompt(ln("",2.5)),od.costPrompt(ln("2.50",2.5))],["none","change","link","none","none"],"order cost prompt: asks only when the cost differs or the product is not linked");
-eq([fc.addBizDays("2026-12-04",1),fc.addBizDays("2026-12-04",5),fc.addBizDays("2026-12-04",20)],["2026-12-07","2026-12-11","2027-01-01"],"addBizDays skips weekends");
+
+{
+  const L=(q,c,m)=>({quantity:q,unit_cost:c,msrp:m});
+  const a=t.orderRevenue([L(10,5,12.99),L(3,2.5,9)],20,"entered");
+  eq(JSON.stringify([a.revenue,a.cost,a.shipping,a.net,a.priced,a.missing]),JSON.stringify([156.9,57.5,20,79.4,2,0]),"order revenue: qty x MSRP, minus product cost and shipping");
+  eq(Math.round(a.marginPct*10)/10,50.6,"order revenue: margin percent is net over revenue");
+  const b=t.orderRevenue([L(10,5,12.99),L(4,3,null)],20,"entered");
+  eq(JSON.stringify([b.revenue,b.cost,b.net,b.priced,b.missing]),JSON.stringify([129.9,50,59.9,1,1]),"order revenue: a line without an MSRP is left out of revenue and of cost");
+  const c=t.orderRevenue([L(10,5,12.99)],0,"unrecorded");
+  eq(JSON.stringify([c.shippingKnown,c.shipping,c.net]),JSON.stringify([false,0,79.9]),"order revenue: net is before shipping until shipping is recorded");
+  const d=t.orderRevenue([L(3,1.1,0.3)],0.1,"inferred");
+  eq(JSON.stringify([d.revenue,d.cost,d.net]),JSON.stringify([0.9,3.3,-2.5]),"order revenue: cents are exact and a loss is negative");
+  const e=t.orderRevenue([L(2,4,null)],5,"entered");
+  eq(JSON.stringify([e.revenue,e.net,e.marginPct,e.priced]),JSON.stringify([0,-5,null,0]),"order revenue: no MSRP anywhere gives no margin percent");
+}
+{
+  const H=(id,cost)=>({id,name:id,sku:id,gtin:null,linked:cost!==null,cost});
+  const f=(n)=>n.toFixed(2);
+  const base=[{productId:"a",qty:"5",cost:"1.00",defaultCost:1,update:false}];
+  const out=od.addPickedLines(base,[H("a",9),H("b",2.5),H("c",null),H("b",2.5)],f);
+  eq(out.map((l)=>l.productId).join(),"a,b,c","order multi-pick: adds each new product once, in pick order, skipping ones already on the order");
+  eq(out[0].qty,"5","order multi-pick: existing lines are untouched");
+  eq(JSON.stringify([out[1].cost,out[1].defaultCost,out[2].cost,out[2].defaultCost]),JSON.stringify(["2.50",2.5,"",null]),"order multi-pick: linked products get the supplier price, unlinked start blank");
+  eq(od.addPickedLines(base,[H("a",1)],f)===base,true,"order multi-pick: nothing new returns the same lines");
+}eq([fc.addBizDays("2026-12-04",1),fc.addBizDays("2026-12-04",5),fc.addBizDays("2026-12-04",20)],["2026-12-07","2026-12-11","2027-01-01"],"addBizDays skips weekends");
 
 // ---- saving in place ----
 const dg=(u)=>({digest:`NEXT_REDIRECT;replace;${u};307;`});

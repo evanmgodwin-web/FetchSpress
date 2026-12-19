@@ -57,6 +57,16 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
   const patchNew = (key: string, p: Partial<NewLine>) => setNews((ns) => ns.map((n) => (n.key === key ? { ...n, ...p } : n)));
   const addRow = () => setNews((ns) => [...ns, { key: crypto.randomUUID(), productId: "", qty: "", cost: "" }]);
   const choose = (key: string, hit: OrderHit | null) => { setPicked((p) => { const { [key]: _x, ...rest } = p; return hit ? { ...rest, [key]: hit } : rest; }); patchNew(key, { productId: hit?.id ?? "", cost: hit?.linked ? fmtCost(Number(hit.cost)) : "", update: false }); clr(`product:${key}`); clr(`cost:${key}`); };
+  // Several products picked from one row's list (decision 164): the first fills this row, the rest become new rows right after it, each with the supplier's price.
+  const chooseMany = (key: string, hits: OrderHit[]) => {
+    if (hits.length === 0) return;
+    const [first, ...rest] = hits;
+    choose(key, first);
+    if (rest.length === 0) return;
+    const extra: NewLine[] = rest.map((h) => ({ key: crypto.randomUUID(), productId: h.id, qty: "", cost: h.linked ? fmtCost(Number(h.cost)) : "", update: false }));
+    setNews((ns) => { const i = ns.findIndex((n) => n.key === key); const out = [...ns]; out.splice(i + 1, 0, ...extra); return out; });
+    setPicked((p) => ({ ...p, ...Object.fromEntries(extra.map((n, i) => [n.key, rest[i]])) }));
+  };
   const dropRow = (key: string) => { setNews((ns) => ns.filter((n) => n.key !== key)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${key}`)))); };
   const removeLine = (id: string) => { setGone((g) => new Set(g).add(id)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${id}`)))); };
   const undoRemove = (id: string) => setGone((g) => { const n = new Set(g); n.delete(id); return n; });
@@ -109,7 +119,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
             {news.map((n) => (
               <tr key={n.key} className="rownew">
                 <td colSpan={3}>
-                  <NewRowProduct supplierId={supplierId} supplierName={supplierName} currency={currency} linked={linked} hit={picked[n.key] ?? null} cost={n.cost} taken={taken} invalid={!!fe[`product:${n.key}`]} onChoose={(h) => choose(n.key, h)} />
+                  <NewRowProduct supplierId={supplierId} supplierName={supplierName} currency={currency} linked={linked} hit={picked[n.key] ?? null} cost={n.cost} taken={taken} invalid={!!fe[`product:${n.key}`]} onChooseMany={(hs) => chooseMany(n.key, hs)} />
                   <FieldError message={fe[`product:${n.key}`]} />
                   {(() => {
                     const h = picked[n.key];
@@ -143,7 +153,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
 }
 
 /** The product part of a new row: search the whole catalogue by name, SKU or GTIN (decision 117), then show the chosen product. */
-function NewRowProduct({ supplierId, supplierName, currency, linked, hit, cost, taken, invalid, onChoose }: { supplierId: string; supplierName: string; currency: string; linked: OrderHit[]; hit: OrderHit | null; cost: string; taken: Set<string>; invalid: boolean; onChoose: (h: OrderHit | null) => void }) {
+function NewRowProduct({ supplierId, supplierName, currency, linked, hit, cost, taken, invalid, onChooseMany }: { supplierId: string; supplierName: string; currency: string; linked: OrderHit[]; hit: OrderHit | null; cost: string; taken: Set<string>; invalid: boolean; onChooseMany: (hs: OrderHit[]) => void }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<OrderHit[]>([]);
   const [searching, setSearching] = useState(false);
@@ -152,6 +162,7 @@ function NewRowProduct({ supplierId, supplierName, currency, linked, hit, cost, 
   const wrap = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false); // the whole-catalogue search runs only after the person asks for it
   const [err, setErr] = useState<string | null>(null);
+  const [sel, setSel] = useState<Record<string, OrderHit>>({}); // ticked products; kept while the search changes
   const seq = useRef(0);
   useEffect(() => {
     const typed = q.trim();
@@ -208,9 +219,18 @@ function NewRowProduct({ supplierId, supplierName, currency, linked, hit, cost, 
   const mine = typed ? linked.filter((h) => matchesSearch(searchText(h.name, h.sku, h.gtin), typed)) : linked;
   const mineIds = new Set(mine.map((h) => h.id));
   const others = results.filter((h) => !mineIds.has(h.id)); // includes the supplier's products the quick filter missed, and ones already on the order (greyed)
+  const toggle = (h: OrderHit) => setSel((s) => { if (h.id in s) { const { [h.id]: _off, ...rest } = s; return rest; } return { ...s, [h.id]: h }; });
+  const shown = [...mine, ...(wide ? others : [])].filter((h) => !taken.has(h.id));
+  const allShown = shown.length > 0 && shown.every((h) => h.id in sel);
+  const selCount = Object.keys(sel).length;
+  const toggleShown = () => setSel((s) => {
+    if (allShown) { const next = { ...s }; shown.forEach((h) => delete next[h.id]); return next; }
+    return { ...s, ...Object.fromEntries(shown.map((h) => [h.id, h])) };
+  });
+  const addSelected = () => { const picks = Object.values(sel); setSel({}); setQ(""); setWide(false); setOpen(false); onChooseMany(picks); };
   const row = (h: OrderHit) => (
-    <button type="button" className="pick" key={h.id} disabled={taken.has(h.id)} onClick={() => { setQ(""); setWide(false); setOpen(false); onChoose(h); }}>
-      <span style={{ minWidth: 0 }}><b>{h.name}</b> <span className="mono muted">{h.sku}</span></span>
+    <button type="button" className="pick" key={h.id} disabled={taken.has(h.id)} aria-pressed={h.id in sel} onClick={() => toggle(h)}>
+      <span className="row" style={{ minWidth: 0, gap: 10, flexWrap: "nowrap" }}><span className="pickbox" aria-hidden="true">{h.id in sel ? "✓" : ""}</span><span style={{ minWidth: 0 }}><b>{h.name}</b> <span className="mono muted">{h.sku}</span></span></span>
       <span className={`small ${h.linked ? "pass" : "muted"}`} style={{ whiteSpace: "nowrap" }}>{taken.has(h.id) ? "Already on this order" : h.linked ? `Linked · ${money(h.cost ?? 0)}` : "Not linked"}</span>
     </button>
   );
@@ -228,6 +248,14 @@ function NewRowProduct({ supplierId, supplierName, currency, linked, hit, cost, 
           {wide && typed && !searching && !err && others.length === 0 && <div className="muted small" style={{ padding: 10 }}>Nothing else in the catalogue matches.</div>}
           {wide && others.map(row)}
           {!typed && <div className="muted small" style={{ padding: "8px 10px" }}>Not in the list? Type a name, SKU or GTIN, then search the whole catalogue.</div>}
+          {(selCount > 0 || shown.length > 1) && (
+            <div className="pickbar sticky">
+              {shown.length > 1 && <button type="button" className="pickbtn" onClick={toggleShown}>{allShown ? "Clear these" : `Select all ${shown.length} shown`}</button>}
+              <span className="grow" />
+              {selCount > 0 && <button type="button" className="pickbtn" onClick={() => setSel({})}>Clear</button>}
+              <button type="button" className="primary" disabled={selCount === 0} onClick={addSelected}>{selCount === 0 ? "Add selected" : `Add ${selCount} product${selCount === 1 ? "" : "s"}`}</button>
+            </div>
+          )}
         </div>
       )}
     </div>
