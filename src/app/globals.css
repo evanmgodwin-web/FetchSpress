@@ -198,6 +198,8 @@ tr.void td{color:var(--muted);text-decoration:line-through} tr.void td.keep{text
 dl.sum{margin:0;display:grid;grid-template-columns:1fr auto;gap:8px 12px}
 dl.sum dt{color:var(--muted);font-weight:500}dl.sum dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 dl.sum .big{font-size:22px;font-weight:800;color:var(--ink)}
+dl.sum .big.bad{color:var(--bad)}
+.nettip{cursor:help;border-bottom:1px dotted var(--line2)}
 dl.sum .rule{grid-column:1/-1;border-top:1px solid var(--line);margin:2px 0}
 .meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:2px 0 14px}.meter i{display:block;height:100%;border-radius:4px;background:var(--good)}
 .meterlabel{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:6px}
