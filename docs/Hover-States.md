@@ -21,6 +21,7 @@ Placement (above, flipped below when there is no room, kept on screen, arrow poi
 | Inventory list: pencil beside the cartons on hand number (Correct the count, or Enter opening stock when none is recorded) | `data-tip` |
 | Order page Production card: pencil beside a value (Edit order date, Edit production days, Edit supplier invoice number) | `data-tip` |
 | Order page lines: trash can (Remove / Remove row) | `data-tip` |
+| Order page Projected revenue card: the net revenue figure (shows revenue − product cost − shipping) | `data-tip` |
 | Suppliers: Total spend label on the card | `data-tip` |
 | Side navigation (collapsed): each icon shows its section name; the expand button | `data-tip` |
 | Receipt phone page: Retry badge | `data-tip` |

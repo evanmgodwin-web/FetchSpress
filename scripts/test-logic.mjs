@@ -194,6 +194,20 @@ const ln=(cost,def)=>({productId:"p1",qty:"1",cost,defaultCost:def,update:false}
 eq([od.costPrompt(ln("2.5",2.5)),od.costPrompt(ln("3",2.5)),od.costPrompt(ln("3",null)),od.costPrompt(ln("",2.5)),od.costPrompt(ln("2.50",2.5))],["none","change","link","none","none"],"order cost prompt: asks only when the cost differs or the product is not linked");
 
 {
+  const L=(q,c,m)=>({quantity:q,unit_cost:c,msrp:m});
+  const a=t.orderRevenue([L(10,5,12.99),L(3,2.5,9)],20,"entered");
+  eq(JSON.stringify([a.revenue,a.cost,a.shipping,a.net,a.priced,a.missing]),JSON.stringify([156.9,57.5,20,79.4,2,0]),"order revenue: qty x MSRP, minus product cost and shipping");
+  eq(Math.round(a.marginPct*10)/10,50.6,"order revenue: margin percent is net over revenue");
+  const b=t.orderRevenue([L(10,5,12.99),L(4,3,null)],20,"entered");
+  eq(JSON.stringify([b.revenue,b.cost,b.net,b.priced,b.missing]),JSON.stringify([129.9,50,59.9,1,1]),"order revenue: a line without an MSRP is left out of revenue and of cost");
+  const c=t.orderRevenue([L(10,5,12.99)],0,"unrecorded");
+  eq(JSON.stringify([c.shippingKnown,c.shipping,c.net]),JSON.stringify([false,0,79.9]),"order revenue: net is before shipping until shipping is recorded");
+  const d=t.orderRevenue([L(3,1.1,0.3)],0.1,"inferred");
+  eq(JSON.stringify([d.revenue,d.cost,d.net]),JSON.stringify([0.9,3.3,-2.5]),"order revenue: cents are exact and a loss is negative");
+  const e=t.orderRevenue([L(2,4,null)],5,"entered");
+  eq(JSON.stringify([e.revenue,e.net,e.marginPct,e.priced]),JSON.stringify([0,-5,null,0]),"order revenue: no MSRP anywhere gives no margin percent");
+}
+{
   const H=(id,cost)=>({id,name:id,sku:id,gtin:null,linked:cost!==null,cost});
   const f=(n)=>n.toFixed(2);
   const base=[{productId:"a",qty:"5",cost:"1.00",defaultCost:1,update:false}];
