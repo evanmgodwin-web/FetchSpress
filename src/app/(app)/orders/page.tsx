@@ -10,7 +10,7 @@ import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { Chip, StatusChip } from "@/components/Chip";
 import { OrderThumbStrip } from "@/components/OrderThumbStrip";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
-import { CompletionDate } from "@/components/CompletionDate";
+import { CompletionDate, completionLabel } from "@/components/CompletionDate";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
 import { PageInfo, Pagination } from "@/components/Pagination";
@@ -150,7 +150,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                     </div>
                     <OrderThumbStrip thumbs={thumbs.get(o.id)} />
                     <div className="osup">{o.supplier_name}</div>
-                    <div className="oest small muted"><span>Est. completion</span><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} today={today} /></div>
+                    <div className="oest small muted"><span>{completionLabel(o.status, o.delivered_on)}</span><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} today={today} /></div>
                     <div className="ostats">
                       <div><span>Subtotal</span><b>{money(t.sub, cur)}</b></div>
                       <div><span>Grand total</span><b>{money(t.grand, cur)}</b></div>
