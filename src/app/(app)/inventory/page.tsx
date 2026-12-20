@@ -14,11 +14,13 @@ import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { allRows } from "@/lib/pagedProducts";
 import { undoBreak } from "./actions";
 import { timedPage } from "@/lib/timingPage";
+import { Avatar } from "@/components/Avatar";
+import { productImageUrls } from "@/lib/thumbs";
 
 export const dynamic = "force-dynamic";
 
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
-type ProductRow = { id: string; name: string; sku: string };
+type ProductRow = { id: string; name: string; sku: string; primary_image_file_id: string | null };
 
 async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: string; note?: string; undo?: string; error?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
@@ -45,6 +47,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
   if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/inventory", { ...keep, ...sortParams(sort) }, 1, pageSize));
   const totalAll = countRes.count ?? matching;
   const products = rows; // the search box filters the rows on screen at once, then searches every product
+  const images = await productImageUrls(supabase, ws, products);
   const totalCartons = allLevels.reduce((n, l) => n + l.cartons_on_hand, 0);
   const reorder = allLevels.filter((l) => l.needs_reorder).length;
 
@@ -91,7 +94,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
                 const flag = lv?.stock_status === "reorder" || lv?.stock_status === "out";
                 return (
                   <tr key={p.id} className={flag ? "flag" : undefined} {...searchAttrs(searchText(p.name, p.sku), q)}>
-                    <td><b>{p.name}</b><div className="mono muted small">{p.sku}</div></td>
+                    <td><div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><b>{p.name}</b><span className="mono muted small">{p.sku}</span></span></div></td>
                     <td className="num"><CartonCount productId={p.id} productName={p.name} cartons={n} hasHistory={!!lv && lv.stock_status !== "none"} /></td>
                     <td>
                       {!lv || lv.stock_status === "none" ? <Chip>No stock recorded</Chip>

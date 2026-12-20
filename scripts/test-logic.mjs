@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -50,6 +50,7 @@ const hp = await import(pathToFileURL(path.join(tmp, "hoverPosition.mjs")).href)
 fs.writeFileSync(path.join(tmp, "paging.mjs"), ts.transpileModule(fs.readFileSync("src/lib/paging.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const pg = await import(pathToFileURL(path.join(tmp, "paging.mjs")).href);
 const so = await import(pathToFileURL(path.join(tmp, "sort.mjs")).href);
+const ac = await import(pathToFileURL(path.join(tmp, "activity.mjs")).href);
 
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
@@ -351,6 +352,16 @@ eq(so.parseSort({},COLS),null,"sort: no sort in the address means the normal ord
 eq(so.nextSort(null,"name"),{key:"name",dir:"asc"},"sort: the first click sorts ascending");
 eq(so.nextSort({key:"name",dir:"asc"},"name"),{key:"name",dir:"desc"},"sort: the second click reverses");
 eq(so.nextSort({key:"name",dir:"desc"},"name"),null,"sort: the third click goes back to the normal order");
+eq(so.nextSort(null,"activity"),{key:"activity",dir:"desc"},"sort: a date column (last activity) starts newest first");
+eq(so.nextSort({key:"activity",dir:"desc"},"activity"),{key:"activity",dir:"asc"},"sort: second click on last activity reverses to oldest first");
+eq(so.nextSort({key:"activity",dir:"asc"},"activity"),null,"sort: third click on last activity goes back to the normal order");
+eq(so.nextSort({key:"name",dir:"asc"},"activity"),{key:"activity",dir:"desc"},"sort: switching to last activity starts newest first");
+eq(ac.activityLabel("order"),"Order","activity: order label");
+eq(ac.activityLabel("adjusted"),"Count corrected","activity: adjusted label");
+eq(ac.activityLabel("received"),"Inventory received","activity: received label");
+eq(ac.activityLabel("something_new"),"Updated","activity: an unknown kind still reads sensibly");
+eq(ac.fmtActivityDate("2026-12-19T03:30:00Z","America/Chicago"),"Dec 18, 2026","activity: the date is shown in the workspace time zone (9:30 PM the evening before)");
+eq(ac.fmtActivityFull("2026-12-19T03:30:00Z","America/Chicago"),"Dec 18, 2026, 9:30 PM","activity: the hover time is in the workspace time zone");
 eq(so.nextSort({key:"name",dir:"desc"},"msrp"),{key:"msrp",dir:"asc"},"sort: another column starts ascending");
 eq(so.sortParams(null),{},"sort: no sort writes nothing to the address");
 eq(so.sortParams({key:"name",dir:"asc"}),{sort:"name",dir:undefined},"sort: ascending leaves dir out");

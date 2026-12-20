@@ -11,10 +11,14 @@ export function parseSort(sp: { sort?: string; dir?: string }, allowed: readonly
   return { key, dir: sp.dir === "desc" ? "desc" : "asc" };
 }
 
-/** What clicking a column title does: first click sorts that column A to Z (smallest first), the next reverses it, the next goes back to the normal order. */
+/** Columns where the useful first look is largest or newest first (dates): their first click sorts descending. */
+const DESC_FIRST = new Set(["activity"]);
+
+/** What clicking a column title does: first click sorts that column A to Z (smallest first; newest first for a date column), the next reverses it, the next goes back to the normal order. */
 export function nextSort(cur: SortSel, key: string): SortSel {
-  if (!cur || cur.key !== key) return { key, dir: "asc" };
-  return cur.dir === "asc" ? { key, dir: "desc" } : null;
+  const first: SortDir = DESC_FIRST.has(key) ? "desc" : "asc";
+  if (!cur || cur.key !== key) return { key, dir: first };
+  return cur.dir === first ? { key, dir: first === "asc" ? "desc" : "asc" } : null;
 }
 
 /** The address parts for a sort (ascending is the default, so only descending writes ?dir=). */
