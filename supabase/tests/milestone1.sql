@@ -1212,5 +1212,37 @@ select tap.login('11111111-1111-4111-8111-111111111111');
 select tap.ok(exists (select 1 from public.audit_events where table_name = 'products' and action = 'product_categories'), 'changing a product''s categories is written to the History');
 select tap.logout();
 
+-- ---------------------------------------------------------------- last activity (decision 166)
+-- Dates are pinned directly (triggers off) because now() does not move inside one test transaction.
+select tap.logout();
+set session_replication_role = replica;
+update public.products set updated_at = '2020-01-01' where workspace_id = current_setting('tap.ws_a')::uuid;
+update public.supplier_products set updated_at = '2020-01-01' where workspace_id = current_setting('tap.ws_a')::uuid;
+update public.orders set updated_at = '2020-01-01' where workspace_id = current_setting('tap.ws_a')::uuid;
+update public.order_lines set updated_at = '2020-01-01' where workspace_id = current_setting('tap.ws_a')::uuid;
+update public.inventory_events set created_at = '2020-01-01', voided_at = case when voided_at is null then null else '2020-01-01'::timestamptz end where workspace_id = current_setting('tap.ws_a')::uuid;
+select set_config('tap.la_x', (select id::text from public.products where workspace_id = current_setting('tap.ws_a')::uuid order by id limit 1), false);
+select set_config('tap.la_o', (select ol.product_id::text from public.order_lines ol where ol.workspace_id = current_setting('tap.ws_a')::uuid and ol.product_id <> current_setting('tap.la_x')::uuid limit 1), false);
+select set_config('tap.la_o_order', (select ol.order_id::text from public.order_lines ol where ol.workspace_id = current_setting('tap.ws_a')::uuid and ol.product_id = current_setting('tap.la_o')::uuid limit 1), false);
+select set_config('tap.la_i', (select id::text from public.products where workspace_id = current_setting('tap.ws_a')::uuid and id not in (current_setting('tap.la_x')::uuid, current_setting('tap.la_o')::uuid) order by id limit 1), false);
+update public.products set updated_at = '2021-03-01' where id = current_setting('tap.la_x')::uuid;
+update public.orders set updated_at = '2022-05-05' where id = current_setting('tap.la_o_order')::uuid;
+insert into public.inventory_events (workspace_id, product_id, event_type, cartons, created_at) values (current_setting('tap.ws_a')::uuid, current_setting('tap.la_i')::uuid, 'adjust_up', 3, '2023-02-02');
+set session_replication_role = origin;
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok((select at = '2021-03-01' and kind = 'edited' from public.product_last_activity(current_setting('tap.ws_a')::uuid, array[current_setting('tap.la_x')::uuid])), 'last activity: a product edit counts and is called "edited"');
+select tap.ok((select at = '2022-05-05' and kind = 'order' from public.product_last_activity(current_setting('tap.ws_a')::uuid, array[current_setting('tap.la_o')::uuid])), 'last activity: an order that includes the product counts and is called "order"');
+select tap.ok((select at = '2023-02-02' and kind = 'adjusted' from public.product_last_activity(current_setting('tap.ws_a')::uuid, array[current_setting('tap.la_i')::uuid])), 'last activity: a carton count correction counts and is called "adjusted"');
+select tap.ok((select count(*) = 3 from public.product_last_activity(current_setting('tap.ws_a')::uuid, array[current_setting('tap.la_x')::uuid, current_setting('tap.la_o')::uuid, current_setting('tap.la_i')::uuid])), 'last activity: one row per product asked for');
+select tap.ok((select count(*) = 0 from public.product_last_activity(current_setting('tap.ws_a')::uuid, '{}'::uuid[])), 'last activity: an empty list gives nothing');
+select tap.ok((select max(ord) filter (where id = current_setting('tap.la_i')::uuid) < max(ord) filter (where id = current_setting('tap.la_o')::uuid) and max(ord) filter (where id = current_setting('tap.la_o')::uuid) < max(ord) filter (where id = current_setting('tap.la_x')::uuid) from (select id, row_number() over () as ord from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'activity', 'desc')) t), 'sort by activity, newest first: inventory 2023, then order 2022, then edit 2021');
+select tap.ok((select (array_agg(id order by ord))[1] = current_setting('tap.la_i')::uuid from (select id, row_number() over () as ord from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'activity', 'desc')) t), 'sort by activity: the newest is first across all products');
+select tap.ok((select (array_agg(id order by ord))[cardinality(array_agg(id))] = current_setting('tap.la_i')::uuid from (select id, row_number() over () as ord from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'activity', 'asc')) t), 'sort by activity, oldest first: the newest is last');
+select tap.ok((select count(*) = (select count(*) from public.products where workspace_id = current_setting('tap.ws_a')::uuid and archived_at is null) from public.search_products(current_setting('tap.ws_a')::uuid, '', 500, 0, 'activity', 'desc')), 'sorting by activity still returns every product');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.ok((select count(*) = 0 from public.product_last_activity(current_setting('tap.ws_a')::uuid, array[current_setting('tap.la_x')::uuid])), 'another workspace gets no last activity for these products');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

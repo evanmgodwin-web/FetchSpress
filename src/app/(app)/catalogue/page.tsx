@@ -1,6 +1,7 @@
 import { loadMemberships } from "@/lib/productMemberships";
 import { describe, type Named } from "@/lib/memberships";
-import { SortTh } from "@/components/SortTh";
+import { SortBar, SortTh } from "@/components/SortTh";
+import { activityLabel, fmtActivityDate, fmtActivityFull } from "@/lib/activity";
 import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
@@ -60,7 +61,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   const { q = "", view } = sp;
   const show = parseShow(sp.show);
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
-  const sort = parseSort(sp, ["name", "category", "supplier", "msrp", "cartons"]);
+  const sort = parseSort(sp, ["name", "category", "supplier", "msrp", "cartons", "activity"]);
   const keep = { q: q.trim() || undefined, view, show: show === "active" ? undefined : show };
   const th = (label: string, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/catalogue", keep, sort, col, pageSize)} />;
   const { supabase, workspace } = await requireWorkspace();
@@ -116,6 +117,10 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   const products = all; // the search box filters the rows on screen at once, then searches every product (decision 99)
   const hay = (p: Product) => searchText(p.name, p.sku, p.gtin, ...(suppliersOf.get(p.id) ?? []), ...labelsOf(p.id).flatMap((d) => [d.category, d.subcategory]));
   const images = await productImageUrls(supabase, workspace.id, products);
+  // When each product on this page last had activity, and what it was (decision 166). If the database change is not applied yet, the column shows a dash.
+  const activityRes = await supabase.rpc("product_last_activity", { p_workspace: workspace.id, p_products: products.map((p) => p.id) });
+  const activity = new Map<string, { at: string; kind: string }>(((activityRes.error ? [] : activityRes.data) ?? []).map((a: { product_id: string; at: string; kind: string }): [string, { at: string; kind: string }] => [a.product_id, { at: a.at, kind: a.kind }]));
+  const lastCell = (id: string) => { const a = activity.get(id); return a ? { date: fmtActivityDate(a.at, workspace.timezone), what: activityLabel(a.kind), tip: `${activityLabel(a.kind)}\n${fmtActivityFull(a.at, workspace.timezone)}` } : null; };
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: workspace.currency });
 
   return (
@@ -152,10 +157,11 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
         <div className="empty">{show === "archived" ? "No archived products." : "No products yet. Use New product to add your first one, or import them from Shopify."}</div>
       ) : (
         <div id="viewroot" className={view === "cards" ? "cardsview" : undefined}>
+          <SortBar options={[["name", "Name"], ["category", "Category"], ["supplier", "Supplier"], ["msrp", "MSRP"], ["cartons", "Cartons"], ["activity", "Last activity"]]} sel={sort} hrefFor={(k) => sortHref("/catalogue", keep, sort, k, pageSize)} />
           <div className="otablewrap">
             <table className="otable qvtable">
               <thead>
-                <tr><th className="selcol"><AllCheck ids={ids} /></th>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("Cartons on hand", "cartons", "num")}<th>Stock</th><th><span className="sr">Open</span></th></tr>
+                <tr><th className="selcol"><AllCheck ids={ids} /></th>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("Cartons on hand", "cartons", "num")}<th>Stock</th>{th("Last activity", "activity")}<th><span className="sr">Open</span></th></tr>
               </thead>
               <tbody>
                 {products.map((p) => {
@@ -173,6 +179,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                       <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
                       <td className="num">{lv ? lv.cartons_on_hand : "—"}</td>
                       <td><StockTag lv={lv} /></td>
+                      <td className="sup">{(() => { const la = lastCell(p.id); return la ? <span tabIndex={0} data-tip={la.tip}>{la.date}<span className="muted small"> · {la.what}</span></span> : "—"; })()}</td>
                       <td className="num"><span className="rowacts"><Link className="pcardopen" href={`/orders/new?product=${p.id}`} data-tip={`Start a new order with ${p.name}`}>New order</Link><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></span></td>
                     </tr>
                   );
@@ -197,7 +204,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                       <StockTag lv={lv} />
                     </div>
                     <div className="psup small"><span className="muted">Supplier</span> <SupplierCell names={suppliersOf.get(p.id) ?? []} /></div>
-                    <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div></div>
+                    <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div><div><span>Last activity</span><b data-tip={lastCell(p.id)?.tip}>{lastCell(p.id)?.date ?? "—"}</b></div></div>
                     <div className="rowacts"><Link className="pcardopen" href={`/orders/new?product=${p.id}`} data-tip={`Start a new order with ${p.name}`}>New order</Link><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></div>
                   </div>
                 </div>
