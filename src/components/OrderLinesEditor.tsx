@@ -10,13 +10,14 @@ import { Avatar } from "@/components/Avatar";
 import { FieldError } from "@/components/FieldError";
 import { FunLoader } from "@/components/FunLoader";
 import { UnsavedGuard } from "@/components/UnsavedGuard";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { matchesSearch, searchText } from "@/lib/liveSearch";
 import { costPrompt, parseCost, type OrderHit } from "@/lib/orderDraft";
 import { useToast } from "@/components/Toast";
 import { checkLineRows, isEdited, validCost, validQty, type NewLine } from "@/lib/orderLineEdit";
 
 export type EditorLine = { id: string; productId: string; name: string; sku: string; qty: string; cost: string; image: string | null };
-type Props = { orderId: string; supplierId: string; supplierName: string; currency: string; lines: EditorLine[]; linked: OrderHit[] };
+type Props = { orderId: string; supplierId: string; supplierName: string; currency: string; lines: EditorLine[]; linked: OrderHit[]; /** The supplier's current catalogue cost for each product already on the order. */ catalogue: Record<string, number> };
 
 const TRASH = (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -29,7 +30,7 @@ const TRASH = (
  * the trash can removes a line (or drops a new row), and one Save at the bottom applies everything at once. Edited fields are
  * coloured until they are changed back; Save stays off until something differs.
  */
-export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, lines, linked }: Props) {
+export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, lines, linked, catalogue }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const [vals, setVals] = useState<Record<string, { qty: string; cost: string }>>(() => Object.fromEntries(lines.map((l) => [l.id, { qty: l.qty, cost: l.cost }])));
@@ -39,6 +40,8 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
   const [fe, setFe] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [pending, startTransition] = useTransition();
+  // Changed costs waiting for the answer to "update the supplier's catalogue cost too?" (decision 174)
+  const [asking, setAsking] = useState<{ id: string; name: string; from: number | null; to: number }[] | null>(null);
 
   const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
   const total = (qty: string, cost: string) => (validQty(qty) && validCost(cost) ? money(Math.round(Number(qty) * Number(cost) * 100) / 100) : "—");
@@ -71,13 +74,21 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
   const removeLine = (id: string) => { setGone((g) => new Set(g).add(id)); setFe((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.endsWith(`:${id}`)))); };
   const undoRemove = (id: string) => setGone((g) => { const n = new Set(g); n.delete(id); return n; });
 
-  async function save() {
+  async function save(choice?: "update" | "orderonly") {
     const kept = lines.filter((l) => !gone.has(l.id));
-    const edits = kept.filter((l) => qtyEdited(l) || costEdited(l)).map((l) => ({ id: l.id, qty: vals[l.id].qty, cost: vals[l.id].cost }));
+        // Lines whose cost was changed to something other than the supplier's catalogue price (or the supplier has no price yet)
+    const asks = kept.filter((l) => costEdited(l) && validCost(vals[l.id].cost)).flatMap((l) => {
+      const from = catalogue[l.productId] ?? null;
+      const to = Number(vals[l.id].cost);
+      return from !== null && from === to ? [] : [{ id: l.id, name: l.name, from, to }];
+    });
+    const askIds = new Set(choice === "update" ? asks.map((a) => a.id) : []);
+    const edits = kept.filter((l) => qtyEdited(l) || costEdited(l)).map((l) => ({ id: l.id, qty: vals[l.id].qty, cost: vals[l.id].cost, update: askIds.has(l.id) }));
     // Untouched lines are not checked: only what was changed, plus the new rows.
     const problems = checkLineRows(edits, news);
     if (Object.keys(problems).length) { setFe(problems); return; }
     if (kept.length + news.length < 1) { toast("An order must keep at least one line.", { kind: "error" }); return; }
+    if (choice === undefined && asks.length > 0) { setFe({}); setAsking(asks); return; }
     setFe({}); setBusy(true);
     try {
       const res = await saveOrderLines({ orderId, edits, removes: [...gone], adds: news.map((n) => ({ ...n, update: n.update && costPrompt({ productId: n.productId, qty: n.qty, cost: n.cost, defaultCost: picked[n.key]?.linked ? picked[n.key].cost : null, update: true }) !== "none" })) });
@@ -94,6 +105,15 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
   return (
     <>
       <UnsavedGuard dirty={dirty} />
+      <ConfirmDialog
+        open={asking !== null} heading={`Update ${supplierName}'s catalogue cost?`} confirmLabel="Update catalogue" secondaryLabel="This order only"
+        onConfirm={() => { setAsking(null); void save("update"); }} onSecondary={() => { setAsking(null); void save("orderonly"); }} onCancel={() => setAsking(null)}
+      >
+        <p className="muted" style={{ marginTop: 0 }}>You changed the unit cost on this order. Keep the new cost as the price for future orders too?</p>
+        <ul className="plain">
+          {(asking ?? []).map((a) => <li key={a.id}><b>{a.name}</b><span className="muted small"> {a.from === null ? `not priced by ${supplierName} yet, would be linked at ${a.to}` : `${a.from} to ${a.to}`}</span></li>)}
+        </ul>
+      </ConfirmDialog>
       <div className="tw">
         <table>
           <thead><tr><th aria-label="Picture"></th><th>Product (snapshot)</th><th>SKU</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th><th aria-label="Remove"></th></tr></thead>
@@ -146,7 +166,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
       </div>
       <div className="linesbar">
         <button type="button" onClick={addRow}>+ Add product</button>
-        <button type="button" className="primary" disabled={!dirty || busy || pending} onClick={save}>{busy || pending ? "Saving…" : "Save"}</button>
+        <button type="button" className="primary" disabled={!dirty || busy || pending} onClick={() => void save()}>{busy || pending ? "Saving…" : "Save"}</button>
       </div>
     </>
   );
