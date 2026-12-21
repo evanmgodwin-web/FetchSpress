@@ -13,9 +13,11 @@ import { useEffect, useRef, type ReactNode } from "react";
  *    `afterSubmit` runs right after that click (normally closing the dialog, so a message from the save is not hidden behind it).
  * Escape, the Cancel button and a click on the dimmed area all cancel.
  */
-export function ConfirmDialog({ open, heading, children, confirmLabel, cancelLabel = "Cancel", busy = false, danger = false, onConfirm, afterSubmit, onCancel }: {
+export function ConfirmDialog({ open, heading, children, confirmLabel, cancelLabel = "Cancel", busy = false, danger = false, onConfirm, afterSubmit, onCancel, secondaryLabel, onSecondary }: {
   open: boolean; heading: string; children: ReactNode; confirmLabel: string; cancelLabel?: string; busy?: boolean; danger?: boolean;
   onConfirm?: () => void; afterSubmit?: () => void; onCancel: () => void;
+  /** An optional middle choice (for example "This order only") between Cancel and the confirm button. */
+  secondaryLabel?: string; onSecondary?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -33,6 +35,7 @@ export function ConfirmDialog({ open, heading, children, confirmLabel, cancelLab
       <div style={{ marginTop: 0 }}>{children}</div>
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 14 }}>
         <button type="button" disabled={busy} autoFocus onClick={onCancel}>{cancelLabel}</button>
+        {secondaryLabel && onSecondary && <button type="button" disabled={busy} onClick={onSecondary}>{secondaryLabel}</button>}
         {onConfirm
           ? <button type="button" className={danger ? "danger" : "primary"} disabled={busy} onClick={onConfirm}>{busy ? "Working…" : confirmLabel}</button>
           : <button type="submit" className={danger ? "danger" : "primary"} disabled={busy} onClick={() => { if (afterSubmit) setTimeout(afterSubmit, 0); }}>{confirmLabel}</button>}

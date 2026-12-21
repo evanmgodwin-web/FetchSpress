@@ -74,6 +74,9 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const linkedRes = await supabase.from("supplier_products").select("product_id, current_unit_cost").eq("workspace_id", ws).eq("supplier_id", order.supplier_id).is("archived_at", null).limit(1000);
   const linkedCost = new Map(((linkedRes.data ?? []) as { product_id: string; current_unit_cost: number | string }[]).filter((x) => !onOrder.has(x.product_id)).map((x): [string, number] => [x.product_id, Number(x.current_unit_cost)]));
   const linkedProducts = (await Promise.all(chunk([...linkedCost.keys()], 100).map((ids) => supabase.from("products").select("id, name, sku, gtin").eq("workspace_id", ws).is("archived_at", null).in("id", ids)))).flatMap((r) => (r.data ?? []) as { id: string; name: string; sku: string; gtin: string | null }[]);
+  // The supplier's current catalogue price for each product already on this order, to ask whether a changed cost should update it
+  const onOrderPrices = onOrder.size === 0 ? [] : ((await supabase.from("supplier_products").select("product_id, current_unit_cost").eq("workspace_id", ws).eq("supplier_id", order.supplier_id).is("archived_at", null).in("product_id", [...onOrder])).data ?? []) as { product_id: string; current_unit_cost: number | string }[];
+  const catalogue = Object.fromEntries(onOrderPrices.map((x) => [x.product_id, Number(x.current_unit_cost)]));
   const linked = linkedProducts.map((p) => ({ id: p.id, name: p.name, sku: p.sku, gtin: p.gtin, linked: true, cost: linkedCost.get(p.id) ?? null })).sort((a, b) => a.name.localeCompare(b.name));
   // Documents (migration 20261212000200); if it is not applied yet this returns an error and no documents are shown.
   const docsRes = await supabase.from("files").select("id, storage_path, original_name, size_bytes, created_at, document_type")
@@ -270,7 +273,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
             ) : (
               <OrderLinesEditor
                 key={lines.map((l) => `${l.id}:${l.quantity}:${l.unit_cost}`).join("|")}
-                orderId={order.id} supplierId={order.supplier_id} supplierName={supplierName} currency={cur0} linked={linked}
+                orderId={order.id} supplierId={order.supplier_id} supplierName={supplierName} currency={cur0} linked={linked} catalogue={catalogue}
                 lines={lines.map((l) => ({ id: l.id, productId: l.product_id, name: l.product_name_snapshot, sku: l.sku_snapshot, qty: String(l.quantity), cost: fmtCost(Number(l.unit_cost)), image: images.get(l.product_id) ?? null }))}
               />
             )}

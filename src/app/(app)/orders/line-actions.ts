@@ -18,7 +18,7 @@ const LOCKED = "Order lines are locked because the order has an active payment. 
 export async function saveOrderLines(input: { orderId: string; edits: LineEdit[]; removes: string[]; adds: NewLine[] }): Promise<SaveLinesResult> {
   const orderId = String(input?.orderId ?? "");
   if (!UUID_RE.test(orderId)) return { ok: false, error: "That order could not be found." };
-  const edits = (Array.isArray(input.edits) ? input.edits : []).map((e) => ({ id: String(e.id), qty: String(e.qty ?? ""), cost: String(e.cost ?? "") }));
+  const edits = (Array.isArray(input.edits) ? input.edits : []).map((e) => ({ id: String(e.id), qty: String(e.qty ?? ""), cost: String(e.cost ?? ""), update: e.update === true }));
   const adds = (Array.isArray(input.adds) ? input.adds : []).map((a) => ({ key: String(a.key), productId: String(a.productId ?? ""), qty: String(a.qty ?? ""), cost: String(a.cost ?? ""), update: a.update === true }));
   const removes = (Array.isArray(input.removes) ? input.removes : []).map(String);
   if (edits.length + adds.length + removes.length > 600 || [...edits.map((e) => e.id), ...removes].some((id) => !UUID_RE.test(id))) return { ok: false, error: "Nothing to save." };
@@ -65,7 +65,15 @@ export async function saveOrderLines(input: { orderId: string; edits: LineEdit[]
   }
   // Optional: keep the cost typed on a new row as this supplier's catalogue price (links the product if it was not linked).
   const warnings: string[] = [];
-  for (const a of adds) {
+  // Same for existing lines whose cost was changed and the person chose to update the catalogue too.
+  const keep: { productId: string; cost: string; update: boolean }[] = adds.map((a) => ({ productId: a.productId, cost: a.cost, update: a.update }));
+  const asked = edits.filter((e) => e.update);
+  if (asked.length) {
+    const found = await supabase.from("order_lines").select("id, product_id").eq("order_id", orderId).in("id", asked.map((e) => e.id));
+    const pid = new Map(((found.data ?? []) as { id: string; product_id: string }[]).map((r) => [r.id, r.product_id]));
+    for (const e of asked) if (pid.has(e.id)) keep.push({ productId: pid.get(e.id)!, cost: e.cost, update: true });
+  }
+  for (const a of keep) {
     if (!a.update || a.cost.trim() === "") continue;
     const found = await supabase.from("supplier_products").select("id").eq("workspace_id", workspace.id).eq("supplier_id", supplierId).eq("product_id", a.productId).maybeSingle();
     const row = found.data as { id: string } | null;
