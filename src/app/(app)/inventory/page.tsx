@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SortTh } from "@/components/SortTh";
 import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
@@ -85,7 +86,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
         <div className="empty">No products yet.</div>
       ) : (
         <div id="invlist" className="tablewrap">
-          <table>
+          <table className="invtable">
             <thead><tr>{th("Product", "name")}{th("Cartons on hand", "cartons", "num")}<th>Status</th><th className="num">Action</th></tr></thead>
             <tbody>
               {products.map((p) => {
@@ -94,7 +95,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
                 const flag = lv?.stock_status === "reorder" || lv?.stock_status === "out";
                 return (
                   <tr key={p.id} className={flag ? "flag" : undefined} {...searchAttrs(searchText(p.name, p.sku), q)}>
-                    <td><div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><b>{p.name}</b><span className="mono muted small">{p.sku}</span></span></div></td>
+                    <td><div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><b><Link href={`/catalogue/${p.id}`} className="rowlink">{p.name}</Link></b><span className="mono muted small">{p.sku}</span></span></div></td>
                     <td className="num"><CartonCount productId={p.id} productName={p.name} cartons={n} hasHistory={!!lv && lv.stock_status !== "none"} /></td>
                     <td>
                       {!lv || lv.stock_status === "none" ? <Chip>No stock recorded</Chip>
@@ -103,7 +104,10 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
                         : <Chip tone="good">In stock</Chip>}
                     </td>
                     <td className="num">
-                      <BreakCarton productId={p.id} productName={p.name} cartons={n} />
+                      <span className="rowacts">
+                        <Link className="btn" href={`/orders/new?product=${p.id}`} data-tip={`Start a new order with ${p.name}`}>New order</Link>
+                        <BreakCarton productId={p.id} productName={p.name} cartons={n} />
+                      </span>
                     </td>
                   </tr>
                 );
