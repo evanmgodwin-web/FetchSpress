@@ -962,3 +962,13 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 .tdedit .tdtitle{flex:1 1 240px;min-width:0}.tdedit .tdtitle input{width:100%}.tdedit .tddue{flex:0 1 210px}
 /* The selected option of a segmented control is as round as the control (all Table/Card, tab and period toggles) */
 .seg button,.seg a{border-radius:999px}
+
+/* AI Daily summary (decision 181) */
+.aisum{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none}
+.aisum li{padding-bottom:14px;border-bottom:1px solid var(--line)}.aisum li:last-child{border-bottom:0;padding-bottom:0}
+.aisum p{margin:0}.ai-title{font-weight:700}.ai-why{margin-top:2px!important;font-size:14px}.ai-next{margin-top:6px!important;font-size:14px}
+.ai-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:8px;font-size:14px}
+.ai-added{font-weight:600}
+.ai-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.ai-foot .linkbtn{background:none;border:0;padding:0;min-height:0;width:auto;box-shadow:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
+.ai-foot .linkbtn:hover:not(:disabled){text-decoration:underline;background:none}.ai-foot .linkbtn:disabled{opacity:.6;cursor:default}

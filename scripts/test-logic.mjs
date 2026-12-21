@@ -4,12 +4,13 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
 // sort imports paging under the alias path
 fs.writeFileSync(path.join(tmp, "sort.mjs"), fs.readFileSync(path.join(tmp, "sort.mjs"), "utf8").replace(/from "@\/lib\/paging"/g, 'from "./paging.mjs"'));
+fs.writeFileSync(path.join(tmp, "aiSummary.mjs"), fs.readFileSync(path.join(tmp, "aiSummary.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
 // forecast is imported by trends under the alias path; point it at the temp copy
 fs.writeFileSync(path.join(tmp, "trends.mjs"), fs.readFileSync(path.join(tmp, "trends.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
 const mg = await import(pathToFileURL(path.join(tmp, "margin.mjs")).href); const tr = await import(pathToFileURL(path.join(tmp, "trends.mjs")).href);
@@ -542,4 +543,30 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
 {
   eq(f.readyInfo("pending", "2026-12-30", "2026-12-20"), null, "ready: a Pending order has no estimated completion");
   eq(f.readyInfo("in_production", "2026-12-30", "2026-12-20")?.state, "ok", "ready: an In Production order still has one");
+}
+
+// ---- AI daily summary (decision 181) ----
+{
+  const ai = await import(pathToFileURL(path.join(tmp, "aiSummary.mjs")).href);
+  const o = (id, n, st, extra = {}) => ({ id, order_number: n, supplier_id: "s1", supplier_name: "Acme", status: st, order_date: "2026-12-01", production_ends_on: "2026-12-18", delivered_on: null, cycle_started_on: "2026-12-01", grand: 1000, paid: 400, net: 600, freightRecorded: true, received: true, ...extra });
+  const { facts, keys } = ai.buildFacts({
+    today: "2026-12-20", currency: "USD",
+    orders: [o("o1", "PO-00001", "in_production"), o("o2", "PO-00002", "canceled"), o("o3", "PO-00003", "delivered", { delivered_on: "2026-12-10", net: 0, paid: 1000, received: false })],
+    due: [{ order_id: "o1", due_on: "2026-12-18", balance_due: 600 }, { order_id: "o9", due_on: "2026-12-19", balance_due: 5 }],
+    reorder: [{ product_id: "p1", name: "HDMI cable", cartons: 0, status: "out" }], openTasks: ["Call freight forwarder"],
+  });
+  eq(facts.orders.length, 2, "ai facts: canceled orders are left out");
+  eq(facts.orders[0].ready_in_days, -2, "ai facts: an In production order two days past its ready date is -2");
+  eq(facts.payments_due_within_30_days_or_late.length, 1, "ai facts: payments for orders not in the sheet are dropped");
+  eq(facts.payments_due_within_30_days_or_late[0].due_in_days, -2, "ai facts: a late payment is negative");
+  eq(JSON.stringify(facts).includes("o1"), false, "ai facts: raw ids never reach the AI");
+  eq(keys.get("O1").id, "o1", "ai keys: O1 maps back to its order");
+  const good = '```json\n{"insights":[{"title":"  PO-00001 is late  ","why":"w","next":"n","todo":"Chase Acme","refs":["O1","o1","S1","X9","P1"]},{"title":"","why":"x"}]}\n```';
+  const r = ai.parseInsights(good, keys);
+  eq(r.length, 1, "ai parse: an insight with no title is dropped");
+  eq(r[0].title, "PO-00001 is late", "ai parse: text is trimmed");
+  eq(r[0].links.map((l) => l.kind + ":" + l.label).join(","), "order:PO-00001,supplier:Acme,product:HDMI cable", "ai parse: links use our labels, skip repeats and unknown keys");
+  eq(ai.parseInsights("not json", keys), null, "ai parse: unusable reply gives null");
+  eq(ai.parseInsights('{"insights":[]}', keys), null, "ai parse: no insights gives null");
+  eq(ai.parseInsights(JSON.stringify({ insights: Array.from({ length: 9 }, (_, n) => ({ title: "t" + n })) }), keys).length, 5, "ai parse: at most five insights");
 }

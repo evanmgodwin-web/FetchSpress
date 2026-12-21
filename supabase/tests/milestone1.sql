@@ -1316,5 +1316,17 @@ select tap.ok((select production_ends_on is null from public.orders where order_
 select tap.count_is($q$select 1 from public.projected_payments p join public.orders o on o.id = p.order_id where o.status = 'pending'$q$, 0, 'Pending orders are left out of projected payments');
 select tap.logout();
 
+-- ---- AI daily summary cache (decision 181) ----
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.affects($q$insert into public.daily_summaries (workspace_id, summary_date, insights, model) values (current_setting('tap.ws_a')::uuid, date '2026-12-20', '[{"title":"x"}]'::jsonb, 'm')$q$, 1, 'a Member can save the day''s summary');
+select tap.affects($q$update public.daily_summaries set insights = '[]'::jsonb where workspace_id = current_setting('tap.ws_a')::uuid and summary_date = date '2026-12-20'$q$, 1, 'a Member can refresh it');
+select tap.throws($q$insert into public.daily_summaries (workspace_id, summary_date, insights, model) values (current_setting('tap.ws_a')::uuid, date '2026-12-20', '[]'::jsonb, 'm')$q$, '23505', 'one summary per workspace per day');
+select tap.throws($q$insert into public.daily_summaries (workspace_id, summary_date, insights, model) values (current_setting('tap.ws_a')::uuid, date '2026-12-21', '{"a":1}'::jsonb, 'm')$q$, '23514', 'insights must be a list');
+select tap.throws($q$insert into public.daily_summaries (workspace_id, summary_date, insights, model) values (current_setting('tap.ws_b')::uuid, date '2026-12-20', '[]'::jsonb, 'm')$q$, '42501', 'a Member cannot write another workspace''s summary');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.daily_summaries$q$, 0, 'another workspace cannot read the summary');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

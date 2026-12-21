@@ -7,6 +7,9 @@ import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Projected } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
+import { AiSummary } from "@/components/AiSummary";
+import { summaryEnabled } from "./summary-actions";
+import type { Insight } from "@/lib/aiSummary";
 import type { TaskRow } from "@/lib/tasks";
 
 export const dynamic = "force-dynamic";
@@ -20,14 +23,17 @@ async function HomePage() {
   const fmt = (n: number) => money(n, cur);
   const today = todayIn(workspace.timezone);
 
-  const [orders, projRes, levelsRes, receiptsRes, productsRes, tasksRes] = await Promise.all([
+  const aiOn = summaryEnabled();
+  const [orders, projRes, levelsRes, receiptsRes, productsRes, tasksRes, summaryRes] = await Promise.all([
     loadOrders(supabase, ws),
     supabase.from("projected_payments").select("order_id, order_number, supplier_id, due_on, balance_due").eq("workspace_id", ws),
     supabase.from("inventory_levels").select("product_id, cartons_on_hand, stock_status").eq("workspace_id", ws),
     supabase.from("inventory_receipt_summaries").select("order_id").eq("workspace_id", ws),
     supabase.from("products").select("id, name").eq("workspace_id", ws).limit(2000),
     supabase.from("tasks").select("id, title, due_on, status, completed_at, created_at").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(500),
+    aiOn ? supabase.from("daily_summaries").select("insights, generated_at").eq("workspace_id", ws).eq("summary_date", today).maybeSingle() : Promise.resolve(null),
   ]);
+  const todaySummary = summaryRes && !summaryRes.error && summaryRes.data ? { insights: summaryRes.data.insights as Insight[], generatedAt: summaryRes.data.generated_at as string } : null;
   const tasks = (tasksRes.error ? null : (tasksRes.data ?? [])) as TaskRow[] | null; // null while the tasks table has not been added to this database yet
   const R = rollup((projRes.data ?? []) as Projected[], today);
   const levels = (levelsRes.error ? [] : (levelsRes.data ?? [])) as Level[];
@@ -144,10 +150,9 @@ async function HomePage() {
       )}
 
       <section className="card">
-        <div className="cardhead"><h3>Daily summary</h3><span className="muted small">Worked out from your orders each time you open Home</span></div>
-        <ul className="plain insights" style={{ gap: 8 }}>
-          {insights.map((x, i) => <li key={i}>{x}</li>)}
-        </ul>
+        <div className="cardhead"><h3>Daily summary</h3><span className="muted small">{aiOn ? "Written by AI once a day from your live data" : "Worked out from your orders each time you open Home"}</span></div>
+        <AiSummary initial={todaySummary} enabled={aiOn && !(summaryRes && summaryRes.error)} tasksReady={!!tasks}
+          fallback={<ul className="plain insights" style={{ gap: 8 }}>{insights.map((x, i) => <li key={i}>{x}</li>)}</ul>} />
       </section>
 
       {tasks && <div style={{ marginTop: 16 }}><TodoList tasks={tasks} today={today} /></div>}
