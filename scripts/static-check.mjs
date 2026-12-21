@@ -142,7 +142,12 @@ for (const f of srcFiles) {
   const todo = readFileSync(join(root, 'src', 'components', 'TodoList.tsx'), 'utf8');
   for (const id of ['home-coming-up', 'home-reorder', 'home-summary']) check(home.includes(`id="${id}"`), `Home's ${id} card is collapsible`);
   check(todo.includes('id="home-todo"'), "Home's to-do card is collapsible");
-  check(home.includes('<ReorderStack'), 'Home cards can be rearranged');
+  const board = readFileSync(join(root, 'src', 'components', 'HomeBoard.tsx'), 'utf8');
+  check(board.includes('<ReorderStack'), 'Home cards can be rearranged');
+  check(home.includes('<HomeBoard') && /id: "arriving"/.test(home) && /id="home-arriving"/.test(home), 'Home has an Arriving soon tile and card');
+  for (const id of ['home-open', 'home-owed', 'home-cycle', 'home-freight']) check(home.includes(`id="${id}"`), `Home's ${id} card is collapsible`);
+  check(/fs:home-pins/.test(board) && /PanelActions/.test(board) && /aria-pressed/.test(board), 'Home tiles open cards that can be pinned (decision 190)');
+  check(!/\btitle=/.test(board), 'HomeBoard uses data-tip, not title=');
   check(todo.includes('<ReorderList'), 'Open and On hold tasks can be rearranged');
 }
 const registry = readFileSync(join(root, 'docs', 'Loading-Animations.md'), 'utf8');

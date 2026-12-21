@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Chip } from "@/components/Chip";
+import { Chip, StatusChip } from "@/components/Chip";
 import type { ReactNode } from "react";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrders } from "@/lib/orderData";
@@ -9,7 +9,7 @@ import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
 import { CollapsibleCard } from "@/components/CollapsibleCard";
-import { ReorderStack } from "@/components/Reorder";
+import { HomeBoard, PanelActions, type BoardCard, type BoardTile } from "@/components/HomeBoard";
 import { summaryEnabled } from "@/lib/aiConfig";
 import type { Insight } from "@/lib/aiSummary";
 import type { TaskRow } from "@/lib/tasks";
@@ -39,6 +39,12 @@ async function HomePage() {
   ]);
   const todaySummary = summaryRes && !summaryRes.error && summaryRes.data ? { insights: summaryRes.data.insights as Insight[], generatedAt: summaryRes.data.generated_at as string } : null;
   const tasks = (tasksRes.error ? null : (tasksRes.data ?? [])) as TaskRow[] | null; // null while the tasks table has not been added to this database yet
+  const shippedIds = orders.filter((o) => o.status === "shipped").map((o) => o.id);
+  const shippedLines: { order_id: string; product_id: string; quantity: number }[] = [];
+  if (shippedIds.length) {
+    const { data } = await supabase.from("order_lines").select("order_id, product_id, quantity").eq("workspace_id", ws).in("order_id", shippedIds.slice(0, 200)).limit(5000);
+    shippedLines.push(...((data ?? []) as typeof shippedLines));
+  }
   const R = rollup((projRes.data ?? []) as Projected[], today);
   const levels = (levelsRes.error ? [] : (levelsRes.data ?? [])) as Level[];
   const received = new Set(((receiptsRes.data ?? []) as { order_id: string }[]).map((r) => r.order_id));
@@ -93,34 +99,76 @@ async function HomePage() {
 
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: workspace.timezone })) % 24;
   const greeting = hour < 5 ? "Burning the midnight oil" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const tiles: [string, string | number, string, string][] = [
-    ["Open orders", open.length, "pending, in production or shipped", "info"],
-    ["Still owed", fmt(owed), "across active orders", "warn"],
-    ["Average cycle time", avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", "good"],
-    ["Freight to record", noFreight.length, "active orders without freight", "violet"],
-    ["Reorder soon", reorder.length, "products down to their last carton or out", "warn"],
-    ["Finishing soon", soon.length, `within ${SOON_DAYS} business days of the ready date`, "warn"],
-    ["Due in 30 days", fmt(R.sum30), "projected product balances", "info"],
+  // Arriving soon: everything that has shipped and not yet been delivered, counted in products (decision 190)
+  const shipped = orders.filter((o) => o.status === "shipped");
+  const arriving = new Map<string, { products: number; units: number }>();
+  const arrivingProducts = new Set<string>();
+  for (const l of shippedLines) {
+    const e = arriving.get(l.order_id) ?? { products: 0, units: 0 };
+    e.products += 1; e.units += l.quantity; arriving.set(l.order_id, e);
+    arrivingProducts.add(l.product_id);
+  }
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const tiles: BoardTile[] = [
+    { id: "open", label: "Open orders", value: open.length, sub: "pending, in production or shipped", tone: "info", panel: "home-open" },
+    { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving" },
+    { id: "owed", label: "Still owed", value: fmt(owed), sub: "across active orders", tone: "warn", panel: "home-owed" },
+    { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", tone: "good", panel: "home-cycle" },
+    { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "violet", panel: "home-freight" },
+    { id: "reorder", label: "Reorder soon", value: reorder.length, sub: "products down to their last carton or out", tone: "warn", panel: "home-reorder" },
+    { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the ready date`, tone: "warn", panel: "home-coming-up" },
+    { id: "due30", label: "Due in 30 days", value: fmt(R.sum30), sub: "projected product balances", tone: "info", panel: "home-coming-up" },
   ];
 
-  return (
+  // A card for a plain list of orders: each row is the order, its supplier and a line of detail, with a figure at the right.
+  const LIMIT = 10;
+  const orderList = (rows: { o: { id: string; order_number: string; supplier_name: string; status: "pending" | "in_production" | "shipped" | "delivered" | "canceled" }; detail: ReactNode; right?: ReactNode }[], empty: string) => rows.length ? (
     <>
-      <div className="pagehead">
-        <div>
-          <h1>Home</h1>
-          <p className="muted">{greeting}. {open.length ? `${open.length} order${open.length === 1 ? " is" : "s are"} still on the move.` : "Nothing in the pipeline. Enjoy the quiet."}</p>
-        </div>
-        <Link className="btn primary hide-m" href="/orders/new">New order</Link>
-      </div>
-      <div className="statrow" role="group" aria-label="Order summary">
-        {tiles.map(([label, value, sub, tone]) => (
-          <div key={label} className={`stat t-${tone}`}><span>{label}</span><b>{value}</b><small>{sub}</small></div>
+      <ul className="plain">
+        {rows.slice(0, LIMIT).map(({ o, detail, right }) => (
+          <li key={o.id}>
+            <span>{link(o)} <StatusChip status={o.status} /><br /><span className="muted small">{o.supplier_name} · {detail}</span></span>
+            {right !== undefined && <b className="bigno">{right}</b>}
+          </li>
         ))}
-      </div>
+      </ul>
+      {rows.length > LIMIT && <p className="muted small" style={{ marginTop: 8 }}>and {rows.length - LIMIT} more. <Link href="/orders">Open Orders</Link></p>}
+    </>
+  ) : <p className="muted">{empty}</p>;
+  const pin = (id: string, extra?: ReactNode) => <span className="cc-actions">{extra}<PanelActions id={id} /></span>;
+  const recent = delivered.slice().sort((a, b) => (b.delivered_on ?? "").localeCompare(a.delivered_on ?? ""));
 
-      <ReorderStack storageKey="fs:home-cards" cards={[
-        { id: "home-coming-up", label: "Coming up", node: (
-          <CollapsibleCard id="home-coming-up" heading="Coming up" aside={<Link href="/finances">Open Finances</Link>}>
+  const panels: BoardCard[] = [
+    { id: "home-open", label: "Open orders", node: (
+      <CollapsibleCard id="home-open" heading="Open orders" hint={plural(open.length, "order")} aside={pin("home-open", <Link href="/orders">Open Orders</Link>)}>
+        {orderList(open.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: o.totals.net > 0 ? fmt(o.totals.net) : undefined })), "Nothing in the pipeline.")}
+      </CollapsibleCard>
+    ) },
+    { id: "home-arriving", label: "Arriving soon", node: (
+      <CollapsibleCard id="home-arriving" heading="Arriving soon" hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Open Orders</Link>)}>
+        {orderList(shipped.map((o) => {
+          const a = arriving.get(o.id) ?? { products: 0, units: 0 };
+          return { o, detail: <>{plural(a.products, "product")}, {plural(a.units, "piece")}{o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : ""}</>, right: undefined };
+        }), "Nothing has shipped yet.")}
+      </CollapsibleCard>
+    ) },
+    { id: "home-owed", label: "Still owed", node: (
+      <CollapsibleCard id="home-owed" heading="Still owed" hint={fmt(owed)} aside={pin("home-owed", <Link href="/finances">Open Finances</Link>)}>
+        {orderList(owing.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: fmt(o.totals.net) })), "Every active order is paid in full.")}
+      </CollapsibleCard>
+    ) },
+    { id: "home-cycle", label: "Average cycle time", node: (
+      <CollapsibleCard id="home-cycle" heading="Average cycle time" hint={avgCycle === null ? undefined : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`} aside={pin("home-cycle", <Link href="/orders">Open Orders</Link>)}>
+        {orderList(recent.map((o) => ({ o, detail: <>delivered {fmtDate(o.delivered_on!)}</>, right: `${cycle(o)} day${cycle(o) === 1 ? "" : "s"}` })), "No deliveries yet, so there is no average.")}
+      </CollapsibleCard>
+    ) },
+    { id: "home-freight", label: "Freight to record", node: (
+      <CollapsibleCard id="home-freight" heading="Freight to record" hint={plural(noFreight.length, "order")} aside={pin("home-freight", <Link href="/orders">Open Orders</Link>)}>
+        {orderList(noFreight.map((o) => ({ o, detail: <>total may be understated</>, right: undefined })), "Freight is recorded on every active order.")}
+      </CollapsibleCard>
+    ) },
+    { id: "home-coming-up", label: "Coming up", node: (
+          <CollapsibleCard id="home-coming-up" heading="Coming up" aside={pin("home-coming-up", <Link href="/finances">Open Finances</Link>)}>
             <div className="cols">
               <div>
                 <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>Scheduled to complete soon</div>
@@ -142,24 +190,39 @@ async function HomePage() {
               </div>
             </div>
           </CollapsibleCard>
-        ) },
-        ...(reorder.length > 0 ? [{ id: "home-reorder", label: "Reorder soon", node: (
-            <CollapsibleCard id="home-reorder" heading="Reorder soon" className="tone-sand" aside={<Link href="/inventory">Open Inventory</Link>} hint={`${reorder.length} product${reorder.length === 1 ? "" : "s"}`}>
-              <ul className="plain">
-                {reorder.map((l) => (
-                  <li key={l.product_id}><span>{productName.get(l.product_id) ?? "A product"}</span><Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip></li>
-                ))}
-              </ul>
-            </CollapsibleCard>
-        ) }] : []),
-        { id: "home-summary", label: "Daily summary", node: (
+    ) },
+    { id: "home-reorder", label: "Reorder soon", node: (
+      <CollapsibleCard id="home-reorder" heading="Reorder soon" className="tone-sand" aside={pin("home-reorder", <Link href="/inventory">Open Inventory</Link>)} hint={plural(reorder.length, "product")}>
+        {reorder.length ? (
+          <ul className="plain">
+            {reorder.map((l) => (
+              <li key={l.product_id}><span>{productName.get(l.product_id) ?? "A product"}</span><Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip></li>
+            ))}
+          </ul>
+        ) : <p className="muted">Nothing needs reordering.</p>}
+      </CollapsibleCard>
+    ) },
+  ];
+  const fixed: BoardCard[] = [
+    { id: "home-summary", label: "Daily summary", node: (
           <CollapsibleCard id="home-summary" heading="Daily summary" className="ai-panel" asideOpenOnly aside={<span className="muted small">{aiOn ? "Written by AI once a day from your live data" : "Worked out from your orders each time you open Home"}</span>}>
             <AiSummary initial={todaySummary} enabled={aiOn && !(summaryRes && summaryRes.error)} tasksReady={!!tasks}
               fallback={insights} />
           </CollapsibleCard>
         ) },
-        ...(tasks ? [{ id: "home-todo", label: "To-do", node: <TodoList tasks={tasks} today={today} /> }] : []),
-      ]} />
+    ...(tasks ? [{ id: "home-todo", label: "To-do", node: <TodoList tasks={tasks} today={today} /> }] : []),
+  ];
+
+  return (
+    <>
+      <div className="pagehead">
+        <div>
+          <h1>Home</h1>
+          <p className="muted">{greeting}. {open.length ? `${open.length} order${open.length === 1 ? " is" : "s are"} still on the move.` : "Nothing in the pipeline. Enjoy the quiet."}</p>
+        </div>
+        <Link className="btn primary hide-m" href="/orders/new">New order</Link>
+      </div>
+      <HomeBoard tiles={tiles} panels={panels} fixed={fixed} />
     </>
   );
 }

@@ -33,6 +33,10 @@ A card whose title row folds the body away. The chevron points down when open an
 - **Where used:** Home (all in the sortable stack): Coming up (`home-coming-up`), Reorder soon (`home-reorder`, shows "N products" when closed), Daily summary (`home-summary`), To-do (`home-todo`). Cards on other screens stay as they are until asked.
 - **Do not:** put a second toggle inside the card, collapse a card that holds an unsaved form, or invent another fold-away pattern.
 
+## Home board: tiles that open cards, and pinning
+
+On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens its card under the row of tiles; the card is only there for the moment unless it is **pinned**. That card takes one slot (`home-peek`) in the sortable stack, so it has a drag handle too, and picking another tile replaces it in the same slot. Pinned cards keep their own place in the stack. Every tile-driven card is a `CollapsibleCard` whose `aside` holds `PanelActions` (the pin, and a close button while the card is unpinned), so the fold and the drag handle work the same pinned or not. To add a tile: add it to `tiles` on the Home page and point its `panel` at a card in `panels`. Pins are remembered per browser under `fs:home-pins`.
+
 ## Reorderable lists and card stacks
 
 `ReorderList` makes a list of items re-orderable; `ReorderStack` is the version for a page of cards whose order each person chooses. Every item shows a small **grip** (six dots). **Drag it** with a mouse, finger or pen, or **focus it and press the up and down arrow keys** (Home and End jump to the ends); a screen reader hears "moved to position 2 of 4". The dragged item lifts with a shadow, the others slide out of the way, and the page scrolls when you drag near its top or bottom.
