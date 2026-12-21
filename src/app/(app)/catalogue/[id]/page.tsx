@@ -34,7 +34,7 @@ import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
-type PriceRow = { id: string; supplier_id: string; current_unit_cost: number | string; use_for_margin: boolean; margin_flagged_at: string | null; archived_at: string | null };
+type PriceRow = { id: string; supplier_id: string; current_unit_cost: number | string; use_for_margin: boolean; margin_flagged_at: string | null; archived_at: string | null; updated_at: string };
 type LineRow = { order_id: string; quantity: number; unit_cost: number | string };
 type OrderRow = { id: string; order_number: string; order_date: string; status: string; supplier_id: string; created_at: string };
 
@@ -58,7 +58,7 @@ async function ProductPage({ params, searchParams }: {
   const [categoriesRes, subcategoriesRes, pricesRes, suppliersRes, levelRes, linesRes] = await Promise.all([
     supabase.from("categories").select("id, name").eq("workspace_id", ws).order("sort_order"),
     supabase.from("subcategories").select("id, name, category_id").eq("workspace_id", ws).order("sort_order"),
-    supabase.from("supplier_products").select("id, supplier_id, current_unit_cost, use_for_margin, margin_flagged_at, archived_at").eq("workspace_id", ws).eq("product_id", id).order("created_at"),
+    supabase.from("supplier_products").select("id, supplier_id, current_unit_cost, use_for_margin, margin_flagged_at, archived_at, updated_at").eq("workspace_id", ws).eq("product_id", id).order("created_at"),
     supabase.from("suppliers").select("id, name, archived_at, contact_photo_file_id").eq("workspace_id", ws).order("name"),
     supabase.from("inventory_levels").select("cartons_on_hand, stock_status").eq("workspace_id", ws).eq("product_id", id).maybeSingle(),
     supabase.from("order_lines").select("order_id, quantity, unit_cost").eq("workspace_id", ws).eq("product_id", id).limit(2000),
@@ -233,6 +233,7 @@ async function ProductPage({ params, searchParams }: {
                     photoUrl={photos.get(p.supplier_id) ?? null}
                     name={supplierName.get(p.supplier_id) ?? "Supplier"}
                     cost={fmtCost(Number(p.current_unit_cost))}
+                    updated={fmtDate(new Date(p.updated_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}
                   />
                 ))}
               </SupplierCarousel>
