@@ -56,27 +56,33 @@ export async function generateSummary(force: boolean): Promise<SummaryResult> {
 
   const model = process.env.ANTHROPIC_MODEL || SUMMARY_MODEL_DEFAULT;
   let text = "";
+  let stop = "";
+  let blocks = "";
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: 1500, system: SYSTEM_PROMPT, messages: [{ role: "user", content: `<data>\n${JSON.stringify(facts)}\n</data>` }] }),
+      body: JSON.stringify({ model, max_tokens: 6000, system: SYSTEM_PROMPT, messages: [{ role: "user", content: `<data>\n${JSON.stringify(facts)}\n</data>` }] }),
       signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
     });
     if (!res.ok) {
       console.error("AI summary call failed", res.status, (await res.text()).slice(0, 300));
       return { ok: false, error: "The AI summary is not available right now." };
     }
-    const body = (await res.json()) as { content?: { type: string; text?: string }[] };
+    const body = (await res.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string };
     text = (body.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
+    stop = body.stop_reason ?? "";
+    blocks = (body.content ?? []).map((c) => c.type).join(",");
   } catch (e) {
     console.error("AI summary call error", e instanceof Error ? e.message : e);
     return { ok: false, error: "The AI summary is not available right now." };
   }
   const insights = parseInsights(text, keys);
   if (!insights) {
-    console.error("AI summary reply was not usable", text.slice(0, 300));
-    return { ok: false, error: "The AI summary could not be written this time." };
+    console.error("AI summary reply was not usable", { stop, blocks, model, head: text.slice(0, 300) });
+    // A short reason, so the card says what went wrong without anyone needing the server log
+    const why = stop === "max_tokens" ? "the reply was cut off" : stop === "refusal" ? "the AI declined" : !text.trim() ? "the reply had no text" : "the reply was not in the expected form";
+    return { ok: false, error: `The AI summary could not be written this time (${why}).` };
   }
   const generatedAt = new Date().toISOString();
   const saved = await supabase.from("daily_summaries").upsert({ workspace_id: ws, summary_date: today, insights, model, generated_at: generatedAt }, { onConflict: "workspace_id,summary_date" });
