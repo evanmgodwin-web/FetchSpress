@@ -5,6 +5,7 @@ import { CostInput } from "@/components/CostInput";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ProductActions } from "@/components/ProductSelection";
+import { DuplicateProduct } from "@/components/DuplicateProduct";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { AddSupplierPriceDialog } from "@/components/AddSupplierPriceDialog";
@@ -187,6 +188,7 @@ async function ProductPage({ params, searchParams }: {
         <div className="row">
           <Link className="btn primary" href={`/orders/new?product=${id}`}>New order</Link>
           <Link className="btn" href={`/catalogue/${id}/edit`}>Edit product</Link>
+          <DuplicateProduct id={id} has={{ name: true, image: !!product.primary_image_file_id, categories: memberships.length > 0, msrp: msrp !== null, suppliers: prices.length > 0 }} />
           <ProductActions id={id} name={product.name} archived={!!product.archived_at} />
           <Link className="btn" href="/catalogue">Back to catalogue</Link>
         </div>

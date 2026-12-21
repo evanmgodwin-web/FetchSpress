@@ -64,6 +64,18 @@ export async function saveProduct(formData: FormData): Promise<{ error: string; 
     const setCats = await supabase.rpc("set_product_categories", { p_workspace: workspace.id, p_product: newId, p_items: toRpc(cats.items) });
     if (setCats.error) return { error: `The product was created, but its categories were not. ${friendlyDbError(setCats.error, "The categories")} Open it to add them.` };
   }
+  // Duplicating a product with its suppliers (decision 168): the same supplier prices, read from the source product here on the server.
+  const copyFrom = text(formData, "copy_from");
+  if (copyFrom && formData.get("copy_suppliers") === "1" && UUID_RE.test(copyFrom)) {
+    const src = await supabase.from("supplier_products").select("supplier_id, current_unit_cost, use_for_margin").eq("workspace_id", workspace.id).eq("product_id", copyFrom).is("archived_at", null).order("created_at").order("id");
+    const rows = (src.error ? [] : (src.data ?? [])) as { supplier_id: string; current_unit_cost: number | string; use_for_margin: boolean }[];
+    for (const r of rows) {
+      const ins = await supabase.from("supplier_products").insert({ workspace_id: workspace.id, product_id: newId, supplier_id: r.supplier_id, current_unit_cost: r.current_unit_cost });
+      if (ins.error) return redirect(`/catalogue/${newId}?error=${encodeURIComponent(`The product was created, but its suppliers were not all copied. ${friendlyDbError(ins.error, "A supplier price")} Add the rest here.`)}`);
+    }
+    const margin = rows.find((r) => r.use_for_margin);
+    if (margin) await supabase.from("supplier_products").update({ use_for_margin: true }).eq("workspace_id", workspace.id).eq("product_id", newId).eq("supplier_id", margin.supplier_id);
+  }
   revalidatePath("/catalogue");
   // The product form asks to stay on the page, then opens the product itself (it may have a picture to attach first).
   if (formData.get("no_redirect") === "1") return { id: newId };
