@@ -906,3 +906,6 @@ fieldset.catpick{border:1px solid var(--line2);border-radius:10px;padding:8px 12
 /* While editing, the in-place form fills the whole row (a flex row would shrink it to the text box's width) */
 .ie-kv dd.ie.editing{display:block}
 .ie-kv dd.ie.editing .ieform{width:100%}
+/* Icons beside the labels of the action buttons on the product and order pages (decision 170) */
+.bi{width:18px;height:18px;flex:none}
+button:has(>.bi){display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
