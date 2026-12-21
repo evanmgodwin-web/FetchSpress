@@ -12,7 +12,7 @@ export function completionLabel(status: string, deliveredOn: string | null): str
 }
 
 export function CompletionDate({ status, estimated, deliveredOn, today }: { status: string; estimated: string | null; deliveredOn: string | null; today: string }) {
-  if (status === "canceled") return <span className="muted">—</span>;
+  if (status === "canceled" || status === "pending") return <span className="muted">—</span>; // no estimate until production starts (decision 178)
   if (status === "delivered" && deliveredOn) {
     return (
       <span className="cdate done" data-tip="Delivered on this date (confirmed, not an estimate)" tabIndex={0}>

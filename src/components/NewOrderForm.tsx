@@ -256,9 +256,11 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
               <input inputMode="numeric" className={inv("days")} value={days} onChange={(e) => { clr("days"); setDaysTyped(true); setDays(e.target.value); }} placeholder="e.g. 20" />{ferr("days")}</label>
           </div>
           <div className="small muted" style={{ marginTop: 8 }}>
-            {dayOk && date
-              ? `Estimated ready ${fmtDate(addBizDays(date, Number(dn)))}, ${dn} business day${dn === "1" ? "" : "s"} after the order date. Any unpaid product balance is projected due that day.`
-              : "Required. Counted in business days from the order date; sets the estimated ready date and when any balance comes due."}
+            {status === "pending"
+              ? "Pending: production days start counting, and any balance is projected, once the order leaves Pending (supplier confirmed)."
+              : dayOk && date
+                ? `Estimated ready ${fmtDate(addBizDays(date, Number(dn)))}, ${dn} business day${dn === "1" ? "" : "s"} after the order date. Any unpaid product balance is projected due that day.`
+                : "Required. Counted in business days from the order date; sets the estimated ready date and when any balance comes due."}
           </div>
           <ConfirmDialog open={!!pendingSupplier} heading="Change supplier?" confirmLabel="Change supplier" cancelLabel="Keep current supplier" busy={changing}
             onConfirm={confirmSupplier} onCancel={() => setPendingSupplier(null)}>

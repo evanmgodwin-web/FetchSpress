@@ -144,8 +144,8 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
             <dl className="kv ie-kv">
               <InlineEdit label="Order date" action="orders.setOrderDate" success="Order date saved" hidden={{ order_id: order.id }} field={<DatePicker name="order_date" defaultValue={order.order_date} today={today} />}>{fmtDate(order.order_date)}</InlineEdit>
               <InlineEdit label="Production days" action="orders.setProductionDays" success="Production days saved" hidden={{ order_id: order.id }} canEdit={editable} field={<input name="production_days" inputMode="numeric" defaultValue={order.production_days} aria-label="Production days (business days)" style={{ width: 90 }} />}>{order.production_days} business days</InlineEdit>
-              <dt>Estimated ready</dt><dd>{fmtDate(order.production_ends_on)}</dd>
-              <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</> : "No product balance outstanding"}</dd>
+              <dt>Estimated ready</dt><dd>{order.status === "pending" ? <span className="muted">Set when the order leaves Pending</span> : fmtDate(order.production_ends_on)}</dd>
+              <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? (order.status === "pending" ? <><b>{money(dueLeft, cur0)}</b> <span className="muted">(date set when the order leaves Pending)</span></> : <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</>) : "No product balance outstanding"}</dd>
               <InlineEdit label="Supplier invoice number" action="orders.saveInvoice" success="Invoice number saved" hidden={{ order_id: order.id }} field={<input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} aria-label="Supplier invoice number" style={{ width: 190 }} />}>{order.supplier_invoice_number}</InlineEdit>
             </dl>
             <p className="muted small" style={{ margin: "10px 0 0" }}>Weekends are skipped; holidays are not. The balance is the product subtotal minus deposits and balance payments, so freight is excluded.</p>

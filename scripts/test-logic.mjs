@@ -537,3 +537,9 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   eq(f.cycleDays({ ...base, cycle_started_on: "2026-12-15", delivered_on: "2026-12-18", status: "delivered" }, "2026-12-20"), 3, "cycle: a delivered order is frozen from its start day to delivery");
   eq(f.cycleDays({ ...base, status: "canceled" }, "2026-12-20"), null, "cycle: a canceled order has none");
 }
+
+// ---- no estimated completion while Pending (decision 178) ----
+{
+  eq(f.readyInfo("pending", "2026-12-30", "2026-12-20"), null, "ready: a Pending order has no estimated completion");
+  eq(f.readyInfo("in_production", "2026-12-30", "2026-12-20")?.state, "ok", "ready: an In Production order still has one");
+}
