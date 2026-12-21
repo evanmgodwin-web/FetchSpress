@@ -111,21 +111,19 @@ async function HomePage() {
     e.products += 1; e.units += l.quantity; arriving.set(l.order_id, e);
     arrivingProducts.add(l.product_id);
   }
-  // Product pictures for the Reorder soon and Arriving soon tiles and the Reorder soon rows (decision 192)
+  // Product pictures for the Reorder soon rows (decision 192)
   const fileOf = new Map(((productsRes.data ?? []) as { id: string; primary_image_file_id: string | null }[]).map((p) => [p.id, p.primary_image_file_id]));
   const reorderIds = reorder.map((l) => l.product_id);
-  const arrivingIds = [...arrivingProducts];
-  const wantImages = [...new Set([...reorderIds, ...arrivingIds])].slice(0, 400);
+  const wantImages = reorderIds.slice(0, 400);
   const images = await productImageUrls(supabase, ws, wantImages.map((id) => ({ id, primary_image_file_id: fileOf.get(id) ?? null })));
-  const pics = (ids: string[]) => { const have = ids.filter((id) => images.has(id)); return { thumbs: have.slice(0, 3).map((id) => images.get(id)!), more: Math.max(0, ids.length - Math.min(have.length, 3)) }; };
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const tiles: BoardTile[] = [
     { id: "open", label: "Open orders", value: open.length, sub: "pending, in production or shipped", tone: "info", panel: "home-open" },
-    { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving", ...pics(arrivingIds) },
+    { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving" },
     { id: "owed", label: "Still owed", value: fmt(owed), sub: "across active orders", tone: "warn", panel: "home-owed" },
     { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", tone: "good", panel: "home-cycle" },
     { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "warn", panel: "home-freight" },
-    { id: "reorder", label: "Reorder soon", value: reorder.length, sub: "products down to their last carton or out", tone: reorder.length ? "alert" : "warn", panel: "home-reorder", ...pics(reorderIds) },
+    { id: "reorder", label: "Reorder soon", value: reorder.length, sub: "products down to their last carton or out", tone: reorder.length ? "alert" : "warn", panel: "home-reorder" },
     { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the ready date`, tone: "warn", panel: "home-coming-up" },
     { id: "due30", label: "Due in 30 days", value: fmt(R.sum30), sub: "projected product balances", tone: "info", panel: "home-coming-up" },
   ];

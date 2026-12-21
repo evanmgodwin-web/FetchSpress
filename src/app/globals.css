@@ -1152,8 +1152,4 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 :where(html:not([data-look="classic"])) .rowcard.linked:hover{border-color:var(--accent)}
 :where(html:not([data-look="classic"])) .rc-figure{font-family:var(--serif);font-weight:500;font-size:20px}
 
-/* ---- Product pictures on tiles (decision 192) ---- */
-.tilethumbs{position:absolute;top:40px;right:16px;display:flex;align-items:center}
-.tilethumbs .thumb{width:28px;height:28px;border-radius:8px;border:2px solid var(--surface);margin-left:-8px}
-.tilemore{margin-left:4px;font-size:12px;font-weight:700;color:var(--muted)}
 .tilepin{top:auto;bottom:12px}
