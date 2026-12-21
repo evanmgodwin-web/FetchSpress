@@ -30,12 +30,12 @@ function ProductList({ thumbs }: { thumbs: OrderThumbs }) {
 }
 
 /**
- * The products of an order, on its card (decisions 161, 196): the first few as small pictures, "+N" for the rest, and how many different
+ * The products of an order, on its card or in its table row (`compact`) (decisions 161, 196, 197): the first few as small pictures, "+N" for the rest, and how many different
  * products there are (not pieces). Hover it with a mouse to see every product's picture and name; press and hold it on a phone to see the
  * same list in a bottom sheet. The press does not open the order. The card around it is a link, so the hover card and the sheet are drawn
  * on the page itself and their clicks are kept from reaching the link.
  */
-export function OrderThumbStrip({ thumbs, orderNumber, href }: { thumbs: OrderThumbs | undefined; orderNumber: string; href: string }) {
+export function OrderThumbStrip({ thumbs, orderNumber, href, compact = false }: { thumbs: OrderThumbs | undefined; orderNumber: string; href: string; compact?: boolean }) {
   const [hover, setHover] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
@@ -56,7 +56,8 @@ export function OrderThumbStrip({ thumbs, orderNumber, href }: { thumbs: OrderTh
   }, [hover]);
 
   if (!thumbs || thumbs.items.length === 0) return null;
-  const more = thumbs.total - THUMBS_SHOWN;
+  const shown = compact ? 3 : THUMBS_SHOWN; // the table column is narrower than a card
+  const more = thumbs.total - shown;
   const names = thumbs.items.map((i) => i.name).join(", ");
   const count = `${thumbs.total} product${thumbs.total === 1 ? "" : "s"}`;
 
@@ -65,7 +66,7 @@ export function OrderThumbStrip({ thumbs, orderNumber, href }: { thumbs: OrderTh
   const cancelPress = () => { if (press.current) { clearTimeout(press.current.t); press.current = null; } };
 
   return (
-    <div ref={row} className="oproducts"
+    <div ref={row} className={`oproducts${compact ? " compact" : ""}`}
       onPointerEnter={(e) => { if (e.pointerType !== "touch") openSoon(); }}
       onPointerLeave={(e) => { if (e.pointerType !== "touch") closeSoon(160); }}
       onPointerDown={(e) => {
@@ -78,7 +79,7 @@ export function OrderThumbStrip({ thumbs, orderNumber, href }: { thumbs: OrderTh
       onContextMenu={(e) => { if (held.current || press.current) e.preventDefault(); }}
       onClickCapture={(e) => { if (held.current) { e.preventDefault(); e.stopPropagation(); held.current = false; } }}>
       <div className="othumbs" role="img" aria-label={`${count}: ${names}${thumbs.total > thumbs.items.length ? ` and ${thumbs.total - thumbs.items.length} more` : ""}`}>
-        {thumbs.items.slice(0, THUMBS_SHOWN).map((it, i) => <Pic key={i} it={it} />)}
+        {thumbs.items.slice(0, shown).map((it, i) => <Pic key={i} it={it} />)}
         {more > 0 && <span className="thumbmore">+{more}</span>}
       </div>
       <span className="ocount">{count}</span>
