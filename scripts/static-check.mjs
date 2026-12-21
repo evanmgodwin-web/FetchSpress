@@ -137,11 +137,13 @@ for (const f of srcFiles) {
 // Shared UI components are registered in docs/Design-System.md (decision 186), and the collapsible card is what Home's cards use.
 {
   const ds = readFileSync(join(root, 'docs', 'Design-System.md'), 'utf8');
-  for (const n of ['CollapsibleCard', 'Carousel']) check(ds.includes('`' + n + '`') && srcFiles.some((f) => f.endsWith(n + '.tsx')), `${n} exists and is listed in docs/Design-System.md`);
+  for (const n of ['CollapsibleCard', 'Carousel', 'ReorderList', 'ReorderStack']) check(ds.includes('`' + n + '`') && srcFiles.some((f) => f.endsWith(n + '.tsx') || (n.startsWith('Reorder') && f.endsWith('Reorder.tsx'))), `${n} exists and is listed in docs/Design-System.md`);
   const home = readFileSync(join(root, 'src', 'app', '(app)', 'home', 'page.tsx'), 'utf8');
   const todo = readFileSync(join(root, 'src', 'components', 'TodoList.tsx'), 'utf8');
   for (const id of ['home-coming-up', 'home-reorder', 'home-summary']) check(home.includes(`id="${id}"`), `Home's ${id} card is collapsible`);
   check(todo.includes('id="home-todo"'), "Home's to-do card is collapsible");
+  check(home.includes('<ReorderStack'), 'Home cards can be rearranged');
+  check(todo.includes('<ReorderList'), 'Open and On hold tasks can be rearranged');
 }
 const registry = readFileSync(join(root, 'docs', 'Loading-Animations.md'), 'utf8');
 const rel = (f) => f.slice(root.length + 1).split('\\').join('/');

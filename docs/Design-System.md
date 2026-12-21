@@ -7,6 +7,8 @@ One place that says which shared component to use for what. **If a screen needs 
 | Component | Use it for | Notes |
 |---|---|---|
 | `CollapsibleCard` (`src/components/CollapsibleCard.tsx`) | Any card on a page of several cards that people may want to fold away | See below. Decision 186. |
+| `Sortable` (`src/components/Sortable.tsx`) | A short settings-style list with a grip and up and down buttons on every row, saved straight away with a toast on failure | Used for Categories. For re-ordering in place (rows, cards) use `ReorderList` instead. |
+| `ReorderList`, `ReorderStack` (`src/components/Reorder.tsx`) | Anything people may put in their own order: a list of rows, or a stack of cards | See below. Decision 187. |
 | `Carousel` (`src/components/Carousel.tsx`) | Cards in a row, about 2.5 across, that move one card at a time | Decisions 183, 184. |
 | `Chip`, `StatusChip` | Small status and count labels | Same tones everywhere. |
 | `FieldError`, `showFieldErrors` | Problems under a form field | Red text under the field, all at once, never a toast (decisions 107, 109). |
@@ -28,8 +30,17 @@ A card whose title row folds the body away. The chevron points down when open an
 - **Remembered per browser** under `fs:card:<id>` (so a new device starts open). Open is the default; nothing is saved for an open card.
 - **The body stays mounted** while closed, so typed text, tabs and scroll inside it are kept.
 - **Accessibility:** the title is a real button with `aria-expanded` and `aria-controls`; closed bodies are `hidden`, so they leave the tab order.
-- **Where used:** Home: Coming up (`home-coming-up`), Reorder soon (`home-reorder`, shows "N products" when closed), Daily summary (`home-summary`), To-do (`home-todo`). Cards on other screens stay as they are until asked.
+- **Where used:** Home (all in the sortable stack): Coming up (`home-coming-up`), Reorder soon (`home-reorder`, shows "N products" when closed), Daily summary (`home-summary`), To-do (`home-todo`). Cards on other screens stay as they are until asked.
 - **Do not:** put a second toggle inside the card, collapse a card that holds an unsaved form, or invent another fold-away pattern.
+
+## Reorderable lists and card stacks
+
+`ReorderList` makes a list of items re-orderable; `ReorderStack` is the version for a page of cards whose order each person chooses. Every item shows a small **grip** (six dots). **Drag it** with a mouse, finger or pen, or **focus it and press the up and down arrow keys** (Home and End jump to the ends); a screen reader hears "moved to position 2 of 4". The dragged item lifts with a shadow, the others slide out of the way, and the page scrolls when you drag near its top or bottom.
+
+- **The list does not save anything.** It reports the new order through `onReorder(ids)`; the caller saves it. Use `locked: true` on an item that must not move right now (a row being edited).
+- **Cards:** put the card inside a `ReorderStack` item and `CollapsibleCard` shows the grip in its title row by itself (`useReorderHandle`). Home keeps its order in the browser (`fs:home-cards`); a card that was not there when the order was saved (or is hidden today) goes after the card it follows by default.
+- **Tasks:** Open and On hold tasks use `ReorderList`; the order is shared by the workspace and saved in the database (`tasks.sort_order`, `reorder_tasks()`). New tasks go to the bottom. Completed tasks are not re-orderable.
+- **Do not** build another drag-and-drop, and do not make rows draggable by their whole surface (buttons and fields inside must keep working).
 
 ## Colour
 

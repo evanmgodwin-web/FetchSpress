@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useReorderHandle } from "@/components/Reorder";
 
 /**
  * The collapsible card (decision 186; registered in docs/Design-System.md). A card whose title row folds the body away, so a page
@@ -15,6 +16,7 @@ export function CollapsibleCard({ id, heading, aside, asideOpenOnly = false, hin
   id: string; heading: ReactNode; aside?: ReactNode; asideOpenOnly?: boolean; hint?: ReactNode; className?: string; style?: CSSProperties; label?: string; children: ReactNode;
 }) {
   const key = `fs:card:${id}`;
+  const handle = useReorderHandle(); // a grip to drag the card, when it sits in a sortable stack (decision 187)
   const [open, setOpen] = useState(true);
   useEffect(() => {
     try { if (localStorage.getItem(key) === "closed") setOpen(false); } catch { /* storage blocked: the card just starts open */ }
@@ -29,6 +31,7 @@ export function CollapsibleCard({ id, heading, aside, asideOpenOnly = false, hin
     <section className={`card collapsible${open ? "" : " closed"}${className ? " " + className : ""}`} style={style} aria-label={label}>
       <div className="cardhead">
         <h3>
+          {handle}
           <button type="button" className="cc-toggle" aria-expanded={open} aria-controls={body} onClick={toggle}>
             <svg className="cc-chev" width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
             <span>{heading}</span>

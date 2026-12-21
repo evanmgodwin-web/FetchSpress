@@ -1,6 +1,7 @@
 "use client";
 
 import { CollapsibleCard } from "@/components/CollapsibleCard";
+import { ReorderList, type ReorderItem } from "@/components/Reorder";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Chip } from "@/components/Chip";
@@ -9,8 +10,8 @@ import { DatePicker } from "@/components/DatePicker";
 import { FieldError } from "@/components/FieldError";
 import { useToast } from "@/components/Toast";
 import { fmtDate } from "@/lib/format";
-import { TASK_STATUSES, TASK_STATUS_LABEL, TASK_TITLE_MAX, checkTask, dueState, tasksFor, type TaskRow, type TaskStatus } from "@/lib/tasks";
-import { addTask, deleteTask, saveTask, setTaskStatus, type TaskResult } from "@/app/(app)/home/task-actions";
+import { TASK_STATUSES, TASK_STATUS_LABEL, TASK_TITLE_MAX, checkTask, dueState, reorderTasks, tasksFor, type TaskRow, type TaskStatus } from "@/lib/tasks";
+import { addTask, deleteTask, saveTask, setTaskOrder, setTaskStatus, type TaskResult } from "@/app/(app)/home/task-actions";
 
 const svg = (d: React.ReactNode) => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const ICON = {
@@ -120,12 +121,65 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
     void guarded(() => deleteTask(t.id), back);
   };
 
+  const reorder = (ids: string[]) => {
+    const back = items;
+    setItems((cur) => reorderTasks(cur, ids));
+    void guarded(() => setTaskOrder(ids), back);
+  };
+
   const shown = tasksFor(items, tab);
   const count = (s: TaskStatus) => items.filter((t) => t.status === s).length;
   const empty: Record<TaskStatus, string> = {
     open: "Nothing open. Add a task above.",
     on_hold: "Nothing on hold.",
     completed: "Nothing completed yet.",
+  };
+
+  /** What goes inside one task row; handle is the drag grip (null for Completed rows and while a row is being edited). */
+  const rowBody = (t: TaskRow, handle: React.ReactNode) => {
+    const ds = tab === "completed" ? "none" : dueState(t.due_on, today);
+    if (editing === t.id) {
+      return (
+                  <div className="tdedit" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }}>
+                    <div className="tdtitle">
+                      <input aria-label="Task" autoFocus value={eTitle} className={efe.title ? "invalid" : undefined} onChange={(e) => { setETitle(e.target.value); if (efe.title) setEfe(({ title: _t, ...r }) => r); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void saveEdit(t); } }} />
+                      <FieldError message={efe.title} />
+                    </div>
+                    <div className="tddue">
+                      <DatePicker value={eDue} onChange={setEDue} today={today} clearable placeholder="Due date (optional)" ariaLabel="Projected due date" className={efe.due ? "invalid" : undefined} />
+                      <FieldError message={efe.due} />
+                    </div>
+                    <span className="row" style={{ gap: 8 }}>
+                      <button type="button" className="primary sm" onClick={() => void saveEdit(t)}>Save</button>
+                      <button type="button" className="sm" onClick={() => setEditing(null)}>Cancel</button>
+                    </span>
+                  </div>
+      );
+    }
+    return (
+      <>
+        {handle}
+                <button
+                  type="button" className={`tdcheck${tab === "completed" || pend.has(t.id) ? " on" : ""}`}
+                  data-tip={tab === "completed" ? "Move back to Open" : pend.has(t.id) ? "Undo (it is saved as complete when you leave this page)" : "Mark complete"}
+                  aria-label={tab === "completed" ? `Move "${t.title}" back to Open` : pend.has(t.id) ? `Undo completing "${t.title}"` : `Mark "${t.title}" complete`}
+                  aria-pressed={tab === "completed" ? undefined : pend.has(t.id)}
+                  onClick={() => (tab === "completed" ? move(t, "open") : toggleDone(t))}
+                >{tab === "completed" || pend.has(t.id) ? ICON.check : null}</button>
+                <span className="tdtext">
+                  <span className="tdname">{t.title}</span>
+                  {tab === "completed"
+                    ? <span className="muted small">Completed {t.completed_at ? fmtDate(t.completed_at.slice(0, 10)) : ""}{t.due_on ? ` · was due ${fmtDate(t.due_on)}` : ""}</span>
+                    : t.due_on && <span className="small">{ds === "overdue" ? <Chip tone="bad">Overdue · {fmtDate(t.due_on)}</Chip> : ds === "today" ? <Chip tone="warn">Due today</Chip> : <span className="muted">Due {fmtDate(t.due_on)}</span>}</span>}
+                </span>
+                <span className="tdact">
+                  {tab !== "open" && <button type="button" className="sm" onClick={() => move(t, "open")}>Move to Open</button>}
+                  {tab === "open" && <button type="button" className="tdico" data-tip="Put on hold" aria-label={`Put "${t.title}" on hold`} onClick={() => move(t, "on_hold")}>{ICON.hold}</button>}
+                  {tab !== "completed" && <button type="button" className="tdico" data-tip="Edit" aria-label={`Edit "${t.title}"`} onClick={() => startEdit(t)}>{ICON.edit}</button>}
+                  <button type="button" className="tdico danger" data-tip="Delete" aria-label={`Delete "${t.title}"`} onClick={() => setAsking(t)}>{ICON.trash}</button>
+                </span>
+      </>
+    );
   };
 
   return (
@@ -150,55 +204,16 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
         <button type="submit" className="primary" disabled={adding}>{adding ? "Adding…" : "Add"}</button>
       </form>
 
-      {shown.length === 0 ? <p className="muted" style={{ margin: "6px 0 0" }}>{empty[tab]}</p> : (
+      {shown.length === 0 ? <p className="muted" style={{ margin: "6px 0 0" }}>{empty[tab]}</p> : tab === "completed" ? (
         <ul className="todolist">
-          {shown.map((t) => {
-            const ds = tab === "completed" ? "none" : dueState(t.due_on, today);
-            if (editing === t.id) {
-              return (
-                <li key={t.id} className="tdrow editing" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }}>
-                  <div className="tdedit">
-                    <div className="tdtitle">
-                      <input aria-label="Task" autoFocus value={eTitle} className={efe.title ? "invalid" : undefined} onChange={(e) => { setETitle(e.target.value); if (efe.title) setEfe(({ title: _t, ...r }) => r); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void saveEdit(t); } }} />
-                      <FieldError message={efe.title} />
-                    </div>
-                    <div className="tddue">
-                      <DatePicker value={eDue} onChange={setEDue} today={today} clearable placeholder="Due date (optional)" ariaLabel="Projected due date" className={efe.due ? "invalid" : undefined} />
-                      <FieldError message={efe.due} />
-                    </div>
-                    <span className="row" style={{ gap: 8 }}>
-                      <button type="button" className="primary sm" onClick={() => void saveEdit(t)}>Save</button>
-                      <button type="button" className="sm" onClick={() => setEditing(null)}>Cancel</button>
-                    </span>
-                  </div>
-                </li>
-              );
-            }
-            return (
-              <li key={t.id} className={`tdrow${tab === "completed" || pend.has(t.id) ? " done" : ""}`}>
-                <button
-                  type="button" className={`tdcheck${tab === "completed" || pend.has(t.id) ? " on" : ""}`}
-                  data-tip={tab === "completed" ? "Move back to Open" : pend.has(t.id) ? "Undo (it is saved as complete when you leave this page)" : "Mark complete"}
-                  aria-label={tab === "completed" ? `Move "${t.title}" back to Open` : pend.has(t.id) ? `Undo completing "${t.title}"` : `Mark "${t.title}" complete`}
-                  aria-pressed={tab === "completed" ? undefined : pend.has(t.id)}
-                  onClick={() => (tab === "completed" ? move(t, "open") : toggleDone(t))}
-                >{tab === "completed" || pend.has(t.id) ? ICON.check : null}</button>
-                <span className="tdtext">
-                  <span className="tdname">{t.title}</span>
-                  {tab === "completed"
-                    ? <span className="muted small">Completed {t.completed_at ? fmtDate(t.completed_at.slice(0, 10)) : ""}{t.due_on ? ` · was due ${fmtDate(t.due_on)}` : ""}</span>
-                    : t.due_on && <span className="small">{ds === "overdue" ? <Chip tone="bad">Overdue · {fmtDate(t.due_on)}</Chip> : ds === "today" ? <Chip tone="warn">Due today</Chip> : <span className="muted">Due {fmtDate(t.due_on)}</span>}</span>}
-                </span>
-                <span className="tdact">
-                  {tab !== "open" && <button type="button" className="sm" onClick={() => move(t, "open")}>Move to Open</button>}
-                  {tab === "open" && <button type="button" className="tdico" data-tip="Put on hold" aria-label={`Put "${t.title}" on hold`} onClick={() => move(t, "on_hold")}>{ICON.hold}</button>}
-                  {tab !== "completed" && <button type="button" className="tdico" data-tip="Edit" aria-label={`Edit "${t.title}"`} onClick={() => startEdit(t)}>{ICON.edit}</button>}
-                  <button type="button" className="tdico danger" data-tip="Delete" aria-label={`Delete "${t.title}"`} onClick={() => setAsking(t)}>{ICON.trash}</button>
-                </span>
-              </li>
-            );
-          })}
+          {shown.map((t) => <li key={t.id} className="tdrow done">{rowBody(t, null)}</li>)}
         </ul>
+      ) : (
+        <ReorderList as="ul" className="todolist" noun="task" onReorder={reorder} items={shown.map((t): ReorderItem => ({
+          id: t.id, label: t.title, locked: editing === t.id,
+          className: editing === t.id ? "tdrow editing" : `tdrow${pend.has(t.id) ? " done" : ""}`,
+          node: (handle) => rowBody(t, handle),
+        }))} />
       )}
 
       <ConfirmDialog open={asking !== null} heading="Delete this task?" confirmLabel="Delete" danger onConfirm={() => asking && remove(asking)} onCancel={() => setAsking(null)}>

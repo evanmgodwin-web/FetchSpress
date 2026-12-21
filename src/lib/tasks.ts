@@ -2,7 +2,7 @@
 export const TASK_STATUSES = ["open", "on_hold", "completed"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const TASK_STATUS_LABEL: Record<TaskStatus, string> = { open: "Open", on_hold: "On hold", completed: "Completed" };
-export type TaskRow = { id: string; title: string; due_on: string | null; status: TaskStatus; completed_at: string | null; created_at: string };
+export type TaskRow = { id: string; title: string; due_on: string | null; status: TaskStatus; completed_at: string | null; created_at: string; sort_order: number };
 
 export const TASK_TITLE_MAX = 300;
 
@@ -21,11 +21,19 @@ export function checkTask(title: unknown, due: unknown): { ok: true; title: stri
   return Object.keys(fields).length ? { ok: false, fields } : { ok: true, title: t, due: d === "" ? null : d };
 }
 
-/** The tasks shown under one tab, in the order they should appear: soonest due first (no date last) for Open and On hold, most recently completed first for Completed. */
+/** The tasks shown under one tab, in the order they should appear: the order the person set (decision 187) for Open and On hold, most recently completed first for Completed. */
 export function tasksFor(all: TaskRow[], status: TaskStatus): TaskRow[] {
   const rows = all.filter((t) => t.status === status);
   if (status === "completed") return rows.sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? "") || b.created_at.localeCompare(a.created_at));
-  return rows.sort((a, b) => (a.due_on ?? "9999-12-31").localeCompare(b.due_on ?? "9999-12-31") || a.created_at.localeCompare(b.created_at));
+  return rows.sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
+}
+
+/** The same re-dealing the database does in reorder_tasks(): the given tasks take their existing order numbers, handed out in the new sequence. */
+export function reorderTasks(all: TaskRow[], ids: string[]): TaskRow[] {
+  const mine = all.filter((t) => ids.includes(t.id));
+  const slots = mine.map((t) => t.sort_order).sort((a, b) => a - b);
+  const slot = new Map<string, number>(ids.filter((id) => mine.some((t) => t.id === id)).map((id, i): [string, number] => [id, slots[i]]));
+  return all.map((t) => (slot.has(t.id) ? { ...t, sort_order: slot.get(t.id)! } : t));
 }
 
 /** How a due date relates to today, for the chip beside a task. */
