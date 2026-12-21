@@ -903,3 +903,6 @@ fieldset.catpick{border:1px solid var(--line2);border-radius:10px;padding:8px 12
 .notetext{white-space:pre-wrap}
 .iefield textarea{width:100%;resize:vertical;min-height:96px}
 .ie-kv dd.ie{align-items:flex-start}
+/* While editing, the in-place form fills the whole row (a flex row would shrink it to the text box's width) */
+.ie-kv dd.ie.editing{display:block}
+.ie-kv dd.ie.editing .ieform{width:100%}
