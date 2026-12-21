@@ -898,3 +898,8 @@ tr.archived>td.selcol{opacity:1}
 
 fieldset.catpick{border:1px solid var(--line2);border-radius:10px;padding:8px 12px 12px;display:grid;gap:8px;margin:0}fieldset.catpick legend{font-weight:700;font-size:13px;padding:0 6px}
 .catchip{display:inline-flex;align-items:center;gap:4px}.catchip button{border:0;background:none;cursor:pointer;font-size:15px;line-height:1;padding:0 2px;color:inherit;opacity:.65}.catchip button:hover{opacity:1}
+/* Notes card on the product page: one editable block, no label column */
+.kv.one{display:block}
+.notetext{white-space:pre-wrap}
+.iefield textarea{width:100%;resize:vertical;min-height:96px}
+.ie-kv dd.ie{align-items:flex-start}

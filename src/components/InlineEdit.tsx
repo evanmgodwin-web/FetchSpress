@@ -16,6 +16,8 @@ type Props = {
   field: React.ReactNode;
   /** False shows the value with no pencil (the item is locked). */
   canEdit?: boolean;
+  /** The card's own heading already names the field, so the label column is left out. */
+  hideLabel?: boolean;
 };
 
 /**
@@ -23,7 +25,7 @@ type Props = {
  * appears to the right when the pointer is over the line (always on a phone, and when it has keyboard focus). Choosing it
  * swaps the value for the input with Save and Cancel; Enter saves, Esc cancels. Renders a <dt>/<dd> pair for a `.kv` list.
  */
-export function InlineEdit({ label, children, action, success, hidden, field, canEdit = true }: Props) {
+export function InlineEdit({ label, children, action, success, hidden, field, canEdit = true, hideLabel = false }: Props) {
   const [editing, setEditing] = useState(false);
   const box = useRef<HTMLElement>(null);
 
@@ -34,7 +36,7 @@ export function InlineEdit({ label, children, action, success, hidden, field, ca
   const empty = children === null || children === undefined || children === "";
   return (
     <>
-      <dt>{label}</dt>
+      <dt className={hideLabel ? "sr" : undefined}>{label}</dt>
       <dd ref={box} className={`ie${editing ? " editing" : ""}`}>
         {editing ? (
           <ActionForm

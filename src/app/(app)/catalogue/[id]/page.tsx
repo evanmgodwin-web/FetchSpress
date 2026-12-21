@@ -4,6 +4,7 @@ import { fmtCost } from "@/lib/costInput";
 import { CostInput } from "@/components/CostInput";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { InlineEdit } from "@/components/InlineEdit";
 import { ProductActions } from "@/components/ProductSelection";
 import { DuplicateProduct } from "@/components/DuplicateProduct";
 import { notFound } from "next/navigation";
@@ -305,7 +306,15 @@ async function ProductPage({ params, searchParams }: {
               <dt>GTIN</dt><dd className="mono">{product.gtin ?? "—"}</dd>
               <dt>Cartons on hand</dt><dd>{level ? level.cartons_on_hand : "—"}</dd>
               <dt>Size (L × W × H)</dt><dd>{dimText ? <>{dimText}{dimMm && <span className="muted small"> ({dimMm})</span>}</> : "—"}</dd>
-              <dt>Notes</dt><dd>{product.notes ?? "—"}</dd>
+            </dl>
+          </section>
+
+          <section className="card" id="notes">
+            <header><h3>Notes</h3></header>
+            <dl className="kv ie-kv one">
+              <InlineEdit label="Notes" hideLabel action="catalogue.setNotes" success="Notes saved" hidden={{ id }} field={<textarea name="notes" rows={5} maxLength={5000} defaultValue={product.notes ?? ""} aria-label="Notes" />}>
+                {product.notes ? <span className="notetext">{product.notes}</span> : <span className="muted">No notes yet. Use the pencil to add one.</span>}
+              </InlineEdit>
             </dl>
           </section>
 
