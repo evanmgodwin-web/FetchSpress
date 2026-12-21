@@ -1307,6 +1307,13 @@ select tap.login('11111111-1111-4111-8111-111111111111');
 select tap.ok((select completion_on is null from public.orders_list where id = current_setting('tap.pc')::uuid), 'a Pending order has no estimated completion in the Orders list');
 select tap.affects($q$update public.orders set status = 'in_production' where id = current_setting('tap.pc')::uuid$q$, 1, 'the Pending order starts production');
 select tap.ok((select completion_on is not null and completion_on = production_ends_on from public.orders_list where id = current_setting('tap.pc')::uuid), 'once in production the estimated completion shows');
+select tap.ok((select production_ends_on is null from public.orders where id = current_setting('tap.pc')::uuid) is false, 'production_ends_on is set once the order leaves Pending');
+select tap.ok((select production_ends_on = public.add_business_days(cycle_started_on, 10) and cycle_started_on is not null from public.orders where id = current_setting('tap.pc')::uuid), 'production days count from the day the order left Pending');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.affects($q$insert into public.orders (workspace_id, order_date, supplier_id, status, production_days) values (current_setting('tap.ws_a')::uuid, date '2026-10-05', current_setting('tap.a_supplier')::uuid, 'pending', 10)$q$, 1, 'a second Pending order');
+select tap.ok((select production_ends_on is null from public.orders where order_date = date '2026-10-05' and status = 'pending' and workspace_id = current_setting('tap.ws_a')::uuid), 'a Pending order has no estimated ready date');
+select tap.count_is($q$select 1 from public.projected_payments p join public.orders o on o.id = p.order_id where o.status = 'pending'$q$, 0, 'Pending orders are left out of projected payments');
 select tap.logout();
 
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
