@@ -998,3 +998,14 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 .car-count{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
 .aisum-card button.sm{background:var(--surface);border:1px solid var(--line2)}
 .ai-eyebrow{font-size:11px!important;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ai);margin-bottom:4px!important}
+
+/* collapsible card (decision 186; docs/Design-System.md) */
+.card.collapsible.closed>.cardhead{margin-bottom:0}
+.card.collapsible .cardhead h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cc-toggle{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:2px 4px 2px 0;margin-left:-2px;min-height:0;width:auto;box-shadow:none;font:inherit;color:inherit;cursor:pointer;text-align:left;border-radius:8px}
+.cc-toggle:hover{background:none;color:var(--accent-dk)}
+.cc-chev{flex:none;color:var(--muted);transition:transform .15s ease}
+.card.collapsible.closed .cc-chev{transform:rotate(-90deg)}
+.cc-hint{font-weight:500}
+.cc-aside{min-width:0}
+@media(prefers-reduced-motion:reduce){.cc-chev{transition:none}}

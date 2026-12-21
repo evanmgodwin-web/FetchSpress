@@ -8,6 +8,7 @@ import { SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Pro
 import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
+import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { summaryEnabled } from "@/lib/aiConfig";
 import type { Insight } from "@/lib/aiSummary";
 import type { TaskRow } from "@/lib/tasks";
@@ -116,8 +117,7 @@ async function HomePage() {
         ))}
       </div>
 
-      <section className="card" style={{ marginBottom: 16 }}>
-        <div className="cardhead"><h3>Coming up</h3><Link href="/finances">Open Finances</Link></div>
+      <CollapsibleCard id="home-coming-up" heading="Coming up" aside={<Link href="/finances">Open Finances</Link>} style={{ marginBottom: 16 }}>
         <div className="cols">
           <div>
             <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>Scheduled to complete soon</div>
@@ -138,7 +138,7 @@ async function HomePage() {
             {R.n30[0] && <div className="small" style={{ marginTop: 8 }}>Next: <Link className="mono" href={`/orders/${R.n30[0].order_id}`}>{R.n30[0].order_number}</Link> on {fmtDate(R.n30[0].due_on)}, {fmt(R.n30[0].due)}</div>}
           </div>
         </div>
-      </section>
+      </CollapsibleCard>
 
       {reorder.length > 0 && (
         <section className="card" style={{ marginBottom: 16 }}>
@@ -151,11 +151,10 @@ async function HomePage() {
         </section>
       )}
 
-      <section className="card">
-        <div className="cardhead"><h3>Daily summary</h3><span className="muted small">{aiOn ? "Written by AI once a day from your live data" : "Worked out from your orders each time you open Home"}</span></div>
+      <CollapsibleCard id="home-summary" heading="Daily summary" asideOpenOnly aside={<span className="muted small">{aiOn ? "Written by AI once a day from your live data" : "Worked out from your orders each time you open Home"}</span>}>
         <AiSummary initial={todaySummary} enabled={aiOn && !(summaryRes && summaryRes.error)} tasksReady={!!tasks}
           fallback={insights} />
-      </section>
+      </CollapsibleCard>
 
       {tasks && <div style={{ marginTop: 16 }}><TodoList tasks={tasks} today={today} /></div>}
     </>

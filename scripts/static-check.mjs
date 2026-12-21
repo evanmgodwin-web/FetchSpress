@@ -134,6 +134,15 @@ for (const f of srcFiles) {
   const bad = [...t.matchAll(/^export\s+(?:const|let|var|class|enum|function(?!\*?\s*\w+\s*<?[^()]*>?\s*\()|(?!async)function)\b[^\n]*/gm)].filter((m) => !/^export\s+async\s+function/.test(m[0]));
   check(bad.length === 0, `${f.replace(root, '')} exports only async functions (found: ${bad.map((m) => m[0].slice(0, 50)).join(' | ')})`);
 }
+// Shared UI components are registered in docs/Design-System.md (decision 186), and the collapsible card is what Home's cards use.
+{
+  const ds = readFileSync(join(root, 'docs', 'Design-System.md'), 'utf8');
+  for (const n of ['CollapsibleCard', 'Carousel']) check(ds.includes('`' + n + '`') && srcFiles.some((f) => f.endsWith(n + '.tsx')), `${n} exists and is listed in docs/Design-System.md`);
+  const home = readFileSync(join(root, 'src', 'app', '(app)', 'home', 'page.tsx'), 'utf8');
+  const todo = readFileSync(join(root, 'src', 'components', 'TodoList.tsx'), 'utf8');
+  for (const id of ['home-coming-up', 'home-summary']) check(home.includes(`id="${id}"`), `Home's ${id} card is collapsible`);
+  check(todo.includes('id="home-todo"'), "Home's to-do card is collapsible");
+}
 const registry = readFileSync(join(root, 'docs', 'Loading-Animations.md'), 'utf8');
 const rel = (f) => f.slice(root.length + 1).split('\\').join('/');
 // browser-side uploads only: a server action that stores a file is waited on by the screen that calls it

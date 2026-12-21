@@ -1,5 +1,6 @@
 "use client";
 
+import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Chip } from "@/components/Chip";
@@ -128,15 +129,14 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
   };
 
   return (
-    <section className="card todo" aria-label="To-do list">
-      <div className="cardhead">
-        <h3>To-do</h3>
+    <CollapsibleCard id="home-todo" heading="To-do" className="todo" label="To-do list" asideOpenOnly hint={`${count("open")} open`}
+      aside={
         <div className="seg scrollx" role="group" aria-label="Show tasks">
           {TASK_STATUSES.map((s) => (
             <button key={s} type="button" aria-pressed={tab === s} onClick={() => setTab(s)}>{TASK_STATUS_LABEL[s]} <span className="muted">{count(s)}</span></button>
           ))}
         </div>
-      </div>
+      }>
 
       <form className="todoadd" noValidate onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <div className="tdtitle">
@@ -204,6 +204,6 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
       <ConfirmDialog open={asking !== null} heading="Delete this task?" confirmLabel="Delete" danger onConfirm={() => asking && remove(asking)} onCancel={() => setAsking(null)}>
         <p className="muted" style={{ marginTop: 0 }}><b>{asking?.title}</b> will be deleted for good. To keep a record, mark it complete instead.</p>
       </ConfirmDialog>
-    </section>
+    </CollapsibleCard>
   );
 }
