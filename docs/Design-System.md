@@ -10,6 +10,7 @@ One place that says which shared component to use for what. **If a screen needs 
 | `Sortable` (`src/components/Sortable.tsx`) | A short settings-style list with a grip and up and down buttons on every row, saved straight away with a toast on failure | Used for Categories. For re-ordering in place (rows, cards) use `ReorderList` instead. |
 | `ReorderList`, `ReorderStack` (`src/components/Reorder.tsx`) | Anything people may put in their own order: a list of rows, or a stack of cards | See below. Decision 187. |
 | `RowCard`, `RowCardList` (`src/components/RowCard.tsx`) | Any list of items inside a card: each row is a small card with a name, a chip, a muted line and one figure at the right | See below. Decision 191. |
+| `LocalPager` (`src/components/LocalPager.tsx`) | The page buttons for a list inside a card, where the page is not kept in the address | The page buttons only (no range or Per page), below the list. The caller owns `page` and `pageSize` and slices its rows. Decision 195. |
 | `Carousel` (`src/components/Carousel.tsx`) | Cards in a row, about 2.5 across, that move one card at a time | Decisions 183, 184. |
 | `Chip`, `StatusChip` | Small status and count labels | Same tones everywhere. |
 | `FieldError`, `showFieldErrors` | Problems under a form field | Red text under the field, all at once, never a toast (decisions 107, 109). |
@@ -57,9 +58,7 @@ On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens
 - **Ground and accent.** Warm paper ground (`--bg`), white surface (`--surface`), sand (`--sand`, also `--accent-soft`), one moss accent (`--accent`). Headings are Fraunces (`--serif`); everything else is DM Sans; figures in tables stay tabular.
 - **Every kind of container has its own treatment. Do not add a new tinted fill: pick the treatment that fits, or ask for a new one.**
   - **Open figures** (`.statrow` / `.stat`): serif numbers sitting straight on the page, divided by hairlines on wide screens, small raised cards on phones.
-  - **White raised card** (`.card`, the default): white, large radius, soft shadow. Cards inside a card are flat sand-tinted with a hairline.
-  - **Sand card** (`.card.tone-sand`): a calm second surface for a list that sits beside white cards (Reorder soon).
-  - **Ruled list** (`.card.todo`): no card at all, a heavy rule on top (To-do).
+  - **White raised card** (`.card`, the default): white, large radius, soft shadow. Every card on Home is one, including Reorder soon and To-do (decision 194). Cards inside a card are flat sand-tinted with a hairline.
   - **Dark panel** (`.card.ai-panel`): AI-written content only (Daily summary). Inside it, insight cards are lifted dark tiles and the privacy note is dashed. Indigo (`--ai`) is reserved for AI content; on the dark panel it is the lighter lavender.
 - Status labels (`.lbl-*`) are pills; buttons, chips and segmented controls are pills; fields and cards are rounded rectangles.
 - Navigation: a pill-shaped current item on a sand fill beside the page (wide screens), a floating pill tab bar (phones).

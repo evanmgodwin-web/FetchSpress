@@ -640,7 +640,7 @@ td.sup .supcell{max-width:220px}
 .pagerrange{color:var(--muted);font-weight:600}
 .pagerpages,.pagersize{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
 .pgbtn{min-width:34px;padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font-weight:600;text-align:center;text-decoration:none;line-height:1.2}
-a.pgbtn:hover{background:var(--surface2)}
+a.pgbtn:hover,button.pgbtn:hover{background:var(--surface2)}button.pgbtn{min-height:0;font-size:inherit}
 .pgbtn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .pgbtn.off{opacity:.4}
 .pggap{padding:0 4px;color:var(--muted)}
@@ -1024,7 +1024,7 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 
 /* ===== Studio skin (decision 188; docs/Design-System.md) =====
    Paper ground, moss accent, serif headings. Each kind of container has its own treatment so none blur together:
-   open figures (key numbers), white raised card (default .card), sand card (.tone-sand), dark panel (.ai-panel, AI only), ruled list (.card.todo). */
+   open figures (key numbers), white raised card (default .card, used for every card including Reorder soon and To-do), dark panel (.ai-panel, AI only). */
 html:not([data-look="classic"]){
   --bg:#f4efe7; --ai:#5b4bb7; --surface:#fffdf9; --surface2:#f1eadd; --ink:#24201b; --muted:#625a50; --line:#e5dccb; --line2:#d9cfbe;
   --shadow:0 1px 2px rgba(60,45,25,.06),0 6px 20px rgba(60,45,25,.06); --shadow-lift:0 2px 4px rgba(60,45,25,.08),0 12px 28px rgba(60,45,25,.12);
@@ -1057,12 +1057,7 @@ html:not([data-look="classic"]){
 :where(html:not([data-look="classic"])) .auth-card{border-radius:28px}
 :where(html:not([data-look="classic"])) .auth-card .auth-title{font-family:var(--serif);font-weight:500;font-size:28px}
 
-/* sand card: a calm second surface for lists that sit beside white cards (Reorder soon) */
-:where(html:not([data-look="classic"])) .card.tone-sand{background:var(--sand);box-shadow:none}
 
-/* ruled list: no card at all, a heavy rule on top (To-do) */
-:where(html:not([data-look="classic"])) .card.todo{background:transparent;box-shadow:none;border-radius:0;padding:14px 0 0;border-top:2px solid var(--ink)}
-:where(html:not([data-look="classic"])) .card.todo .tdrow:last-child{border-bottom:1px solid var(--line)}
 
 /* dark panel: AI-written content only (Daily summary) */
 :where(html:not([data-look="classic"])) .card.ai-panel{background:var(--dark);color:#fffdf9;box-shadow:none}

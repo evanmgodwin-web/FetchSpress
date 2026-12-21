@@ -148,6 +148,7 @@ for (const f of srcFiles) {
   for (const id of ['home-open', 'home-owed', 'home-cycle', 'home-freight']) check(home.includes(`id="${id}"`), `Home's ${id} card is collapsible`);
   check(/fs:home-pins/.test(board) && /PanelActions/.test(board) && /aria-pressed/.test(board), 'Home tiles open cards that can be pinned (decision 190)');
   check(!/\btitle=/.test(board), 'HomeBoard uses data-tip, not title=');
+  check(readFileSync(join(root, 'src', 'components', 'TodoList.tsx'), 'utf8').includes('<LocalPager') && /TODO_PAGE_SIZE = 6/.test(readFileSync(join(root, 'src', 'components', 'TodoList.tsx'), 'utf8')), 'the To-do list pages, 6 rows by default');
   check(home.includes('<RowCardList>') && !home.includes('className="plain"'), 'Home lists use the row card');
   check(/tone: reorder\.length \? "alert"/.test(home), 'Reorder soon is red only when something needs reordering');
   check(!/id: "freight"[^\n]*tone: "(violet|alert)"/.test(home), 'Freight to record is not red');
