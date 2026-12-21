@@ -1,6 +1,7 @@
 "use client";
 
 import { useWidth } from "@/lib/useWidth";
+import { labelPriorities, placeLabels } from "@/lib/chartLabels";
 
 export type LinePoint = { t: number; y: number; label: string; tip: string };
 
@@ -25,8 +26,14 @@ export function LineChart({ points, s, e, label, currency }: { points: LinePoint
   const Y = (v: number) => T + ph * (1 - v / top);
   const long = (e - s) / 864e5 > 120;
   const tick = (t: number) => { const d = new Date(t); return long ? `${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${MON[d.getUTCMonth()]} ${d.getUTCDate()}`; };
-  const cx = (x: number) => Math.min(W - R - 22, Math.max(L + 22, x));
   const ticks = W < 520 ? 3 : 5;
+  // value labels: no two may overlap; the one that loses moves below its dot or waits for hover (decision 173)
+  const pri = labelPriorities(points.map((p) => p.y));
+  const lab = placeLabels(
+    points.map((p, i) => ({ x: X(p.t), y: Y(p.y), text: p.label, priority: pri[i], below: true })),
+    { minX: L, maxX: W - R, minY: 6, maxY: H - B, obstacles: points.map((p) => ({ l: X(p.t) - 6, r: X(p.t) + 6, t: Y(p.y) - 6, b: Y(p.y) + 6 })) },
+  );
+  const drawn = points.map((_, i) => i).sort((a, b) => Number(lab[b].show) - Number(lab[a].show)); // hidden ones last, so they land on top when revealed
   return (
     <div ref={box} className="chartbox">
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="barchart">
@@ -38,12 +45,15 @@ export function LineChart({ points, s, e, label, currency }: { points: LinePoint
       ))}
       {Array.from({ length: ticks }, (_, i) => { const t = s + ((e - s) * i) / (ticks - 1); return <text key={i} x={X(t)} y={H - 10} textAnchor={i === 0 ? "start" : i === ticks - 1 ? "end" : "middle"} className="ch-lbl">{tick(t)}</text>; })}
       {points.length > 1 && <polyline className="ch-line" points={points.map((p) => `${X(p.t)},${Y(p.y)}`).join(" ")} />}
-      {points.map((p, i) => (
-        <g key={i}>
-          <circle className="ch-dot" cx={X(p.t)} cy={Y(p.y)} r={5} data-tip={p.tip} />
-          {points.length <= Math.min(12, Math.floor(pw / 56)) && <text x={cx(X(p.t))} y={Y(p.y) - 11} textAnchor="middle" className="ch-val">{p.label}</text>}
-        </g>
-      ))}
+      {drawn.map((i) => {
+        const p = points[i];
+        return (
+          <g key={i} className="ch-pt" tabIndex={0}>
+            <circle className="ch-dot" cx={X(p.t)} cy={Y(p.y)} r={5} data-tip={p.tip} />
+            <text x={lab[i].x} y={lab[i].y} textAnchor="middle" className={lab[i].show ? "ch-val" : "ch-val hid"}>{p.label}</text>
+          </g>
+        );
+      })}
     </svg>
     </div>
   );

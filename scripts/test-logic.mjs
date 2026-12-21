@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","chartLabels"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -27,6 +27,7 @@ fs.writeFileSync(path.join(tmp, "shopify.mjs"), ts.transpileModule(fs.readFileSy
 fs.writeFileSync(path.join(tmp, "wspick.mjs"), ts.transpileModule(fs.readFileSync("src/lib/workspacePick.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const wp = await import(pathToFileURL(path.join(tmp, "wspick.mjs")).href);
 fs.writeFileSync(path.join(tmp, "orderDraft.mjs"), ts.transpileModule(fs.readFileSync("src/lib/orderDraft.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const cl = await import(pathToFileURL(path.join(tmp, "chartLabels.mjs")).href);
 const od = await import(pathToFileURL(path.join(tmp, "orderDraft.mjs")).href);
 const le = await import(pathToFileURL(path.join(tmp, "orderLineEdit.mjs")).href);
 const cal = await import(pathToFileURL(path.join(tmp, "calendar.mjs")).href);
@@ -482,4 +483,23 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   eq(JSON.stringify(sa.unpackBundle(sa.packBundle(b))),JSON.stringify(b),"shopify: a bundle survives saving and reading back");
   eq(sa.unpackBundle("shpat_oldpermanenttoken"),null,"shopify: an older plain token is recognised as the old kind");
   eq(sa.authorizeUrl("bitlounger.myshopify.com","cid","https://x.app/api/shopify/callback","st").startsWith("https://bitlounger.myshopify.com/admin/oauth/authorize?client_id=cid&scope=read_products"),true,"shopify: the approve link asks only for read_products");
+}
+
+// ---- chart value labels (decision 173) ----
+{
+  const o = { minX: 60, maxX: 700, minY: 6, maxY: 220 };
+  const apart = cl.placeLabels([{ x: 100, y: 100, text: "$2.89" }, { x: 300, y: 100, text: "$2.42" }], o);
+  eq(apart.map((l) => l.show), [true, true], "chart labels: labels with room are both shown");
+  const same = cl.placeLabels([{ x: 200, y: 100, text: "$2.89", below: true }, { x: 200, y: 108, text: "$2.42", below: true }], o);
+  eq(same.map((l) => l.show), [true, true], "chart labels: a clustered second label moves below its dot");
+  eq((same[1].y > same[0].y), true, "chart labels: the moved label is below the first");
+  const stuck = cl.placeLabels([{ x: 200, y: 100, text: "$2.89" }, { x: 202, y: 100, text: "$2.42" }], o);
+  eq(stuck.map((l) => l.show), [true, false], "chart labels: with no free side the later label is hidden (shown on hover)");
+  const pri = cl.placeLabels([{ x: 200, y: 100, text: "$2.89", priority: 1 }, { x: 202, y: 100, text: "$2.42", priority: 3 }], o);
+  eq(pri.map((l) => l.show), [false, true], "chart labels: the higher priority label wins a contested spot");
+  const edge = cl.placeLabels([{ x: 61, y: 100, text: "$10,000" }, { x: 699, y: 100, text: "$10,000" }], o);
+  eq((edge[0].x - 25 >= 60 - 0.01 && edge[1].x + 25 <= 700 + 0.01), true, "chart labels: labels stay inside the plot edges");
+  const dot = cl.placeLabels([{ x: 100, y: 100, text: "$1.00" }], { ...o, obstacles: [{ l: 80, r: 120, t: 80, b: 95 }] });
+  eq(dot[0].show, false, "chart labels: a label never covers a neighbouring mark");
+  eq(cl.labelPriorities([2, 5, 1, 3]), [1, 2, 2, 3], "chart labels: newest, highest and lowest get the priority");
 }
