@@ -56,14 +56,14 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
   const patchLine = (id: string, p: Partial<{ qty: string; cost: string }>) => setVals((v) => ({ ...v, [id]: { ...v[id], ...p } }));
   const patchNew = (key: string, p: Partial<NewLine>) => setNews((ns) => ns.map((n) => (n.key === key ? { ...n, ...p } : n)));
   const addRow = () => setNews((ns) => [...ns, { key: crypto.randomUUID(), productId: "", qty: "", cost: "" }]);
-  const choose = (key: string, hit: OrderHit | null) => { setPicked((p) => { const { [key]: _x, ...rest } = p; return hit ? { ...rest, [key]: hit } : rest; }); patchNew(key, { productId: hit?.id ?? "", cost: hit?.linked ? fmtCost(Number(hit.cost)) : "", update: false }); clr(`product:${key}`); clr(`cost:${key}`); };
+  const choose = (key: string, hit: OrderHit | null) => { setPicked((p) => { const { [key]: _x, ...rest } = p; return hit ? { ...rest, [key]: hit } : rest; }); patchNew(key, { productId: hit?.id ?? "", cost: hit?.linked ? fmtCost(Number(hit.cost)) : "", update: !!hit && !hit.linked }); clr(`product:${key}`); clr(`cost:${key}`); };
   // Several products picked from one row's list (decision 164): the first fills this row, the rest become new rows right after it, each with the supplier's price.
   const chooseMany = (key: string, hits: OrderHit[]) => {
     if (hits.length === 0) return;
     const [first, ...rest] = hits;
     choose(key, first);
     if (rest.length === 0) return;
-    const extra: NewLine[] = rest.map((h) => ({ key: crypto.randomUUID(), productId: h.id, qty: "", cost: h.linked ? fmtCost(Number(h.cost)) : "", update: false }));
+    const extra: NewLine[] = rest.map((h) => ({ key: crypto.randomUUID(), productId: h.id, qty: "", cost: h.linked ? fmtCost(Number(h.cost)) : "", update: !h.linked }));
     setNews((ns) => { const i = ns.findIndex((n) => n.key === key); const out = [...ns]; out.splice(i + 1, 0, ...extra); return out; });
     setPicked((p) => ({ ...p, ...Object.fromEntries(extra.map((n, i) => [n.key, rest[i]])) }));
   };

@@ -217,6 +217,7 @@ eq([od.costPrompt(ln("2.5",2.5)),od.costPrompt(ln("3",2.5)),od.costPrompt(ln("3"
   eq(out.map((l)=>l.productId).join(),"a,b,c","order multi-pick: adds each new product once, in pick order, skipping ones already on the order");
   eq(out[0].qty,"5","order multi-pick: existing lines are untouched");
   eq(JSON.stringify([out[1].cost,out[1].defaultCost,out[2].cost,out[2].defaultCost]),JSON.stringify(["2.50",2.5,"",null]),"order multi-pick: linked products get the supplier price, unlinked start blank");
+  eq(JSON.stringify(out.slice(1).map((l)=>l.update)),JSON.stringify([false,true]),"order multi-pick: \"save this cost\" starts ticked only for a product the supplier has no price for");
   eq(od.addPickedLines(base,[H("a",1)],f)===base,true,"order multi-pick: nothing new returns the same lines");
 }eq([fc.addBizDays("2026-12-04",1),fc.addBizDays("2026-12-04",5),fc.addBizDays("2026-12-04",20)],["2026-12-07","2026-12-11","2027-01-01"],"addBizDays skips weekends");
 

@@ -45,7 +45,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   const defaultDaysOf = (id: string) => suppliers.find((x) => x.id === id)?.default_production_days ?? null;
   const [days, setDays] = useState(() => { const d = start?.supplierId ? defaultDaysOf(start.supplierId) : null; return d ? String(d) : ""; });
   const [daysTyped, setDaysTyped] = useState(false);
-  const [lines, setLines] = useState<DraftLine[]>(() => start ? [{ productId: start.product.id, qty: "", cost: start.cost === null ? "" : costFmt(start.cost), defaultCost: start.cost, update: false }] : []);
+  const [lines, setLines] = useState<DraftLine[]>(() => start ? [{ productId: start.product.id, qty: "", cost: start.cost === null ? "" : costFmt(start.cost), defaultCost: start.cost, update: start.cost === null }] : []);
   const [q, setQ] = useState("");
   const [staged, setStaged] = useState<Staged[]>([]);
   const [docType, setDocType] = useState("invoice");
@@ -163,9 +163,9 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   async function applySupplier(id: string) {
     setChanging(true);
     try {
-      // Costs are reset to the new supplier's catalogue prices; pending catalogue updates are dropped.
+      // Costs are reset to the new supplier's catalogue prices; a product this supplier has no price for gets "Save this cost" ticked again (decision 167).
       const prices = await supplierPrices(id, lines.map((l) => l.productId));
-      setLines((ls) => ls.map((l) => { const d = prices[l.productId] ?? null; return { ...l, defaultCost: d, cost: d === null ? "" : costFmt(d), update: false }; }));
+      setLines((ls) => ls.map((l) => { const d = prices[l.productId] ?? null; return { ...l, defaultCost: d, cost: d === null ? "" : costFmt(d), update: d === null }; }));
       setSupplierId(id); setPendingSupplier(null);
     } catch {
       setErrors(["The supplier could not be changed. Check your connection and try again."]);
