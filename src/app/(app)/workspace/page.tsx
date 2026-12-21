@@ -1,3 +1,4 @@
+import { LookToggle } from "@/components/LookToggle";
 import { headers } from "next/headers";
 import { Chip } from "@/components/Chip";
 import { ToastFromUrl } from "@/components/ToastFromUrl";
@@ -55,6 +56,11 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
               {isOwner ? <button type="submit" className="primary" style={{ marginTop: 12 }}>Save settings</button> : <div className="note">Only Owners can change workspace settings. You are a Member.</div>}
               <p className="muted small">Currency is locked after creation in Phase 1. The time zone decides what &ldquo;today&rdquo; means for due dates and cycle times.</p>
             </ActionForm>
+          </section>
+
+          <section className="card">
+            <header><h3>Appearance</h3></header>
+            <LookToggle />
           </section>
 
           <section className="card">

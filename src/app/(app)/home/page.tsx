@@ -144,7 +144,7 @@ async function HomePage() {
           </CollapsibleCard>
         ) },
         ...(reorder.length > 0 ? [{ id: "home-reorder", label: "Reorder soon", node: (
-            <CollapsibleCard id="home-reorder" heading="Reorder soon" aside={<Link href="/inventory">Open Inventory</Link>} hint={`${reorder.length} product${reorder.length === 1 ? "" : "s"}`}>
+            <CollapsibleCard id="home-reorder" heading="Reorder soon" className="tone-sand" aside={<Link href="/inventory">Open Inventory</Link>} hint={`${reorder.length} product${reorder.length === 1 ? "" : "s"}`}>
               <ul className="plain">
                 {reorder.map((l) => (
                   <li key={l.product_id}><span>{productName.get(l.product_id) ?? "A product"}</span><Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip></li>
@@ -153,7 +153,7 @@ async function HomePage() {
             </CollapsibleCard>
         ) }] : []),
         { id: "home-summary", label: "Daily summary", node: (
-          <CollapsibleCard id="home-summary" heading="Daily summary" asideOpenOnly aside={<span className="muted small">{aiOn ? "Written by AI once a day from your live data" : "Worked out from your orders each time you open Home"}</span>}>
+          <CollapsibleCard id="home-summary" heading="Daily summary" className="ai-panel" asideOpenOnly aside={<span className="muted small">{aiOn ? "Written by AI once a day from your live data" : "Worked out from your orders each time you open Home"}</span>}>
             <AiSummary initial={todaySummary} enabled={aiOn && !(summaryRes && summaryRes.error)} tasksReady={!!tasks}
               fallback={insights} />
           </CollapsibleCard>
