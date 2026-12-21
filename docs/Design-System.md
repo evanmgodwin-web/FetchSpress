@@ -31,7 +31,7 @@ A card whose title row folds the body away. The chevron points down when open an
 - **Remembered per browser** under `fs:card:<id>` (so a new device starts open). Open is the default; nothing is saved for an open card.
 - **The body stays mounted** while closed, so typed text, tabs and scroll inside it are kept.
 - **Accessibility:** the title is a real button with `aria-expanded` and `aria-controls`; closed bodies are `hidden`, so they leave the tab order.
-- **Where used:** Home (all in the sortable stack): Coming up (`home-coming-up`), Reorder soon (`home-reorder`, shows "N products" when closed), Daily summary (`home-summary`), To-do (`home-todo`). Cards on other screens stay as they are until asked.
+- **Where used:** Home (all in the sortable stack): Finishing soon (`home-finishing`), Due in 30 days (`home-due30`), Reorder soon (`home-reorder`, shows "N products" when closed), Daily summary (`home-summary`), To-do (`home-todo`). Cards on other screens stay as they are until asked.
 - **Do not:** put a second toggle inside the card, collapse a card that holds an unsaved form, or invent another fold-away pattern.
 
 ## Row card
@@ -40,7 +40,7 @@ A card whose title row folds the body away. The chevron points down when open an
 
 ## Home board: tiles that open cards, and pinning
 
-On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens its card under the row of tiles; the card is only there for the moment unless it is **pinned**. That card takes one slot (`home-peek`) in the sortable stack, so it has a drag handle too, and picking another tile replaces it in the same slot. Pinned cards keep their own place in the stack. Every tile-driven card is a `CollapsibleCard` whose `aside` holds `PanelActions` (the pin, and a close button while the card is unpinned), so the fold and the drag handle work the same pinned or not. A tile that needs action now uses tone `alert` (blush fill); use it only when something needs doing, and for one tile at a time. To add a tile: add it to `tiles` on the Home page and point its `panel` at a card in `panels`. Pins are remembered per browser under `fs:home-pins`.
+On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens its card under the row of tiles; the card is only there for the moment unless it is **pinned**. That card takes one slot (`home-peek`) in the sortable stack, so it has a drag handle too, and picking another tile replaces it in the same slot. Pinned cards keep their own place in the stack. Every tile-driven card is a `CollapsibleCard` whose `aside` holds `PanelActions` (the pin, and a close button while the card is unpinned), so the fold and the drag handle work the same pinned or not. A tile that needs action now uses tone `alert` (blush fill); use it only when something needs doing, and for one tile at a time. A tile whose `panel` is a card that is always on Home (the To-do tile, `home-todo`) opens nothing: it scrolls to that card. To add a tile: add it to `tiles` on the Home page and point its `panel` at a card in `panels`. Pins are remembered per browser under `fs:home-pins`.
 
 ## Reorderable lists and card stacks
 

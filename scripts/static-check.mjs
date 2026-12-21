@@ -140,7 +140,7 @@ for (const f of srcFiles) {
   for (const n of ['CollapsibleCard', 'Carousel', 'ReorderList', 'ReorderStack']) check(ds.includes('`' + n + '`') && srcFiles.some((f) => f.endsWith(n + '.tsx') || (n.startsWith('Reorder') && f.endsWith('Reorder.tsx'))), `${n} exists and is listed in docs/Design-System.md`);
   const home = readFileSync(join(root, 'src', 'app', '(app)', 'home', 'page.tsx'), 'utf8');
   const todo = readFileSync(join(root, 'src', 'components', 'TodoList.tsx'), 'utf8');
-  for (const id of ['home-coming-up', 'home-reorder', 'home-summary']) check(home.includes(`id="${id}"`), `Home's ${id} card is collapsible`);
+  for (const id of ['home-finishing', 'home-due30', 'home-reorder', 'home-summary']) check(home.includes(`id="${id}"`), `Home's ${id} card is collapsible`);
   check(todo.includes('id="home-todo"'), "Home's to-do card is collapsible");
   const board = readFileSync(join(root, 'src', 'components', 'HomeBoard.tsx'), 'utf8');
   check(board.includes('<ReorderStack'), 'Home cards can be rearranged');

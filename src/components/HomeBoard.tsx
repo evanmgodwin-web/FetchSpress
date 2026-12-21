@@ -19,7 +19,7 @@ export type BoardTile = { id: string; label: string; value: ReactNode; sub: stri
 export type BoardCard = { id: string; label: string; node: ReactNode };
 
 const PINS_KEY = "fs:home-pins";
-export const DEFAULT_PINS = ["home-coming-up", "home-reorder"];
+export const DEFAULT_PINS = ["home-finishing", "home-due30", "home-reorder"];
 
 const BoardCtx = createContext<{ pins: string[]; open: string | null; togglePin: (id: string) => void; close: (id: string) => void } | null>(null);
 
@@ -54,7 +54,7 @@ export function HomeBoard({ tiles, panels, fixed }: { tiles: BoardTile[]; panels
   const [pins, setPins] = useState<string[]>(DEFAULT_PINS);
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
-    try { const v = JSON.parse(localStorage.getItem(PINS_KEY) ?? "null"); if (Array.isArray(v)) setPins(v.map(String)); } catch { /* no saved pins: the defaults stay */ }
+    try { const v = JSON.parse(localStorage.getItem(PINS_KEY) ?? "null"); if (Array.isArray(v)) setPins(v.map(String).flatMap((id) => (id === "home-coming-up" ? ["home-finishing", "home-due30"] : [id]))); /* "Coming up" became two cards */ } catch { /* no saved pins: the defaults stay */ }
   }, []);
   const known = new Set(panels.map((p) => p.id));
   const save = (next: string[]) => { setPins(next); try { localStorage.setItem(PINS_KEY, JSON.stringify(next)); } catch { /* the pins just are not remembered */ } };
@@ -63,8 +63,9 @@ export function HomeBoard({ tiles, panels, fixed }: { tiles: BoardTile[]; panels
     save(pins.includes(id) ? pins.filter((p) => p !== id) : [...pins, id]); // unpinning takes the card off Home; pinning moves it into the stack
     setOpen((o) => (o === id ? null : o));
   }
+  const fixedIds = fixed.map((f) => f.id);
   function pick(panel: string) {
-    if (pins.includes(panel)) { // already on Home: put away the card that was only open for the moment, and take the person to this one
+    if (pins.includes(panel) || fixedIds.includes(panel)) { // already on Home: put away the card that was only open for the moment, and take the person to this one
       setOpen(null);
       document.getElementById(`${panel}-body`)?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
@@ -81,10 +82,11 @@ export function HomeBoard({ tiles, panels, fixed }: { tiles: BoardTile[]; panels
       <div className="statrow" role="group" aria-label="Order summary">
         {tiles.map((t) => {
           const isPinned = pins.includes(t.panel);
+          const isFixed = fixedIds.includes(t.panel); // a card with no pin: always on Home, the tile just goes to it
           const selected = open === t.panel && !isPinned;
           return (
             <button key={t.id} type="button" className={`stat statbtn tilebtn t-${t.tone}${selected ? " selected" : ""}`} aria-pressed={selected}
-              aria-label={`${t.label}: ${typeof t.value === "string" || typeof t.value === "number" ? t.value : ""}. ${isPinned ? "Pinned to Home, go to its card" : "Show its card"}`}
+              aria-label={`${t.label}: ${typeof t.value === "string" || typeof t.value === "number" ? t.value : ""}. ${isPinned || isFixed ? "Go to its card" : "Show its card"}`}
               onClick={() => pick(t.panel)}>
               <span>{t.label}</span><b>{t.value}</b><small>{t.sub}</small>
               {isPinned && <svg className="tilepin" width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3h6l-1 5 3 3v1.5H5V11l3-3-1-5z" fill="currentColor" /></svg>}
