@@ -108,7 +108,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
           <div className="otablewrap">
             <table className="otable">
               <thead>
-                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
+                <tr>{th("Order", "order")}{th("Supplier", "supplier")}<th>Products</th>{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => {
@@ -118,6 +118,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                     <tr key={o.id} {...searchAttrs(hay(o), search)}>
                       <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
                       <td className="sup"><div className="who"><Avatar name={o.supplier_name} /><span><b>{o.supplier_name}</b></span></div></td>
+                      <td className="oprod"><OrderThumbStrip compact thumbs={thumbs.get(o.id)} orderNumber={o.order_number} href={`/orders/${o.id}`} /></td>
                       <td>
                         <StatusChip status={o.status} />
                       </td>
@@ -148,7 +149,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                       <StatusChip status={o.status} />
                       <div className="ocycle"><span>Cycle time</span><b>{cycleLabel(cycleDays(o, today))}</b></div>
                     </div>
-                    <OrderThumbStrip thumbs={thumbs.get(o.id)} />
+                    <OrderThumbStrip thumbs={thumbs.get(o.id)} orderNumber={o.order_number} href={`/orders/${o.id}`} />
                     <div className="osup">{o.supplier_name}</div>
                     <div className="oest small muted"><span>{completionLabel(o.status, o.delivered_on)}</span><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} today={today} /></div>
                     <div className="ostats">
