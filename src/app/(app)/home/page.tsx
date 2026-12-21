@@ -9,6 +9,8 @@ import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
 import { RowCard, RowCardList } from "@/components/RowCard";
+import { Avatar } from "@/components/Avatar";
+import { productImageUrls } from "@/lib/thumbs";
 import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { HomeBoard, PanelActions, type BoardCard, type BoardTile } from "@/components/HomeBoard";
 import { summaryEnabled } from "@/lib/aiConfig";
@@ -34,7 +36,7 @@ async function HomePage() {
     supabase.from("projected_payments").select("order_id, order_number, supplier_id, due_on, balance_due").eq("workspace_id", ws),
     supabase.from("inventory_levels").select("product_id, cartons_on_hand, stock_status").eq("workspace_id", ws),
     supabase.from("inventory_receipt_summaries").select("order_id").eq("workspace_id", ws),
-    supabase.from("products").select("id, name").eq("workspace_id", ws).limit(2000),
+    supabase.from("products").select("id, name, primary_image_file_id").eq("workspace_id", ws).limit(2000),
     supabase.from("tasks").select("id, title, due_on, status, completed_at, created_at, sort_order").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(500),
     aiOn ? supabase.from("daily_summaries").select("insights, generated_at").eq("workspace_id", ws).eq("summary_date", today).maybeSingle() : Promise.resolve(null),
   ]);
@@ -49,7 +51,7 @@ async function HomePage() {
   const R = rollup((projRes.data ?? []) as Projected[], today);
   const levels = (levelsRes.error ? [] : (levelsRes.data ?? [])) as Level[];
   const received = new Set(((receiptsRes.data ?? []) as { order_id: string }[]).map((r) => r.order_id));
-  const productName = new Map<string, string>(((productsRes.data ?? []) as { id: string; name: string }[]).map((p): [string, string] => [p.id, p.name]));
+  const productName = new Map<string, string>(((productsRes.data ?? []) as { id: string; name: string; primary_image_file_id: string | null }[]).map((p): [string, string] => [p.id, p.name]));
 
   const active = orders.filter((o) => o.status !== "canceled");
   const open = orders.filter((o) => ["pending", "in_production", "shipped"].includes(o.status));
@@ -109,14 +111,21 @@ async function HomePage() {
     e.products += 1; e.units += l.quantity; arriving.set(l.order_id, e);
     arrivingProducts.add(l.product_id);
   }
+  // Product pictures for the Reorder soon and Arriving soon tiles and the Reorder soon rows (decision 192)
+  const fileOf = new Map(((productsRes.data ?? []) as { id: string; primary_image_file_id: string | null }[]).map((p) => [p.id, p.primary_image_file_id]));
+  const reorderIds = reorder.map((l) => l.product_id);
+  const arrivingIds = [...arrivingProducts];
+  const wantImages = [...new Set([...reorderIds, ...arrivingIds])].slice(0, 400);
+  const images = await productImageUrls(supabase, ws, wantImages.map((id) => ({ id, primary_image_file_id: fileOf.get(id) ?? null })));
+  const pics = (ids: string[]) => { const have = ids.filter((id) => images.has(id)); return { thumbs: have.slice(0, 3).map((id) => images.get(id)!), more: Math.max(0, ids.length - Math.min(have.length, 3)) }; };
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const tiles: BoardTile[] = [
     { id: "open", label: "Open orders", value: open.length, sub: "pending, in production or shipped", tone: "info", panel: "home-open" },
-    { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving" },
+    { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving", ...pics(arrivingIds) },
     { id: "owed", label: "Still owed", value: fmt(owed), sub: "across active orders", tone: "warn", panel: "home-owed" },
     { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", tone: "good", panel: "home-cycle" },
-    { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "violet", panel: "home-freight" },
-    { id: "reorder", label: "Reorder soon", value: reorder.length, sub: "products down to their last carton or out", tone: "warn", panel: "home-reorder" },
+    { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "warn", panel: "home-freight" },
+    { id: "reorder", label: "Reorder soon", value: reorder.length, sub: "products down to their last carton or out", tone: reorder.length ? "alert" : "warn", panel: "home-reorder", ...pics(reorderIds) },
     { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the ready date`, tone: "warn", panel: "home-coming-up" },
     { id: "due30", label: "Due in 30 days", value: fmt(R.sum30), sub: "projected product balances", tone: "info", panel: "home-coming-up" },
   ];
@@ -192,7 +201,7 @@ async function HomePage() {
         {reorder.length ? (
           <RowCardList>
             {reorder.map((l) => (
-              <RowCard key={l.product_id} lead={productName.get(l.product_id) ?? "A product"} figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>} />
+              <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={productName.get(l.product_id) ?? "A product"} />} lead={productName.get(l.product_id) ?? "A product"} figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>} />
             ))}
           </RowCardList>
         ) : <p className="muted">Nothing needs reordering.</p>}

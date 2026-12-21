@@ -278,7 +278,7 @@ button.primary:hover{background:var(--accent-dk)}
   .chip small{background:var(--surface2)}
 }
 /* tertiary pink: used for the one tile that asks for attention */
-.stat.t-violet{background:var(--blush)}.stat.t-violet span,.stat.t-violet small{color:#7a4339}
+.stat.t-violet,.stat.t-alert{background:var(--blush)}.stat.t-violet span,.stat.t-violet small,.stat.t-alert span,.stat.t-alert small{color:#7a4339}
 dialog.modal{border:0;border-radius:14px;padding:20px;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(36,48,42,.25)}
 .tip{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;font-style:italic;font-family:Georgia,serif;cursor:help;flex:none;line-height:1}
 .tip:hover,.tip:focus{color:var(--accent);border-color:var(--accent)}
@@ -1136,16 +1136,24 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 
 /* ---- Row card (decision 191) ---- */
 .rowcards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.rowcard{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.rowcard{position:relative;display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .rowcard.linked:hover{border-color:var(--accent)}
 .rc-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-width:0}
 .rc-name{font-weight:600;overflow-wrap:anywhere}
 .rc-link{text-decoration:none;color:var(--accent)}
 .rc-link::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .rc-link:focus-visible{outline:none}.rc-link:focus-visible::after{outline:2px solid var(--accent);outline-offset:2px}
+.rc-main{flex:1;min-width:0}
+.rc-lead{flex:none;display:flex}.rc-lead .thumb,.rc-lead .avatar{width:40px;height:40px}
 .rc-meta{margin-top:2px;min-width:0}
 .rc-meta a{position:relative;z-index:1}
-.rc-figure{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.rc-figure{flex:none;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 :where(html:not([data-look="classic"])) .rowcard{border:1px solid var(--line2);border-radius:16px;background:var(--surface);padding:12px 16px}
 :where(html:not([data-look="classic"])) .rowcard.linked:hover{border-color:var(--accent)}
 :where(html:not([data-look="classic"])) .rc-figure{font-family:var(--serif);font-weight:500;font-size:20px}
+
+/* ---- Product pictures on tiles (decision 192) ---- */
+.tilethumbs{position:absolute;top:40px;right:16px;display:flex;align-items:center}
+.tilethumbs .thumb{width:28px;height:28px;border-radius:8px;border:2px solid var(--surface);margin-left:-8px}
+.tilemore{margin-left:4px;font-size:12px;font-weight:700;color:var(--muted)}
+.tilepin{top:auto;bottom:12px}

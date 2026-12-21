@@ -15,7 +15,9 @@ import { ReorderStack } from "@/components/Reorder";
  * - Pins are remembered per browser under `fs:home-pins`. Until a person has pinned or unpinned anything, "Coming up" and "Reorder soon"
  *   are pinned, which is what Home showed before the tiles opened cards.
  */
-export type BoardTile = { id: string; label: string; value: ReactNode; sub: string; tone: string; panel: string };
+export type BoardTile = { id: string; label: string; value: ReactNode; sub: string; tone: string; panel: string;
+  /** Small product pictures shown on the tile (addresses), and how many more products there are than pictures. */
+  thumbs?: string[]; more?: number };
 export type BoardCard = { id: string; label: string; node: ReactNode };
 
 const PINS_KEY = "fs:home-pins";
@@ -87,6 +89,12 @@ export function HomeBoard({ tiles, panels, fixed }: { tiles: BoardTile[]; panels
               aria-label={`${t.label}: ${typeof t.value === "string" || typeof t.value === "number" ? t.value : ""}. ${isPinned ? "Pinned to Home, go to its card" : "Show its card"}`}
               onClick={() => pick(t.panel)}>
               <span>{t.label}</span><b>{t.value}</b><small>{t.sub}</small>
+              {t.thumbs && t.thumbs.length > 0 && (
+                <span className="tilethumbs" aria-hidden="true">
+                  {t.thumbs.map((u) => /* eslint-disable-next-line @next/next/no-img-element */ <img key={u} className="thumb" src={u} alt="" loading="lazy" decoding="async" />)}
+                  {t.more ? <span className="tilemore">+{t.more}</span> : null}
+                </span>
+              )}
               {isPinned && <svg className="tilepin" width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3h6l-1 5 3 3v1.5H5V11l3-3-1-5z" fill="currentColor" /></svg>}
             </button>
           );
