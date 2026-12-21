@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { stockLabel } from "@/lib/stock";
 
 /**
  * The cartons-on-hand number on the Inventory list, editable in place (decisions 127 and 134): a pencil appears beside the
@@ -31,7 +32,7 @@ export function CartonCount({ productId, productName, cartons, hasHistory }: { p
         <button type="button" className="ieedit" data-tip={hasHistory ? "Correct the count" : "Enter opening stock"} aria-label={`${hasHistory ? "Correct" : "Set"} cartons on hand for ${productName}`} onClick={() => setEditing(true)}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 00-3-3L5 17z" /><path d="M14.5 7.5l2 2" /></svg>
         </button>
-        <b className="bigno">{cartons}</b>
+        <b className="stockn">{stockLabel(cartons)}</b>
       </div>
     );
   }

@@ -5,6 +5,8 @@ import { activityLabel, fmtActivityDate, fmtActivityFull } from "@/lib/activity"
 import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
+import { RowMenu } from "@/components/RowMenu";
+import { stockLabel } from "@/lib/stock";
 import { Chip } from "@/components/Chip";
 import { redirect } from "next/navigation";
 import { ImportUndoBanner } from "@/components/ImportUndoBanner";
@@ -33,7 +35,7 @@ function StockTag({ lv }: { lv: Level | undefined }) {
   if (!lv) return null;
   if (lv.stock_status === "none") return <Chip>No stock recorded</Chip>;
   if (lv.stock_status === "out") return <Chip tone="bad">Out of stock · reorder</Chip>;
-  if (lv.stock_status === "reorder") return <Chip tone="bad">Reorder · 1 carton left</Chip>;
+  if (lv.stock_status === "reorder") return <Chip tone="bad">Reorder</Chip>;
   return <Chip tone="good">In stock</Chip>;
 }
 
@@ -157,11 +159,11 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
         <div className="empty">{show === "archived" ? "No archived products." : "No products yet. Use New product to add your first one, or import them from Shopify."}</div>
       ) : (
         <div id="viewroot" className={view === "cards" ? "cardsview" : undefined}>
-          <SortBar options={[["name", "Name"], ["category", "Category"], ["supplier", "Supplier"], ["msrp", "MSRP"], ["cartons", "Cartons"], ["activity", "Last activity"]]} sel={sort} hrefFor={(k) => sortHref("/catalogue", keep, sort, k, pageSize)} />
+          <SortBar options={[["name", "Name"], ["category", "Category"], ["supplier", "Supplier"], ["msrp", "MSRP"], ["cartons", "In stock"], ["activity", "Last activity"]]} sel={sort} hrefFor={(k) => sortHref("/catalogue", keep, sort, k, pageSize)} />
           <div className="otablewrap">
             <table className="otable qvtable">
               <thead>
-                <tr><th className="selcol"><AllCheck ids={ids} /></th>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("Cartons on hand", "cartons", "num")}<th>Stock</th>{th("Last activity", "activity")}<th><span className="sr">Open</span></th></tr>
+                <tr><th className="selcol"><AllCheck ids={ids} /></th>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("In stock", "cartons", "num")}<th>Status</th>{th("Last activity", "activity", "c-act")}<th className="num"><span className="sr">More actions</span></th></tr>
               </thead>
               <tbody>
                 {products.map((p) => {
@@ -177,10 +179,10 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                       </td>
                       <td className="sup"><SupplierCell names={suppliersOf.get(p.id) ?? []} /></td>
                       <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
-                      <td className="num">{lv ? lv.cartons_on_hand : "—"}</td>
+                      <td className="num stockcol">{lv ? stockLabel(lv.cartons_on_hand) : "—"}</td>
                       <td><StockTag lv={lv} /></td>
-                      <td className="sup">{(() => { const la = lastCell(p.id); return la ? <span tabIndex={0} data-tip={la.tip}>{la.date}<span className="muted small"> · {la.what}</span></span> : "—"; })()}</td>
-                      <td className="num"><span className="rowacts"><Link className="pcardopen" href={`/orders/new?product=${p.id}`} data-tip={`Start a new order with ${p.name}`}>New order</Link><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></span></td>
+                      <td className="sup c-act">{(() => { const la = lastCell(p.id); return la ? <span tabIndex={0} data-tip={la.tip}>{la.date}<span className="muted small"> · {la.what}</span></span> : "—"; })()}</td>
+                      <td className="num menucell"><RowMenu label={`More actions for ${p.name}`} items={[{ label: "New order", href: `/orders/new?product=${p.id}` }, { label: "Edit product", href: `/catalogue/${p.id}/edit` }]} /></td>
                     </tr>
                   );
                 })}

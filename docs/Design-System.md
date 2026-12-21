@@ -12,6 +12,7 @@ One place that says which shared component to use for what. **If a screen needs 
 | `RowCard`, `RowCardList` (`src/components/RowCard.tsx`) | Any list of items inside a card: each row is a small card with a name, a chip, a muted line and one figure at the right | See below. Decision 191. |
 | `LocalPager` (`src/components/LocalPager.tsx`) | The page buttons for a list inside a card, where the page is not kept in the address | The page buttons only (no range or Per page), below the list. The caller owns `page` and `pageSize` and slices its rows. Decision 195. |
 | `OrderThumbStrip` (`src/components/OrderThumbStrip.tsx`) | The products of an order on its card: pictures, "N products", a hover card (mouse) and a press-and-hold bottom sheet (phone) listing each product's picture and name | Built on `Sheet` and `useCardPlacement`. It draws both on the page, not inside the card's link, and stops their clicks reaching the link. Decision 196. |
+| `RowMenu` (`src/components/RowMenu.tsx`) | The overflow menu at the end of a table row: a vertical-ellipsis button that lists the row's secondary actions as links | The main action of a row stays a visible button (Break carton); everything else goes in the menu. Decision 199. |
 | `Carousel` (`src/components/Carousel.tsx`) | Cards in a row, about 2.5 across, that move one card at a time | Decisions 183, 184. |
 | `Chip`, `StatusChip` | Small status and count labels | Same tones everywhere. |
 | `FieldError`, `showFieldErrors` | Problems under a form field | Red text under the field, all at once, never a toast (decisions 107, 109). |
@@ -35,6 +36,10 @@ A card whose title row folds the body away. The chevron points down when open an
 - **Accessibility:** the title is a real button with `aria-expanded` and `aria-controls`; closed bodies are `hidden`, so they leave the tab order.
 - **Where used:** Home (all in the sortable stack): Finishing soon (`home-finishing`), Due in 30 days (`home-due30`), Reorder soon (`home-reorder`, shows "N products" when closed), Daily summary (`home-summary`), To-do (`home-todo`). Cards on other screens stay as they are until asked.
 - **Do not:** put a second toggle inside the card, collapse a card that holds an unsaved form, or invent another fold-away pattern.
+
+## Stock counts in lists
+
+Write a stock count with its unit through `stockLabel()` (`src/lib/stock.ts`): "1 ctn". The column is headed **In stock**. Today the unit is always cartons; a product may later be counted in units, so never print a bare number and never hard-code "ctn" in a screen.
 
 ## Row card
 
