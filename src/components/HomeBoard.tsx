@@ -1,13 +1,14 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ReorderStack } from "@/components/Reorder";
 
 /**
  * The Home board (decision 190): the summary tiles across the top, and the cards that sit below them.
  *
  * - A tile is a button. Clicking it opens that tile's card just under the row of tiles. Clicking another tile swaps the card; clicking the
- *   same tile, or the card's close button, puts it away. A card that is not pinned is only ever there for the moment.
+ *   same tile, or the card's close button, puts it away. A card that is not pinned is only ever there for the moment; it takes one slot in the
+ *   stack (so it has a drag handle too) and the next tile picked replaces it in that slot.
  * - A card's pin keeps it on Home. Pinned cards live in the rearrangeable stack (drag handle, fold and unfold), in the order the person chose.
  *   Unpinning a card takes it off Home; its tile brings it back.
  * - Cards with no tile (the Daily summary, To-do) are always on Home and are rearranged with the pinned ones.
@@ -63,7 +64,8 @@ export function HomeBoard({ tiles, panels, fixed }: { tiles: BoardTile[]; panels
     setOpen((o) => (o === id ? null : o));
   }
   function pick(panel: string) {
-    if (pins.includes(panel)) { // already on Home: take the person to it
+    if (pins.includes(panel)) { // already on Home: put away the card that was only open for the moment, and take the person to this one
+      setOpen(null);
       document.getElementById(`${panel}-body`)?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
@@ -90,8 +92,11 @@ export function HomeBoard({ tiles, panels, fixed }: { tiles: BoardTile[]; panels
           );
         })}
       </div>
-      {transient && <div className="home-peek" key={transient.id}>{transient.node}</div>}
-      <ReorderStack storageKey="fs:home-cards" cards={[...pinnedCards, ...fixed]} />
+      <ReorderStack storageKey="fs:home-cards" cards={[
+        // The card that is only open for the moment sits in the stack under one fixed slot, so it can be dragged like the others, and picking another tile swaps it in place.
+        ...(transient ? [{ id: "home-peek", label: transient.label, node: <Fragment key={transient.id}>{transient.node}</Fragment> }] : []),
+        ...pinnedCards, ...fixed,
+      ]} />
     </BoardCtx.Provider>
   );
 }
