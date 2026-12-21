@@ -3,7 +3,7 @@
 import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { ReorderList, type ReorderItem } from "@/components/Reorder";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { LocalPageInfo, LocalPager } from "@/components/LocalPager";
+import { LocalPager } from "@/components/LocalPager";
 import { useRouter } from "next/navigation";
 import { Chip } from "@/components/Chip";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -33,7 +33,7 @@ const writeStore = (ids: string[]) => { try { if (ids.length) window.localStorag
  * completions are saved by themselves (the ids are also kept in the browser, so a closed tab still saves on the next visit).
  * Changes show at once and are saved in the background; if a save fails the list goes back and says so.
  */
-export const TODO_PAGE_SIZES = [6, 12, 24] as const;
+export const TODO_PAGE_SIZE = 6; // rows to a page (decision 195)
 
 export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) {
   const router = useRouter();
@@ -44,11 +44,6 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
   useEffect(() => { setItems(tasks); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tab, setTab] = useState<TaskStatus>("open");
   const [page, setPage] = useState(1);
-  const [size, setSize] = useState<number>(TODO_PAGE_SIZES[0]); // rows to a page, 6 until the person picks another (decision 195)
-  useEffect(() => {
-    try { const n = Number(localStorage.getItem("fs:todo-size")); if ((TODO_PAGE_SIZES as readonly number[]).includes(n)) setSize(n); } catch { /* storage blocked: 6 */ }
-  }, []);
-  const pickSize = (n: number) => { setSize(n); setPage(1); try { localStorage.setItem("fs:todo-size", String(n)); } catch { /* not remembered */ } };
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const [fe, setFe] = useState<Record<string, string>>({});
@@ -138,6 +133,7 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
   };
 
   const all = tasksFor(items, tab);
+  const size = TODO_PAGE_SIZE;
   const pages = Math.max(1, Math.ceil(all.length / size));
   const at = Math.min(page, pages); // the last page can empty out when tasks are completed or deleted
   const shown = all.slice((at - 1) * size, at * size);
@@ -217,7 +213,6 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
         <button type="submit" className="primary" disabled={adding}>{adding ? "Adding…" : "Add"}</button>
       </form>
 
-      <LocalPageInfo page={at} pageSize={size} total={all.length} sizes={TODO_PAGE_SIZES} onSize={pickSize} noun="tasks" />
       {shown.length === 0 ? <p className="muted" style={{ margin: "6px 0 0" }}>{empty[tab]}</p> : tab === "completed" ? (
         <ul className="todolist">
           {shown.map((t) => <li key={t.id} className="tdrow done">{rowBody(t, null)}</li>)}
@@ -230,7 +225,7 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
         }))} />
       )}
 
-      <LocalPager page={at} pageSize={size} total={all.length} sizes={TODO_PAGE_SIZES} onPage={setPage} />
+      <LocalPager page={at} pageSize={size} total={all.length} sizes={[TODO_PAGE_SIZE]} onPage={setPage} />
 
       <ConfirmDialog open={asking !== null} heading="Delete this task?" confirmLabel="Delete" danger onConfirm={() => asking && remove(asking)} onCancel={() => setAsking(null)}>
         <p className="muted" style={{ marginTop: 0 }}><b>{asking?.title}</b> will be deleted for good. To keep a record, mark it complete instead.</p>
