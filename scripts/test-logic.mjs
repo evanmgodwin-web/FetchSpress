@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -51,6 +51,7 @@ fs.writeFileSync(path.join(tmp, "paging.mjs"), ts.transpileModule(fs.readFileSyn
 const pg = await import(pathToFileURL(path.join(tmp, "paging.mjs")).href);
 const so = await import(pathToFileURL(path.join(tmp, "sort.mjs")).href);
 const ac = await import(pathToFileURL(path.join(tmp, "activity.mjs")).href);
+const dp = await import(pathToFileURL(path.join(tmp, "duplicateProduct.mjs")).href);
 
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
@@ -356,6 +357,10 @@ eq(so.nextSort(null,"activity"),{key:"activity",dir:"desc"},"sort: a date column
 eq(so.nextSort({key:"activity",dir:"desc"},"activity"),{key:"activity",dir:"asc"},"sort: second click on last activity reverses to oldest first");
 eq(so.nextSort({key:"activity",dir:"asc"},"activity"),null,"sort: third click on last activity goes back to the normal order");
 eq(so.nextSort({key:"name",dir:"asc"},"activity"),{key:"activity",dir:"desc"},"sort: switching to last activity starts newest first");
+eq(dp.parseCopy("name,image,msrp"),{name:true,image:true,categories:false,msrp:true,suppliers:false},"duplicate: only the named choices are copied");
+eq(dp.parseCopy(undefined),{name:false,image:false,categories:false,msrp:false,suppliers:false},"duplicate: nothing named copies nothing");
+eq(dp.parseCopy("sku,gtin,name"),{name:true,image:false,categories:false,msrp:false,suppliers:false},"duplicate: SKU and barcode can never be asked for");
+eq(dp.copyHref("abc",{name:true,image:false,categories:true,msrp:true,suppliers:true}),"/catalogue/new?from=abc&copy=name,categories,msrp,suppliers","duplicate: the address lists what to copy");
 eq(ac.activityLabel("order"),"Order","activity: order label");
 eq(ac.activityLabel("adjusted"),"Count corrected","activity: adjusted label");
 eq(ac.activityLabel("received"),"Inventory received","activity: received label");

@@ -16,17 +16,20 @@ export type ProductValues = {
   id?: string; name?: string; sku?: string; gtin?: string | null; msrp?: number | string | null;
   length_value?: number | string | null; width_value?: number | string | null; height_value?: number | string | null; dimension_unit?: string; notes?: string | null;
 };
+/** Set when this form is filling in a copy of another product (decision 168). */
+export type CopyFrom = { id: string; name: string; suppliers: { name: string; cost: number }[]; imageUrl?: string; imageName?: string };
 type Named = { id: string; name: string };
 type Subcategory = Named & { category_id: string };
 
 const v = (x: number | string | null | undefined): string => (x === null || x === undefined ? "" : String(x));
 
-export function ProductForm({ action, product, categories, subcategories, memberships, submitLabel, workspaceId }: {
+export function ProductForm({ action, product, categories, subcategories, memberships, submitLabel, workspaceId, copyFrom }: {
   action: (formData: FormData) => Promise<{ error: string; fields?: Record<string, string> } | { id: string } | void>; product?: ProductValues; categories: Named[]; subcategories: Subcategory[];
   /** The product's categories now, as keys ("b:<category>" or "s:<category>:<subcategory>"); none for a new product. */
   memberships?: string[]; submitLabel: string;
   /** Given on the new-product screen: lets the person choose or paste a picture to attach once the product is created. */
   workspaceId?: string;
+  copyFrom?: CopyFrom;
 }) {
   const [picked, setPicked] = useState<string[]>(memberships ?? []);
   const labelOf = (key: string): string => {
@@ -52,7 +55,29 @@ export function ProductForm({ action, product, categories, subcategories, member
     if (firstPick.current) { firstPick.current = false; return; }
     formRef.current?.dispatchEvent(new Event("change", { bubbles: true }));
   }, [picked]);
-  const dirty = typed.dirty || !!image; // a chosen picture is an unsaved change too
+  // The picture copied from another product is there from the start, so it is not an unsaved change until it is swapped or removed.
+  const copiedImage = useRef<File | null>(null);
+  const dirty = typed.dirty || (!!image && image !== copiedImage.current); // a chosen picture is an unsaved change too
+  // Duplicating a product: fetch its picture (a short-lived address made by the page) and treat it as the chosen image.
+  useEffect(() => {
+    const url = copyFrom?.imageUrl;
+    if (!url || !canAddImage) return;
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("fetch");
+        const blob = await res.blob();
+        if (!live || !blob.type.startsWith("image/")) return;
+        const file = new File([blob], copyFrom?.imageName || "image", { type: blob.type });
+        copiedImage.current = file;
+        setImage((cur) => cur ?? file);
+      } catch {
+        if (live) setImageNote("The picture could not be copied. You can add one yourself.");
+      }
+    })();
+    return () => { live = false; };
+  }, [copyFrom?.imageUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function chooseImage(file: File | undefined | null) {
     if (!file) return;
@@ -141,6 +166,8 @@ export function ProductForm({ action, product, categories, subcategories, member
     <UnsavedGuard dirty={dirty} />
     <form ref={formRef} onSubmit={submit} noValidate className="stack">
       {product?.id && <input type="hidden" name="id" value={product.id} />}
+      {copyFrom && <input type="hidden" name="copy_from" value={copyFrom.id} />}
+      {copyFrom && copyFrom.suppliers.length > 0 && <input type="hidden" name="copy_suppliers" value="1" />}
       <label>Name<input name="name" required defaultValue={product?.name ?? ""} maxLength={200} /></label>
       <label>SKU<input name="sku" required defaultValue={product?.sku ?? ""} maxLength={80} className="mono" /></label>
       <fieldset className="catpick">
@@ -198,6 +225,12 @@ export function ProductForm({ action, product, categories, subcategories, member
             {!image && <span className="muted small">or paste an image (Ctrl+V / ⌘V). It is added when you create the product.</span>}
           </div>
           {imageNote && <p className="alert" role="alert" style={{ margin: "8px 0 0" }}>{imageNote}</p>}
+        </div>
+      )}
+      {copyFrom && copyFrom.suppliers.length > 0 && (
+        <div className="field">
+          <span>Suppliers copied</span>
+          <p className="muted small" style={{ margin: 0 }}>{copyFrom.suppliers.map((s) => `${s.name} · ${s.cost.toFixed(2)}`).join("  |  ")}. They are added with their prices when you create the product; you can change them on its page.</p>
         </div>
       )}
       {wait && <FunLoader kind="upload" label={wait} compact />}
