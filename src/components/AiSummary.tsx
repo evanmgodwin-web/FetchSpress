@@ -16,7 +16,7 @@ const href = (e: Entity) => (e.kind === "order" ? `/orders/${e.id}` : e.kind ===
  * fixed-rule summary straight away and asks for the AI one in the background, then swaps it in. If the AI is off or fails,
  * the fixed-rule summary simply stays.
  */
-export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial: { insights: Insight[]; generatedAt: string } | null; enabled: boolean; fallback: ReactNode; tasksReady: boolean }) {
+export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial: { insights: Insight[]; generatedAt: string } | null; enabled: boolean; fallback: ReactNode[]; tasksReady: boolean }) {
   const [data, setData] = useState(initial);
   const [status, setStatus] = useState<"idle" | "working" | "failed">("idle");
   const [why, setWhy] = useState("");
