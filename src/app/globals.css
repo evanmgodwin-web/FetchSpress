@@ -244,8 +244,6 @@ button.primary:hover{background:var(--accent-dk)}
 .qi{width:44px;height:44px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;color:var(--ink)}
 .qi.main{background:var(--accent);color:#fff}
 .qi svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.pagehead button.primary{position:relative;margin-bottom:6px}
-.pagehead button.primary::after{content:"";position:absolute;left:3px;right:3px;bottom:-5px;height:6px;border-radius:0 0 8px 8px;background:linear-gradient(90deg,#869f77,#f9e0db 45%,#e7b5ac 70%,#588061);z-index:-1;opacity:.9}
 @media(min-width:900px){
   body{padding-left:calc(var(--side) + 8px);padding-right:20px;padding-top:16px}
   .wrap{background:var(--surface);border-radius:18px;padding:0 32px 32px;box-shadow:0 1px 2px rgba(36,48,42,.05),0 16px 40px rgba(36,48,42,.07);min-height:calc(100vh - 32px);max-width:none}
