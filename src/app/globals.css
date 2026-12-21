@@ -925,7 +925,7 @@ button.ico:hover{background:var(--surface2);color:var(--ink)}
 .spcost .spen{align-self:center;opacity:.6}.spcost:hover .spen,.spen:focus-visible{opacity:1}
 .spedit{display:flex;flex-direction:column;gap:8px}
 .spmargin{display:flex;align-items:baseline;gap:8px}.spmargin .pct{font-weight:700;font-size:15px;color:var(--good)}.spmargin .pct.bad{color:var(--bad)}
-.spused{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:700;font-size:13px}
+.spused{display:flex;justify-content:center;align-items:center;gap:6px;width:100%;padding:6px 12px;font-size:13px;color:var(--accent);font-weight:700;font-size:13px}
 button.setuse{min-height:0;padding:6px 12px;font-size:13px;border-radius:8px;background:transparent;border:1px solid var(--line2);width:100%}
 button.setuse:hover{border-color:var(--accent);color:var(--accent)}
 .spfoot{margin:2px 0 0!important;border-top:1px solid var(--line);padding-top:8px}
