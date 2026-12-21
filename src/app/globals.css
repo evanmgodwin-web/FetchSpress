@@ -465,6 +465,7 @@ tr.void td{opacity:.55;text-decoration:line-through}
 .auth-foot{text-align:center;margin:6px 0 0;font-size:14px;color:var(--muted)}
 .auth-card .linkbtn{background:none;border:0;padding:0;min-height:0;width:auto;box-shadow:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
 .auth-card .linkbtn:hover{text-decoration:underline;background:none}
+.auth-forgot{text-align:right;margin-top:-4px;font-size:13px}
 .auth-who{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
 .auth-email{font-weight:600;overflow-wrap:anywhere}
 /* order table rows: the order number link covers the row */
