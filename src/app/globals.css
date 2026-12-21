@@ -1172,3 +1172,4 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .invtable a.rowlink{color:inherit;text-decoration:none}.invtable a.rowlink::after{content:"";position:absolute;inset:0}
 .invtable td.num{position:relative;z-index:1}
 .invtable .rowacts{flex-wrap:nowrap;gap:10px}.invtable .rowacts>a.btn,.invtable .rowacts button{white-space:nowrap}
+.invtable td{vertical-align:middle}.invtable .num{vertical-align:middle}
