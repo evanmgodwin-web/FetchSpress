@@ -63,7 +63,7 @@ export function BreakCarton({ productId, productName, cartons }: { productId: st
     <>
       <form action={breakCarton} onSubmit={(e) => { e.preventDefault(); setOpen(true); }}>
         <input type="hidden" name="product_id" value={productId} />
-        <button ref={openerRef} type="submit" disabled={cartons <= 0} aria-label={`Break one carton of ${productName}`}>Break carton</button>
+        <button ref={openerRef} type="submit" className="primary" disabled={cartons <= 0} aria-label={`Break one carton of ${productName}`}>Break carton</button>
       </form>
       {open && (
         <>
