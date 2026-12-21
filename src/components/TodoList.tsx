@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Chip } from "@/components/Chip";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -19,9 +19,15 @@ const ICON = {
   check: svg(<path d="M5 12.5l4.5 4.5L19 7.5" />),
 };
 
+const STORE = "fetchspress.todo.pending";
+const readStore = (): string[] => { try { const v = JSON.parse(window.localStorage.getItem(STORE) ?? "[]"); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
+const writeStore = (ids: string[]) => { try { if (ids.length) window.localStorage.setItem(STORE, JSON.stringify(ids)); else window.localStorage.removeItem(STORE); } catch { /* storage unavailable: completion still saves when leaving normally */ } };
+
 /**
  * The to-do list on Home (decision 175). Tasks have a title, an optional projected due date and a status. Only Open tasks show
- * at first; the tabs switch to On hold and Completed, and anything there can be moved back to Open. The circle completes a task.
+ * at first; the tabs switch to On hold and Completed, and anything there can be moved back to Open. The circle crosses a task
+ * off: it stays in the Open list with a strikethrough, and can be un-ticked, until the person leaves the page, when the
+ * completions are saved by themselves (the ids are also kept in the browser, so a closed tab still saves on the next visit).
  * Changes show at once and are saved in the background; if a save fails the list goes back and says so.
  */
 export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) {
@@ -41,6 +47,29 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
   const [eDue, setEDue] = useState("");
   const [efe, setEfe] = useState<Record<string, string>>({});
   const [asking, setAsking] = useState<TaskRow | null>(null);
+  // Tasks crossed off but not saved yet; saved when the person leaves the page (decision 175)
+  const [pend, setPend] = useState<Set<string>>(new Set());
+  const pendRef = useRef<Set<string>>(new Set());
+  const setPending = (next: Set<string>) => { pendRef.current = next; setPend(next); writeStore([...next]); };
+  const flush = (clearStore: boolean) => {
+    const ids = [...pendRef.current];
+    if (ids.length === 0) return;
+    pendRef.current = new Set();
+    if (clearStore) writeStore([]);
+    for (const id of ids) void setTaskStatus(id, "completed");
+  };
+  useEffect(() => {
+    // A visit that ended before its completions reached the server: finish them now (only tasks that are still open)
+    const saved = readStore();
+    if (saved.length) {
+      writeStore([]);
+      const still = saved.filter((id) => tasks.some((t) => t.id === id && t.status === "open"));
+      if (still.length) { void Promise.all(still.map((id) => setTaskStatus(id, "completed"))).then(() => startTransition(() => router.refresh())); }
+    }
+    const leaving = () => flush(false); // closing the tab or reloading; the ids stay stored until the next visit confirms them
+    window.addEventListener("pagehide", leaving);
+    return () => { window.removeEventListener("pagehide", leaving); flush(true); }; // moving to another screen inside the app
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const settle = (r: TaskResult, back: TaskRow[]) => {
     if (r.ok) { startTransition(() => router.refresh()); return true; }
@@ -65,7 +94,10 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
     finally { setAdding(false); }
   }
 
+  const toggleDone = (t: TaskRow) => { const n = new Set<string>(pendRef.current); if (n.has(t.id)) n.delete(t.id); else n.add(t.id); setPending(n); };
+  const unpend = (id: string) => { if (pendRef.current.has(id)) { const n = new Set<string>(pendRef.current); n.delete(id); setPending(n); } };
   const move = (t: TaskRow, status: TaskStatus) => {
+    unpend(t.id);
     const back = items;
     setItems((cur) => cur.map((x) => (x.id === t.id ? { ...x, status, completed_at: status === "completed" ? new Date().toISOString() : null } : x)));
     void guarded(() => setTaskStatus(t.id, status), back);
@@ -80,6 +112,7 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
     await guarded(() => saveTask({ id: t.id, title: eTitle, due: eDue }), back);
   }
   const remove = (t: TaskRow) => {
+    unpend(t.id);
     const back = items;
     setAsking(null);
     setItems((cur) => cur.filter((x) => x.id !== t.id));
@@ -142,8 +175,14 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
               );
             }
             return (
-              <li key={t.id} className={`tdrow${tab === "completed" ? " done" : ""}`}>
-                <button type="button" className={`tdcheck${tab === "completed" ? " on" : ""}`} data-tip={tab === "completed" ? "Move back to Open" : "Mark complete"} aria-label={tab === "completed" ? `Move "${t.title}" back to Open` : `Mark "${t.title}" complete`} onClick={() => move(t, tab === "completed" ? "open" : "completed")}>{tab === "completed" ? ICON.check : null}</button>
+              <li key={t.id} className={`tdrow${tab === "completed" || pend.has(t.id) ? " done" : ""}`}>
+                <button
+                  type="button" className={`tdcheck${tab === "completed" || pend.has(t.id) ? " on" : ""}`}
+                  data-tip={tab === "completed" ? "Move back to Open" : pend.has(t.id) ? "Undo (it is saved as complete when you leave this page)" : "Mark complete"}
+                  aria-label={tab === "completed" ? `Move "${t.title}" back to Open` : pend.has(t.id) ? `Undo completing "${t.title}"` : `Mark "${t.title}" complete`}
+                  aria-pressed={tab === "completed" ? undefined : pend.has(t.id)}
+                  onClick={() => (tab === "completed" ? move(t, "open") : toggleDone(t))}
+                >{tab === "completed" || pend.has(t.id) ? ICON.check : null}</button>
                 <span className="tdtext">
                   <span className="tdname">{t.title}</span>
                   {tab === "completed"

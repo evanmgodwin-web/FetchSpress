@@ -952,3 +952,5 @@ button.tdico{width:34px;height:34px;min-height:0;padding:0;display:grid;place-it
 button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.danger:hover{background:var(--bad-bg);color:var(--bad)}
 .tdedit{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;width:100%}
 .tdedit .tdtitle{flex:1 1 240px;min-width:0}.tdedit .tdtitle input{width:100%}.tdedit .tddue{flex:0 1 210px}
+/* The selected option of a segmented control is as round as the control (all Table/Card, tab and period toggles) */
+.seg button,.seg a{border-radius:999px}
