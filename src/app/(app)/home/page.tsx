@@ -8,6 +8,7 @@ import { SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Pro
 import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
+import { RowCard, RowCardList } from "@/components/RowCard";
 import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { HomeBoard, PanelActions, type BoardCard, type BoardTile } from "@/components/HomeBoard";
 import { summaryEnabled } from "@/lib/aiConfig";
@@ -124,14 +125,11 @@ async function HomePage() {
   const LIMIT = 10;
   const orderList = (rows: { o: { id: string; order_number: string; supplier_name: string; status: "pending" | "in_production" | "shipped" | "delivered" | "canceled" }; detail: ReactNode; right?: ReactNode }[], empty: string) => rows.length ? (
     <>
-      <ul className="plain">
+      <RowCardList>
         {rows.slice(0, LIMIT).map(({ o, detail, right }) => (
-          <li key={o.id}>
-            <span>{link(o)} <StatusChip status={o.status} /><br /><span className="muted small">{o.supplier_name} · {detail}</span></span>
-            {right !== undefined && <b className="bigno">{right}</b>}
-          </li>
+          <RowCard key={o.id} href={`/orders/${o.id}`} mono lead={o.order_number} badge={<StatusChip status={o.status} />} meta={<>{o.supplier_name} · {detail}</>} figure={right} />
         ))}
-      </ul>
+      </RowCardList>
       {rows.length > LIMIT && <p className="muted small" style={{ marginTop: 8 }}>and {rows.length - LIMIT} more. <Link href="/orders">Open Orders</Link></p>}
     </>
   ) : <p className="muted">{empty}</p>;
@@ -173,13 +171,11 @@ async function HomePage() {
               <div>
                 <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>Scheduled to complete soon</div>
                 {soon.length ? (
-                  <ul className="plain">
+                  <RowCardList>
                     {soon.map(({ o, r }) => (
-                      <li key={o.id}>
-                        <span>{link(o)} {r!.state === "overdue" ? <Chip tone="bad">Past ready date</Chip> : <Chip tone="warn">{readyText(r!)}</Chip>}<br /><span className="muted small">{o.supplier_name} · ready {fmtDate(r!.end)}</span></span>
-                      </li>
+                      <RowCard key={o.id} href={`/orders/${o.id}`} mono lead={o.order_number} badge={r!.state === "overdue" ? <Chip tone="bad">Past ready date</Chip> : <Chip tone="warn">{readyText(r!)}</Chip>} meta={<>{o.supplier_name} · ready {fmtDate(r!.end)}</>} />
                     ))}
-                  </ul>
+                  </RowCardList>
                 ) : <p className="muted">Nothing finishing in the next {SOON_DAYS} business days.</p>}
               </div>
               <div>
@@ -194,11 +190,11 @@ async function HomePage() {
     { id: "home-reorder", label: "Reorder soon", node: (
       <CollapsibleCard id="home-reorder" heading="Reorder soon" className="tone-sand" aside={pin("home-reorder", <Link href="/inventory">Open Inventory</Link>)} hint={plural(reorder.length, "product")}>
         {reorder.length ? (
-          <ul className="plain">
+          <RowCardList>
             {reorder.map((l) => (
-              <li key={l.product_id}><span>{productName.get(l.product_id) ?? "A product"}</span><Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip></li>
+              <RowCard key={l.product_id} lead={productName.get(l.product_id) ?? "A product"} figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>} />
             ))}
-          </ul>
+          </RowCardList>
         ) : <p className="muted">Nothing needs reordering.</p>}
       </CollapsibleCard>
     ) },
