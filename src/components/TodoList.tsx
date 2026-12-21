@@ -3,6 +3,7 @@
 import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { ReorderList, type ReorderItem } from "@/components/Reorder";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { LocalPager } from "@/components/LocalPager";
 import { useRouter } from "next/navigation";
 import { Chip } from "@/components/Chip";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -32,6 +33,8 @@ const writeStore = (ids: string[]) => { try { if (ids.length) window.localStorag
  * completions are saved by themselves (the ids are also kept in the browser, so a closed tab still saves on the next visit).
  * Changes show at once and are saved in the background; if a save fails the list goes back and says so.
  */
+export const TODO_PAGE_SIZES = [6, 12, 24] as const;
+
 export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -40,6 +43,12 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
   const sig = JSON.stringify(tasks);
   useEffect(() => { setItems(tasks); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tab, setTab] = useState<TaskStatus>("open");
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState<number>(TODO_PAGE_SIZES[0]); // rows to a page, 6 until the person picks another (decision 195)
+  useEffect(() => {
+    try { const n = Number(localStorage.getItem("fs:todo-size")); if ((TODO_PAGE_SIZES as readonly number[]).includes(n)) setSize(n); } catch { /* storage blocked: 6 */ }
+  }, []);
+  const pickSize = (n: number) => { setSize(n); setPage(1); try { localStorage.setItem("fs:todo-size", String(n)); } catch { /* not remembered */ } };
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const [fe, setFe] = useState<Record<string, string>>({});
@@ -121,13 +130,17 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
     void guarded(() => deleteTask(t.id), back);
   };
 
-  const reorder = (ids: string[]) => {
+  const reorder = (ids: string[]) => { // ids are the rows on this page: they swap among the same places in the full order
+
     const back = items;
     setItems((cur) => reorderTasks(cur, ids));
     void guarded(() => setTaskOrder(ids), back);
   };
 
-  const shown = tasksFor(items, tab);
+  const all = tasksFor(items, tab);
+  const pages = Math.max(1, Math.ceil(all.length / size));
+  const at = Math.min(page, pages); // the last page can empty out when tasks are completed or deleted
+  const shown = all.slice((at - 1) * size, at * size);
   const count = (s: TaskStatus) => items.filter((t) => t.status === s).length;
   const empty: Record<TaskStatus, string> = {
     open: "Nothing open. Add a task above.",
@@ -187,7 +200,7 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
       aside={
         <div className="seg scrollx" role="group" aria-label="Show tasks">
           {TASK_STATUSES.map((s) => (
-            <button key={s} type="button" aria-pressed={tab === s} onClick={() => setTab(s)}>{TASK_STATUS_LABEL[s]} <span className="muted">{count(s)}</span></button>
+            <button key={s} type="button" aria-pressed={tab === s} onClick={() => { setTab(s); setPage(1); }}>{TASK_STATUS_LABEL[s]} <span className="muted">{count(s)}</span></button>
           ))}
         </div>
       }>
@@ -215,6 +228,8 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
           node: (handle) => rowBody(t, handle),
         }))} />
       )}
+
+      <LocalPager page={at} pageSize={size} total={all.length} sizes={TODO_PAGE_SIZES} onPage={setPage} onSize={pickSize} noun="tasks" />
 
       <ConfirmDialog open={asking !== null} heading="Delete this task?" confirmLabel="Delete" danger onConfirm={() => asking && remove(asking)} onCancel={() => setAsking(null)}>
         <p className="muted" style={{ marginTop: 0 }}><b>{asking?.title}</b> will be deleted for good. To keep a record, mark it complete instead.</p>

@@ -640,7 +640,7 @@ td.sup .supcell{max-width:220px}
 .pagerrange{color:var(--muted);font-weight:600}
 .pagerpages,.pagersize{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
 .pgbtn{min-width:34px;padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font-weight:600;text-align:center;text-decoration:none;line-height:1.2}
-a.pgbtn:hover{background:var(--surface2)}
+a.pgbtn:hover,button.pgbtn:hover{background:var(--surface2)}button.pgbtn{min-height:0;font-size:inherit}
 .pgbtn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .pgbtn.off{opacity:.4}
 .pggap{padding:0 4px;color:var(--muted)}
