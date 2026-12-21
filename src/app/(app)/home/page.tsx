@@ -6,6 +6,8 @@ import { loadOrders } from "@/lib/orderData";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Projected } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
+import { TodoList } from "@/components/TodoList";
+import type { TaskRow } from "@/lib/tasks";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +20,15 @@ async function HomePage() {
   const fmt = (n: number) => money(n, cur);
   const today = todayIn(workspace.timezone);
 
-  const [orders, projRes, levelsRes, receiptsRes, productsRes] = await Promise.all([
+  const [orders, projRes, levelsRes, receiptsRes, productsRes, tasksRes] = await Promise.all([
     loadOrders(supabase, ws),
     supabase.from("projected_payments").select("order_id, order_number, supplier_id, due_on, balance_due").eq("workspace_id", ws),
     supabase.from("inventory_levels").select("product_id, cartons_on_hand, stock_status").eq("workspace_id", ws),
     supabase.from("inventory_receipt_summaries").select("order_id").eq("workspace_id", ws),
     supabase.from("products").select("id, name").eq("workspace_id", ws).limit(2000),
+    supabase.from("tasks").select("id, title, due_on, status, completed_at, created_at").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(500),
   ]);
+  const tasks = (tasksRes.error ? null : (tasksRes.data ?? [])) as TaskRow[] | null; // null while the tasks table has not been added to this database yet
   const R = rollup((projRes.data ?? []) as Projected[], today);
   const levels = (levelsRes.error ? [] : (levelsRes.data ?? [])) as Level[];
   const received = new Set(((receiptsRes.data ?? []) as { order_id: string }[]).map((r) => r.order_id));
@@ -143,6 +147,8 @@ async function HomePage() {
           {insights.map((x, i) => <li key={i}>{x}</li>)}
         </ul>
       </section>
+
+      {tasks && <div style={{ marginTop: 16 }}><TodoList tasks={tasks} today={today} /></div>}
     </>
   );
 }
