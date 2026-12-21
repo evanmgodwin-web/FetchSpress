@@ -42,8 +42,9 @@ A card whose title row folds the body away. The chevron points down when open an
 - **Tasks:** Open and On hold tasks use `ReorderList`; the order is shared by the workspace and saved in the database (`tasks.sort_order`, `reorder_tasks()`). New tasks go to the bottom. Completed tasks are not re-orderable.
 - **Do not** build another drag-and-drop, and do not make rows draggable by their whole surface (buttons and fields inside must keep working).
 
-## Colour and containers (the Studio skin, decision 188)
+## Colour and containers (the Studio skin, decisions 188 and 189)
 
+- **Two looks.** The app has a Studio look (default) and the earlier Classic look; a person switches in Workspace > Appearance (saved in the browser as `fs:look`, applied before the page draws). Studio rules live at the end of `globals.css` and are all scoped to `html:not([data-look="classic"])`; **any new Studio-only rule must keep that prefix**, and a new component must still look right in Classic (use the `:root` tokens).
 - **Ground and accent.** Warm paper ground (`--bg`), white surface (`--surface`), sand (`--sand`, also `--accent-soft`), one moss accent (`--accent`). Headings are Fraunces (`--serif`); everything else is DM Sans; figures in tables stay tabular.
 - **Every kind of container has its own treatment. Do not add a new tinted fill: pick the treatment that fits, or ask for a new one.**
   - **Open figures** (`.statrow` / `.stat`): serif numbers sitting straight on the page, divided by hairlines on wide screens, small raised cards on phones.
