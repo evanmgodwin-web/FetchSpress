@@ -11,6 +11,7 @@ import * as workspace from "./(app)/workspace/actions";
 import * as inventory from "./(app)/inventory/actions";
 import { clearSupplierPhoto } from "./(app)/suppliers/photo-actions";
 import { clearProductImage } from "./(app)/catalogue/image-actions";
+import { setProductNotes } from "./(app)/catalogue/notes-actions";
 import { removeProductAttachment } from "./(app)/catalogue/attachment-actions";
 import { removeOrderDocument } from "./(app)/orders/document-actions";
 import { readRedirect, redirectTarget, type InPlaceResult } from "@/lib/redirectDigest";
@@ -32,6 +33,7 @@ const REGISTRY: Record<string, Act> = {
   "workspace.cancelInvite": workspace.cancelInvite, "workspace.changeRole": workspace.changeRole, "workspace.checkShopify": () => workspace.checkShopify(), "workspace.disconnectShopify": () => workspace.disconnectShopify(), "workspace.removeMember": workspace.removeMember,
   // Actions that take ids and return an error text (or nothing) are wrapped to read their ids from the form.
   "suppliers.removePhoto": (fd) => clearSupplierPhoto(String(fd.get("id") ?? "")),
+  "catalogue.setNotes": setProductNotes,
   "catalogue.removeImage": (fd) => clearProductImage(String(fd.get("id") ?? "")),
   "catalogue.removeAttachment": (fd) => removeProductAttachment(String(fd.get("product_id") ?? ""), String(fd.get("file_id") ?? "")),
   "orders.removeDocument": (fd) => removeOrderDocument(String(fd.get("order_id") ?? ""), String(fd.get("file_id") ?? "")),
