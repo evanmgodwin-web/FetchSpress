@@ -929,3 +929,8 @@ button.ico:hover{background:var(--surface2);color:var(--ink)}
 button.setuse{min-height:0;padding:6px 12px;font-size:13px;border-radius:8px;background:transparent;border:1px solid var(--line2);width:100%}
 button.setuse:hover{border-color:var(--accent);color:var(--accent)}
 .spfoot{margin:2px 0 0!important;border-top:1px solid var(--line);padding-top:8px}
+/* Chart value labels (decision 173): a halo keeps text readable over lines; labels that lost their spot appear when the mark is hovered or focused */
+.ch-val{paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.ch-val.hid{opacity:0;pointer-events:none;transition:opacity .12s}
+.ch-pt:hover .ch-val.hid,.ch-pt:focus .ch-val.hid,.ch-pt:focus-within .ch-val.hid{opacity:1}
+.ch-pt{outline:none}

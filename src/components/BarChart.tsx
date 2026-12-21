@@ -1,6 +1,7 @@
 "use client";
 
 import { useWidth } from "@/lib/useWidth";
+import { labelPriorities, placeLabels } from "@/lib/chartLabels";
 import type { Bucket } from "@/lib/forecast";
 
 function niceMax(v: number): number {
@@ -25,6 +26,14 @@ export function BarChart({ buckets, label, currency, plain }: { buckets: Bucket[
   const bw = pw / buckets.length;
   const every = Math.max(1, Math.ceil(buckets.length / Math.max(2, Math.floor(pw / 64))));
   const y = (i: number) => T + ph * (1 - i / 4);
+  // value labels: no two may overlap, and none may cover a taller neighbouring bar (decision 173)
+  const bars = buckets.map((b, i) => ({ b, i, h: (ph * b.value) / top, x: L + i * bw })).filter((r) => r.b.value > 0);
+  const pri = labelPriorities(bars.map((r) => r.b.value));
+  const lab = placeLabels(
+    bars.map((r, k) => ({ x: r.x + bw / 2, y: T + ph - r.h, text: fmtFull(r.b.value), priority: pri[k], lift: 6 })),
+    { minX: L, maxX: W - R, minY: 6, obstacles: bars.map((r) => ({ l: r.x + bw * 0.18, r: r.x + bw * 0.82, t: T + ph - r.h, b: T + ph })) },
+  );
+  const drawn = bars.map((r, k) => ({ r, k })).sort((a, b) => Number(lab[b.k].show) - Number(lab[a.k].show));
   return (
     <div ref={box} className="chartbox">
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="barchart">
@@ -34,21 +43,13 @@ export function BarChart({ buckets, label, currency, plain }: { buckets: Bucket[
           <text x={L - 8} y={y(i) + 4} textAnchor="end" className="ch-lbl">{fmt((top * i) / 4)}</text>
         </g>
       ))}
-      {buckets.map((b, i) => {
-        const h = (ph * b.value) / top;
-        const x = L + i * bw;
-        return (
-          <g key={i}>
-            {b.value > 0 && (
-              <>
-                <rect x={x + bw * 0.18} y={T + ph - h} width={bw * 0.64} height={h} rx={3} className={b.late ? "ch-bar late" : "ch-bar"} data-tip={b.tip} />
-                {buckets.length <= Math.min(12, Math.floor(pw / 58)) && <text x={x + bw / 2} y={T + ph - h - 6} textAnchor="middle" className="ch-val">{fmtFull(b.value)}</text>}
-              </>
-            )}
-            {i % every === 0 && <text x={x + bw / 2} y={H - 10} textAnchor="middle" className="ch-lbl">{b.label}</text>}
-          </g>
-        );
-      })}
+      {drawn.map(({ r, k }) => (
+        <g key={r.i} className="ch-pt" tabIndex={0}>
+          <rect x={r.x + bw * 0.18} y={T + ph - r.h} width={bw * 0.64} height={r.h} rx={3} className={r.b.late ? "ch-bar late" : "ch-bar"} data-tip={r.b.tip} />
+          <text x={lab[k].x} y={lab[k].y} textAnchor="middle" className={lab[k].show ? "ch-val" : "ch-val hid"}>{fmtFull(r.b.value)}</text>
+        </g>
+      ))}
+      {buckets.map((b, i) => i % every === 0 && <text key={`x${i}`} x={L + i * bw + bw / 2} y={H - 10} textAnchor="middle" className="ch-lbl">{b.label}</text>)}
     </svg>
     </div>
   );
