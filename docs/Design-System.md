@@ -36,7 +36,7 @@ A card whose title row folds the body away. The chevron points down when open an
 
 ## Row card
 
-`RowCardList` holds `RowCard`s. Each row is a small card of its own: `lead` (the name; `mono` for order numbers), `badge` (a Chip or StatusChip), `meta` (one muted line), `figure` (the one amount, count or Chip at the right, centred on the row) and `href` (makes the whole card a link). Use it for every list of things inside a card, such as the orders behind a Home tile, products to reorder and orders finishing soon, instead of a bare `ul.plain`. In Studio the rows are tinted cards without a border (white on the sand Reorder card); in Classic they are bordered. Do not put a second link around the lead: links inside `meta` stay clickable on their own. Rows that people can reorder still use `ReorderList`.
+`RowCardList` holds `RowCard`s. Each row is a small card of its own: `lead` (the name; `mono` for order numbers), `badge` (a Chip or StatusChip), `meta` (one muted line), `figure` (the one amount, count or Chip at the right, centred on the row) and `href` (makes the whole card a link). Use it for every list of things inside a card, such as the orders behind a Home tile, products to reorder and orders finishing soon, instead of a bare `ul.plain`. The rows are white with a thin border and no fill, in both looks (rounder in Studio); a linked row's border turns green on hover. Do not put a second link around the lead: links inside `meta` stay clickable on their own. Rows that people can reorder still use `ReorderList`.
 
 ## Home board: tiles that open cards, and pinning
 

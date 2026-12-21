@@ -1146,7 +1146,6 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .rc-meta{margin-top:2px;min-width:0}
 .rc-meta a{position:relative;z-index:1}
 .rc-figure{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
-:where(html:not([data-look="classic"])) .rowcard{border:0;border-radius:16px;background:var(--surface2);padding:12px 16px}
-:where(html:not([data-look="classic"])) .rowcard.linked:hover{background:var(--accent-soft)}
-:where(html:not([data-look="classic"])) .tone-sand .rowcard{background:var(--surface)}
+:where(html:not([data-look="classic"])) .rowcard{border:1px solid var(--line2);border-radius:16px;background:var(--surface);padding:12px 16px}
+:where(html:not([data-look="classic"])) .rowcard.linked:hover{border-color:var(--accent)}
 :where(html:not([data-look="classic"])) .rc-figure{font-family:var(--serif);font-weight:500;font-size:20px}
