@@ -11,9 +11,6 @@ export type SummaryResult = { ok: true; insights: Insight[]; generatedAt: string
 const REFRESH_GAP_MS = 2 * 60 * 1000; // the Refresh button waits two minutes between calls, to keep the cost small
 const CALL_TIMEOUT_MS = 40_000;
 
-/** Whether the AI summary is switched on for this deployment: the key lives only in a server-side environment variable. */
-export const summaryEnabled = (): boolean => !!process.env.ANTHROPIC_API_KEY;
-
 /**
  * Writes (or refreshes) today's AI Daily summary for the current workspace (decision 181). Returns today's saved summary when
  * there is one and `force` is off. The AI is sent business figures only; the answer is checked before it is saved or shown.

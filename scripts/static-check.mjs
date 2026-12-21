@@ -127,6 +127,13 @@ check(views.has('projected_payments') && /security_invoker\s*=\s*true/.test(all)
 import { readdirSync as lsDir, statSync } from 'node:fs';
 const walk = (d) => lsDir(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const srcFiles = walk(join(root, 'src')).filter((f) => /\.(ts|tsx)$/.test(f));
+// A "use server" file may only export async functions (and types): Next.js refuses to build anything else.
+for (const f of srcFiles) {
+  const t = readFileSync(f, 'utf8');
+  if (!/^\s*(\/\*[\s\S]*?\*\/\s*)?['"]use server['"]/.test(t)) continue;
+  const bad = [...t.matchAll(/^export\s+(?:const|let|var|class|enum|function(?!\*?\s*\w+\s*<?[^()]*>?\s*\()|(?!async)function)\b[^\n]*/gm)].filter((m) => !/^export\s+async\s+function/.test(m[0]));
+  check(bad.length === 0, `${f.replace(root, '')} exports only async functions (found: ${bad.map((m) => m[0].slice(0, 50)).join(' | ')})`);
+}
 const registry = readFileSync(join(root, 'docs', 'Loading-Animations.md'), 'utf8');
 const rel = (f) => f.slice(root.length + 1).split('\\').join('/');
 // browser-side uploads only: a server action that stores a file is waited on by the screen that calls it

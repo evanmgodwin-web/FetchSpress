@@ -8,7 +8,7 @@ import { SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Pro
 import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
-import { summaryEnabled } from "./summary-actions";
+import { summaryEnabled } from "@/lib/aiConfig";
 import type { Insight } from "@/lib/aiSummary";
 import type { TaskRow } from "@/lib/tasks";
 
