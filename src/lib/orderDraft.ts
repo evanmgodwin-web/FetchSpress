@@ -25,7 +25,7 @@ export function addPickedLines(lines: DraftLine[], picked: OrderHit[], fmt: (n: 
   for (const h of picked) {
     if (have.has(h.id)) continue;
     have.add(h.id);
-    add.push({ productId: h.id, qty: "", cost: h.cost === null ? "" : fmt(h.cost), defaultCost: h.cost, update: false });
+    add.push({ productId: h.id, qty: "", cost: h.cost === null ? "" : fmt(h.cost), defaultCost: h.cost, update: h.cost === null });
   }
   return add.length ? [...lines, ...add] : lines;
 }
