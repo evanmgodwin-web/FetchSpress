@@ -1166,3 +1166,10 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .otable .oproducts .othumbs{gap:4px}
 .otable .oproducts .othumbs .thumb{width:28px;height:28px;border-radius:7px}.otable .oproducts .thumbmore{min-width:28px;height:28px;padding:0 6px;border-radius:7px;font-size:11.5px}
 .otable .oproducts .ocount{margin-left:0;font-size:12px;font-weight:500}
+
+/* Inventory rows (decision 198): the product name link covers the row, so a click anywhere opens the product; the carton count and the buttons stay on top of it */
+.invtable tbody tr{position:relative;cursor:pointer}.invtable tbody tr:hover{background:var(--accent-soft)}
+.invtable a.rowlink{color:inherit;text-decoration:none}.invtable a.rowlink::after{content:"";position:absolute;inset:0}
+.invtable td.num{position:relative;z-index:1}
+.invtable .rowacts{flex-wrap:nowrap;gap:10px}.invtable .rowacts>a.btn,.invtable .rowacts button{white-space:nowrap}
+.invtable td{vertical-align:middle}.invtable .num{vertical-align:middle}
