@@ -1148,3 +1148,16 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 :where(html:not([data-look="classic"])) .rc-figure{font-family:var(--serif);font-weight:500;font-size:20px}
 
 .tilepin{top:auto;bottom:12px}
+
+/* ---- Products on an order card: count, hover card, phone sheet (decision 196) ---- */
+.oproducts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.oproducts .othumbs{flex:0 1 auto;min-width:0;max-width:100%}
+.ocount{flex:none;margin-left:auto;font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.hcard.ppcard{max-width:min(340px,calc(100vw - 16px))}
+.pphead{font-weight:700;font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.pplist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pplist li{display:flex;align-items:center;gap:10px;min-width:0}
+.pplist .thumb{width:36px;height:36px;flex:none}
+.ppname{min-width:0;overflow-wrap:anywhere;font-weight:500;line-height:1.25}
+.ppmore{margin:10px 0 0}
+.ppsheet .pplist{gap:12px}.ppsheet .pplist .thumb{width:44px;height:44px}.ppsheet .ppname{font-size:15px}

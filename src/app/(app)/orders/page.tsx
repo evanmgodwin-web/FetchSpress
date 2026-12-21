@@ -148,7 +148,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                       <StatusChip status={o.status} />
                       <div className="ocycle"><span>Cycle time</span><b>{cycleLabel(cycleDays(o, today))}</b></div>
                     </div>
-                    <OrderThumbStrip thumbs={thumbs.get(o.id)} />
+                    <OrderThumbStrip thumbs={thumbs.get(o.id)} orderNumber={o.order_number} href={`/orders/${o.id}`} />
                     <div className="osup">{o.supplier_name}</div>
                     <div className="oest small muted"><span>{completionLabel(o.status, o.delivered_on)}</span><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} today={today} /></div>
                     <div className="ostats">

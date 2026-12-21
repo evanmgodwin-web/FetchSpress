@@ -1,9 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { productImageUrls } from "@/lib/thumbs";
 
-export type OrderThumb = { name: string; url: string | null };
-/** The first few products of an order for its card, and how many lines there are in all (decision 161). */
-export type OrderThumbs = { total: number; items: OrderThumb[] };
+import { PEEK_MAX, type OrderThumbs } from "@/lib/orderThumbTypes";
+export { THUMBS_SHOWN, PEEK_MAX, type OrderThumb, type OrderThumbs } from "@/lib/orderThumbTypes";
 
 const chunk = <T,>(list: T[], n: number): T[][] => {
   const out: T[][] = [];
@@ -11,11 +10,8 @@ const chunk = <T,>(list: T[], n: number): T[][] => {
   return out;
 };
 
-/** How many pictures an order card shows before "+N". */
-export const THUMBS_SHOWN = 5;
-
 /**
- * For each order, its first lines (in the order they were added) as picture + name, and the line count. Products with no picture
+ * For each order, its products (the first PEEK_MAX, in the order they were added; a product on two lines counts once) as picture + name, and how many different products there are (decisions 161, 196). Products with no picture
  * come back with a null address and the card draws the initial-letter avatar. Reads only the orders given (one page of the list).
  */
 export async function loadOrderThumbs(supabase: SupabaseClient, workspaceId: string, orderIds: string[]): Promise<Map<string, OrderThumbs>> {
@@ -29,12 +25,18 @@ export async function loadOrderThumbs(supabase: SupabaseClient, workspaceId: str
     if (!res.error) lines.push(...((res.data ?? []) as Line[]));
   }
   const byOrder = new Map<string, Line[]>();
-  for (const l of lines) byOrder.set(l.order_id, [...(byOrder.get(l.order_id) ?? []), l]);
+  const seen = new Set<string>();
+  for (const l of lines) { // one entry per different product (a line with no product is told apart by its name)
+    const key = `${l.order_id}|${l.product_id ?? `n:${l.product_name_snapshot}`}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    byOrder.set(l.order_id, [...(byOrder.get(l.order_id) ?? []), l]);
+  }
 
   const shown = new Map<string, Line[]>();
   const productIds = new Set<string>();
   for (const [oid, ls] of byOrder) {
-    const first = ls.slice(0, THUMBS_SHOWN);
+    const first = ls.slice(0, PEEK_MAX);
     shown.set(oid, first);
     for (const l of first) if (l.product_id) productIds.add(l.product_id);
   }

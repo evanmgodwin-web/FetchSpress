@@ -11,6 +11,7 @@ One place that says which shared component to use for what. **If a screen needs 
 | `ReorderList`, `ReorderStack` (`src/components/Reorder.tsx`) | Anything people may put in their own order: a list of rows, or a stack of cards | See below. Decision 187. |
 | `RowCard`, `RowCardList` (`src/components/RowCard.tsx`) | Any list of items inside a card: each row is a small card with a name, a chip, a muted line and one figure at the right | See below. Decision 191. |
 | `LocalPager` (`src/components/LocalPager.tsx`) | The page buttons for a list inside a card, where the page is not kept in the address | The page buttons only (no range or Per page), below the list. The caller owns `page` and `pageSize` and slices its rows. Decision 195. |
+| `OrderThumbStrip` (`src/components/OrderThumbStrip.tsx`) | The products of an order on its card: pictures, "N products", a hover card (mouse) and a press-and-hold bottom sheet (phone) listing each product's picture and name | Built on `Sheet` and `useCardPlacement`. It draws both on the page, not inside the card's link, and stops their clicks reaching the link. Decision 196. |
 | `Carousel` (`src/components/Carousel.tsx`) | Cards in a row, about 2.5 across, that move one card at a time | Decisions 183, 184. |
 | `Chip`, `StatusChip` | Small status and count labels | Same tones everywhere. |
 | `FieldError`, `showFieldErrors` | Problems under a form field | Red text under the field, all at once, never a toast (decisions 107, 109). |
