@@ -972,3 +972,6 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 .ai-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 .ai-foot .linkbtn{background:none;border:0;padding:0;min-height:0;width:auto;box-shadow:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
 .ai-foot .linkbtn:hover:not(:disabled){text-decoration:underline;background:none}.ai-foot .linkbtn:disabled{opacity:.6;cursor:default}
+.ai-note{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);font-size:13px}
+.ai-note p{margin:4px 0 0;color:var(--muted);line-height:1.45}.ai-note .sm{flex:none}
+@media(max-width:560px){.ai-note{flex-direction:column}}

@@ -7,6 +7,7 @@ import { addTask } from "@/app/(app)/home/task-actions";
 import { useToast } from "@/components/Toast";
 import type { Entity, Insight } from "@/lib/aiSummary";
 
+const NOTE_KEY = "fs:ai-note";
 const href = (e: Entity) => (e.kind === "order" ? `/orders/${e.id}` : e.kind === "product" ? `/catalogue/${e.id}` : `/suppliers/${e.id}`);
 
 /**
@@ -20,6 +21,7 @@ export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial:
   const [added, setAdded] = useState<Set<number>>(new Set());
   const [pending, start] = useTransition();
   const asked = useRef(false);
+  const [noteOpen, setNoteOpen] = useState(false); // the AI privacy note: shown until dismissed on this device (decision 182)
   const { toast } = useToast();
 
   async function run(force: boolean) {
@@ -28,6 +30,22 @@ export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial:
     if (r.ok) { setData({ insights: r.insights, generatedAt: r.generatedAt }); setAdded(new Set()); setStatus("idle"); }
     else { setStatus("failed"); if (force) toast(r.error, { kind: "error" }); }
   }
+  useEffect(() => {
+    try { if (enabled && localStorage.getItem(NOTE_KEY) !== "1") setNoteOpen(true); } catch { if (enabled) setNoteOpen(true); }
+  }, [enabled]);
+  function dismissNote() {
+    setNoteOpen(false);
+    try { localStorage.setItem(NOTE_KEY, "1"); } catch { /* storage blocked: the note just comes back next visit */ }
+  }
+  const note = noteOpen && (
+    <div className="ai-note" role="note">
+      <div>
+        <b>About the AI summary</b>
+        <p>To write it, FetchSpress sends your business figures to Anthropic&apos;s Claude: orders, totals, balances, supplier and product names, payments due and your open to-do titles. It does not send email addresses, people&apos;s names or notes. AI can make mistakes, so check the figures before acting on a suggestion.</p>
+      </div>
+      <button type="button" className="sm" onClick={dismissNote}>Got it</button>
+    </div>
+  );
   useEffect(() => {
     if (enabled && !initial && !asked.current) { asked.current = true; void run(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -45,6 +63,7 @@ export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial:
       <>
         {enabled && status === "working" && <p className="muted small" role="status" style={{ margin: "0 0 8px" }}>Writing today&apos;s AI summary…</p>}
         {fallback}
+        {note}
       </>
     );
   }
@@ -70,6 +89,7 @@ export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial:
         <span>Written by AI at {when} from your orders, payments and stock. Check figures before acting.</span>
         <button type="button" className="linkbtn" disabled={status === "working"} onClick={() => void run(true)}>{status === "working" ? "Refreshing…" : "Refresh"}</button>
       </div>
+      {note}
     </>
   );
 }
