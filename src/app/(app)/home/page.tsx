@@ -106,8 +106,6 @@ async function HomePage() {
         ))}
       </div>
 
-      {tasks && <TodoList tasks={tasks} today={today} />}
-
       <section className="card" style={{ marginBottom: 16 }}>
         <div className="cardhead"><h3>Coming up</h3><Link href="/finances">Open Finances</Link></div>
         <div className="cols">
@@ -149,6 +147,8 @@ async function HomePage() {
           {insights.map((x, i) => <li key={i}>{x}</li>)}
         </ul>
       </section>
+
+      {tasks && <div style={{ marginTop: 16 }}><TodoList tasks={tasks} today={today} /></div>}
     </>
   );
 }

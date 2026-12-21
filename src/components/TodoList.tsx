@@ -128,7 +128,7 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
   };
 
   return (
-    <section className="card todo" style={{ marginBottom: 16 }} aria-label="To-do list">
+    <section className="card todo" aria-label="To-do list">
       <div className="cardhead">
         <h3>To-do</h3>
         <div className="seg scrollx" role="group" aria-label="Show tasks">
