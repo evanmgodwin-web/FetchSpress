@@ -148,6 +148,9 @@ for (const f of srcFiles) {
   for (const id of ['home-open', 'home-owed', 'home-cycle', 'home-freight']) check(home.includes(`id="${id}"`), `Home's ${id} card is collapsible`);
   check(/fs:home-pins/.test(board) && /PanelActions/.test(board) && /aria-pressed/.test(board), 'Home tiles open cards that can be pinned (decision 190)');
   check(!/\btitle=/.test(board), 'HomeBoard uses data-tip, not title=');
+  check(home.includes('<RowCardList>') && !home.includes('className="plain"'), 'Home lists use the row card');
+  check(/tone: reorder\.length \? "alert"/.test(home), 'Reorder soon is red only when something needs reordering');
+  check(!/id: "freight"[^\n]*tone: "(violet|alert)"/.test(home), 'Freight to record is not red');
   check(todo.includes('<ReorderList'), 'Open and On hold tasks can be rearranged');
 }
 const registry = readFileSync(join(root, 'docs', 'Loading-Animations.md'), 'utf8');
