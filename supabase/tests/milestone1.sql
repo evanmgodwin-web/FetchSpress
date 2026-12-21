@@ -1328,5 +1328,23 @@ select tap.login('33333333-3333-4333-8333-333333333333');
 select tap.count_is($q$select 1 from public.daily_summaries$q$, 0, 'another workspace cannot read the summary');
 select tap.logout();
 
+-- ---- to-do task order (decision 187) ----
+select tap.login('11111111-1111-4111-8111-111111111111');
+insert into public.tasks (workspace_id, title) values (current_setting('tap.ws_a')::uuid, 'Order A'), (current_setting('tap.ws_a')::uuid, 'Order B'), (current_setting('tap.ws_a')::uuid, 'Order C');
+select tap.ok((select array_agg(title order by sort_order) = array['Order A','Order B','Order C'] from public.tasks where title like 'Order _'), 'new tasks go to the bottom, in the order they were added');
+select set_config('tap.tc', (select id::text from public.tasks where title = 'Order C'), false);
+select set_config('tap.ta', (select id::text from public.tasks where title = 'Order A'), false);
+select set_config('tap.tb', (select id::text from public.tasks where title = 'Order B'), false);
+select public.reorder_tasks(array[current_setting('tap.tc')::uuid, current_setting('tap.ta')::uuid, current_setting('tap.tb')::uuid]);
+select tap.ok((select array_agg(title order by sort_order) = array['Order C','Order A','Order B'] from public.tasks where title like 'Order _'), 'the tasks now show in the order they were dropped in');
+select tap.throws($q$select public.reorder_tasks(array[current_setting('tap.tc')::uuid, current_setting('tap.tc')::uuid])$q$, '22023', 'the same task twice is refused');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select public.reorder_tasks(array[current_setting('tap.ta')::uuid, current_setting('tap.tb')::uuid, current_setting('tap.tc')::uuid]);
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok((select array_agg(title order by sort_order) = array['Order C','Order A','Order B'] from public.tasks where title like 'Order _'), 'another workspace cannot reorder these tasks');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

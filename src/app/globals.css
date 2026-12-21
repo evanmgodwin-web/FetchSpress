@@ -998,3 +998,25 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 .car-count{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
 .aisum-card button.sm{background:var(--surface);border:1px solid var(--line2)}
 .ai-eyebrow{font-size:11px!important;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ai);margin-bottom:4px!important}
+
+/* collapsible card (decision 186; docs/Design-System.md) */
+.card.collapsible.closed>.cardhead{margin-bottom:0}
+.card.collapsible .cardhead h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cc-toggle{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:2px 4px 2px 0;margin-left:-2px;min-height:0;width:auto;box-shadow:none;font:inherit;color:inherit;cursor:pointer;text-align:left;border-radius:8px}
+.cc-toggle:hover{background:none;color:var(--accent-dk)}
+.cc-chev{flex:none;color:var(--muted);transition:transform .15s ease}
+.card.collapsible.closed .cc-chev{transform:rotate(-90deg)}
+.cc-hint{font-weight:500}
+.cc-aside{min-width:0}
+@media(prefers-reduced-motion:reduce){.cc-chev{transition:none}}
+
+/* reorder lists and the Home card stack (decision 187; docs/Design-System.md) */
+.home-stack{display:flex;flex-direction:column;gap:16px}
+.rl-handle{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:28px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--muted);opacity:.55;cursor:grab;touch-action:none;border-radius:6px}
+.rl-handle:hover,.rl-handle:focus-visible{opacity:1;background:var(--surface2);color:var(--ink)}
+.reordering .rl-handle{cursor:grabbing}
+.rl-lifted{box-shadow:0 8px 24px rgba(36,48,42,.18);border-radius:12px;background:var(--surface);opacity:.97;cursor:grabbing}
+.reordering{user-select:none;-webkit-user-select:none}
+.card.collapsible .cardhead h3 .rl-handle{margin-right:2px}
+.tdrow .rl-handle{width:20px;margin-left:-4px;margin-right:-4px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

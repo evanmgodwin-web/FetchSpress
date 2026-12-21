@@ -1,5 +1,7 @@
 "use client";
 
+import { CollapsibleCard } from "@/components/CollapsibleCard";
+import { ReorderList, type ReorderItem } from "@/components/Reorder";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Chip } from "@/components/Chip";
@@ -8,8 +10,8 @@ import { DatePicker } from "@/components/DatePicker";
 import { FieldError } from "@/components/FieldError";
 import { useToast } from "@/components/Toast";
 import { fmtDate } from "@/lib/format";
-import { TASK_STATUSES, TASK_STATUS_LABEL, TASK_TITLE_MAX, checkTask, dueState, tasksFor, type TaskRow, type TaskStatus } from "@/lib/tasks";
-import { addTask, deleteTask, saveTask, setTaskStatus, type TaskResult } from "@/app/(app)/home/task-actions";
+import { TASK_STATUSES, TASK_STATUS_LABEL, TASK_TITLE_MAX, checkTask, dueState, reorderTasks, tasksFor, type TaskRow, type TaskStatus } from "@/lib/tasks";
+import { addTask, deleteTask, saveTask, setTaskOrder, setTaskStatus, type TaskResult } from "@/app/(app)/home/task-actions";
 
 const svg = (d: React.ReactNode) => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const ICON = {
@@ -119,6 +121,12 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
     void guarded(() => deleteTask(t.id), back);
   };
 
+  const reorder = (ids: string[]) => {
+    const back = items;
+    setItems((cur) => reorderTasks(cur, ids));
+    void guarded(() => setTaskOrder(ids), back);
+  };
+
   const shown = tasksFor(items, tab);
   const count = (s: TaskStatus) => items.filter((t) => t.status === s).length;
   const empty: Record<TaskStatus, string> = {
@@ -127,37 +135,12 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
     completed: "Nothing completed yet.",
   };
 
-  return (
-    <section className="card todo" aria-label="To-do list">
-      <div className="cardhead">
-        <h3>To-do</h3>
-        <div className="seg scrollx" role="group" aria-label="Show tasks">
-          {TASK_STATUSES.map((s) => (
-            <button key={s} type="button" aria-pressed={tab === s} onClick={() => setTab(s)}>{TASK_STATUS_LABEL[s]} <span className="muted">{count(s)}</span></button>
-          ))}
-        </div>
-      </div>
-
-      <form className="todoadd" noValidate onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <div className="tdtitle">
-          <input aria-label="New task" placeholder="Add a task" maxLength={TASK_TITLE_MAX + 50} value={title} className={fe.title ? "invalid" : undefined} onChange={(e) => { setTitle(e.target.value); if (fe.title) setFe(({ title: _t, ...r }) => r); }} />
-          <FieldError message={fe.title} />
-        </div>
-        <div className="tddue">
-          <DatePicker value={due} onChange={(v) => { setDue(v); if (fe.due) setFe(({ due: _d, ...r }) => r); }} today={today} clearable placeholder="Due date (optional)" ariaLabel="Projected due date" className={fe.due ? "invalid" : undefined} />
-          <FieldError message={fe.due} />
-        </div>
-        <button type="submit" className="primary" disabled={adding}>{adding ? "Adding…" : "Add"}</button>
-      </form>
-
-      {shown.length === 0 ? <p className="muted" style={{ margin: "6px 0 0" }}>{empty[tab]}</p> : (
-        <ul className="todolist">
-          {shown.map((t) => {
-            const ds = tab === "completed" ? "none" : dueState(t.due_on, today);
-            if (editing === t.id) {
-              return (
-                <li key={t.id} className="tdrow editing" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }}>
-                  <div className="tdedit">
+  /** What goes inside one task row; handle is the drag grip (null for Completed rows and while a row is being edited). */
+  const rowBody = (t: TaskRow, handle: React.ReactNode) => {
+    const ds = tab === "completed" ? "none" : dueState(t.due_on, today);
+    if (editing === t.id) {
+      return (
+                  <div className="tdedit" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }}>
                     <div className="tdtitle">
                       <input aria-label="Task" autoFocus value={eTitle} className={efe.title ? "invalid" : undefined} onChange={(e) => { setETitle(e.target.value); if (efe.title) setEfe(({ title: _t, ...r }) => r); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void saveEdit(t); } }} />
                       <FieldError message={efe.title} />
@@ -171,11 +154,11 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
                       <button type="button" className="sm" onClick={() => setEditing(null)}>Cancel</button>
                     </span>
                   </div>
-                </li>
-              );
-            }
-            return (
-              <li key={t.id} className={`tdrow${tab === "completed" || pend.has(t.id) ? " done" : ""}`}>
+      );
+    }
+    return (
+      <>
+        {handle}
                 <button
                   type="button" className={`tdcheck${tab === "completed" || pend.has(t.id) ? " on" : ""}`}
                   data-tip={tab === "completed" ? "Move back to Open" : pend.has(t.id) ? "Undo (it is saved as complete when you leave this page)" : "Mark complete"}
@@ -195,15 +178,47 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
                   {tab !== "completed" && <button type="button" className="tdico" data-tip="Edit" aria-label={`Edit "${t.title}"`} onClick={() => startEdit(t)}>{ICON.edit}</button>}
                   <button type="button" className="tdico danger" data-tip="Delete" aria-label={`Delete "${t.title}"`} onClick={() => setAsking(t)}>{ICON.trash}</button>
                 </span>
-              </li>
-            );
-          })}
+      </>
+    );
+  };
+
+  return (
+    <CollapsibleCard id="home-todo" heading="To-do" className="todo" label="To-do list" asideOpenOnly hint={`${count("open")} open`}
+      aside={
+        <div className="seg scrollx" role="group" aria-label="Show tasks">
+          {TASK_STATUSES.map((s) => (
+            <button key={s} type="button" aria-pressed={tab === s} onClick={() => setTab(s)}>{TASK_STATUS_LABEL[s]} <span className="muted">{count(s)}</span></button>
+          ))}
+        </div>
+      }>
+
+      <form className="todoadd" noValidate onSubmit={(e) => { e.preventDefault(); void add(); }}>
+        <div className="tdtitle">
+          <input aria-label="New task" placeholder="Add a task" maxLength={TASK_TITLE_MAX + 50} value={title} className={fe.title ? "invalid" : undefined} onChange={(e) => { setTitle(e.target.value); if (fe.title) setFe(({ title: _t, ...r }) => r); }} />
+          <FieldError message={fe.title} />
+        </div>
+        <div className="tddue">
+          <DatePicker value={due} onChange={(v) => { setDue(v); if (fe.due) setFe(({ due: _d, ...r }) => r); }} today={today} clearable placeholder="Due date (optional)" ariaLabel="Projected due date" className={fe.due ? "invalid" : undefined} />
+          <FieldError message={fe.due} />
+        </div>
+        <button type="submit" className="primary" disabled={adding}>{adding ? "Adding…" : "Add"}</button>
+      </form>
+
+      {shown.length === 0 ? <p className="muted" style={{ margin: "6px 0 0" }}>{empty[tab]}</p> : tab === "completed" ? (
+        <ul className="todolist">
+          {shown.map((t) => <li key={t.id} className="tdrow done">{rowBody(t, null)}</li>)}
         </ul>
+      ) : (
+        <ReorderList as="ul" className="todolist" noun="task" onReorder={reorder} items={shown.map((t): ReorderItem => ({
+          id: t.id, label: t.title, locked: editing === t.id,
+          className: editing === t.id ? "tdrow editing" : `tdrow${pend.has(t.id) ? " done" : ""}`,
+          node: (handle) => rowBody(t, handle),
+        }))} />
       )}
 
       <ConfirmDialog open={asking !== null} heading="Delete this task?" confirmLabel="Delete" danger onConfirm={() => asking && remove(asking)} onCancel={() => setAsking(null)}>
         <p className="muted" style={{ marginTop: 0 }}><b>{asking?.title}</b> will be deleted for good. To keep a record, mark it complete instead.</p>
       </ConfirmDialog>
-    </section>
+    </CollapsibleCard>
   );
 }

@@ -8,6 +8,8 @@ import { SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Pro
 import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
+import { CollapsibleCard } from "@/components/CollapsibleCard";
+import { ReorderStack } from "@/components/Reorder";
 import { summaryEnabled } from "@/lib/aiConfig";
 import type { Insight } from "@/lib/aiSummary";
 import type { TaskRow } from "@/lib/tasks";
@@ -32,7 +34,7 @@ async function HomePage() {
     supabase.from("inventory_levels").select("product_id, cartons_on_hand, stock_status").eq("workspace_id", ws),
     supabase.from("inventory_receipt_summaries").select("order_id").eq("workspace_id", ws),
     supabase.from("products").select("id, name").eq("workspace_id", ws).limit(2000),
-    supabase.from("tasks").select("id, title, due_on, status, completed_at, created_at").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(500),
+    supabase.from("tasks").select("id, title, due_on, status, completed_at, created_at, sort_order").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(500),
     aiOn ? supabase.from("daily_summaries").select("insights, generated_at").eq("workspace_id", ws).eq("summary_date", today).maybeSingle() : Promise.resolve(null),
   ]);
   const todaySummary = summaryRes && !summaryRes.error && summaryRes.data ? { insights: summaryRes.data.insights as Insight[], generatedAt: summaryRes.data.generated_at as string } : null;
@@ -116,48 +118,48 @@ async function HomePage() {
         ))}
       </div>
 
-      <section className="card" style={{ marginBottom: 16 }}>
-        <div className="cardhead"><h3>Coming up</h3><Link href="/finances">Open Finances</Link></div>
-        <div className="cols">
-          <div>
-            <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>Scheduled to complete soon</div>
-            {soon.length ? (
+      <ReorderStack storageKey="fs:home-cards" cards={[
+        { id: "home-coming-up", label: "Coming up", node: (
+          <CollapsibleCard id="home-coming-up" heading="Coming up" aside={<Link href="/finances">Open Finances</Link>}>
+            <div className="cols">
+              <div>
+                <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>Scheduled to complete soon</div>
+                {soon.length ? (
+                  <ul className="plain">
+                    {soon.map(({ o, r }) => (
+                      <li key={o.id}>
+                        <span>{link(o)} {r!.state === "overdue" ? <Chip tone="bad">Past ready date</Chip> : <Chip tone="warn">{readyText(r!)}</Chip>}<br /><span className="muted small">{o.supplier_name} · ready {fmtDate(r!.end)}</span></span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="muted">Nothing finishing in the next {SOON_DAYS} business days.</p>}
+              </div>
+              <div>
+                <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>Balances due in the next 30 days</div>
+                <div className="bigno" style={{ fontSize: 26, fontWeight: 600 }}>{fmt(R.sum30)}</div>
+                <div className="muted small">{R.n30.length} order{R.n30.length === 1 ? "" : "s"}{R.past.length ? ` · ${fmt(R.sumPast)} already past due` : ""}</div>
+                {R.n30[0] && <div className="small" style={{ marginTop: 8 }}>Next: <Link className="mono" href={`/orders/${R.n30[0].order_id}`}>{R.n30[0].order_number}</Link> on {fmtDate(R.n30[0].due_on)}, {fmt(R.n30[0].due)}</div>}
+              </div>
+            </div>
+          </CollapsibleCard>
+        ) },
+        ...(reorder.length > 0 ? [{ id: "home-reorder", label: "Reorder soon", node: (
+            <CollapsibleCard id="home-reorder" heading="Reorder soon" aside={<Link href="/inventory">Open Inventory</Link>} hint={`${reorder.length} product${reorder.length === 1 ? "" : "s"}`}>
               <ul className="plain">
-                {soon.map(({ o, r }) => (
-                  <li key={o.id}>
-                    <span>{link(o)} {r!.state === "overdue" ? <Chip tone="bad">Past ready date</Chip> : <Chip tone="warn">{readyText(r!)}</Chip>}<br /><span className="muted small">{o.supplier_name} · ready {fmtDate(r!.end)}</span></span>
-                  </li>
+                {reorder.map((l) => (
+                  <li key={l.product_id}><span>{productName.get(l.product_id) ?? "A product"}</span><Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip></li>
                 ))}
               </ul>
-            ) : <p className="muted">Nothing finishing in the next {SOON_DAYS} business days.</p>}
-          </div>
-          <div>
-            <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>Balances due in the next 30 days</div>
-            <div className="bigno" style={{ fontSize: 26, fontWeight: 600 }}>{fmt(R.sum30)}</div>
-            <div className="muted small">{R.n30.length} order{R.n30.length === 1 ? "" : "s"}{R.past.length ? ` · ${fmt(R.sumPast)} already past due` : ""}</div>
-            {R.n30[0] && <div className="small" style={{ marginTop: 8 }}>Next: <Link className="mono" href={`/orders/${R.n30[0].order_id}`}>{R.n30[0].order_number}</Link> on {fmtDate(R.n30[0].due_on)}, {fmt(R.n30[0].due)}</div>}
-          </div>
-        </div>
-      </section>
-
-      {reorder.length > 0 && (
-        <section className="card" style={{ marginBottom: 16 }}>
-          <div className="cardhead"><h3>Reorder soon</h3><Link href="/inventory">Open Inventory</Link></div>
-          <ul className="plain">
-            {reorder.map((l) => (
-              <li key={l.product_id}><span>{productName.get(l.product_id) ?? "A product"}</span><Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip></li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="card">
-        <div className="cardhead"><h3>Daily summary</h3><span className="muted small">{aiOn ? "Written by AI once a day from your live data" : "Worked out from your orders each time you open Home"}</span></div>
-        <AiSummary initial={todaySummary} enabled={aiOn && !(summaryRes && summaryRes.error)} tasksReady={!!tasks}
-          fallback={insights} />
-      </section>
-
-      {tasks && <div style={{ marginTop: 16 }}><TodoList tasks={tasks} today={today} /></div>}
+            </CollapsibleCard>
+        ) }] : []),
+        { id: "home-summary", label: "Daily summary", node: (
+          <CollapsibleCard id="home-summary" heading="Daily summary" asideOpenOnly aside={<span className="muted small">{aiOn ? "Written by AI once a day from your live data" : "Worked out from your orders each time you open Home"}</span>}>
+            <AiSummary initial={todaySummary} enabled={aiOn && !(summaryRes && summaryRes.error)} tasksReady={!!tasks}
+              fallback={insights} />
+          </CollapsibleCard>
+        ) },
+        ...(tasks ? [{ id: "home-todo", label: "To-do", node: <TodoList tasks={tasks} today={today} /> }] : []),
+      ]} />
     </>
   );
 }

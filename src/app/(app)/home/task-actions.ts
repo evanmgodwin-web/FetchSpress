@@ -50,3 +50,13 @@ export async function deleteTask(id: string): Promise<TaskResult> {
   if (error) return { ok: false, error: friendlyDbError(error, "This task") };
   return done();
 }
+
+/** Saves a new order for Open or On hold tasks (decision 187): the ids in the order they now show. */
+export async function setTaskOrder(ids: string[]): Promise<TaskResult> {
+  const list = Array.isArray(ids) ? ids.map(String) : [];
+  if (list.length === 0 || list.length > 500 || list.some((id) => !UUID_RE.test(id)) || new Set(list).size !== list.length) return { ok: false, error: "That order could not be saved." };
+  const { supabase } = await requireWorkspace();
+  const { error } = await supabase.rpc("reorder_tasks", { p_ids: list });
+  if (error) return { ok: false, error: friendlyDbError(error, "This order") };
+  return done();
+}

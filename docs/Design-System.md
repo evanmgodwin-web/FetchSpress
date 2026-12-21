@@ -1,0 +1,48 @@
+# FetchSpress design system: shared UI components
+
+One place that says which shared component to use for what. **If a screen needs one of these, use it; do not build a lookalike.** New shared components are added here in the same PR that creates them (a static check fails if a listed component is missing). Related registries: `docs/Hover-States.md` (hover cards), `docs/Loading-Animations.md` (waits). Decision numbers point to `docs/Phase-1-Requirements.md`.
+
+## Components
+
+| Component | Use it for | Notes |
+|---|---|---|
+| `CollapsibleCard` (`src/components/CollapsibleCard.tsx`) | Any card on a page of several cards that people may want to fold away | See below. Decision 186. |
+| `Sortable` (`src/components/Sortable.tsx`) | A short settings-style list with a grip and up and down buttons on every row, saved straight away with a toast on failure | Used for Categories. For re-ordering in place (rows, cards) use `ReorderList` instead. |
+| `ReorderList`, `ReorderStack` (`src/components/Reorder.tsx`) | Anything people may put in their own order: a list of rows, or a stack of cards | See below. Decision 187. |
+| `Carousel` (`src/components/Carousel.tsx`) | Cards in a row, about 2.5 across, that move one card at a time | Decisions 183, 184. |
+| `Chip`, `StatusChip` | Small status and count labels | Same tones everywhere. |
+| `FieldError`, `showFieldErrors` | Problems under a form field | Red text under the field, all at once, never a toast (decisions 107, 109). |
+| `InlineEdit` | Editing a value in place on a detail card | Decision 127. |
+| `ConfirmDialog` | Any confirmation | A modal, never inline. Optional second button. |
+| `Sheet` | Side panels | |
+| `LiveSearch` / `SearchRow` | The search box on a list | One per list (decision 159). |
+| `DatePicker` | Dates | Controlled: `value`, `onChange`, `today`, `clearable`. |
+| `FunLoader` | Every wait | Registry in `docs/Loading-Animations.md`. |
+| `data-tip` | Hover help | Never `title=`; registry in `docs/Hover-States.md`. |
+| Charts (`BarChart`, `LineChart`) | Any chart | Draw at real width with `useWidth`; place value labels with `placeLabels` (decisions 172, 173). |
+| `UnsavedGuard` | Forms with several fields | Asks before leaving with typed changes. |
+
+## Collapsible card
+
+A card whose title row folds the body away. The chevron points down when open and right when closed; the whole title is the button. A closed card shows only its title row (and, if given, a short hint such as "3 open").
+
+- **Props:** `id` (stable, unique, `area-name` such as `home-todo`), `heading` (the title; not called `title` because screens may not use that word as an attribute, see `docs/Hover-States.md`), `aside` (a link or control at the right of the title row), `asideOpenOnly` (hide `aside` while closed; use it for controls, not for links), `hint` (muted text beside the title while closed), `className`, `style`, `label`, `children`.
+- **Remembered per browser** under `fs:card:<id>` (so a new device starts open). Open is the default; nothing is saved for an open card.
+- **The body stays mounted** while closed, so typed text, tabs and scroll inside it are kept.
+- **Accessibility:** the title is a real button with `aria-expanded` and `aria-controls`; closed bodies are `hidden`, so they leave the tab order.
+- **Where used:** Home (all in the sortable stack): Coming up (`home-coming-up`), Reorder soon (`home-reorder`, shows "N products" when closed), Daily summary (`home-summary`), To-do (`home-todo`). Cards on other screens stay as they are until asked.
+- **Do not:** put a second toggle inside the card, collapse a card that holds an unsaved form, or invent another fold-away pattern.
+
+## Reorderable lists and card stacks
+
+`ReorderList` makes a list of items re-orderable; `ReorderStack` is the version for a page of cards whose order each person chooses. Every item shows a small **grip** (six dots). **Drag it** with a mouse, finger or pen, or **focus it and press the up and down arrow keys** (Home and End jump to the ends); a screen reader hears "moved to position 2 of 4". The dragged item lifts with a shadow, the others slide out of the way, and the page scrolls when you drag near its top or bottom.
+
+- **The list does not save anything.** It reports the new order through `onReorder(ids)`; the caller saves it. Use `locked: true` on an item that must not move right now (a row being edited).
+- **Cards:** put the card inside a `ReorderStack` item and `CollapsibleCard` shows the grip in its title row by itself (`useReorderHandle`). Home keeps its order in the browser (`fs:home-cards`); a card that was not there when the order was saved (or is hidden today) goes after the card it follows by default.
+- **Tasks:** Open and On hold tasks use `ReorderList`; the order is shared by the workspace and saved in the database (`tasks.sort_order`, `reorder_tasks()`). New tasks go to the bottom. Completed tasks are not re-orderable.
+- **Do not** build another drag-and-drop, and do not make rows draggable by their whole surface (buttons and fields inside must keep working).
+
+## Colour
+
+- Light green (`--surface2`, `--accent-soft`, notices) is the app's calm background tint. Do not add new light-green containers; give a new kind of container its own treatment.
+- Indigo (`--ai`) is reserved for AI-written content: the left edge and label on AI insight cards and the title of the AI privacy note (decision 185).
