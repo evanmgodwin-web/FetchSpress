@@ -3,7 +3,7 @@
 import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { ReorderList, type ReorderItem } from "@/components/Reorder";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { LocalPager } from "@/components/LocalPager";
+import { LocalPageInfo, LocalPager } from "@/components/LocalPager";
 import { useRouter } from "next/navigation";
 import { Chip } from "@/components/Chip";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -217,6 +217,7 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
         <button type="submit" className="primary" disabled={adding}>{adding ? "Adding…" : "Add"}</button>
       </form>
 
+      <LocalPageInfo page={at} pageSize={size} total={all.length} sizes={TODO_PAGE_SIZES} onSize={pickSize} noun="tasks" />
       {shown.length === 0 ? <p className="muted" style={{ margin: "6px 0 0" }}>{empty[tab]}</p> : tab === "completed" ? (
         <ul className="todolist">
           {shown.map((t) => <li key={t.id} className="tdrow done">{rowBody(t, null)}</li>)}
@@ -229,7 +230,7 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
         }))} />
       )}
 
-      <LocalPager page={at} pageSize={size} total={all.length} sizes={TODO_PAGE_SIZES} onPage={setPage} onSize={pickSize} noun="tasks" />
+      <LocalPager page={at} pageSize={size} total={all.length} sizes={TODO_PAGE_SIZES} onPage={setPage} />
 
       <ConfirmDialog open={asking !== null} heading="Delete this task?" confirmLabel="Delete" danger onConfirm={() => asking && remove(asking)} onCancel={() => setAsking(null)}>
         <p className="muted" style={{ marginTop: 0 }}><b>{asking?.title}</b> will be deleted for good. To keep a record, mark it complete instead.</p>

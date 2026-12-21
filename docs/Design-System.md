@@ -10,7 +10,7 @@ One place that says which shared component to use for what. **If a screen needs 
 | `Sortable` (`src/components/Sortable.tsx`) | A short settings-style list with a grip and up and down buttons on every row, saved straight away with a toast on failure | Used for Categories. For re-ordering in place (rows, cards) use `ReorderList` instead. |
 | `ReorderList`, `ReorderStack` (`src/components/Reorder.tsx`) | Anything people may put in their own order: a list of rows, or a stack of cards | See below. Decision 187. |
 | `RowCard`, `RowCardList` (`src/components/RowCard.tsx`) | Any list of items inside a card: each row is a small card with a name, a chip, a muted line and one figure at the right | See below. Decision 191. |
-| `LocalPager` (`src/components/LocalPager.tsx`) | The page buttons for a list inside a card, where the page is not kept in the address | Same look as `Pagination`; the caller owns `page` and `pageSize` and slices its rows. Decision 195. |
+| `LocalPager` (`src/components/LocalPager.tsx`) | The page buttons for a list inside a card, where the page is not kept in the address | Same look and layout as the list screens: `LocalPageInfo` (range and Per page) above the list at the right, `LocalPager` (page buttons) below. The caller owns `page` and `pageSize` and slices its rows. Decision 195. |
 | `Carousel` (`src/components/Carousel.tsx`) | Cards in a row, about 2.5 across, that move one card at a time | Decisions 183, 184. |
 | `Chip`, `StatusChip` | Small status and count labels | Same tones everywhere. |
 | `FieldError`, `showFieldErrors` | Problems under a form field | Red text under the field, all at once, never a toast (decisions 107, 109). |
