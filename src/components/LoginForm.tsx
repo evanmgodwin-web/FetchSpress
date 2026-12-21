@@ -3,26 +3,28 @@
 import { useActionState, useState } from "react";
 import { FieldError } from "@/components/FieldError";
 import { SubmitButton } from "@/components/SubmitButton";
-import { signIn, signInWithGoogle, signUp } from "@/app/login/actions";
+import { requestPasswordReset, signIn, signInWithGoogle, signUp } from "@/app/login/actions";
 
 /**
  * The log in / sign up screen (decision 179), laid out like Vercel's: email first, then Google underneath, with the way
  * into the other flow at the bottom. "Continue with Email" moves to the password step without leaving the page; the email
  * stays on screen, with a Change link. Problems show in red under the field (decision 107), never as a toast.
  */
-export function LoginForm({ configured, initialError }: { configured: boolean; initialError?: string }) {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+export function LoginForm({ configured, initialError, startForgot = false }: { configured: boolean; initialError?: string; startForgot?: boolean }) {
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(startForgot ? "forgot" : "signin");
   const [step, setStep] = useState<"email" | "password">("email");
   const [email, setEmail] = useState("");
   const [emailErr, setEmailErr] = useState("");
   const [inState, inAction] = useActionState(signIn, null);
   const [upState, upAction] = useActionState(signUp, null);
+  const [rsState, rsAction] = useActionState(requestPasswordReset, null);
   const signup = mode === "signup";
-  const state = signup ? upState : inState;
+  const forgot = mode === "forgot";
+  const state = forgot ? rsState : signup ? upState : inState;
   const fe = state?.fields ?? {};
   const error = state?.error ?? (step === "email" ? initialError : undefined);
 
-  function switchMode(next: "signin" | "signup") {
+  function switchMode(next: "signin" | "signup" | "forgot") {
     setMode(next); setStep("email"); setEmailErr("");
   }
   function onContinue(e: React.FormEvent) {
@@ -45,9 +47,17 @@ export function LoginForm({ configured, initialError }: { configured: boolean; i
 
   return (
     <>
-      <h2 className="auth-title">{signup ? "Create your FetchSpress account" : "Log in to FetchSpress"}</h2>
+      <h2 className="auth-title">{forgot ? "Reset your password" : signup ? "Create your FetchSpress account" : "Log in to FetchSpress"}</h2>
       {error && <p className="alert" role="alert">{error}</p>}
-      {step === "email" ? (
+      {forgot ? (
+        <form action={rsAction} noValidate className="stack">
+          <p className="muted small" style={{ margin: 0, textAlign: "center" }}>Enter your email and we will send you a link to choose a new password.</p>
+          <input name="email" type="email" autoComplete="email" autoFocus placeholder="Email address" aria-label="Email address"
+            value={email} onChange={(e) => setEmail(e.target.value)} className={fe.rs_email ? "invalid" : undefined} />
+          <FieldError message={fe.rs_email} />
+          <SubmitButton className="primary" disabled={!configured} pendingLabel="Sending…">Send reset link</SubmitButton>
+        </form>
+      ) : step === "email" ? (
         <>
           <form onSubmit={onContinue} noValidate className="stack">
             <input name="email" type="email" autoComplete="email" autoFocus placeholder="Email address" aria-label="Email address"
@@ -75,12 +85,13 @@ export function LoginForm({ configured, initialError }: { configured: boolean; i
             autoComplete={signup ? "new-password" : "current-password"} minLength={signup ? 8 : undefined}
             className={fe.in_password || fe.up_password ? "invalid" : undefined} />
           <FieldError message={fe.in_password ?? fe.up_password} />
+          {!signup && <div className="auth-forgot"><button type="button" className="linkbtn" onClick={() => switchMode("forgot")}>Forgot password?</button></div>}
           <SubmitButton className="primary" disabled={!configured} pendingLabel={signup ? "Creating account…" : "Signing in…"}>{signup ? "Create account" : "Sign in"}</SubmitButton>
         </form>
       )}
       <p className="auth-foot">
-        {signup ? "Already have an account? " : "Don't have an account? "}
-        <button type="button" className="linkbtn" onClick={() => switchMode(signup ? "signin" : "signup")}>{signup ? "Log in" : "Sign up"}</button>
+        {forgot ? "Remembered it? " : signup ? "Already have an account? " : "Don't have an account? "}
+        <button type="button" className="linkbtn" onClick={() => switchMode(signup || forgot ? "signin" : "signup")}>{signup || forgot ? "Log in" : "Sign up"}</button>
       </p>
     </>
   );

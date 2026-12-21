@@ -65,6 +65,45 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
   redirect("/");
 }
 
+/**
+ * Forgot password (decisions 30, 31). The answer is the same whether or not the address has an account, so nobody can use this
+ * screen to find out who is registered. The emailed link comes back through /auth/callback and opens the new-password form.
+ */
+export async function requestPasswordReset(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const { email } = credentials(formData);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { fields: { rs_email: "Enter a valid email address." } };
+  const origin = await requestOrigin();
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/callback?next=/reset-password` });
+  if (error) {
+    console.error("Password reset request failed", error.code, error.status, error.message);
+    if (error.code === "over_email_send_rate_limit" || error.status === 429) return { error: "Too many reset emails were sent. Please wait a while and try again." };
+    if (error.status === undefined || error.status === 0 || error.status >= 500 || error.code === "invalid_api_key" || error.code === "no_api_key") {
+      return { error: "Password reset is not working right now. If this keeps happening, check the Supabase address and key in Vercel." };
+    }
+  }
+  return { notice: "If there is an account for that email, we have sent a link to reset the password. It works once and expires in 60 minutes." };
+}
+
+/** Saves the new password for the person who opened a reset link (a recovery session is already signed in). */
+export async function updatePassword(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  const f: Record<string, string> = {};
+  if (password.length < 8) f.rp_password = "Use a password of at least 8 characters.";
+  if (confirm !== password) f.rp_confirm = "The two passwords do not match.";
+  if (Object.keys(f).length) return { fields: f };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    console.error("Password update failed", error.code, error.status, error.message);
+    if (error.code === "same_password") return { fields: { rp_password: "Choose a password you have not used on this account before." } };
+    if (error.code === "weak_password") return { fields: { rp_password: "That password is too easy to guess. Try a longer one." } };
+    return { error: "We could not save the new password. Open the reset link in your email again, or request a new one." };
+  }
+  redirect("/");
+}
+
 /** Only trust an Origin that is a plain http(s) origin; Supabase also checks its redirect allow-list. */
 async function requestOrigin(): Promise<string> {
   try {
