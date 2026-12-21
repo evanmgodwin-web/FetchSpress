@@ -1,3 +1,4 @@
+import { ButtonIcon } from "@/components/ButtonIcon";
 import { fmtCost } from "@/lib/costInput";
 import { DatePicker } from "@/components/DatePicker";
 import { InlineEdit } from "@/components/InlineEdit";
@@ -119,13 +120,13 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
             (receipt ? (
               <>
                 <Chip tone="good">Inventory received</Chip>
-                <Link className="btn" href={`/inventory/receipts/${receipt.id}`}>View receipt</Link>
+                <Link className="btn" href={`/inventory/receipts/${receipt.id}`}><ButtonIcon name="receipt" />View receipt</Link>
               </>
             ) : (
-              <Link className="btn primary" href={`/orders/${order.id}/receive`}>Receive Inventory</Link>
+              <Link className="btn primary" href={`/orders/${order.id}/receive`}><ButtonIcon name="receive" />Receive Inventory</Link>
             ))}
           <OrderStatusSelect orderId={order.id} status={order.status} options={STATUSES.map((st) => ({ value: st, label: STATUS_LABEL[st] }))} />
-          <Link className="btn" href="/orders">Back to orders</Link>
+          <Link className="btn" href="/orders"><ButtonIcon name="back" />Back to orders</Link>
         </div>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}

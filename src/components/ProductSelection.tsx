@@ -1,5 +1,6 @@
 "use client";
 
+import { ButtonIcon } from "@/components/ButtonIcon";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -140,7 +141,7 @@ export function BulkBar({ archivedView }: { archivedView: boolean }) {
     <div className="bulkbar" role="region" aria-label="Selected products">
       <b>{n} selected</b><span className="muted small selhint">Tap or click any product to add or remove it. Esc clears.</span>
       <button type="button" disabled={busy} onClick={() => void archive()}>{archivedView ? "Restore" : "Archive"}</button>
-      <button type="button" className="danger" disabled={busy} onClick={() => setAsking(true)}>Delete</button>
+      <button type="button" className="danger" disabled={busy} onClick={() => setAsking(true)}><ButtonIcon name="delete" />Delete</button>
       <button type="button" className="linkbtn" disabled={busy} onClick={clear}>Clear</button>
       <ConfirmDialog open={asking} heading={`Delete ${noun}?`} confirmLabel="Delete" danger busy={busy} onConfirm={() => void del()} onCancel={() => { if (!busy) setAsking(false); }}>
         <p className="muted" style={{ marginTop: 0 }}>This cannot be undone. A product that orders, receipts or stock refer to is not deleted; it is kept and you are told which, so you can archive it instead. Prices and pictures of a deleted product go with it.</p>
@@ -173,7 +174,7 @@ export function ProductActions({ id, name, archived }: { id: string; name: strin
   });
   return (
     <>
-      <button type="button" disabled={busy} onClick={() => void archive()}>{archived ? "Restore" : "Archive"}</button>
+      <button type="button" disabled={busy} onClick={() => void archive()}><ButtonIcon name={archived ? "restore" : "archive"} />{archived ? "Restore" : "Archive"}</button>
       <button type="button" className="danger" disabled={busy} onClick={() => setAsking(true)}>Delete</button>
       <ConfirmDialog open={asking} heading="Delete this product?" confirmLabel="Delete" danger busy={busy} onConfirm={() => void del()} onCancel={() => { if (!busy) setAsking(false); }}>
         <p className="muted" style={{ marginTop: 0 }}><b>{name}</b> will be deleted for good, with its supplier prices and pictures. If orders, receipts or stock refer to it, it is kept instead, and you can archive it.</p>

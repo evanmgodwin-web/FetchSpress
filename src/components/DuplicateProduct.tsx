@@ -1,5 +1,6 @@
 "use client";
 
+import { ButtonIcon } from "@/components/ButtonIcon";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -16,7 +17,7 @@ export function DuplicateProduct({ id, has }: { id: string; has: Record<CopyKey,
   const rows: [CopyKey, string][] = [["name", "Name"], ["image", "Image"], ["categories", "Categories"], ["msrp", "MSRP"], ["suppliers", "Suppliers and their prices"]];
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}>Duplicate</button>
+      <button type="button" onClick={() => setOpen(true)}><ButtonIcon name="duplicate" />Duplicate</button>
       <ConfirmDialog open={open} heading="Duplicate this product" confirmLabel="Create copy" onCancel={() => setOpen(false)} onConfirm={() => { setOpen(false); router.push(copyHref(id, picks)); }}>
         <p className="muted" style={{ marginTop: 0 }}>Choose what to copy into the new product. You will enter its SKU next; the barcode is not copied.</p>
         <div className="stack" style={{ gap: 6 }}>

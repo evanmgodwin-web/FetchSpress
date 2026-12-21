@@ -5,6 +5,7 @@ import { CostInput } from "@/components/CostInput";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ProductActions } from "@/components/ProductSelection";
+import { ButtonIcon } from "@/components/ButtonIcon";
 import { DuplicateProduct } from "@/components/DuplicateProduct";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
@@ -186,11 +187,11 @@ async function ProductPage({ params, searchParams }: {
           <p className="muted"><span className="mono">{product.sku}</span>{level && <> · <Link href="/inventory">{level.cartons_on_hand} carton{level.cartons_on_hand === 1 ? "" : "s"} on hand</Link></>}</p>
         </div>
         <div className="row">
-          <Link className="btn primary" href={`/orders/new?product=${id}`}>New order</Link>
-          <Link className="btn" href={`/catalogue/${id}/edit`}>Edit product</Link>
+          <Link className="btn primary" href={`/orders/new?product=${id}`}><ButtonIcon name="neworder" />New order</Link>
+          <Link className="btn" href={`/catalogue/${id}/edit`}><ButtonIcon name="edit" />Edit product</Link>
           <DuplicateProduct id={id} has={{ name: true, image: !!product.primary_image_file_id, categories: memberships.length > 0, msrp: msrp !== null, suppliers: prices.length > 0 }} />
           <ProductActions id={id} name={product.name} archived={!!product.archived_at} />
-          <Link className="btn" href="/catalogue">Back to catalogue</Link>
+          <Link className="btn" href="/catalogue"><ButtonIcon name="back" />Back to catalogue</Link>
         </div>
       </div>
       {sp.error && <p className="alert" role="alert">{sp.error}</p>}
