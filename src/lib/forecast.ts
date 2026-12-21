@@ -25,7 +25,7 @@ export const fmtShort = (t: number): string => `${MON_NAMES[new Date(t).getUTCMo
 export type Ready = { end: string; state: "done" | "overdue" | "soon" | "ok"; left: number; late: number };
 /** Pending and In production orders signal when their estimated ready date is near or past. */
 export function readyInfo(status: string, end: string | null, today: string): Ready | null {
-  if (!end) return null;
+  if (!end || status === "pending") return null; // a Pending order has no estimated completion yet (decision 178)
   if (status !== "pending" && status !== "in_production") return { end, state: "done", left: 0, late: 0 };
   if (end < today) return { end, state: "overdue", left: 0, late: bizDaysUntil(end, today) };
   const left = bizDaysUntil(today, end);

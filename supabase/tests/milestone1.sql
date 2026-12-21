@@ -1299,5 +1299,15 @@ select tap.affects($q$update public.orders set status = 'delivered' where id = c
 select tap.ok((select cycle_time_days = delivered_on - cycle_started_on from public.orders where id = current_setting('tap.cy')::uuid), 'the delivered cycle time counts from the start day');
 select tap.logout();
 
+-- ---- no estimated completion while Pending (decision 178) ----
+insert into public.orders (workspace_id, order_date, supplier_id, status, production_days)
+  values (current_setting('tap.ws_a')::uuid, date '2026-10-02', current_setting('tap.a_supplier')::uuid, 'pending', 10) returning id \gset pc_
+select set_config('tap.pc', :'pc_id', false);
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok((select completion_on is null from public.orders_list where id = current_setting('tap.pc')::uuid), 'a Pending order has no estimated completion in the Orders list');
+select tap.affects($q$update public.orders set status = 'in_production' where id = current_setting('tap.pc')::uuid$q$, 1, 'the Pending order starts production');
+select tap.ok((select completion_on is not null and completion_on = production_ends_on from public.orders_list where id = current_setting('tap.pc')::uuid), 'once in production the estimated completion shows');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
