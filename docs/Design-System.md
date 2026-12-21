@@ -9,6 +9,7 @@ One place that says which shared component to use for what. **If a screen needs 
 | `CollapsibleCard` (`src/components/CollapsibleCard.tsx`) | Any card on a page of several cards that people may want to fold away | See below. Decision 186. |
 | `Sortable` (`src/components/Sortable.tsx`) | A short settings-style list with a grip and up and down buttons on every row, saved straight away with a toast on failure | Used for Categories. For re-ordering in place (rows, cards) use `ReorderList` instead. |
 | `ReorderList`, `ReorderStack` (`src/components/Reorder.tsx`) | Anything people may put in their own order: a list of rows, or a stack of cards | See below. Decision 187. |
+| `RowCard`, `RowCardList` (`src/components/RowCard.tsx`) | Any list of items inside a card: each row is a small card with a name, a chip, a muted line and one figure at the right | See below. Decision 191. |
 | `Carousel` (`src/components/Carousel.tsx`) | Cards in a row, about 2.5 across, that move one card at a time | Decisions 183, 184. |
 | `Chip`, `StatusChip` | Small status and count labels | Same tones everywhere. |
 | `FieldError`, `showFieldErrors` | Problems under a form field | Red text under the field, all at once, never a toast (decisions 107, 109). |
@@ -32,6 +33,10 @@ A card whose title row folds the body away. The chevron points down when open an
 - **Accessibility:** the title is a real button with `aria-expanded` and `aria-controls`; closed bodies are `hidden`, so they leave the tab order.
 - **Where used:** Home (all in the sortable stack): Coming up (`home-coming-up`), Reorder soon (`home-reorder`, shows "N products" when closed), Daily summary (`home-summary`), To-do (`home-todo`). Cards on other screens stay as they are until asked.
 - **Do not:** put a second toggle inside the card, collapse a card that holds an unsaved form, or invent another fold-away pattern.
+
+## Row card
+
+`RowCardList` holds `RowCard`s. Each row is a small card of its own: `lead` (the name; `mono` for order numbers), `badge` (a Chip or StatusChip), `meta` (one muted line), `figure` (the one amount, count or Chip at the right, centred on the row) and `href` (makes the whole card a link). Use it for every list of things inside a card, such as the orders behind a Home tile, products to reorder and orders finishing soon, instead of a bare `ul.plain`. The rows are white with a thin border and no fill, in both looks (rounder in Studio); a linked row's border turns green on hover. Do not put a second link around the lead: links inside `meta` stay clickable on their own. Rows that people can reorder still use `ReorderList`.
 
 ## Home board: tiles that open cards, and pinning
 
