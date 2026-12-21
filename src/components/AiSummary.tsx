@@ -18,6 +18,7 @@ const href = (e: Entity) => (e.kind === "order" ? `/orders/${e.id}` : e.kind ===
 export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial: { insights: Insight[]; generatedAt: string } | null; enabled: boolean; fallback: ReactNode; tasksReady: boolean }) {
   const [data, setData] = useState(initial);
   const [status, setStatus] = useState<"idle" | "working" | "failed">("idle");
+  const [why, setWhy] = useState("");
   const [added, setAdded] = useState<Set<number>>(new Set());
   const [pending, start] = useTransition();
   const asked = useRef(false);
@@ -25,10 +26,15 @@ export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial:
   const { toast } = useToast();
 
   async function run(force: boolean) {
-    setStatus("working");
-    const r = await generateSummary(force);
-    if (r.ok) { setData({ insights: r.insights, generatedAt: r.generatedAt }); setAdded(new Set()); setStatus("idle"); }
-    else { setStatus("failed"); if (force) toast(r.error, { kind: "error" }); }
+    setStatus("working"); setWhy("");
+    try {
+      const r = await generateSummary(force);
+      if (r.ok) { setData({ insights: r.insights, generatedAt: r.generatedAt }); setAdded(new Set()); setStatus("idle"); }
+      else { setStatus("failed"); setWhy(r.error); if (force) toast(r.error, { kind: "error" }); }
+    } catch {
+      // the request itself was cut off (for example the server ran out of time): say so instead of waiting forever
+      setStatus("failed"); setWhy("The AI summary took too long or the connection was interrupted.");
+    }
   }
   useEffect(() => {
     try { if (enabled && localStorage.getItem(NOTE_KEY) !== "1") setNoteOpen(true); } catch { if (enabled) setNoteOpen(true); }
@@ -62,6 +68,11 @@ export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial:
     return (
       <>
         {enabled && status === "working" && <p className="muted small" role="status" style={{ margin: "0 0 8px" }}>Writing today&apos;s AI summary…</p>}
+        {enabled && status === "failed" && (
+          <p className="muted small" role="status" style={{ margin: "0 0 8px" }}>
+            {why || "The AI summary is not available right now."} Showing the standard summary. <button type="button" className="linkbtn" onClick={() => void run(false)}>Try again</button>
+          </p>
+        )}
         {fallback}
         {note}
       </>

@@ -13,6 +13,8 @@ import type { Insight } from "@/lib/aiSummary";
 import type { TaskRow } from "@/lib/tasks";
 
 export const dynamic = "force-dynamic";
+// The AI summary is written by a server action called from this page; the AI needs longer than the default 10 seconds (decision 181).
+export const maxDuration = 60;
 
 type Level = { product_id: string; cartons_on_hand: number; stock_status: string };
 
