@@ -154,7 +154,7 @@ async function HomePage() {
       <section className="card">
         <div className="cardhead"><h3>Daily summary</h3><span className="muted small">{aiOn ? "Written by AI once a day from your live data" : "Worked out from your orders each time you open Home"}</span></div>
         <AiSummary initial={todaySummary} enabled={aiOn && !(summaryRes && summaryRes.error)} tasksReady={!!tasks}
-          fallback={<ul className="plain insights" style={{ gap: 8 }}>{insights.map((x, i) => <li key={i}>{x}</li>)}</ul>} />
+          fallback={insights} />
       </section>
 
       {tasks && <div style={{ marginTop: 16 }}><TodoList tasks={tasks} today={today} /></div>}

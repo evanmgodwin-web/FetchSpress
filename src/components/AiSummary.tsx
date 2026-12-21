@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { generateSummary } from "@/app/(app)/home/summary-actions";
 import { addTask } from "@/app/(app)/home/task-actions";
+import { Carousel } from "@/components/Carousel";
 import { useToast } from "@/components/Toast";
 import type { Entity, Insight } from "@/lib/aiSummary";
 
@@ -73,7 +74,7 @@ export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial:
             {why || "The AI summary is not available right now."} Showing the standard summary. <button type="button" className="linkbtn" onClick={() => void run(false)}>Try again</button>
           </p>
         )}
-        {fallback}
+        <Carousel label="Daily summary" noun="summary" slides={fallback.map((x) => <p className="car-plain">{x}</p>)} />
         {note}
       </>
     );
@@ -81,21 +82,19 @@ export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial:
   const when = new Date(data.generatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   return (
     <>
-      <ol className="plain aisum">
-        {data.insights.map((x, i) => (
-          <li key={i}>
-            <p className="ai-title">{x.title}</p>
-            {x.why && <p className="ai-why muted">{x.why}</p>}
-            {x.next && <p className="ai-next"><b>Next:</b> {x.next}</p>}
-            <div className="ai-row">
-              {x.links.map((e) => <Link key={e.id} href={href(e)} className={e.kind === "order" ? "mono" : undefined}>{e.label}</Link>)}
-              {tasksReady && x.todo && (added.has(i)
-                ? <span className="muted small ai-added">Added to to-do</span>
-                : <button type="button" className="sm" disabled={pending} onClick={() => addToTodo(i, x.todo)} data-tip={x.todo}>Add to to-do</button>)}
-            </div>
-          </li>
-        ))}
-      </ol>
+      <Carousel label="Daily summary" noun="insight" slides={data.insights.map((x, i) => (
+        <div key={i} className="aisum-card">
+          <p className="ai-title">{x.title}</p>
+          {x.why && <p className="ai-why muted">{x.why}</p>}
+          {x.next && <p className="ai-next"><b>Next:</b> {x.next}</p>}
+          <div className="ai-row">
+            {x.links.map((e) => <Link key={e.id} href={href(e)} className={e.kind === "order" ? "mono" : undefined}>{e.label}</Link>)}
+            {tasksReady && x.todo && (added.has(i)
+              ? <span className="muted small ai-added">Added to to-do</span>
+              : <button type="button" className="sm" disabled={pending} onClick={() => addToTodo(i, x.todo)} data-tip={x.todo}>Add to to-do</button>)}
+          </div>
+        </div>
+      ))} />
       <div className="ai-foot muted small">
         <span>Written by AI at {when} from your orders, payments and stock. Check figures before acting.</span>
         <button type="button" className="linkbtn" disabled={status === "working"} onClick={() => void run(true)}>{status === "working" ? "Refreshing…" : "Refresh"}</button>

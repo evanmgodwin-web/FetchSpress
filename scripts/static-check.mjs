@@ -189,7 +189,7 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
 {
   const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
   check(/ul\.plain\.insights li\{display:block\}/.test(css), 'the Daily summary sentences flow as running text (no spread-out order numbers)');
-  check(/className="plain insights"/.test(readFileSync(join(root, 'src', 'app', '(app)', 'home', 'page.tsx'), 'utf8')), 'Home uses the insights list style for the Daily summary');
+  check(/fallback=\{insights\}/.test(readFileSync(join(root, 'src', 'app', '(app)', 'home', 'page.tsx'), 'utf8')), 'Home gives the Daily summary sentences to the summary carousel');
 }
 
 // Unsaved changes (decisions 118 and 140): every screen with a form that has several fields asks before it is left with typed changes.

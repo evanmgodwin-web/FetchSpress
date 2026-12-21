@@ -966,7 +966,7 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 /* AI Daily summary (decision 181) */
 .aisum{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none}
 .aisum li{padding-bottom:14px;border-bottom:1px solid var(--line)}.aisum li:last-child{border-bottom:0;padding-bottom:0}
-.aisum p{margin:0}.ai-title{font-weight:700}.ai-why{margin-top:2px!important;font-size:14px}.ai-next{margin-top:6px!important;font-size:14px}
+.aisum-card p{margin:0}.ai-title{font-weight:700}.ai-why{margin-top:2px!important;font-size:14px}.ai-next{margin-top:6px!important;font-size:14px}
 .ai-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:8px;font-size:14px}
 .ai-added{font-weight:600}
 .ai-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
@@ -975,3 +975,20 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 .ai-note{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);font-size:13px}
 .ai-note p{margin:4px 0 0;color:var(--muted);line-height:1.45}.ai-note .sm{flex:none}
 @media(max-width:560px){.ai-note{flex-direction:column}}
+
+/* carousel (decision 183) */
+.carousel{display:flex;flex-direction:column;gap:10px}
+.car-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:12px;outline-offset:2px}
+.car-track::-webkit-scrollbar{display:none}
+.car-slide{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:flex}
+.car-slide>*{flex:1;min-width:0}
+.aisum-card,.car-plain{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0}
+.car-plain{display:flex;align-items:center;font-size:15px}
+.car-nav{display:flex;align-items:center;justify-content:center;gap:12px}
+.car-btn{width:34px;height:34px;min-height:0;padding:0;border-radius:999px;font-size:20px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.car-btn:disabled{opacity:.35}
+.car-dots{display:flex;gap:6px;align-items:center}
+.car-dots button{width:8px;height:8px;min-height:0;padding:0;border-radius:50%;border:0;background:var(--line2)}
+.car-dots button.on{background:var(--accent);width:20px;border-radius:999px}
+.car-count{min-width:36px;text-align:center;font-variant-numeric:tabular-nums}
+.aisum-card button.sm{background:var(--surface);border:1px solid var(--line2)}
