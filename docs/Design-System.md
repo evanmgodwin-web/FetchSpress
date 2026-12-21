@@ -28,7 +28,7 @@ A card whose title row folds the body away. The chevron points down when open an
 - **Remembered per browser** under `fs:card:<id>` (so a new device starts open). Open is the default; nothing is saved for an open card.
 - **The body stays mounted** while closed, so typed text, tabs and scroll inside it are kept.
 - **Accessibility:** the title is a real button with `aria-expanded` and `aria-controls`; closed bodies are `hidden`, so they leave the tab order.
-- **Where used:** Home: Coming up (`home-coming-up`), Daily summary (`home-summary`), To-do (`home-todo`). Other Home cards stay as they are until asked.
+- **Where used:** Home: Coming up (`home-coming-up`), Reorder soon (`home-reorder`, shows "N products" when closed), Daily summary (`home-summary`), To-do (`home-todo`). Cards on other screens stay as they are until asked.
 - **Do not:** put a second toggle inside the card, collapse a card that holds an unsaved form, or invent another fold-away pattern.
 
 ## Colour

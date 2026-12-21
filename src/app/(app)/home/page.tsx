@@ -141,14 +141,13 @@ async function HomePage() {
       </CollapsibleCard>
 
       {reorder.length > 0 && (
-        <section className="card" style={{ marginBottom: 16 }}>
-          <div className="cardhead"><h3>Reorder soon</h3><Link href="/inventory">Open Inventory</Link></div>
+        <CollapsibleCard id="home-reorder" heading="Reorder soon" aside={<Link href="/inventory">Open Inventory</Link>} hint={`${reorder.length} product${reorder.length === 1 ? "" : "s"}`} style={{ marginBottom: 16 }}>
           <ul className="plain">
             {reorder.map((l) => (
               <li key={l.product_id}><span>{productName.get(l.product_id) ?? "A product"}</span><Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip></li>
             ))}
           </ul>
-        </section>
+        </CollapsibleCard>
       )}
 
       <CollapsibleCard id="home-summary" heading="Daily summary" asideOpenOnly aside={<span className="muted small">{aiOn ? "Written by AI once a day from your live data" : "Worked out from your orders each time you open Home"}</span>}>
