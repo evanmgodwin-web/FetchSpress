@@ -2,7 +2,7 @@
    Desktop: left sidebar, KPI strip, orders as a table. Phone: bottom tab bar, stacked cards. Light only, by choice. */
 :root{
   /* palette roles: primary green #588061 (with sage #869F77), secondary white and green-tinted neutrals, tertiary pink (#F9E0DB, #E7B5AC) used sparingly */
-  --bg:#f5f7f4; --surface:#ffffff; --surface2:#f3f6f2; --ink:#1f2a23; --muted:#637066; --line:#e3e9e2; --line2:#d2dcd1;
+  --bg:#f5f7f4; --ai:#5b5fc7; --surface:#ffffff; --surface2:#f3f6f2; --ink:#1f2a23; --muted:#637066; --line:#e3e9e2; --line2:#d2dcd1;
   --shadow:0 1px 0 rgba(36,48,42,.03);
   --accent:#588061; --accent-dk:#4a6c52; --accent-ink:#ffffff; --accent-soft:#e8f0e9; --sage:#869f77; --blush:#f9e0db; --rose:#e7b5ac;
   --warn-bg:#f8ecc9; --warn:#76550d; --bad-bg:#f8d7d1; --bad:#a23a2c; --good-bg:#dcebdd; --good:#2f6a45;
@@ -972,7 +972,8 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 .ai-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 .card .linkbtn{background:none;border:0;padding:0;min-height:0;width:auto;box-shadow:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
 .card .linkbtn:hover:not(:disabled){text-decoration:underline;background:none}.card .linkbtn:disabled{opacity:.6;cursor:default}
-.ai-note{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);font-size:13px}
+.ai-note{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-top:14px;padding:12px 14px;border-radius:10px;background:transparent;border:1px dashed var(--line2);font-size:13px}
+.ai-note b{color:var(--ai)}
 .ai-note p{margin:4px 0 0;color:var(--muted);line-height:1.45}.ai-note .sm{flex:none}
 @media(max-width:560px){.ai-note{flex-direction:column}}
 
@@ -985,7 +986,8 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 .car-track::-webkit-scrollbar{display:none}
 .car-slide{flex:0 0 calc((100% - (var(--car-per) - 1) * var(--car-gap)) / var(--car-per));min-width:0;scroll-snap-align:start;display:flex}
 .car-slide>*{flex:1;min-width:0}
-.aisum-card,.car-plain{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0}
+.aisum-card,.car-plain{background:var(--surface);border:1px solid var(--line2);border-left-width:4px;border-radius:12px;padding:14px 16px;margin:0;box-shadow:0 1px 2px rgba(36,48,42,.06)}
+.aisum-card{border-left-color:var(--ai)}.car-plain{border-left-color:var(--line2)}
 .car-plain{display:flex;align-items:center;font-size:15px}
 .car-nav{display:flex;align-items:center;justify-content:center;gap:12px}
 .car-btn{width:34px;height:34px;min-height:0;padding:0;border-radius:999px;font-size:20px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
@@ -995,3 +997,4 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 .car-dots button.on{background:var(--accent);width:20px;border-radius:999px}
 .car-count{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
 .aisum-card button.sm{background:var(--surface);border:1px solid var(--line2)}
+.ai-eyebrow{font-size:11px!important;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ai);margin-bottom:4px!important}

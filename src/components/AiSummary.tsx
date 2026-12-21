@@ -84,6 +84,7 @@ export function AiSummary({ initial, enabled, fallback, tasksReady }: { initial:
     <>
       <Carousel label="Daily summary" noun="insight" slides={data.insights.map((x, i) => (
         <div key={i} className="aisum-card">
+          <p className="ai-eyebrow"><span aria-hidden="true">✦</span> Insight {i + 1}</p>
           <p className="ai-title">{x.title}</p>
           {x.why && <p className="ai-why muted">{x.why}</p>}
           {x.next && <p className="ai-next"><b>Next:</b> {x.next}</p>}
