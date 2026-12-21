@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 
 type OrderRow = {
   id: string; order_number: string; order_date: string; status: OrderStatus; supplier_id: string; tracking_url: string | null;
-  supplier_invoice_number: string | null; production_days: number; production_ends_on: string | null; delivered_on: string | null; cycle_time_days: number | null;
+  supplier_invoice_number: string | null; production_days: number; production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null; cycle_time_days: number | null;
 };
 type LineRow = { id: string; product_id: string; product_name_snapshot: string; sku_snapshot: string; quantity: number; unit_cost: number | string };
 type PaymentRow = { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null; void_reason: string | null; confirmation_number: string | null };
@@ -48,7 +48,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const ws = workspace.id;
   const cur = workspace.currency;
 
-  const orderRes = await supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, supplier_invoice_number, production_days, production_ends_on, delivered_on, cycle_time_days").eq("workspace_id", ws).eq("id", id).maybeSingle();
+  const orderRes = await supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, supplier_invoice_number, production_days, production_ends_on, delivered_on, cycle_started_on, cycle_time_days").eq("workspace_id", ws).eq("id", id).maybeSingle();
   if (orderRes.error) throw new Error(orderRes.error.message);
   const order = orderRes.data as OrderRow | null;
   if (!order) notFound();
@@ -92,7 +92,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const history = (auditRes.error ? [] : (auditRes.data ?? [])) as AuditRow[];
   const today = todayIn(workspace.timezone);
   const ready = readyInfo(order.status, order.production_ends_on, today);
-  const cycle = cycleDays({ order_date: order.order_date, delivered_on: order.delivered_on, status: order.status }, today);
+  const cycle = cycleDays({ order_date: order.order_date, cycle_started_on: order.cycle_started_on, delivered_on: order.delivered_on, status: order.status }, today);
   const locked = payments.some((p) => !p.voided_at);
 
   const totals = orderTotals(lines, freight, payments);
@@ -115,7 +115,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
           <p className="muted">
             {fmtDate(order.order_date)} · <Link href={`/suppliers/${order.supplier_id}`}>{supplierName}</Link>
             {order.supplier_invoice_number ? ` · Invoice ${order.supplier_invoice_number}` : ""}
-            {order.delivered_on ? ` · Delivered ${fmtDate(order.delivered_on)} (cycle time ${cycleLabel(cycle)}, frozen)` : cycle !== null ? ` · Cycle time ${cycleLabel(cycle)} so far, counting daily until delivered` : ""}
+            {order.delivered_on ? ` · Delivered ${fmtDate(order.delivered_on)} (cycle time ${cycleLabel(cycle)}, frozen)` : cycle !== null ? ` · Cycle time ${cycleLabel(cycle)} so far, counting daily until delivered` : order.status === "pending" ? " · Cycle time starts when the order leaves Pending" : ""}
           </p>
         </div>
         <div className="row">

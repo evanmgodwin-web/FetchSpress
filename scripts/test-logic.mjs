@@ -526,3 +526,14 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   eq(tk.tasksFor(rows, "on_hold").map((r) => r.id), ["f"], "tasks: each tab shows only its own status");
   eq([tk.dueState(null, "2026-12-20"), tk.dueState("2026-12-19", "2026-12-20"), tk.dueState("2026-12-20", "2026-12-20"), tk.dueState("2026-12-21", "2026-12-20")], ["none", "overdue", "today", "later"], "tasks: due date against today");
 }
+
+// ---- cycle time does not run while Pending (decision 177) ----
+{
+  const base = { order_date: "2026-12-01", cycle_started_on: null, delivered_on: null };
+  eq(f.cycleDays({ ...base, status: "pending" }, "2026-12-20"), null, "cycle: a Pending order has no cycle time");
+  eq(f.cycleDays({ ...base, status: "in_production" }, "2026-12-20"), 19, "cycle: an order that never was Pending counts from its order date");
+  eq(f.cycleDays({ ...base, cycle_started_on: "2026-12-15", status: "in_production" }, "2026-12-20"), 5, "cycle: an order that left Pending counts from that day");
+  eq(f.cycleDays({ ...base, cycle_started_on: "2026-12-15", status: "pending" }, "2026-12-20"), null, "cycle: back in Pending hides the cycle time again");
+  eq(f.cycleDays({ ...base, cycle_started_on: "2026-12-15", delivered_on: "2026-12-18", status: "delivered" }, "2026-12-20"), 3, "cycle: a delivered order is frozen from its start day to delivery");
+  eq(f.cycleDays({ ...base, status: "canceled" }, "2026-12-20"), null, "cycle: a canceled order has none");
+}

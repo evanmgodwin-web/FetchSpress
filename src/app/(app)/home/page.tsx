@@ -40,7 +40,8 @@ async function HomePage() {
   const owed = owing.reduce((n, o) => n + Math.round(o.totals.net * 100), 0) / 100;
   const noFreight = active.filter((o) => o.totals.basis === "unrecorded");
   const delivered = orders.filter((o) => o.delivered_on);
-  const cycle = (o: { order_date: string; delivered_on: string | null }) => daysBetween(o.order_date, o.delivered_on ?? today);
+  // Cycle time counts from the day an order starts (decision 177); a Pending order has none yet
+  const cycle = (o: { order_date: string; cycle_started_on: string | null; delivered_on: string | null }) => daysBetween(o.cycle_started_on ?? o.order_date, o.delivered_on ?? today);
   const avgCycle = delivered.length ? Math.round(delivered.reduce((n, o) => n + cycle(o), 0) / delivered.length) : null;
   const reorder = levels.filter((l) => l.stock_status === "reorder" || l.stock_status === "out");
   const soon = orders
@@ -55,9 +56,10 @@ async function HomePage() {
   else {
     if (owing.length) insights.push(<>{fmt(owed)} is still owed across {owing.length} order{owing.length === 1 ? "" : "s"}. The largest balance is {link(owing[0])} with {owing[0].supplier_name}, at {fmt(owing[0].totals.net)}.</>);
     else if (active.length) insights.push("Every active order is paid in full.");
-    if (open.length) {
-      const longest = open.slice().sort((a, b) => cycle(b) - cycle(a))[0];
-      insights.push(<>{link(longest)} has been open {cycle(longest)} day{cycle(longest) === 1 ? "" : "s"}, the longest of your {open.length} open order{open.length === 1 ? "" : "s"}. It is {STATUS_LABEL[longest.status]}.</>);
+    const running = open.filter((o) => o.status !== "pending");
+    if (running.length) {
+      const longest = running.slice().sort((a, b) => cycle(b) - cycle(a))[0];
+      insights.push(<>{link(longest)} has been open {cycle(longest)} day{cycle(longest) === 1 ? "" : "s"}, the longest of your {running.length} running order{running.length === 1 ? "" : "s"}. It is {STATUS_LABEL[longest.status]}.</>);
     }
     if (noFreight.length) insights.push(<>Freight is not recorded on {links(noFreight)}, so {noFreight.length === 1 ? "its total" : "their totals"} may be understated.</>);
     const disc = active.filter((o) => o.totals.discrepancy > 0);

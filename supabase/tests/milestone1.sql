@@ -1271,5 +1271,33 @@ select tap.login('22222222-2222-4222-8222-222222222222');
 select tap.affects($q$delete from public.tasks where title = 'Renew domain'$q$, 1, 'a Member can delete a task');
 select tap.logout();
 
+-- ---- cycle time does not run while an order is Pending (decision 177) ----
+insert into public.orders (workspace_id, order_date, supplier_id, status, production_days)
+  values (current_setting('tap.ws_a')::uuid, date '2026-10-01', current_setting('tap.a_supplier')::uuid, 'pending', 10) returning id \gset cy_
+select set_config('tap.cy', :'cy_id', false);
+insert into public.orders (workspace_id, order_date, supplier_id, status, production_days)
+  values (current_setting('tap.ws_a')::uuid, date '2026-10-05', current_setting('tap.a_supplier')::uuid, 'in_production', 10) returning id \gset cz_
+select set_config('tap.cz', :'cz_id', false);
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok((select cycle_started_on is null from public.orders where id = current_setting('tap.cy')::uuid), 'a Pending order has not started its cycle');
+select tap.ok((select cycle_days is null and cycle_started_on is null from public.orders_list where id = current_setting('tap.cy')::uuid), 'the Orders list shows no cycle time for a Pending order');
+select tap.ok((select cycle_started_on = date '2026-10-05' and cycle_days = current_date - date '2026-10-05' from public.orders_list where id = current_setting('tap.cz')::uuid), 'an order created In Production starts on its order date');
+select tap.affects($q$update public.orders set status = 'in_production' where id = current_setting('tap.cy')::uuid$q$, 1, 'a Pending order moves to In Production');
+select tap.ok((select cycle_started_on = (now() at time zone 'America/Chicago')::date from public.orders where id = current_setting('tap.cy')::uuid), 'the cycle starts on the day the order leaves Pending, not on its order date');
+select tap.ok((select cycle_days = greatest(current_date - cycle_started_on, 0) from public.orders_list where id = current_setting('tap.cy')::uuid), 'the Orders list counts from the day it left Pending');
+select tap.affects($q$update public.orders set cycle_started_on = date '2020-01-01' where id = current_setting('tap.cy')::uuid$q$, 1, 'a client tries to write the cycle start');
+select tap.ok((select cycle_started_on = (now() at time zone 'America/Chicago')::date from public.orders where id = current_setting('tap.cy')::uuid), 'clients cannot change the cycle start');
+select tap.affects($q$update public.orders set order_date = date '2026-09-01' where id = current_setting('tap.cy')::uuid$q$, 1, 'the order date of a started order is edited');
+select tap.ok((select cycle_started_on = (now() at time zone 'America/Chicago')::date from public.orders where id = current_setting('tap.cy')::uuid), 'editing the order date does not move a cycle that started when it left Pending');
+select tap.affects($q$update public.orders set order_date = date '2026-10-06' where id = current_setting('tap.cz')::uuid$q$, 1, 'the order date of an order that never was Pending is edited');
+select tap.ok((select cycle_started_on = date '2026-10-06' from public.orders where id = current_setting('tap.cz')::uuid), 'its cycle start follows the order date, as before');
+select tap.affects($q$update public.orders set status = 'pending' where id = current_setting('tap.cy')::uuid$q$, 1, 'an order goes back to Pending');
+select tap.ok((select cycle_days is null and cycle_started_on is not null from public.orders_list where id = current_setting('tap.cy')::uuid), 'while Pending again no cycle time shows, and the start is remembered');
+select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.cy')::uuid$q$, 1, 'it leaves Pending again');
+select tap.ok((select cycle_started_on = (now() at time zone 'America/Chicago')::date from public.orders where id = current_setting('tap.cy')::uuid), 'the clock carries on from the original start');
+select tap.affects($q$update public.orders set status = 'delivered' where id = current_setting('tap.cy')::uuid$q$, 1, 'the order is delivered');
+select tap.ok((select cycle_time_days = delivered_on - cycle_started_on from public.orders where id = current_setting('tap.cy')::uuid), 'the delivered cycle time counts from the start day');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
