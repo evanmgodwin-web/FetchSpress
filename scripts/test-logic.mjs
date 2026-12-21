@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","chartLabels"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -28,6 +28,7 @@ fs.writeFileSync(path.join(tmp, "wspick.mjs"), ts.transpileModule(fs.readFileSyn
 const wp = await import(pathToFileURL(path.join(tmp, "wspick.mjs")).href);
 fs.writeFileSync(path.join(tmp, "orderDraft.mjs"), ts.transpileModule(fs.readFileSync("src/lib/orderDraft.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 const cl = await import(pathToFileURL(path.join(tmp, "chartLabels.mjs")).href);
+const tk = await import(pathToFileURL(path.join(tmp, "tasks.mjs")).href);
 const od = await import(pathToFileURL(path.join(tmp, "orderDraft.mjs")).href);
 const le = await import(pathToFileURL(path.join(tmp, "orderLineEdit.mjs")).href);
 const cal = await import(pathToFileURL(path.join(tmp, "calendar.mjs")).href);
@@ -502,4 +503,26 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   const dot = cl.placeLabels([{ x: 100, y: 100, text: "$1.00" }], { ...o, obstacles: [{ l: 80, r: 120, t: 80, b: 95 }] });
   eq(dot[0].show, false, "chart labels: a label never covers a neighbouring mark");
   eq(cl.labelPriorities([2, 5, 1, 3]), [1, 2, 2, 3], "chart labels: newest, highest and lowest get the priority");
+}
+
+// ---- home to-do list (decision 175) ----
+{
+  eq(tk.checkTask("  Call supplier ", "2026-12-30"), { ok: true, title: "Call supplier", due: "2026-12-30" }, "tasks: a title is trimmed and a due date kept");
+  eq(tk.checkTask("Call supplier", ""), { ok: true, title: "Call supplier", due: null }, "tasks: the due date is optional");
+  eq(tk.checkTask("", "").fields, { title: "Enter what needs to be done." }, "tasks: a blank title is refused");
+  eq(tk.checkTask("x", "2026-02-30").fields, { due: "Choose a real date." }, "tasks: an impossible date is refused");
+  eq(Object.keys(tk.checkTask(" ", "nope").fields).sort(), ["due", "title"], "tasks: every problem is returned at once");
+  eq(tk.checkTask("x".repeat(301), "").ok, false, "tasks: a title over 300 characters is refused");
+  const rows = [
+    { id: "a", title: "A", due_on: null, status: "open", completed_at: null, created_at: "2026-12-01" },
+    { id: "b", title: "B", due_on: "2026-12-30", status: "open", completed_at: null, created_at: "2026-12-02" },
+    { id: "c", title: "C", due_on: "2026-12-22", status: "open", completed_at: null, created_at: "2026-12-03" },
+    { id: "d", title: "D", due_on: null, status: "completed", completed_at: "2026-12-10T10:00:00Z", created_at: "2026-11-01" },
+    { id: "e", title: "E", due_on: null, status: "completed", completed_at: "2026-12-15T10:00:00Z", created_at: "2026-11-02" },
+    { id: "f", title: "F", due_on: null, status: "on_hold", completed_at: null, created_at: "2026-12-04" },
+  ];
+  eq(tk.tasksFor(rows, "open").map((r) => r.id), ["c", "b", "a"], "tasks: Open shows the soonest due first and undated last");
+  eq(tk.tasksFor(rows, "completed").map((r) => r.id), ["e", "d"], "tasks: Completed shows the latest finished first");
+  eq(tk.tasksFor(rows, "on_hold").map((r) => r.id), ["f"], "tasks: each tab shows only its own status");
+  eq([tk.dueState(null, "2026-12-20"), tk.dueState("2026-12-19", "2026-12-20"), tk.dueState("2026-12-20", "2026-12-20"), tk.dueState("2026-12-21", "2026-12-20")], ["none", "overdue", "today", "later"], "tasks: due date against today");
 }

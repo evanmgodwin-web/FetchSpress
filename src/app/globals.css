@@ -934,3 +934,21 @@ button.setuse:hover{border-color:var(--accent);color:var(--accent)}
 .ch-val.hid{opacity:0;pointer-events:none;transition:opacity .12s}
 .ch-pt:hover .ch-val.hid,.ch-pt:focus .ch-val.hid,.ch-pt:focus-within .ch-val.hid{opacity:1}
 .ch-pt{outline:none}
+/* Home to-do list (decision 175) */
+.todoadd{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
+.todoadd .tdtitle{flex:1 1 260px;min-width:0}.todoadd .tdtitle input{width:100%}
+.todoadd .tddue{flex:0 1 210px}.todoadd>button{flex:none}
+.todolist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.tdrow{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid var(--line);border-radius:0}
+.tdrow:hover{background:var(--surface2)}
+.tdrow.editing:hover{background:none}
+.tdcheck{flex:none;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--line2);background:var(--surface);display:grid;place-items:center;color:#fff}
+.tdcheck:hover{border-color:var(--accent);background:var(--accent-soft)}
+.tdcheck.on{background:var(--accent);border-color:var(--accent)}.tdcheck svg{width:14px;height:14px;stroke-width:2.6}
+.tdtext{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.tdname{font-weight:600;overflow-wrap:anywhere}
+.tdrow.done .tdname{color:var(--muted);text-decoration:line-through}
+.tdact{display:flex;align-items:center;gap:2px;flex:none}
+button.tdico{width:34px;height:34px;min-height:0;padding:0;display:grid;place-items:center;border:0;background:none;border-radius:8px;color:var(--muted)}
+button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.danger:hover{background:var(--bad-bg);color:var(--bad)}
+.tdedit{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;width:100%}
+.tdedit .tdtitle{flex:1 1 240px;min-width:0}.tdedit .tdtitle input{width:100%}.tdedit .tddue{flex:0 1 210px}

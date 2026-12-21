@@ -1245,5 +1245,31 @@ select tap.login('33333333-3333-4333-8333-333333333333');
 select tap.ok((select count(*) = 0 from public.product_last_activity(current_setting('tap.ws_a')::uuid, array[current_setting('tap.la_x')::uuid])), 'another workspace gets no last activity for these products');
 select tap.logout();
 
+-- ---- Home to-do list (decision 175) ----
+select tap.login('22222222-2222-4222-8222-222222222222');
+insert into public.tasks (workspace_id, title, due_on) values (current_setting('tap.ws_a')::uuid, 'Call the freight forwarder', '2026-12-30');
+insert into public.tasks (workspace_id, title) values (current_setting('tap.ws_a')::uuid, 'Renew domain');
+select tap.count_is($q$select 1 from public.tasks$q$, 2, 'a Member can add tasks and see them');
+select tap.ok((select status = 'open' and completed_at is null and created_by is not null from public.tasks where title = 'Renew domain'), 'a new task is Open, not completed, and remembers who added it');
+select tap.throws($q$insert into public.tasks (workspace_id, title) values (current_setting('tap.ws_a')::uuid, '   ')$q$, '23514', 'a blank task is refused');
+select tap.throws($q$insert into public.tasks (workspace_id, title, status) values (current_setting('tap.ws_a')::uuid, 'x', 'done')$q$, '23514', 'an unknown task status is refused');
+update public.tasks set status = 'completed' where title = 'Renew domain';
+select tap.ok((select completed_at is not null from public.tasks where title = 'Renew domain'), 'completing a task stamps the completed time');
+update public.tasks set status = 'on_hold' where title = 'Renew domain';
+select tap.ok((select completed_at is null and status = 'on_hold' from public.tasks where title = 'Renew domain'), 'moving a completed task on hold clears the completed time');
+update public.tasks set status = 'open', due_on = '2027-01-15' where title = 'Renew domain';
+select tap.ok((select status = 'open' and due_on = '2027-01-15' from public.tasks where title = 'Renew domain'), 'a task can go back to Open and take a new due date');
+select tap.throws($q$update public.tasks set workspace_id = current_setting('tap.ws_b')::uuid where title = 'Renew domain'$q$, '23514', 'a task cannot move to another workspace');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.tasks$q$, 0, 'another workspace cannot see these tasks');
+select tap.throws($q$insert into public.tasks (workspace_id, title) values (current_setting('tap.ws_a')::uuid, 'Sneaky')$q$, '42501', 'another workspace cannot add tasks here');
+select tap.affects($q$update public.tasks set status = 'completed'$q$, 0, 'another workspace cannot change these tasks');
+select tap.affects($q$delete from public.tasks$q$, 0, 'another workspace cannot delete these tasks');
+select tap.logout();
+select tap.login('22222222-2222-4222-8222-222222222222');
+select tap.affects($q$delete from public.tasks where title = 'Renew domain'$q$, 1, 'a Member can delete a task');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
