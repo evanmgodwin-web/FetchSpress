@@ -200,7 +200,7 @@ async function HomePage() {
       </CollapsibleCard>
     ) },
     { id: "home-reorder", label: "Reorder soon", node: (
-      <CollapsibleCard id="home-reorder" heading="Reorder soon" className="tone-sand" aside={pin("home-reorder", <Link href="/inventory">Open Inventory</Link>)} hint={plural(reorder.length, "product")}>
+      <CollapsibleCard id="home-reorder" heading="Reorder soon" aside={pin("home-reorder", <Link href="/inventory">Open Inventory</Link>)} hint={plural(reorder.length, "product")}>
         {reorder.length ? (
           <RowCardList>
             {reorder.map((l) => (

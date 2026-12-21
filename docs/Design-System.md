@@ -57,9 +57,7 @@ On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens
 - **Ground and accent.** Warm paper ground (`--bg`), white surface (`--surface`), sand (`--sand`, also `--accent-soft`), one moss accent (`--accent`). Headings are Fraunces (`--serif`); everything else is DM Sans; figures in tables stay tabular.
 - **Every kind of container has its own treatment. Do not add a new tinted fill: pick the treatment that fits, or ask for a new one.**
   - **Open figures** (`.statrow` / `.stat`): serif numbers sitting straight on the page, divided by hairlines on wide screens, small raised cards on phones.
-  - **White raised card** (`.card`, the default): white, large radius, soft shadow. Cards inside a card are flat sand-tinted with a hairline.
-  - **Sand card** (`.card.tone-sand`): a calm second surface for a list that sits beside white cards (Reorder soon).
-  - **Ruled list** (`.card.todo`): no card at all, a heavy rule on top (To-do).
+  - **White raised card** (`.card`, the default): white, large radius, soft shadow. Every card on Home is one, including Reorder soon and To-do (decision 194). Cards inside a card are flat sand-tinted with a hairline.
   - **Dark panel** (`.card.ai-panel`): AI-written content only (Daily summary). Inside it, insight cards are lifted dark tiles and the privacy note is dashed. Indigo (`--ai`) is reserved for AI content; on the dark panel it is the lighter lavender.
 - Status labels (`.lbl-*`) are pills; buttons, chips and segmented controls are pills; fields and cards are rounded rectangles.
 - Navigation: a pill-shaped current item on a sand fill beside the page (wide screens), a floating pill tab bar (phones).
