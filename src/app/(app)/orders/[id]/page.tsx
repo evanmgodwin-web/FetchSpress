@@ -22,6 +22,7 @@ import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
 import { addOrderDocument } from "../document-actions";
 import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
+import { DataTable } from "@/components/DataTable";
 
 export const dynamic = "force-dynamic";
 
@@ -253,8 +254,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
           <section className="card" id="lines">
             <header><h3>Products</h3>{locked ? <Chip tone="muted">Locked: active payment exists</Chip> : <span className="muted small">Editable until the first active payment</span>}</header>
             {locked ? (
-              <div className="tw">
-                <table>
+              <DataTable>
                   <thead><tr><th aria-label="Picture"></th><th>Product (snapshot)</th><th>SKU</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th></tr></thead>
                   <tbody>
                     {lines.map((l) => (
@@ -268,8 +268,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </DataTable>
             ) : (
               <OrderLinesEditor
                 key={lines.map((l) => `${l.id}:${l.quantity}:${l.unit_cost}`).join("|")}
@@ -282,8 +281,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
           <section className="card" id="record-payment">
             <header><h3>Payments</h3></header>
             {payments.length === 0 ? <p className="muted">No payments recorded yet.</p> : (
-              <div className="tw">
-                <table className="stackable">
+              <DataTable className="stackable">
                   <thead><tr><th>Date</th><th>Type</th><th className="num">Amount</th><th>Confirmation</th><th></th></tr></thead>
                   <tbody>
                     {payments.map((p) => (
@@ -305,8 +303,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </DataTable>
             )}
             <hr style={{ margin: "16px 0" }} />
             <ActionForm name="orders.recordPayment" success="Payment recorded" reset className="stack" guard>

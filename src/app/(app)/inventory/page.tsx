@@ -18,6 +18,7 @@ import { undoBreak } from "./actions";
 import { timedPage } from "@/lib/timingPage";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
+import { DataTable } from "@/components/DataTable";
 
 export const dynamic = "force-dynamic";
 
@@ -86,8 +87,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
       {totalAll === 0 ? (
         <div className="empty">No products yet.</div>
       ) : (
-        <div id="invlist" className="tablewrap otablewrap invwrap">
-          <table className="otable invtable">
+        <DataTable kind="list" id="invlist" wrapClassName="invwrap" className="invtable">
             <thead><tr>{th("Product", "name")}{th("In stock", "cartons", "num")}<th>Status</th><th className="num"><span className="sr">Actions</span></th></tr></thead>
             <tbody>
               {products.map((p) => {
@@ -114,8 +114,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
                 );
               })}
             </tbody>
-          </table>
-        </div>
+          </DataTable>
       )}
       {totalAll > 0 && products.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
       <div className="empty" data-live-empty data-hide />

@@ -24,6 +24,7 @@ import { requireWorkspace } from "@/lib/workspace";
 import { parseShow } from "@/lib/productShow";
 import { AllCheck, BulkBar, RowCheck, SelectionProvider } from "@/components/ProductSelection";
 import { timedPage } from "@/lib/timingPage";
+import { DataTable } from "@/components/DataTable";
 
 type Product = { archived_at?: string | null; id: string; name: string; sku: string; gtin: string | null; msrp: number | null; category_id: string | null; subcategory_id: string | null; primary_image_file_id: string | null };
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
@@ -160,8 +161,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
       ) : (
         <div id="viewroot" className={view === "cards" ? "cardsview" : undefined}>
           <SortBar options={[["name", "Name"], ["category", "Category"], ["supplier", "Supplier"], ["msrp", "MSRP"], ["cartons", "In stock"], ["activity", "Last activity"]]} sel={sort} hrefFor={(k) => sortHref("/catalogue", keep, sort, k, pageSize)} />
-          <div className="otablewrap">
-            <table className="otable qvtable">
+          <DataTable kind="list" className="qvtable">
               <thead>
                 <tr><th className="selcol"><AllCheck ids={ids} /></th>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("In stock", "cartons", "num")}<th>Status</th>{th("Last activity", "activity", "c-act")}<th className="num"><span className="sr">More actions</span></th></tr>
               </thead>
@@ -187,8 +187,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+</DataTable>
           <div className="cardgrid pgrid ocards">
             {products.map((p) => {
               const lv = levels.get(p.id);

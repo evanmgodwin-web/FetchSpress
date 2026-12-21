@@ -11,6 +11,7 @@ import { redirect } from "next/navigation";
 import { fmtDate, money } from "@/lib/format";
 import { SOON_DAYS, forecastBuckets, historyBuckets, isoAdd, readyInfo, readyText, rollup, todayIn, type Paid, type Projected } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
+import { DataTable } from "@/components/DataTable";
 
 export const dynamic = "force-dynamic";
 
@@ -83,8 +84,7 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
       <div className="listpage">
         {head}
         {rowsP.length === 0 ? <div className="empty">No payments recorded yet.</div> : (
-          <div className="tablewrap flat">
-            <table>
+          <DataTable kind="page">
               <thead><tr>{th("Date", "date")}{th("Order", "order")}{th("Supplier", "supplier")}{th("Type", "type")}{th("Confirmation", "confirmation")}{th("Amount", "amount", "num")}</tr></thead>
               <tbody>
                 {rowsP.map((p) => {
@@ -101,8 +101,7 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+            </DataTable>
         )}
         {rowsP.length > 0 && <Pagination base="/finances" params={{ tab: "payments", ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={totalP} noun="payments" />}
       </div>
@@ -163,8 +162,7 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
             {filters.map(([k, l, n]) => <Link key={k} href={href({ f: k === "next" ? undefined : k })} className={`chip${f === k ? " on" : ""}`}>{l} <small>{n}</small></Link>)}
           </div>
           {rows.length ? (
-            <div className="tablewrap flat">
-              <table>
+            <DataTable>
                 <thead><tr><th>Due</th><th>Order</th><th>Supplier</th><th>Production</th><th>When</th><th className="num">Balance</th></tr></thead>
                 <tbody>
                   {rows.map((x) => {
@@ -183,8 +181,7 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
                   })}
                   <tr><td colSpan={5} className="num muted">Total</td><td className="num"><b>{fmt(rowTotal)}</b></td></tr>
                 </tbody>
-              </table>
-            </div>
+              </DataTable>
           ) : <div className="empty">{R.list.length ? "Nothing in this range." : "No outstanding product balances, so there is nothing to forecast."}</div>}
           <p className="muted small">Balance is the product subtotal minus deposits and balance payments. Freight is excluded. Due date is the order date plus production business days (weekends skipped, holidays not modeled).</p>
         </section>

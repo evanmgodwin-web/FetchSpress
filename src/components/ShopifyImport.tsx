@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
 import { ignoreVariants, importBatch, importImages, loadShopifyFeed, restoreVariants, type ImportResult } from "@/app/(app)/catalogue/import/actions";
 import { emptyUndo, saveUndo, undoSize } from "@/lib/importUndo";
+import { DataTable } from "@/components/DataTable";
 import {
   DEFAULT_MAP, SOURCES, SYNC_MAP, TARGETS, buildReview, mapErrors, readShopifyCsv, willImport,
   type Existing, type FeedProduct, type Lookups, type ReviewRow, type SourceKey, type TargetKey,
@@ -217,8 +218,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
           {notes.map((n) => <div key={n} className="errs" role="status">{n}</div>)}
           <h3>Map fields</h3>
           <p className="muted">Choose where each Shopify field goes. The defaults suit most stores.</p>
-          <div className="tw">
-            <table className="mapt">
+          <DataTable className="mapt">
               <thead><tr><th>Shopify field</th><th>Example</th><th>Our field</th></tr></thead>
               <tbody>
                 {SOURCES.filter((s) => s.key !== "collection" || fromStore).map((s) => (
@@ -242,8 +242,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
                   </td>
                 </tr>}
               </tbody>
-            </table>
-          </div>
+            </DataTable>
           {fromStore ? (
             <p className="small muted notes-i"><b>Collections → Category:</b> each product is placed in the first collection it belongs to (Shopify's automatic “Home page” collection is skipped). Products in no collection get no category from this field. Vendor is set to “Do not import” so Category is not filled twice; change either one if you prefer.</p>
           ) : (
@@ -283,8 +282,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
               <button key={k} type="button" className="chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>
             ))}
           </div>
-          <div className="tw">
-            <table className="impt">
+          <DataTable className="impt">
               <thead><tr><th><span className="sr">Include</span></th><th>Product</th><th>SKU</th><th>Result</th><th className="num">MSRP</th><th className="num">Suggested cost</th><th>Notes</th>{fromStore && <th><span className="sr">Ignore</span></th>}</tr></thead>
               <tbody>
                 {shown.slice(0, SHOW).map((x) => {
@@ -314,8 +312,7 @@ export function ShopifyImport({ existing, lookups, currency, workspaceId, connec
                 })}
                 {shown.length === 0 && <tr><td colSpan={fromStore ? 8 : 7} className="muted">Nothing in this view.</td></tr>}
               </tbody>
-            </table>
-          </div>
+            </DataTable>
           {shown.length > SHOW && <p className="small muted">Showing the first {SHOW} of {shown.length} rows. All of them are still imported.</p>}
           {progress && <FunLoader kind="import" label={`Importing ${progress.what}`} done={progress.done} total={progress.total} />}
           <div className="row" style={{ justifyContent: "space-between" }}>

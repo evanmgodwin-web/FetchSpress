@@ -17,6 +17,7 @@ import { loadOrdersPage } from "@/lib/orderData";
 import { pagingHref, parsePaging } from "@/lib/paging";
 import { setSupplierPhoto } from "../photo-actions";
 import { timedPage } from "@/lib/timingPage";
+import { DataTable } from "@/components/DataTable";
 
 export const dynamic = "force-dynamic";
 
@@ -69,8 +70,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
           {history.orders.length === 0 ? (
             <div className="empty">{search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this supplier yet."}</div>
           ) : (
-            <div className="tw">
-              <table>
+            <DataTable>
                 <thead><tr><th>Order</th><th>Status</th><th>Est. completion</th><th className="num">Total</th><th className="num">Paid</th><th className="num">Balance</th></tr></thead>
                 <tbody>
                   {history.orders.map((o) => (
@@ -84,8 +84,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </DataTable>
           )}
           <div className="empty" data-live-empty data-hide />
           {history.orders.length > 0 && <Pagination base={`/suppliers/${id}`} params={{ q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={history.total} noun="orders" />}

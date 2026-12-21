@@ -31,6 +31,7 @@ import { requireWorkspace } from "@/lib/workspace";
 import { setProductImage } from "../image-actions";
 import { addProductAttachment } from "../attachment-actions";
 import { timedPage } from "@/lib/timingPage";
+import { DataTable } from "@/components/DataTable";
 
 export const dynamic = "force-dynamic";
 
@@ -260,8 +261,7 @@ async function ProductPage({ params, searchParams }: {
           <section className="card">
             <header><h3>Order history</h3></header>
             {history.length === 0 ? <p className="empty">This product has not been ordered yet.</p> : (
-              <div className="histwrap">
-                <table className="otable hist">
+              <DataTable className="otable hist">
                   <thead><tr><th>Order</th><th>Date</th><th>Supplier</th><th className="num">Qty</th><th className="num">Unit cost</th><th>Status</th></tr></thead>
                   <tbody>
                     {history.map((h) => (
@@ -275,8 +275,7 @@ async function ProductPage({ params, searchParams }: {
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </DataTable>
             )}
           </section>
         </div>
