@@ -173,7 +173,7 @@ a.ocard:hover,.pcard:hover,a.scard:hover{border-color:var(--accent);text-decorat
 .otable th{position:sticky;top:0;z-index:2;background:var(--surface2);border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.02em;color:var(--muted);font-weight:700}
 .otable td{border-top:0;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
 .otable tbody tr:last-child td{border-bottom:0}
-.otable tbody tr{cursor:pointer}.otable tbody tr:hover{background:var(--accent-soft)}
+.otable tbody tr{cursor:pointer}
 .otable td.sup{white-space:normal;min-width:96px;font-weight:600}.who{display:flex;align-items:center;gap:10px;min-width:0;white-space:normal}.who .avatar{width:32px;height:32px;font-size:13px}.who b{display:block;font-weight:600}.who .small{display:block}.tfoot{padding:10px 2px;color:var(--muted);font-size:13px;font-weight:500}.otablewrap + .tfoot{display:none}@media(min-width:900px){.otablewrap + .tfoot{display:block}}.otable td.sup .lbl{display:inline-block;margin-top:3px;white-space:nowrap}
 .otable .ono{font-family:var(--mono);font-weight:600;font-size:13px;color:var(--ink)}
 .otable .bal{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
@@ -185,7 +185,7 @@ table{border-collapse:collapse;width:100%}
 th{font-size:11.5px;color:var(--muted);text-align:left;font-weight:700;padding:8px 10px;white-space:nowrap;text-transform:uppercase;letter-spacing:.05em}
 th.num{text-align:right}
 td{padding:10px;border-top:1px solid var(--line);vertical-align:top}
-tbody tr[data-go]{cursor:pointer}tbody tr[data-go]:hover{background:var(--surface2)}
+tbody tr[data-go]{cursor:pointer}
 tr.void td{color:var(--muted);text-decoration:line-through} tr.void td.keep{text-decoration:none}
 @media(max-width:700px){
   table.stackable,table.stackable tbody,table.stackable tr,table.stackable td{display:block;width:100%}
@@ -265,7 +265,6 @@ button.primary:hover{background:var(--accent-dk)}
   .otablewrap{border:0;border-radius:0;background:none;max-height:none;overflow:visible}
   .otable th{position:static;background:none;text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--line)}
   .otable td{border-bottom:1px solid var(--line)}
-  .otable tbody tr:hover{background:var(--surface2)}
   .otable tbody tr:last-child td{border-bottom:1px solid var(--line)}
   .who .avatar{width:34px;height:34px}
   .appbar{border-bottom:0;background:var(--surface)}
@@ -548,7 +547,6 @@ form[aria-busy="true"]{opacity:.6;pointer-events:none}
 /* product quick view (decision 89) */
 .qvimg{border-radius:10px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);aspect-ratio:4/3;display:grid;place-items:center}.qvimg img{width:100%;height:100%;object-fit:contain;display:block}
 tr[data-qv],.pcard[data-qv]{cursor:pointer}
-tr[data-qv]:hover td{background:var(--surface2)}
 tr[data-qv]:focus-visible,.pcard[data-qv]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 div.pcard{cursor:pointer}
 .pcardopen{margin-left:auto;font-size:13px;font-weight:600;white-space:nowrap}
@@ -1223,6 +1221,8 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
   .dtwrap:has(>.stackable){border:0;background:none;border-radius:0;box-shadow:none;overflow:visible}
   .dtable.stackable>tbody>tr>td,.dtable.stackable>tbody>tr>:first-child,.dtable.stackable>tbody>tr>:last-child{padding:4px 12px;border:0}
 }
+/* Row hover: the one hover state for every table row (the Catalogue's): a soft fill on each cell of the hovered row. */
+@media (hover:hover){.dtable>tbody>tr:hover>td{background:var(--surface2)}}
 
 /* Static metric tiles (decision 204): the Home tile look without the button behaviour. */
 :where(html:not([data-look="classic"])) .tilestat:hover{background:rgba(255,253,249,.55);box-shadow:none}

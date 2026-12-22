@@ -154,6 +154,8 @@ for (const f of srcFiles) {
   check(cat.includes('<RowMenu') && inv.includes('<RowMenu') && cat.includes('/edit`') && cat.includes('stockLabel('), 'Catalogue and Inventory rows have the overflow menu and show stock as "N ctn"');
   check(!/carton left<\/Chip>/.test(cat + inv), 'Reorder status says just Reorder');
   check(/<DataTable kind="list" selectable/.test(cat) && /SelectionBar/.test(readFileSync(join(root, 'src', 'components', 'ProductSelection.tsx'), 'utf8')) && /export function (RowSelect|SelectAll|SelectionBar)/.test(readFileSync(join(root, 'src', 'components', 'TableSelection.tsx'), 'utf8')), 'Catalogue selection uses the shared DataTable selectable pattern');
+  const cssAll = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(/\.dtable>tbody>tr:hover>td\{background:var\(--surface2\)\}/.test(cssAll) && !/\.otable tbody tr:hover/.test(cssAll), 'every table row uses the one DataTable hover state');
   check(/averageCycle\(/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8')) && /status === "delivered" && o\.delivered_on/.test(readFileSync(join(root, 'src', 'lib', 'forecast.ts'), 'utf8')), 'supplier average cycle time counts only Delivered orders');
   const supPage = readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8');
   check(supPage.includes('<StatTiles') && !supPage.includes('<h3>Summary</h3>'), 'supplier page shows its summary as metric tiles');
