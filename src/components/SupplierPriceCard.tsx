@@ -112,7 +112,7 @@ export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, na
               setSaving(true);
               marginForm.current?.requestSubmit();
             }}
-          >{saving ? "Saving…" : "Use for margin"}</button>
+          ><StarIcon />{saving ? "Saving…" : "Use for margin"}</button>
         )}
         {locked && <span className="sr">Only supplier, so margin uses this price.</span>}
       </ActionForm>
