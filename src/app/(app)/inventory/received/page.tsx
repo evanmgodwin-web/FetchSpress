@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { Pagination } from "@/components/Pagination";
 import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { timedPage } from "@/lib/timingPage";
+import { DataTable } from "@/components/DataTable";
 
 export const dynamic = "force-dynamic";
 
@@ -43,8 +44,7 @@ async function ReceivedPage({ searchParams }: { searchParams: Promise<{ page?: s
       {receipts.length === 0 ? (
         <div className="empty">Nothing received yet. Open a delivered order and choose Receive Inventory.</div>
       ) : (
-        <div className="tablewrap">
-          <table>
+        <DataTable kind="page">
             <thead><tr>{th("Receipt", "receipt")}{th("Received", "received")}{th("Order", "order")}{th("Products", "products", "num")}{th("Cartons", "cartons", "num")}{th("Photos", "photos")}</tr></thead>
             <tbody>
               {receipts.map((r) => (
@@ -58,8 +58,7 @@ async function ReceivedPage({ searchParams }: { searchParams: Promise<{ page?: s
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </DataTable>
       )}
       {receipts.length > 0 && <Pagination base="/inventory/received" params={sortParams(sort)} page={pageNo} pageSize={pageSize} total={total} noun="receipts" />}
     </div>

@@ -7,11 +7,12 @@ import type { SortSel } from "@/lib/sort";
  * the next reverses it, the next puts the list back in its normal order. The arrow beside the title shows the way; it is
  * faint on hover for a column that is not sorted. Build `href` with sortHref() so the search, filters and page size are kept.
  */
-export function SortTh({ label, col, sel, href, className }: { label: ReactNode; col: string; sel: SortSel; href: string; className?: string }) {
+export function SortTh({ label, col, sel, href, className, lead }: { label: ReactNode; col: string; sel: SortSel; href: string; className?: string; lead?: ReactNode }) {
   const on = sel?.key === col;
   const dir = on ? sel.dir : undefined;
   return (
     <th className={className} aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}>
+      {lead}
       <Link href={href} data-keep-q className={`sorth${on ? ` on ${dir}` : ""}`}>
         <span>{label}</span>
         <svg viewBox="0 0 10 14" aria-hidden="true"><path className="u" d="M5 1L9 6H1z" /><path className="d" d="M5 13L1 8h8z" /></svg>

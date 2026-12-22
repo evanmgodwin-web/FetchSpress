@@ -11,7 +11,7 @@ import type { QuickViewData } from "@/lib/quickView";
 
 const STOCK: Record<string, { label: string; tone: ChipTone }> = {
   none: { label: "No stock recorded", tone: "neutral" }, out: { label: "Out of stock · reorder", tone: "bad" },
-  reorder: { label: "Reorder · 1 carton left", tone: "bad" }, ok: { label: "In stock", tone: "good" },
+  reorder: { label: "Reorder", tone: "bad" }, ok: { label: "In stock", tone: "good" },
 };
 const IGNORE = "a, button, input, select, textarea, label, summary, [data-qv-ignore]";
 

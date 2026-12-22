@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RowMenu } from "@/components/RowMenu";
 import { SortTh } from "@/components/SortTh";
 import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
@@ -17,6 +18,7 @@ import { undoBreak } from "./actions";
 import { timedPage } from "@/lib/timingPage";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
+import { DataTable } from "@/components/DataTable";
 
 export const dynamic = "force-dynamic";
 
@@ -85,9 +87,8 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
       {totalAll === 0 ? (
         <div className="empty">No products yet.</div>
       ) : (
-        <div id="invlist" className="tablewrap">
-          <table className="invtable">
-            <thead><tr>{th("Product", "name")}{th("Cartons on hand", "cartons", "num")}<th>Status</th><th className="num">Action</th></tr></thead>
+        <DataTable kind="list" id="invlist" wrapClassName="invwrap" className="invtable">
+            <thead><tr>{th("Product", "name")}{th("In stock", "cartons", "num")}<th>Status</th><th className="num"><span className="sr">Actions</span></th></tr></thead>
             <tbody>
               {products.map((p) => {
                 const lv = levels.get(p.id);
@@ -100,21 +101,20 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
                     <td>
                       {!lv || lv.stock_status === "none" ? <Chip>No stock recorded</Chip>
                         : lv.stock_status === "out" ? <Chip tone="bad">Out of stock · reorder</Chip>
-                        : lv.stock_status === "reorder" ? <Chip tone="bad">Reorder · 1 carton left</Chip>
+                        : lv.stock_status === "reorder" ? <Chip tone="bad">Reorder</Chip>
                         : <Chip tone="good">In stock</Chip>}
                     </td>
                     <td className="num">
                       <span className="rowacts">
-                        <Link className="btn" href={`/orders/new?product=${p.id}`} data-tip={`Start a new order with ${p.name}`}>New order</Link>
                         <BreakCarton productId={p.id} productName={p.name} cartons={n} />
+                        <RowMenu label={`More actions for ${p.name}`} items={[{ label: "New order", href: `/orders/new?product=${p.id}` }, { label: "Edit product", href: `/catalogue/${p.id}/edit` }]} />
                       </span>
                     </td>
                   </tr>
                 );
               })}
             </tbody>
-          </table>
-        </div>
+          </DataTable>
       )}
       {totalAll > 0 && products.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
       <div className="empty" data-live-empty data-hide />

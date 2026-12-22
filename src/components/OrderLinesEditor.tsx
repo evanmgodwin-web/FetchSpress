@@ -15,6 +15,7 @@ import { matchesSearch, searchText } from "@/lib/liveSearch";
 import { costPrompt, parseCost, type OrderHit } from "@/lib/orderDraft";
 import { useToast } from "@/components/Toast";
 import { checkLineRows, isEdited, validCost, validQty, type NewLine } from "@/lib/orderLineEdit";
+import { DataTable } from "@/components/DataTable";
 
 export type EditorLine = { id: string; productId: string; name: string; sku: string; qty: string; cost: string; image: string | null };
 type Props = { orderId: string; supplierId: string; supplierName: string; currency: string; lines: EditorLine[]; linked: OrderHit[]; /** The supplier's current catalogue cost for each product already on the order. */ catalogue: Record<string, number> };
@@ -114,8 +115,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
           {(asking ?? []).map((a) => <li key={a.id}><b>{a.name}</b><span className="muted small"> {a.from === null ? `not priced by ${supplierName} yet, would be linked at ${a.to}` : `${a.from} to ${a.to}`}</span></li>)}
         </ul>
       </ConfirmDialog>
-      <div className="tw">
-        <table>
+      <DataTable>
           <thead><tr><th aria-label="Picture"></th><th>Product (snapshot)</th><th>SKU</th><th className="num">Qty</th><th className="num">Unit cost</th><th className="num">Line total</th><th aria-label="Remove"></th></tr></thead>
           <tbody>
             {lines.map((l) => {
@@ -162,8 +162,7 @@ export function OrderLinesEditor({ orderId, supplierId, supplierName, currency, 
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </DataTable>
       <div className="linesbar">
         <button type="button" onClick={addRow}>+ Add product</button>
         <button type="button" className="primary" disabled={!dirty || busy || pending} onClick={() => void save()}>{busy || pending ? "Saving…" : "Save"}</button>

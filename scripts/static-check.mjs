@@ -149,6 +149,15 @@ for (const f of srcFiles) {
   check(/fs:home-pins/.test(board) && /PanelActions/.test(board) && /aria-pressed/.test(board), 'Home tiles open cards that can be pinned (decision 190)');
   check(!/\btitle=/.test(board), 'HomeBoard uses data-tip, not title=');
   check(readFileSync(join(root, 'src', 'components', 'TodoList.tsx'), 'utf8').includes('<LocalPager') && /TODO_PAGE_SIZE = 6/.test(readFileSync(join(root, 'src', 'components', 'TodoList.tsx'), 'utf8')), 'the To-do list pages, 6 rows by default');
+  const cat = readFileSync(join(root, 'src', 'app', '(app)', 'catalogue', 'page.tsx'), 'utf8');
+  const inv = readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8');
+  check(cat.includes('<RowMenu') && inv.includes('<RowMenu') && cat.includes('/edit`') && cat.includes('stockLabel('), 'Catalogue and Inventory rows have the overflow menu and show stock as "N ctn"');
+  check(!/carton left<\/Chip>/.test(cat + inv), 'Reorder status says just Reorder');
+  check(!/selcol/.test(cat) && /\.listpage>\.dtwrap/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'Catalogue has no reserved checkbox column and list pages scroll DataTable wrappers');
+  const strayTables = srcFiles.filter((f) => !f.endsWith('DataTable.tsx') && /<table[\s>]/.test(readFileSync(f, 'utf8')));
+  check(strayTables.length === 0, 'every table renders through DataTable (stray <table>: ' + strayTables.join(', ') + ')');
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(!/\.otable(?:\.[\w-]+)* (?:th|td)\b[^{]*\{[^}]*padding/.test(css), 'table cell padding is set only in the .dtable block');
   check(home.includes('<RowCardList>') && !home.includes('className="plain"'), 'Home lists use the row card');
   check(/tone: reorder\.length \? "alert"/.test(home), 'Reorder soon is red only when something needs reordering');
   check(!/id: "freight"[^\n]*tone: "(violet|alert)"/.test(home), 'Freight to record is not red');

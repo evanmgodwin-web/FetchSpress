@@ -18,6 +18,7 @@ import { pagingHref, parsePaging } from "@/lib/paging";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
+import { DataTable } from "@/components/DataTable";
 
 export const dynamic = "force-dynamic";
 
@@ -105,8 +106,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
         <div className="empty">{allCount === 0 ? "No orders yet. Use New order to create your first one." : search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this status."}</div>
       ) : (
         <div id="viewroot" className={cardsOnly ? "cardsview" : undefined}>
-          <div className="otablewrap">
-            <table className="otable">
+          <DataTable kind="list">
               <thead>
                 <tr>{th("Order", "order")}{th("Supplier", "supplier")}<th>Products</th>{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
               </thead>
@@ -136,8 +136,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+</DataTable>
           <div className="cardgrid ocards">
             {orders.map((o) => {
               const t = o.totals;
