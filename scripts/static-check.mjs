@@ -163,6 +163,8 @@ for (const f of srcFiles) {
   check(supPage.includes('<StatTiles') && !supPage.includes('<h3>Summary</h3>'), 'supplier page shows its summary as metric tiles');
   const spcCss = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
   check(!/\.spcard\.v2\.on\{/.test(spcCss) && /\.spgrid>\.spcard\.v2:hover\{background:var\(--surface2\)\}/.test(spcCss), 'supplier price cards: no highlighted default state, fill only on hover');
+  const sc = readFileSync(join(root, 'src', 'components', 'SupplierCarousel.tsx'), 'utf8');
+  check(sc.includes('<CarouselNav') && !sc.includes('carbtns') && readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'both carousels use the shared CarouselNav');
   check(!/selcol/.test(cat) && /\.listpage>\.dtwrap/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'Catalogue has no reserved checkbox column and list pages scroll DataTable wrappers');
   const strayTables = srcFiles.filter((f) => !f.endsWith('DataTable.tsx') && /<table[\s>]/.test(readFileSync(f, 'utf8')));
   check(strayTables.length === 0, 'every table renders through DataTable (stray <table>: ' + strayTables.join(', ') + ')');
