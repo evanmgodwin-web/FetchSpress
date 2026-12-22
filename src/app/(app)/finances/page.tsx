@@ -12,6 +12,7 @@ import { fmtDate, money } from "@/lib/format";
 import { SOON_DAYS, forecastBuckets, historyBuckets, isoAdd, readyInfo, readyText, rollup, todayIn, type Paid, type Projected } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
+import { WorkingCapitalTab } from "./WorkingCapital";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ const METHOD: Record<string, string> = { express: "Express", ocean_freight: "Oce
 
 async function FinancesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const tab = sp.tab === "history" ? "history" : sp.tab === "payments" ? "payments" : "projection";
+  const tab = sp.tab === "history" ? "history" : sp.tab === "payments" ? "payments" : sp.tab === "capital" ? "capital" : "projection";
   const group = sp.group === "month" ? "month" : "week";
   const { supabase, workspace } = await requireWorkspace();
   const cur = workspace.currency;
@@ -44,6 +45,7 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
         <Link href="/finances" className={`chip${tab === "projection" ? " on" : ""}`}>Projection</Link>
         <Link href="/finances?tab=history" className={`chip${tab === "history" ? " on" : ""}`}>History</Link>
         <Link href="/finances?tab=payments" className={`chip${tab === "payments" ? " on" : ""}`}>Payments</Link>
+        <Link href="/finances?tab=capital" className={`chip${tab === "capital" ? " on" : ""}`}>Working capital</Link>
       </div>
     </>
   );
@@ -107,6 +109,8 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
       </div>
     );
   }
+
+  if (tab === "capital") return <>{head}<WorkingCapitalTab supabase={supabase} workspace={workspace} /></>;
 
   const [suppliersRes, ordersRes] = await Promise.all([
     supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id),

@@ -9,6 +9,7 @@ import * as categories from "./(app)/catalogue/categories/actions";
 import * as suppliers from "./(app)/suppliers/actions";
 import * as workspace from "./(app)/workspace/actions";
 import * as inventory from "./(app)/inventory/actions";
+import { saveCapitalSaved } from "./(app)/finances/capital-actions";
 import { clearSupplierPhoto } from "./(app)/suppliers/photo-actions";
 import { clearProductImage } from "./(app)/catalogue/image-actions";
 import { setProductNotes } from "./(app)/catalogue/notes-actions";
@@ -37,6 +38,7 @@ const REGISTRY: Record<string, Act> = {
   "catalogue.removeImage": (fd) => clearProductImage(String(fd.get("id") ?? "")),
   "catalogue.removeAttachment": (fd) => removeProductAttachment(String(fd.get("product_id") ?? ""), String(fd.get("file_id") ?? "")),
   "orders.removeDocument": (fd) => removeOrderDocument(String(fd.get("order_id") ?? ""), String(fd.get("file_id") ?? "")),
+  "finances.saveCapitalSaved": saveCapitalSaved,
   "inventory.breakCarton": inventory.breakCarton, "inventory.undoBreak": inventory.undoBreak, "inventory.setCartons": inventory.setCartonsOnHand,
 };
 
