@@ -70,8 +70,32 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
         <StatTile label="Products priced" value={(productsPriced ?? 0).toLocaleString("en-US")} sub="priced by this supplier" />
         <StatTile label="Last order" size="sm" value={lastOrder ? fmtDate(lastOrder) : "—"} sub={lastOrder ? (() => { const d = daysBetween(lastOrder, today); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; })() : "no orders yet"} />
       </StatTiles>
-      <div className="cols rev">
-        <div className="stack">
+      <section className="card supdetails">
+        <header><h3>Details</h3></header>
+        <div className="supbody">
+          <div className="supphoto">
+            {photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoUrl} alt={`Contact photo for ${supplier.name}`} />
+            ) : (
+              <div className="noimg"><span>No contact photo yet</span></div>
+            )}
+            <div className="supphotoctl">
+              <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
+              {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
+            </div>
+          </div>
+          <dl className="supfields">
+            <div><dt>Contact</dt><dd>{supplier.contact_name ?? "—"}</dd></div>
+            <div><dt>Email</dt><dd>{supplier.email ? <a href={`mailto:${supplier.email}`}>{supplier.email}</a> : "—"}</dd></div>
+            <div><dt>Phone</dt><dd className="mono">{supplier.phone ?? "—"}</dd></div>
+            <div><dt>WhatsApp</dt><dd className="mono">{supplier.whatsapp ?? "—"}</dd></div>
+            <div><dt>Default production days</dt><dd>{supplier.default_production_days ? `${supplier.default_production_days} business days` : "—"}</dd></div>
+            <div className="wide"><dt>Address</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.address ?? "—"}</dd></div>
+            <div className="wide"><dt>Notes</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.notes ?? "—"}</dd></div>
+          </dl>
+        </div>
+      </section>
       <section className="card" id="order-history">
           <header className="row spread" style={{ marginBottom: 8 }}>
             <h3>Order history</h3>
@@ -99,34 +123,6 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
           <div className="empty" data-live-empty data-hide />
           {history.orders.length > 0 && <Pagination base={`/suppliers/${id}`} params={{ q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={history.total} noun="orders" />}
         </section>
-        </div>
-        <div className="stack">
-          <section className="card phero" aria-label="Contact photo">
-          {photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photoUrl} alt={`Contact photo for ${supplier.name}`} />
-          ) : (
-            <div className="noimg"><span>No contact photo yet. A photo of the person or their business card helps at the dock.</span></div>
-          )}
-          <div className="row pheroctl">
-            <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
-            {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
-          </div>
-        </section>
-          <section className="card">
-            <header><h3>Details</h3></header>
-            <dl className="kv">
-              <dt>Contact</dt><dd>{supplier.contact_name ?? "—"}</dd>
-              <dt>Email</dt><dd>{supplier.email ? <a href={`mailto:${supplier.email}`}>{supplier.email}</a> : "—"}</dd>
-              <dt>Phone</dt><dd className="mono">{supplier.phone ?? "—"}</dd>
-              <dt>WhatsApp</dt><dd className="mono">{supplier.whatsapp ?? "—"}</dd>
-              <dt>Address</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.address ?? "—"}</dd>
-              <dt>Default production days</dt><dd>{supplier.default_production_days ? `${supplier.default_production_days} business days` : "—"}</dd>
-              <dt>Notes</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.notes ?? "—"}</dd>
-            </dl>
-          </section>
-        </div>
-      </div>
     </>
   );
 }

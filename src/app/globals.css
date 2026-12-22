@@ -1230,3 +1230,18 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 :where(html:not([data-look="classic"])) .tilestat.t-alert:hover{background:var(--blush)}
 .tilestat.tilesm b,:where(html:not([data-look="classic"])) .tilestat.tilesm b{font-size:24px;line-height:1.55;white-space:nowrap}
 @media(min-width:900px){.statrow.tilerow{grid-template-columns:repeat(var(--tiles,5),minmax(0,1fr))}}
+
+/* Supplier page (decision 205): details with a small contact photo beside them, order history below. */
+.supdetails{margin-bottom:16px}
+.supbody{display:grid;grid-template-columns:150px minmax(0,1fr);gap:24px;align-items:start}
+.supphoto{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.supphoto img,.supphoto .noimg{width:150px;height:150px;border-radius:12px;border:1px solid var(--line);background:var(--surface2)}
+.supphoto img{display:block;object-fit:contain}
+.supphoto .noimg{display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;color:var(--muted);font-size:12.5px;font-weight:500}
+.supphotoctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.supfields{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px 28px}
+.supfields>div{min-width:0}
+.supfields dt{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+.supfields dd{margin:0;overflow-wrap:anywhere}
+.supfields .wide{grid-column:1 / -1}
+@media(max-width:700px){.supbody{grid-template-columns:minmax(0,1fr);gap:16px}}
