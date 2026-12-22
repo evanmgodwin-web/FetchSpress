@@ -6,6 +6,7 @@ import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
 import { RowMenu } from "@/components/RowMenu";
+import { ChipScroller } from "@/components/ChipScroller";
 import { stockLabel } from "@/lib/stock";
 import { loadMarginPcts } from "@/lib/marginData";
 import { Chip } from "@/components/Chip";
@@ -205,15 +206,14 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                       <div className="pname"><Link className="ptitlelink" href={`/catalogue/${p.id}`} data-tip={p.name}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
                       <span className="pcardmenu" data-qv-ignore><RowMenu label={`More actions for ${p.name}`} items={rowMenuItems(p.id)} /></span>
                     </div>
-                    <div className="tags">
+                    <ChipScroller>
                       {labelsOf(p.id).map((d) => <Chip key={d.key}>{d.label}</Chip>)}
                       {p.archived_at && <Chip>Archived</Chip>}
                       {labelsOf(p.id).length === 0 && <Chip>No category</Chip>}
-                      <StockTag lv={lv} />
-                    </div>
+                    </ChipScroller>
+                    {lv && <div className="tags"><StockTag lv={lv} /></div>}
                     <div className="psup small"><span className="muted">Supplier</span> <SupplierCell names={suppliersOf.get(p.id) ?? []} /></div>
                     <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Margin</span><b>{marginPcts.get(p.id) == null ? "—" : `${(marginPcts.get(p.id) as number).toFixed(1)}%`}</b></div><div><span>Last activity</span><b data-tip={lastCell(p.id)?.tip}>{lastCell(p.id)?.date ?? "—"}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div></div>
-                    <div className="rowacts"><Link className="pcardopen" href={`/orders/new?product=${p.id}`} data-tip={`Start a new order with ${p.name}`}>New order</Link><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></div>
                   </div>
                 </div>
               );
