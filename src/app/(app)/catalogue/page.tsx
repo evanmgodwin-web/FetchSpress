@@ -22,7 +22,7 @@ import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 import { parseShow } from "@/lib/productShow";
-import { BulkBar, RowCheck, SelectionProvider } from "@/components/ProductSelection";
+import { AllCheck, BulkBar, RowCheck, SelectionProvider } from "@/components/ProductSelection";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
 
@@ -163,7 +163,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
           <SortBar options={[["name", "Name"], ["category", "Category"], ["supplier", "Supplier"], ["msrp", "MSRP"], ["cartons", "In stock"], ["activity", "Last activity"]]} sel={sort} hrefFor={(k) => sortHref("/catalogue", keep, sort, k, pageSize)} />
           <DataTable kind="list" className="qvtable">
               <thead>
-                <tr>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("In stock", "cartons", "num")}<th>Status</th>{th("Last activity", "activity", "c-act")}<th className="num"><span className="sr">More actions</span></th></tr>
+                <tr><SortTh label="Product" col="name" sel={sort} className="prodhead" href={sortHref("/catalogue", keep, sort, "name", pageSize)} lead={<span className="headsel"><AllCheck ids={ids} /></span>} />{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("In stock", "cartons", "num")}<th>Status</th>{th("Last activity", "activity", "c-act")}<th className="num"><span className="sr">More actions</span></th></tr>
               </thead>
               <tbody>
                 {products.map((p) => {

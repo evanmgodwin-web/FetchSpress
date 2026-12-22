@@ -93,6 +93,13 @@ export function RowCheck({ id, name }: { id: string; name: string }) {
   return <input type="checkbox" className="selbox" checked={ids.has(id)} aria-label={`Select ${name}`} onChange={() => toggle(id)} />;
 }
 
+/** The select-all box in the Product column title; it shows only while products are selected (decision 200). */
+export function AllCheck({ ids: pageIds }: { ids: string[] }) {
+  const { ids, setMany } = useContext(Ctx);
+  const all = pageIds.length > 0 && pageIds.every((id) => ids.has(id));
+  return <input type="checkbox" className="selbox" checked={all} aria-label="Select every product on this page" onChange={(e) => setMany(pageIds, e.target.checked)} />;
+}
+
 function summary(deleted: number, kept: number): string {
   const d = `Deleted ${deleted} product${deleted === 1 ? "" : "s"}.`;
   return kept > 0 ? `${d} ${kept} ${kept === 1 ? "is" : "are"} still used by orders or stock, so ${kept === 1 ? "it was" : "they were"} kept. Archive ${kept === 1 ? "it" : "them"} instead.` : d;

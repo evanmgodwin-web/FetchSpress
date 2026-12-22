@@ -818,8 +818,18 @@ ul.plain.insights li{display:block}
    Checkboxes are hidden until the person points at the corner where one belongs or focuses it; once anything is selected every
    row and card shows an empty box. The box sits on the product picture (rows) or its corner (cards), so no column is reserved and every table lines up. */
 .thumbsel{position:relative;flex:none;display:block;line-height:0;min-width:34px;min-height:34px}
-.thumbsel .rowsel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.otable.qvtable .who{transition:transform .2s ease}
+/* The box sits centred on the picture; once something is selected every picture slides right and the box rests in the gutter it leaves (decision 200). */
+.thumbsel .rowsel{position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);display:flex;transition:left .2s ease}
 .thumbsel .selbox{background:var(--surface);border-radius:4px;box-shadow:0 0 0 3px var(--surface)}
+.selecting .qvtable .who{transform:translateX(28px);width:calc(100% - 28px)}
+.selecting .thumbsel .rowsel{left:-19px}
+.selecting .thumbsel .selbox{box-shadow:none}
+.prodhead{position:sticky}
+.prodhead .headsel{position:absolute;left:var(--dt-x);top:50%;transform:translateY(-50%);width:18px;height:18px;display:flex;pointer-events:none}
+.selecting .prodhead .headsel{pointer-events:auto}
+.prodhead .sorth{display:inline-flex;transition:transform .2s ease}
+.selecting .prodhead .sorth{transform:translateX(28px)}
 .otable.qvtable td.sup .thumbsel .avatar{display:grid}
 .selbox{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent);opacity:0;transition:opacity .12s}
 .selbox:checked,.selbox:focus-visible,.selecting .selbox{opacity:1}
