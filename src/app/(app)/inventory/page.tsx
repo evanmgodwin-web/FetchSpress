@@ -107,7 +107,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
                     <td className="num">
                       <span className="rowacts">
                         <BreakCarton productId={p.id} productName={p.name} cartons={n} />
-                        <RowMenu label={`More actions for ${p.name}`} items={[{ label: "New order", href: `/orders/new?product=${p.id}` }, { label: "Edit product", href: `/catalogue/${p.id}/edit` }]} />
+                        <RowMenu label={`More actions for ${p.name}`} items={[{ label: "Edit product", href: `/catalogue/${p.id}/edit` }, { label: "New order", href: `/orders/new?product=${p.id}` }, { label: "View details", href: `/catalogue/${p.id}` }]} />
                       </span>
                     </td>
                   </tr>
