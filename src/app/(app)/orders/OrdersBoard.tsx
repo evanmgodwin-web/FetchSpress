@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { LiveSearch } from "@/components/LiveSearch";
+import { SearchRow } from "@/components/SearchRow";
 import { OrderBoard, type BoardColumn, type BoardOrder } from "@/components/OrderBoard";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
@@ -49,7 +51,11 @@ export async function OrdersBoardView(props: Parameters<typeof OrdersBoardData>[
   const total = columns.reduce((n, c) => n + c.orders.length, 0);
   return (
     <>
+      <SearchRow>
+        <LiveSearch initial={props.query ?? ""} placeholder="Search order, supplier, product or status" label="Search orders" emptyText="No orders match" />
+      </SearchRow>
       {total === 0 ? <div className="empty">No orders yet. Use New order to create your first one.</div> : <OrderBoard columns={columns} currency={currency} query={props.query ?? ""} />}
+      <div className="empty" data-live-empty data-hide />
       {canceled > 0 && <p className="muted small" style={{ marginTop: 12 }}>{canceled} canceled order{canceled === 1 ? "" : "s"} are not shown on the board. <a href="/orders?status=canceled">View canceled</a></p>}
     </>
   );

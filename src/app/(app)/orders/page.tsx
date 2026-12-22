@@ -67,11 +67,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
             <Link className="btn primary hide-m" href="/orders/new">New order</Link>
           </div>
         </div>
-        <SearchRow>
-          <LiveSearch initial={search} placeholder="Search order, supplier, product or status" label="Search orders" emptyText="No orders match" />
-        </SearchRow>
         <OrdersBoardView supabase={supabase} workspace={workspace} today={today} query={search} />
-        <div className="empty" data-live-empty data-hide />
       </div>
     );
   }
