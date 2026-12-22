@@ -1,0 +1,54 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { OrderBoard, type BoardColumn, type BoardOrder } from "@/components/OrderBoard";
+import { loadOrderThumbs } from "@/lib/orderThumbs";
+import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
+import { orderPace, sortForColumn, typicalCycles, type CycleSource } from "@/lib/orderBoard";
+import type { OrderStatus } from "@/lib/format";
+
+const OPEN_LIMIT = 200;
+const DELIVERED_SHOWN = 12;
+
+/** The data behind the Orders board (decision 214): every open order, the latest delivered ones, and each supplier's real average cycle. */
+export async function OrdersBoardData({ supabase, workspace, today }: { supabase: SupabaseClient; workspace: { id: string; currency: string }; today: string }) {
+  const [pending, production, shipped, delivered, history, deliveredCount, canceledCount] = await Promise.all([
+    loadOrdersPage(supabase, workspace.id, { status: "pending", limit: OPEN_LIMIT, withProducts: true }),
+    loadOrdersPage(supabase, workspace.id, { status: "in_production", limit: OPEN_LIMIT, withProducts: true }),
+    loadOrdersPage(supabase, workspace.id, { status: "shipped", limit: OPEN_LIMIT, withProducts: true }),
+    loadOrdersPage(supabase, workspace.id, { status: "delivered", limit: DELIVERED_SHOWN, withProducts: true }),
+    supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", workspace.id).eq("status", "delivered").not("delivered_on", "is", null).limit(2000),
+    supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("status", "delivered"),
+    supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("status", "canceled"),
+  ]);
+  const typical = typicalCycles((history.data ?? []) as CycleSource[]);
+  const shown = [pending, production, shipped, delivered].flatMap((r) => r.orders);
+  const thumbs = await loadOrderThumbs(supabase, workspace.id, shown.map((o) => o.id));
+
+  const toCard = (o: OrderFinance): BoardOrder => ({
+    id: o.id, number: o.order_number, status: o.status as OrderStatus, supplier: o.supplier_name, orderDate: o.order_date, deliveredOn: o.delivered_on,
+    trackingUrl: o.tracking_url, docs: (o.documents ?? []).length, grand: o.totals.grand, paid: o.totals.paid, net: o.totals.net,
+    freightUnrecorded: o.totals.basis === "unrecorded", items: o.items ?? [], thumbs: thumbs.get(o.id) ?? null,
+    pace: orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace),
+  });
+  const col = (key: string, label: string, list: OrderFinance[], extra?: Partial<BoardColumn>): BoardColumn => ({
+    key, label, orders: sortForColumn(key, list.map(toCard)), ...extra,
+  });
+  const deliveredTotal = deliveredCount.count ?? delivered.total;
+  const columns: BoardColumn[] = [
+    col("pending", "Pending", pending.orders, { hint: "not started" }),
+    col("in_production", "In production", production.orders, { hint: "running over first" }),
+    col("shipped", "Shipped", shipped.orders),
+    col("delivered", "Delivered", delivered.orders, { hint: "latest", more: deliveredTotal > DELIVERED_SHOWN ? { href: "/orders?status=delivered", label: `All ${deliveredTotal} delivered orders` } : undefined }),
+  ];
+  return { columns, canceled: canceledCount.count ?? 0, currency: workspace.currency };
+}
+
+export async function OrdersBoardView(props: Parameters<typeof OrdersBoardData>[0]) {
+  const { columns, canceled, currency } = await OrdersBoardData(props);
+  const total = columns.reduce((n, c) => n + c.orders.length, 0);
+  return (
+    <>
+      {total === 0 ? <div className="empty">No orders yet. Use New order to create your first one.</div> : <OrderBoard columns={columns} currency={currency} />}
+      {canceled > 0 && <p className="muted small" style={{ marginTop: 12 }}>{canceled} canceled order{canceled === 1 ? "" : "s"} are not shown on the board. <a href="/orders?status=canceled">View canceled</a></p>}
+    </>
+  );
+}

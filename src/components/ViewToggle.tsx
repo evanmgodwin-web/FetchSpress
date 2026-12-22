@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 
 /**
  * The Table / Cards switch on list screens (decision 96). It switches at once with no page load: both layouts are already on the
@@ -8,10 +9,13 @@ import { useEffect, useState } from "react";
  * between the two choices. The address keeps ?view=cards so a reload or shared link shows the same layout, and links marked
  * data-keep-q carry the choice along. The choice is also remembered per list screen in this browser (listKey, decision 146), so
  * a list opened fresh from the menu comes back in the layout it was last left in; an address that names a layout wins.
+ * A list can also offer a Board (decision 214): it is a different page (the orders grouped by status), so choosing it, or leaving it,
+ * goes to that address (`boardHref`) instead of flipping a class.
  */
+type View = "table" | "cards" | "board";
 const storeKey = (listKey: string) => `fs:view:${listKey}`;
-function remembered(listKey: string): "table" | "cards" | null {
-  try { const v = localStorage.getItem(storeKey(listKey)); return v === "cards" || v === "table" ? v : null; } catch { return null; }
+function remembered(listKey: string): View | null {
+  try { const v = localStorage.getItem(storeKey(listKey)); return v === "cards" || v === "table" || v === "board" ? v : null; } catch { return null; }
 }
 function carry(next: "table" | "cards") {
   const url = new URL(window.location.href);
@@ -24,27 +28,32 @@ function carry(next: "table" | "cards") {
   });
 }
 
-export function ViewToggle({ initial, targetId, listKey }: { initial: "table" | "cards"; targetId: string; listKey: string }) {
-  const [view, setView] = useState<"table" | "cards">(initial);
+export function ViewToggle({ initial, targetId, listKey, boardHref }: { initial: View; targetId: string; listKey: string; boardHref?: string }) {
+  const router = useRouter();
+  const path = usePathname();
+  const [view, setView] = useState<View>(initial);
 
   // Runs after every render so the wrapper keeps the choice when the page data refreshes underneath it.
   useEffect(() => {
-    document.getElementById(targetId)?.classList.toggle("cardsview", view === "cards");
+    if (view !== "board") document.getElementById(targetId)?.classList.toggle("cardsview", view === "cards");
   });
 
   // Arriving with no layout in the address: use the one this person last chose here.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("view")) return;
     const saved = remembered(listKey);
+    if (saved === "board" && boardHref) { router.replace(boardHref); return; }
     if (saved === "cards") { setView("cards"); carry("cards"); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function choose(next: "table" | "cards") {
+  function choose(next: View) {
     if (next === view) return;
     setView(next);
     try { localStorage.setItem(storeKey(listKey), next); } catch { /* storage unavailable: the choice just is not remembered */ }
-    carry(next);
+    if (next === "board" && boardHref) { router.push(boardHref); return; }
+    if (view === "board") { router.push(next === "cards" ? `${path}?view=cards` : path); return; }
+    if (next !== "board") carry(next);
   }
 
   return (
@@ -52,6 +61,7 @@ export function ViewToggle({ initial, targetId, listKey }: { initial: "table" | 
       <span className="segpill" aria-hidden="true" />
       <button type="button" aria-pressed={view === "table"} onClick={() => choose("table")}>Table</button>
       <button type="button" aria-pressed={view === "cards"} onClick={() => choose("cards")}>Cards</button>
+      {boardHref && <button type="button" aria-pressed={view === "board"} onClick={() => choose("board")}>Board</button>}
     </div>
   );
 }

@@ -10,6 +10,8 @@ export type OrderFinance = {
   documents?: string[];
   /** The names and SKUs of the products on the order, lower case, so the Orders list can filter by product as you type (decision 212). Only the Orders list loads it. */
   product_text?: string;
+  /** The products on the order with quantity and cost, for the board's detail drawer (decision 214). Loaded with `withProducts`. */
+  items?: { name: string; sku: string; qty: number; unit_cost: number }[];
 };
 
 type Row = { order_id: string };
@@ -60,16 +62,20 @@ async function ordersWithProduct(supabase: SupabaseClient, ws: string, word: str
 }
 
 /** The name and SKU of every product on the given orders, joined into one lower-case string per order (decision 212). */
-async function productTexts(supabase: SupabaseClient, ws: string, lines: Map<string, { product_id?: string }[]>): Promise<Map<string, string>> {
+async function productTexts(supabase: SupabaseClient, ws: string, lines: Map<string, { product_id?: string; quantity?: number; unit_cost?: number | string }[]>): Promise<{ text: Map<string, string>; items: Map<string, NonNullable<OrderFinance["items"]>> }> {
   const productIds = [...new Set([...lines.values()].flat().map((l) => l.product_id).filter((x): x is string => !!x))];
-  const info = new Map<string, string>();
+  const info = new Map<string, { name: string; sku: string }>();
   for (const part of chunk(productIds, 50)) {
     const { data } = await supabase.from("products").select("id, name, sku").eq("workspace_id", ws).in("id", part);
-    for (const p of (data ?? []) as { id: string; name: string; sku: string }[]) info.set(p.id, `${p.name} ${p.sku}`.toLowerCase());
+    for (const p of (data ?? []) as { id: string; name: string; sku: string }[]) info.set(p.id, { name: p.name, sku: p.sku });
   }
-  const out = new Map<string, string>();
-  for (const [orderId, ls] of lines) out.set(orderId, [...new Set(ls.map((l) => info.get(l.product_id ?? "")).filter(Boolean))].join(" "));
-  return out;
+  const text = new Map<string, string>();
+  const items = new Map<string, NonNullable<OrderFinance["items"]>>();
+  for (const [orderId, ls] of lines) {
+    text.set(orderId, [...new Set(ls.map((l) => info.get(l.product_id ?? "")).filter((x): x is { name: string; sku: string } => !!x).map((p) => `${p.name} ${p.sku}`.toLowerCase()))].join(" "));
+    items.set(orderId, ls.flatMap((l) => { const p = info.get(l.product_id ?? ""); return p ? [{ name: p.name, sku: p.sku, qty: Number(l.quantity ?? 0), unit_cost: Number(l.unit_cost ?? 0) }] : []; }));
+  }
+  return { text, items };
 }
 
 /** The names of each order's documents (not removed ones), newest first, for the file indicator on the Orders list (decision 147). */
@@ -139,7 +145,7 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
       supplier_name: names.get(o.supplier_id) ?? "—",
       totals: orderTotals(lines.get(o.id) ?? [], freight.get(o.id) ?? [], pays.get(o.id) ?? []),
       documents: docs.get(o.id) ?? [],
-      ...(prodText ? { product_text: prodText.get(o.id) ?? "" } : {}),
+      ...(prodText ? { product_text: prodText.text.get(o.id) ?? "", items: prodText.items.get(o.id) ?? [] } : {}),
     })),
   };
 }
