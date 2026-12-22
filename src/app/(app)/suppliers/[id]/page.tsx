@@ -7,7 +7,8 @@ import type { SupplierValues } from "@/components/SupplierForm";
 import { STATUS_LABEL, UUID_RE, fmtDate, money } from "@/lib/format";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
-import { averageCycle, averageCycleLabel, todayIn } from "@/lib/forecast";
+import { averageCycle, averageCycleLabel, daysBetween, todayIn } from "@/lib/forecast";
+import { StatTile, StatTiles } from "@/components/StatTile";
 import { StatusChip } from "@/components/Chip";
 import { CompletionDate } from "@/components/CompletionDate";
 import { LiveSearch } from "@/components/LiveSearch";
@@ -62,6 +63,13 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
         </div>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
+      <StatTiles label={`${supplier.name} summary`}>
+        <StatTile label="Orders" value={(count ?? 0).toLocaleString("en-US")} sub="with this supplier" />
+        <StatTile label="Total spend" value={spent === null ? "—" : money(spent, workspace.currency)} sub="on all orders" />
+        <StatTile label="Average cycle time" value={averageCycleLabel(avgCycle)} sub={avgCycle ? `${avgCycle.orders} delivered order${avgCycle.orders === 1 ? "" : "s"}` : "no delivered orders yet"} />
+        <StatTile label="Products priced" value={(productsPriced ?? 0).toLocaleString("en-US")} sub="priced by this supplier" />
+        <StatTile label="Last order" size="sm" value={lastOrder ? fmtDate(lastOrder) : "—"} sub={lastOrder ? (() => { const d = daysBetween(lastOrder, today); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; })() : "no orders yet"} />
+      </StatTiles>
       <div className="cols rev">
         <div className="stack">
       <section className="card" id="order-history">
@@ -105,16 +113,6 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
             {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
           </div>
         </section>
-          <section className="card">
-            <header><h3>Summary</h3></header>
-            <dl className="kv">
-              <dt>Orders</dt><dd>{(count ?? 0).toLocaleString("en-US")}</dd>
-              <dt>Total spend</dt><dd>{spent === null ? "—" : money(spent, workspace.currency)}</dd>
-              <dt>Products priced</dt><dd>{(productsPriced ?? 0).toLocaleString("en-US")}</dd>
-              <dt>Last order</dt><dd>{lastOrder ? fmtDate(lastOrder) : "—"}</dd>
-              <dt>Average cycle time</dt><dd>{averageCycleLabel(avgCycle)}{avgCycle && <span className="muted small"> · {avgCycle.orders} delivered order{avgCycle.orders === 1 ? "" : "s"}</span>}</dd>
-            </dl>
-          </section>
           <section className="card">
             <header><h3>Details</h3></header>
             <dl className="kv">

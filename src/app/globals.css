@@ -1223,3 +1223,10 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
   .dtwrap:has(>.stackable){border:0;background:none;border-radius:0;box-shadow:none;overflow:visible}
   .dtable.stackable>tbody>tr>td,.dtable.stackable>tbody>tr>:first-child,.dtable.stackable>tbody>tr>:last-child{padding:4px 12px;border:0}
 }
+
+/* Static metric tiles (decision 204): the Home tile look without the button behaviour. */
+:where(html:not([data-look="classic"])) .tilestat:hover{background:rgba(255,253,249,.55);box-shadow:none}
+:where(html:not([data-look="classic"])) .tilestat.t-alert{background:var(--blush)}
+:where(html:not([data-look="classic"])) .tilestat.t-alert:hover{background:var(--blush)}
+.tilestat.tilesm b,:where(html:not([data-look="classic"])) .tilestat.tilesm b{font-size:24px;line-height:1.55;white-space:nowrap}
+@media(min-width:900px){.statrow.tilerow{grid-template-columns:repeat(var(--tiles,5),minmax(0,1fr))}}

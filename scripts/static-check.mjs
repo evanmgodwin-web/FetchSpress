@@ -155,6 +155,8 @@ for (const f of srcFiles) {
   check(!/carton left<\/Chip>/.test(cat + inv), 'Reorder status says just Reorder');
   check(/<DataTable kind="list" selectable/.test(cat) && /SelectionBar/.test(readFileSync(join(root, 'src', 'components', 'ProductSelection.tsx'), 'utf8')) && /export function (RowSelect|SelectAll|SelectionBar)/.test(readFileSync(join(root, 'src', 'components', 'TableSelection.tsx'), 'utf8')), 'Catalogue selection uses the shared DataTable selectable pattern');
   check(/averageCycle\(/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8')) && /status === "delivered" && o\.delivered_on/.test(readFileSync(join(root, 'src', 'lib', 'forecast.ts'), 'utf8')), 'supplier average cycle time counts only Delivered orders');
+  const supPage = readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8');
+  check(supPage.includes('<StatTiles') && !supPage.includes('<h3>Summary</h3>'), 'supplier page shows its summary as metric tiles');
   check(!/selcol/.test(cat) && /\.listpage>\.dtwrap/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'Catalogue has no reserved checkbox column and list pages scroll DataTable wrappers');
   const strayTables = srcFiles.filter((f) => !f.endsWith('DataTable.tsx') && /<table[\s>]/.test(readFileSync(f, 'utf8')));
   check(strayTables.length === 0, 'every table renders through DataTable (stray <table>: ' + strayTables.join(', ') + ')');
