@@ -1328,6 +1328,22 @@ select tap.login('33333333-3333-4333-8333-333333333333');
 select tap.count_is($q$select 1 from public.daily_summaries$q$, 0, 'another workspace cannot read the summary');
 select tap.logout();
 
+-- ---- working capital estimate (decision 210) ----
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.affects($q$insert into public.working_capital_estimates (workspace_id, reason, source, currency, recommended, low, high, baseline, skus, inputs, narrative) values (current_setting('tap.ws_a')::uuid, 'manual', 'formula', 'USD', 5000, 4000, 6000, 5000, 10, '{}'::jsonb, '{}'::jsonb)$q$, 1, 'a Member can save an estimate');
+select tap.throws($q$insert into public.working_capital_estimates (workspace_id, reason, source, currency, recommended, low, high, baseline, inputs, narrative) values (current_setting('tap.ws_a')::uuid, 'whenever', 'formula', 'USD', 1, 1, 1, 1, '{}'::jsonb, '{}'::jsonb)$q$, '23514', 'the reason must be a known one');
+select tap.throws($q$insert into public.working_capital_estimates (workspace_id, reason, source, currency, recommended, low, high, baseline, inputs, narrative) values (current_setting('tap.ws_a')::uuid, 'manual', 'formula', 'USD', -1, 1, 1, 1, '{}'::jsonb, '{}'::jsonb)$q$, '23514', 'an estimate cannot be negative');
+select tap.throws($q$insert into public.working_capital_estimates (workspace_id, reason, source, currency, recommended, low, high, baseline, inputs, narrative) values (current_setting('tap.ws_b')::uuid, 'manual', 'formula', 'USD', 1, 1, 1, 1, '{}'::jsonb, '{}'::jsonb)$q$, '42501', 'a Member cannot write another workspace''s estimate');
+select tap.throws($q$update public.working_capital_estimates set recommended = 1$q$, '42501', 'estimates are only ever added, never changed');
+select tap.affects($q$insert into public.working_capital_settings (workspace_id, saved_amount) values (current_setting('tap.ws_a')::uuid, 2500)$q$, 1, 'a Member can record the amount set aside');
+select tap.affects($q$update public.working_capital_settings set saved_amount = 3000 where workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'and change it');
+select tap.throws($q$update public.working_capital_settings set saved_amount = -5 where workspace_id = current_setting('tap.ws_a')::uuid$q$, '23514', 'the amount set aside cannot be negative');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.working_capital_estimates$q$, 0, 'another workspace cannot read the estimates');
+select tap.count_is($q$select 1 from public.working_capital_settings$q$, 0, 'another workspace cannot read the amount set aside');
+select tap.logout();
+
 -- ---- to-do task order (decision 187) ----
 select tap.login('11111111-1111-4111-8111-111111111111');
 insert into public.tasks (workspace_id, title) values (current_setting('tap.ws_a')::uuid, 'Order A'), (current_setting('tap.ws_a')::uuid, 'Order B'), (current_setting('tap.ws_a')::uuid, 'Order C');

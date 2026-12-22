@@ -71,7 +71,7 @@ for (const t of tables) {
   if (t === 'workspaces') continue;
   const b = body(t);
   check(/workspace_id\s+uuid\s+(not null|primary key)/.test(b), `public.${t} has workspace_id uuid not null (or as primary key)`);
-  if (['workspace_members', 'order_counters', 'inventory_counters', 'capture_links', 'shopify_connections', 'shopify_ignored'].includes(t)) continue;
+  if (['workspace_members', 'order_counters', 'inventory_counters', 'capture_links', 'shopify_connections', 'shopify_ignored', 'working_capital_settings'].includes(t)) continue;
   check(/unique \(workspace_id, id\)/.test(b), `public.${t} has UNIQUE (workspace_id, id) for composite FKs`);
 }
 for (const t of tables) {
@@ -167,6 +167,7 @@ for (const f of srcFiles) {
   check(sc.includes('<CarouselNav') && !sc.includes('carbtns') && readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'both carousels use the shared CarouselNav');
   check(cat.includes('loadMarginPcts') && cat.includes('className="ptitlelink"') && cat.includes('View details') && readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8').includes('View details'), 'product cards show margin, link the title, and the row menus include View details');
   check(cat.includes('ChipScroller') && !cat.includes('className="rowacts"><Link className="pcardopen"'), 'product cards keep categories in one scrolling row and have no footer links (the menu has them)');
+  { const wc = readFileSync(join(root, 'src', 'lib', 'workingCapital.ts'), 'utf8'); const wcp = readFileSync(join(root, 'src', 'app', '(app)', 'finances', 'WorkingCapital.tsx'), 'utf8'); check(wc.includes('AI_BAND') && wcp.includes('Not financial advice') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'actions.ts'), 'utf8').split('queueCapitalRefresh(').length >= 5, 'working capital: the AI is held to a band, the disclaimer is shown and order events refresh it'); }
   check(!/selcol/.test(cat) && /\.listpage>\.dtwrap/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'Catalogue has no reserved checkbox column and list pages scroll DataTable wrappers');
   const strayTables = srcFiles.filter((f) => !f.endsWith('DataTable.tsx') && /<table[\s>]/.test(readFileSync(f, 'utf8')));
   check(strayTables.length === 0, 'every table renders through DataTable (stray <table>: ' + strayTables.join(', ') + ')');

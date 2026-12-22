@@ -7,6 +7,7 @@ import { UUID_RE, isStatus } from "@/lib/format";
 import { Check, failFields, failTo, friendlyDbError, parseMoney, text, textOrNull } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
 import { parseIso } from "@/lib/calendar";
+import { queueCapitalRefresh } from "@/lib/capitalHook";
 
 function orderId(formData: FormData): string {
   const id = String(formData.get("order_id") ?? "");
@@ -19,11 +20,13 @@ const fail = (id: string, message: string, page = ""): never => redirect(`/order
 export async function changeOrderStatus(id: string, status: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!UUID_RE.test(String(id))) return { ok: false, error: "That order could not be found." };
   if (!isStatus(String(status))) return { ok: false, error: "Choose a valid status." };
-  const supabase = await createClient();
+  const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("orders").update({ status }).eq("id", id);
   if (error) return { ok: false, error: friendlyDbError(error, "This order") };
   revalidatePath(`/orders/${id}`);
   revalidatePath("/orders");
+  revalidatePath("/finances");
+  queueCapitalRefresh(supabase, workspace, "order_status");
   return { ok: true };
 }
 
@@ -118,6 +121,8 @@ export async function createOrderDraft(input: DraftOrderIn): Promise<DraftOrderR
   }
   revalidatePath("/orders");
   revalidatePath("/catalogue", "layout");
+  revalidatePath("/finances");
+  queueCapitalRefresh(supabase, workspace, "order_created");
   return { ok: true, orderId, warnings: [...new Set(warnings)] };
 }
 
@@ -144,6 +149,8 @@ export async function recordPayment(formData: FormData): Promise<void> {
   if (error) return failTo(here, error.code === "23505" ? "That payment was already recorded." : friendlyDbError(error, "This payment"));
   revalidatePath(here);
   revalidatePath("/orders");
+  revalidatePath("/finances");
+  queueCapitalRefresh(supabase, workspace, "payment");
   return redirect(here);
 }
 
@@ -155,11 +162,13 @@ export async function voidPayment(formData: FormData): Promise<void> {
   const reason = text(formData, "reason");
   if (!UUID_RE.test(paymentId)) return redirect(here);
   if (!reason) return failFields(here, { reason: "Give a reason for voiding the payment." });
-  const supabase = await createClient();
+  const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("payments").update({ void_reason: reason }).eq("id", paymentId).eq("order_id", id);
   if (error) return failTo(here, friendlyDbError(error, "This payment"));
   revalidatePath(here);
   revalidatePath("/orders");
+  revalidatePath("/finances");
+  queueCapitalRefresh(supabase, workspace, "payment");
   return redirect(here);
 }
 
