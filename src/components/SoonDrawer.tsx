@@ -13,7 +13,7 @@ export function SoonDrawer({ items, days, sub }: { items: SoonItem[]; days: numb
 
   return (
     <>
-      <button type="button" className="stat t-violet statbtn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+      <button type="button" className="stat tilebtn statbtn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         <span>Completing soon</span><b>{items.length}</b><small>{sub}. View list</small>
       </button>
       <Sheet open={open} onClose={close} side="left" heading="Completing soon" subtitle={`Production ends within ${days} business days, or is overdue`}>
