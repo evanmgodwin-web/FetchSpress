@@ -56,7 +56,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   const filters: [string, string][] = [["all", "All"], ["in_production", "In production"], ["shipped", "Shipped"], ["delivered", "Delivered"], ["pending", "Pending"], ["canceled", "Canceled"]];
   // One page of orders (the status and search are applied in the database, so they cover every order, decision 100), and the count behind each status chip.
   const [{ orders, total }, ...counts] = await Promise.all([
-    loadOrdersPage(supabase, workspace.id, { status, search: search.trim(), limit: pageSize, offset, sort }),
+    loadOrdersPage(supabase, workspace.id, { status, search: search.trim(), limit: pageSize, offset, sort, withProducts: true }),
     ...filters.map(([k]) => {
       const c = supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id);
       return k === "all" ? c : c.eq("status", k);
@@ -76,7 +76,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   const cardsOnly = view === "cards";
   const keep = { status: status === "all" ? undefined : status, view, q: search.trim() || undefined };
   const th = (label: React.ReactNode, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/orders", keep, sort, col, pageSize)} />;
-  const hay = (o: OrderFinance) => searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status], o.order_date);
+  const hay = (o: OrderFinance) => searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status], o.order_date, o.product_text);
 
   return (
     <div className="listpage">
@@ -91,7 +91,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
         </div>
       </div>
       <SearchRow>
-        <LiveSearch initial={search} server placeholder="Search order, supplier or status" label="Search orders" emptyText="No orders match" />
+        <LiveSearch initial={search} server placeholder="Search order, supplier, product or status" label="Search orders" emptyText="No orders match" />
         <PageInfo base="/orders" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />
       </SearchRow>
       <div className="chips scroll" role="group" aria-label="Filter by status">
