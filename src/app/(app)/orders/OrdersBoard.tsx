@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LiveSearch } from "@/components/LiveSearch";
 import { SearchRow } from "@/components/SearchRow";
+import { OrderGantt } from "@/components/OrderGantt";
 import { OrderBoard, type BoardColumn, type BoardOrder } from "@/components/OrderBoard";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
@@ -27,7 +28,7 @@ export async function OrdersBoardData({ supabase, workspace, today }: { supabase
   const thumbs = await loadOrderThumbs(supabase, workspace.id, shown.map((o) => o.id));
 
   const toCard = (o: OrderFinance): BoardOrder => ({
-    id: o.id, number: o.order_number, status: o.status as OrderStatus, supplier: o.supplier_name, orderDate: o.order_date, deliveredOn: o.delivered_on,
+    id: o.id, number: o.order_number, status: o.status as OrderStatus, supplier: o.supplier_name, orderDate: o.order_date, start: o.cycle_started_on ?? o.order_date, deliveredOn: o.delivered_on,
     trackingUrl: o.tracking_url, docs: (o.documents ?? []).length, grand: o.totals.grand, paid: o.totals.paid, net: o.totals.net,
     freightUnrecorded: o.totals.basis === "unrecorded", items: o.items ?? [], thumbs: thumbs.get(o.id) ?? null,
     pace: orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace),
@@ -44,6 +45,21 @@ export async function OrdersBoardData({ supabase, workspace, today }: { supabase
     col("delivered", "Delivered", delivered.orders, { hint: "latest", more: deliveredTotal > DELIVERED_SHOWN ? { href: "/orders?status=delivered", label: `All ${deliveredTotal} delivered orders` } : undefined }),
   ];
   return { columns, canceled: canceledCount.count ?? 0, currency: workspace.currency };
+}
+
+export async function OrdersGanttView(props: Parameters<typeof OrdersBoardData>[0] & { query?: string }) {
+  const { columns, canceled, currency } = await OrdersBoardData(props);
+  const orders = columns.flatMap((c) => c.orders);
+  return (
+    <>
+      <SearchRow>
+        <LiveSearch initial={props.query ?? ""} placeholder="Search order, supplier, product or status" label="Search orders" emptyText="No orders match" />
+      </SearchRow>
+      {orders.length === 0 ? <div className="empty">No orders yet. Use New order to create your first one.</div> : <OrderGantt orders={orders} currency={currency} today={props.today} query={props.query ?? ""} />}
+      <div className="empty" data-live-empty data-hide />
+      {canceled > 0 && <p className="muted small" style={{ marginTop: 12 }}>{canceled} canceled order{canceled === 1 ? "" : "s"} are not shown. <a href="/orders?status=canceled">View canceled</a></p>}
+    </>
+  );
 }
 
 export async function OrdersBoardView(props: Parameters<typeof OrdersBoardData>[0] & { query?: string }) {
