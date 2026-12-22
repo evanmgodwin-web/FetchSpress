@@ -140,11 +140,15 @@ export function BulkBar({ archivedView, pageIds }: { archivedView: boolean; page
 
   return (
     <div className="bulkbar" role="region" aria-label="Selected products">
-      <b>{n} selected</b><span className="muted small selhint">Tap or click any product to add or remove it. Esc clears.</span>
-      {!pageIds.every((id) => ids.has(id)) && <button type="button" className="linkbtn" disabled={busy} onClick={() => setMany(pageIds, true)}>Select all {pageIds.length} on this page</button>}
-      <button type="button" disabled={busy} onClick={() => void archive()}>{archivedView ? "Restore" : "Archive"}</button>
-      <button type="button" className="danger" disabled={busy} onClick={() => setAsking(true)}><ButtonIcon name="delete" />Delete</button>
-      <button type="button" className="linkbtn" disabled={busy} onClick={clear}>Clear</button>
+      <div className="bulkinfo">
+        <b>{n} selected</b>
+        {!pageIds.every((id) => ids.has(id)) && <button type="button" className="linkbtn" disabled={busy} onClick={() => setMany(pageIds, true)}>Select all {pageIds.length} on this page</button>}
+      </div>
+      <div className="bulkacts">
+        <button type="button" disabled={busy} onClick={() => void archive()}>{archivedView ? "Restore" : "Archive"}</button>
+        <button type="button" className="danger" disabled={busy} onClick={() => setAsking(true)}><ButtonIcon name="delete" />Delete</button>
+        <button type="button" className="linkbtn" disabled={busy} onClick={clear}>Clear</button>
+      </div>
       <ConfirmDialog open={asking} heading={`Delete ${noun}?`} confirmLabel="Delete" danger busy={busy} onConfirm={() => void del()} onCancel={() => { if (!busy) setAsking(false); }}>
         <p className="muted" style={{ marginTop: 0 }}>This cannot be undone. A product that orders, receipts or stock refer to is not deleted; it is kept and you are told which, so you can archive it instead. Prices and pictures of a deleted product go with it.</p>
       </ConfirmDialog>

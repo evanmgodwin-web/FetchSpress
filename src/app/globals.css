@@ -841,7 +841,10 @@ ul.plain.insights li{display:block}
 .cardsel .selbox{background:var(--surface);border-radius:4px;box-shadow:0 0 0 4px var(--surface)}
 tr.archived>td,.pcard.archived .pbody,.pcard.archived .pimg{opacity:.6}
 .selecting tr[data-qv],.selecting .pcard[data-qv]{cursor:default}
-.selhint{margin-left:4px}
+.bulkbar{justify-content:space-between}
+.bulkinfo,.bulkacts{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bulkacts{margin-left:auto;gap:10px}
+.bulkbar .linkbtn{align-self:center}
 @media (pointer:coarse){.pcard[data-qv],tr[data-qv]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
 .bulkbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
 
