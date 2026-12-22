@@ -9,7 +9,8 @@ import { summaryEnabled } from "@/lib/aiConfig";
 import { REASON_LABEL, standing } from "@/lib/workingCapital";
 import { ESTIMATE_COLUMNS, normalise, type StoredEstimate } from "@/lib/workingCapitalRun";
 
-type Facts = { active_skus?: number; average_restock_cost_per_sku?: number; due_next_30_days?: number; supplier_cycle_days_order_to_delivery?: number; skus_with_order_history?: number };
+type Facts = { active_skus?: number; average_restock_cost_per_sku?: number; due_next_30_days?: number; supplier_cycle_days_order_to_delivery?: number; skus_with_order_history?: number;
+  skus_cost_estimated_from_msrp_less_typical_margin?: number; typical_margin?: { percent: number; source: string; products_it_comes_from: number; of_which_from_what_was_paid_on_orders: number } };
 
 /** The Working capital tab of Finances (decision 210): the target, the amount set aside against it, why, and how it has moved. */
 export async function WorkingCapitalTab({ supabase, workspace }: { supabase: SupabaseClient; workspace: { id: string; currency: string; timezone: string } }) {
@@ -88,6 +89,11 @@ export async function WorkingCapitalTab({ supabase, workspace }: { supabase: Sup
         <StatTile label="Active products" value={f.active_skus ?? latest.skus} sub={f.skus_with_order_history !== undefined ? `${f.skus_with_order_history} with order history` : undefined} />
         <StatTile label="Avg restock cost" value={fmt(f.average_restock_cost_per_sku ?? 0)} sub="filled in where there is no history" />
         <StatTile label="Due in 30 days" value={fmt(f.due_next_30_days ?? 0)} sub="already committed" />
+        {f.typical_margin && (
+          <StatTile label="Typical margin" value={`${Math.round(f.typical_margin.percent)}%`} sub={f.typical_margin.products_it_comes_from > 0
+            ? `from ${f.typical_margin.products_it_comes_from} product${f.typical_margin.products_it_comes_from === 1 ? "" : "s"}; fills ${f.skus_cost_estimated_from_msrp_less_typical_margin ?? 0} missing cost${f.skus_cost_estimated_from_msrp_less_typical_margin === 1 ? "" : "s"}`
+            : "default until products have an MSRP and a cost"} />
+        )}
         <StatTile label="Supplier cycle" value={`${f.supplier_cycle_days_order_to_delivery ?? "—"} days`} sub="order to delivered" />
         <StatTile label="Confidence" value={latest.narrative.confidence[0].toUpperCase() + latest.narrative.confidence.slice(1)} sub={latest.narrative.confidence === "high" ? "plenty of history" : "sharpens with more orders"} />
       </StatTiles>
@@ -125,7 +131,7 @@ export async function WorkingCapitalTab({ supabase, workspace }: { supabase: Sup
         </DataTable>
         <details className="muted small" style={{ marginTop: 12 }}>
           <summary>How it is worked out</summary>
-          <p>Each active product gets a typical restock cost: what its last orders cost, or an estimate from its supplier price (or MSRP and your typical margin) times your typical order quantity. Gaps are filled with the typical product. A product is in the &quot;pipeline&quot; (cash paid, goods not yet landed) for roughly the supplier cycle divided by how often it is reordered. Products do not restock one at a time, so a 9-in-10 allowance for several landing together is added, plus what is already due in the next 30 days. The target is never less than one average order. {summaryEnabled() ? "An AI model then checks the number against your buying trend and can adjust it within a limited range." : "The AI refinement is switched off for this deployment, so the formula number is shown."} Figures are sent to Anthropic&apos;s Claude without names of people or emails.</p>
+          <p>Each active product gets a typical restock cost: what its last orders cost, or an estimate from its supplier price times your typical order quantity. A product with no cost at all is estimated from its MSRP less your typical margin, never from the MSRP itself. Your typical margin is the middle margin across products that have an MSRP and a cost, using what you actually paid on recent orders where there is one and the supplier price otherwise; a 60% default is used only until some product has both. Gaps are filled with the typical product. A product is in the &quot;pipeline&quot; (cash paid, goods not yet landed) for roughly the supplier cycle divided by how often it is reordered. Products do not restock one at a time, so a 9-in-10 allowance for several landing together is added, plus what is already due in the next 30 days. The target is never less than one average order. {summaryEnabled() ? "An AI model then checks the number against your buying trend and can adjust it within a limited range." : "The AI refinement is switched off for this deployment, so the formula number is shown."} Figures are sent to Anthropic&apos;s Claude without names of people or emails.</p>
         </details>
       </section>
     </>

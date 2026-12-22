@@ -586,3 +586,24 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   eq(so.stackOrder(d, ["summary", "coming"]), ["summary", "todo", "coming", "reorder"], "stack: several new cards each find their place");
   eq(so.stackOrder(d, ["coming", "coming", "ghost", "todo"]), ["coming", "reorder", "summary", "todo"], "stack: repeats and unknown cards are dropped");
 }
+
+// ---- Working capital: costs from MSRP use your typical margin (decision 210) ----
+{
+  fs.writeFileSync(path.join(tmp, "workingCapital.mjs"), ts.transpileModule(fs.readFileSync("src/lib/workingCapital.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText.replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
+  const wc = await import(pathToFileURL(path.join(tmp, "workingCapital.mjs")).href);
+  const sku = (id, msrp, unitCost, paidUnitCost = null, recentRestock = null) => ({ id, msrp, unitCost, paidUnitCost, recentRestock, intervalDays: null });
+  const base = { today: "2026-12-21", currency: "USD", medianQty: 10, cycleDays: 45, spend90: 0, orders90: 0, monthlySpend: [0,0,0,0,0,0], dueNext30: 0, dueNext60: 0, overdue: 0, outstanding: 0, ordersTotal: 0 };
+  const m1 = wc.typicalMargin([sku("a", 100, 40), sku("b", 100, 50), sku("c", 100, 60), sku("d", 80, null)]);
+  eq([Math.round(m1.pct * 100), m1.source, m1.products], [50, "yours", 3], "capital margin: the middle margin of products with an MSRP and a cost");
+  const m2 = wc.typicalMargin([sku("a", 100, 40, 70)]);
+  eq([Math.round(m2.pct * 100), m2.fromOrders], [30, 1], "capital margin: what was paid on orders is preferred over the supplier price");
+  const m3 = wc.typicalMargin([sku("a", 100, null), sku("b", null, 20)]);
+  eq([m3.source, m3.pct], ["default", wc.DEFAULT_MARGIN], "capital margin: the default only when no product has both");
+  const b = wc.baselineEstimate({ ...base, skus: [sku("a", 100, 40), sku("b", 100, 60), sku("c", 200, null)] });
+  eq([b.basisCounts.msrp, Math.round(b.margin.pct * 100)], [1, 50], "capital: a product with only an MSRP is estimated at your margin");
+  eq(b.avgRestock, Math.round(((400 + 600 + 200 * 0.5 * 10) / 3) * 100) / 100, "capital: MSRP 200 at a 50% margin, 10 pieces, restocks at 1000 (not 2000)");
+  const facts = wc.buildCapitalFacts({ ...base, skus: [] }, b);
+  eq([facts.typical_margin.percent, facts.skus_cost_estimated_from_msrp_less_typical_margin], [50, 1], "capital facts: the AI is told the margin used");
+  const fin = wc.formulaFinal({ ...base, skus: [] }, b, (n) => "$" + n);
+  eq(fin.narrative.drivers.some((d) => d.includes("estimated from MSRP at your typical 50% margin")), true, "capital formula text names the margin");
+}

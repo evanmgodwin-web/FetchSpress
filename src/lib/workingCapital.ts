@@ -6,8 +6,10 @@
  *
  * The formula (the "baseline"):
  *  1. Every active product gets a typical restock cost: what its last orders cost when it has history, otherwise estimated
- *     from its unit cost (or from its MSRP and the typical margin) times the typical order quantity, otherwise the typical
+ *     from its unit cost (or from its MSRP less your typical margin) times the typical order quantity, otherwise the typical
  *     restock cost of the other products. Estimated ones are counted so the screen can say how much is a guess.
+ *     Your typical margin is the middle margin across products that have an MSRP and a known cost, preferring what was
+ *     actually paid on recent orders over the current supplier price; 60% only when no product has both.
  *  2. Every product gets a reorder interval (days between its orders; the typical one when it has no history). The share of
  *     the time a product is "in the pipeline" (cash out, goods not yet landed) is the supplier cycle divided by that interval.
  *  3. Expected cash tied up in restocks = the sum over products of (share x restock cost). Products do not restock one at a
@@ -30,6 +32,8 @@ export type SkuIn = {
   msrp: number | null;
   /** The product's unit cost from its chosen (or only) supplier price, when known. */
   unitCost: number | null;
+  /** What was actually paid per piece on this product's recent order lines (quantity-weighted, last three), when it has ordered. */
+  paidUnitCost: number | null;
   /** What this product's recent order lines cost in total (average of its last three), when it has ordered. */
   recentRestock: number | null;
   /** Days between this product's orders (average), when it has been ordered at least twice. */
@@ -59,10 +63,14 @@ export type CapitalInput = {
 export type Basis = "history" | "cost" | "msrp" | "typical";
 export type Confidence = "low" | "medium" | "high";
 
+/** The margin used to estimate a cost from an MSRP: yours, worked out from products with both, or the default. */
+export type MarginUsed = { pct: number; source: "yours" | "default"; products: number; fromOrders: number };
+
 export type Baseline = {
   ok: boolean; // false when there is nothing to base an estimate on (no active products)
   skus: number;
   basisCounts: Record<Basis, number>;
+  margin: MarginUsed;
   estimatedShare: number; // 0..1, share of products whose restock cost is an estimate
   avgRestock: number;
   typicalIntervalDays: number;
@@ -88,11 +96,31 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 type Row = { restock: number; p: number; basis: Basis };
 
-function rowsFor(i: CapitalInput, cycle: number, typicalInterval: number): { rows: Row[]; counts: Record<Basis, number> } {
+/**
+ * Your typical margin (a share of MSRP kept): the middle margin across products that have an MSRP and a cost. What was
+ * actually paid on recent orders is preferred over the current supplier price. The default applies only when no product
+ * has both, and the result says which it is so the screen and the AI can say so.
+ */
+export function typicalMargin(skus: SkuIn[]): MarginUsed {
+  const margins: number[] = []; let fromOrders = 0;
+  for (const s of skus) {
+    if (!s.msrp || s.msrp <= 0) continue;
+    const paid = s.paidUnitCost !== null && s.paidUnitCost > 0 && s.paidUnitCost < s.msrp ? s.paidUnitCost : null;
+    const listed = s.unitCost !== null && s.unitCost > 0 && s.unitCost < s.msrp ? s.unitCost : null;
+    const c = paid ?? listed;
+    if (c === null) continue;
+    if (paid !== null) fromOrders++;
+    margins.push(1 - c / s.msrp);
+  }
+  const m = median(margins);
+  if (m === null) return { pct: DEFAULT_MARGIN, source: "default", products: 0, fromOrders: 0 };
+  return { pct: clamp(m, 0.05, 0.9), source: "yours", products: margins.length, fromOrders };
+}
+
+function rowsFor(i: CapitalInput, cycle: number, typicalInterval: number): { rows: Row[]; counts: Record<Basis, number>; marginUsed: MarginUsed } {
   const counts: Record<Basis, number> = { history: 0, cost: 0, msrp: 0, typical: 0 };
-  // The typical margin, from products that have both a price and a cost (a share of MSRP kept as margin).
-  const margins = i.skus.filter((s) => s.msrp && s.msrp > 0 && s.unitCost !== null && s.unitCost >= 0 && s.unitCost < s.msrp).map((s) => 1 - (s.unitCost as number) / (s.msrp as number));
-  const margin = clamp(median(margins) ?? DEFAULT_MARGIN, 0.05, 0.9);
+  const marginUsed = typicalMargin(i.skus);
+  const margin = marginUsed.pct;
   const qty = i.medianQty && i.medianQty > 0 ? i.medianQty : DEFAULT_QTY;
   const first: (number | null)[] = i.skus.map((s) => {
     if (s.recentRestock !== null && s.recentRestock > 0) return s.recentRestock;
@@ -112,7 +140,7 @@ function rowsFor(i: CapitalInput, cycle: number, typicalInterval: number): { row
     const interval = clamp(s.intervalDays ?? typicalInterval, 14, 365);
     rows.push({ restock, p: Math.min(1, cycle / interval), basis });
   });
-  return { rows, counts };
+  return { rows, counts, marginUsed };
 }
 
 function cashFor(rows: Row[]): { expected: number; peak: number } {
@@ -125,11 +153,11 @@ export function baselineEstimate(i: CapitalInput): Baseline {
   const cycle = clamp(i.cycleDays ?? DEFAULT_CYCLE_DAYS, 14, 120);
   const intervals = i.skus.map((s) => s.intervalDays).filter((x): x is number => x !== null);
   const typicalInterval = clamp(median(intervals) ?? DEFAULT_INTERVAL_DAYS, 14, 365);
-  const { rows, counts } = rowsFor(i, cycle, typicalInterval);
+  const { rows, counts, marginUsed } = rowsFor(i, cycle, typicalInterval);
   const committed30 = Math.max(0, i.dueNext30);
   const floor = i.orders90 > 0 ? i.spend90 / i.orders90 : 0;
   const empty: Baseline = {
-    ok: false, skus: i.skus.length, basisCounts: counts, estimatedShare: 1, avgRestock: 0, typicalIntervalDays: typicalInterval, cycleDays: cycle,
+    ok: false, skus: i.skus.length, basisCounts: counts, margin: marginUsed, estimatedShare: 1, avgRestock: 0, typicalIntervalDays: typicalInterval, cycleDays: cycle,
     expected: 0, peak: 0, floor, committed30, low: 0, baseline: 0, high: 0, perNewSku: 0, confidence: "low",
   };
   if (rows.length === 0) return empty;
@@ -145,7 +173,7 @@ export function baselineEstimate(i: CapitalInput): Baseline {
   const estimatedShare = estimated / rows.length;
   const confidence: Confidence = i.ordersTotal >= 8 && estimatedShare <= 0.35 ? "high" : i.ordersTotal >= 3 && estimatedShare <= 0.7 ? "medium" : "low";
   return {
-    ok: true, skus: i.skus.length, basisCounts: counts, estimatedShare, avgRestock: r2(avgRestock), typicalIntervalDays: Math.round(typicalInterval), cycleDays: Math.round(cycle),
+    ok: true, skus: i.skus.length, basisCounts: counts, margin: marginUsed, estimatedShare, avgRestock: r2(avgRestock), typicalIntervalDays: Math.round(typicalInterval), cycleDays: Math.round(cycle),
     expected: r2(expected), peak: r2(peak), floor: r2(floor), committed30: r2(committed30), low: r2(low), baseline: r2(base), high: r2(base * 1.25), perNewSku: r2(perNewSku), confidence,
   };
 }
@@ -164,7 +192,12 @@ export function buildCapitalFacts(i: CapitalInput, b: Baseline): unknown {
     today: i.today, currency: i.currency,
     active_skus: b.skus,
     skus_with_order_history: b.basisCounts.history, skus_cost_estimated_from_supplier_price: b.basisCounts.cost,
-    skus_cost_estimated_from_msrp: b.basisCounts.msrp, skus_cost_filled_with_typical_value: b.basisCounts.typical,
+    skus_cost_estimated_from_msrp_less_typical_margin: b.basisCounts.msrp, skus_cost_filled_with_typical_value: b.basisCounts.typical,
+    typical_margin: {
+      percent: Math.round(b.margin.pct * 1000) / 10,
+      source: b.margin.source === "yours" ? "worked out from this business's own products" : "default, because no product has both an MSRP and a cost yet",
+      products_it_comes_from: b.margin.products, of_which_from_what_was_paid_on_orders: b.margin.fromOrders,
+    },
     average_restock_cost_per_sku: b.avgRestock, typical_days_between_reorders: b.typicalIntervalDays, supplier_cycle_days_order_to_delivery: b.cycleDays,
     spend_last_90_days: r2(i.spend90), orders_last_90_days: i.orders90, monthly_spend_last_6_months_oldest_first: i.monthlySpend.map(r2),
     due_next_30_days: r2(i.dueNext30), due_next_60_days: r2(i.dueNext60), overdue_now: r2(i.overdue), total_owed_on_open_orders: r2(i.outstanding),
@@ -180,6 +213,7 @@ You are given business figures and a formula baseline. Decide the recommended wo
 
 Rules:
 - Start from the formula baseline. Move it only for a reason found in the data: rising or falling monthly spend, a large share of costs that are estimates (be more cautious, so go higher), long supplier cycles, big payments due soon or overdue, very few orders of history. Stay within 75% to 140% of the baseline.
+- Costs estimated from an MSRP are the MSRP less the typical margin given (typical_margin), never the MSRP itself. When you mention them, say they use the typical margin and name its percent (for example "4 costs estimated from MSRP at your typical 55% margin"). When typical_margin is the default, say it is a default and lower the confidence.
 - Never invent a figure. Use only the numbers given. Money is in the currency given.
 - "summary": two sentences at most on what the target means for this business. "drivers": 3 to 5 short phrases, most important first, each naming the number behind it. "expansion": one sentence on when it is sensible to add products (when the account holds at or above the target) and what each extra product adds, using added_target_per_extra_sku. "confidence": "low", "medium" or "high", lower when many costs are estimates or there is little history.
 - Plain, direct English for a busy owner. No hedging beyond the confidence, no greetings, no advice to take on debt. This is an estimate, not financial advice.
@@ -213,6 +247,8 @@ export function parseCapitalReply(text: string, b: Baseline): Final | null {
   };
 }
 
+export const pctText = (share: number) => `${Math.round(share * 100)}%`;
+
 /** The result shown when the AI is off or fails: the formula number with a plain explanation built from the same figures. */
 export function formulaFinal(i: CapitalInput, b: Baseline, money: (n: number) => string): Final {
   const drivers: string[] = [];
@@ -220,6 +256,9 @@ export function formulaFinal(i: CapitalInput, b: Baseline, money: (n: number) =>
     drivers.push(`${b.skus} active product${b.skus === 1 ? "" : "s"}, about ${money(b.avgRestock)} to restock each`);
     drivers.push(`Typical reorder every ${b.typicalIntervalDays} days with a ${b.cycleDays}-day supplier cycle, so some products are in the pipeline at once`);
     if (b.committed30 > 0) drivers.push(`${money(b.committed30)} already due in the next 30 days`);
+    if (b.basisCounts.msrp > 0) drivers.push(b.margin.source === "yours"
+      ? `${b.basisCounts.msrp} product cost${b.basisCounts.msrp === 1 ? "" : "s"} estimated from MSRP at your typical ${pctText(b.margin.pct)} margin`
+      : `${b.basisCounts.msrp} product cost${b.basisCounts.msrp === 1 ? "" : "s"} estimated from MSRP at a default ${pctText(b.margin.pct)} margin, until products have both an MSRP and a cost`);
     if (b.estimatedShare > 0.35) drivers.push(`${Math.round(b.estimatedShare * 100)}% of product costs are estimated, so this will sharpen as orders are recorded`);
   }
   return {

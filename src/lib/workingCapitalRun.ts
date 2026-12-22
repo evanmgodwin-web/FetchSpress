@@ -59,10 +59,10 @@ export async function loadCapitalInput(supabase: SupabaseClient, ws: Ws, today: 
     const part = ids.slice(i, i + 50);
     lines.push(...await allRows<Line>((a, b) => supabase.from("order_lines").select("product_id, order_id, quantity, unit_cost").eq("workspace_id", ws.id).in("order_id", part).order("id").range(a, b), 5000));
   }
-  const byProduct = new Map<string, { date: string; value: number }[]>();
+  const byProduct = new Map<string, { date: string; value: number; qty: number }[]>();
   for (const l of lines) {
     const date = dateOf.get(l.order_id); if (!date) continue;
-    const a = byProduct.get(l.product_id) ?? []; a.push({ date, value: num(l.quantity) * num(l.unit_cost) }); byProduct.set(l.product_id, a);
+    const a = byProduct.get(l.product_id) ?? []; a.push({ date, value: num(l.quantity) * num(l.unit_cost), qty: num(l.quantity) }); byProduct.set(l.product_id, a);
   }
   const cost = new Map<string, number>();
   const chosen = new Set<string>();
@@ -73,11 +73,13 @@ export async function loadCapitalInput(supabase: SupabaseClient, ws: Ws, today: 
   const skus: SkuIn[] = products.map((p) => {
     const hist = (byProduct.get(p.id) ?? []).sort((x, y) => y.date.localeCompare(x.date));
     const last3 = hist.slice(0, 3).filter((h) => h.value > 0);
+    const qty3 = last3.reduce((n, h) => n + h.qty, 0);
     const dates = [...new Set(hist.map((h) => h.date))].sort();
     const gaps: number[] = [];
     for (let k = 1; k < dates.length; k++) gaps.push((ms(dates[k]) - ms(dates[k - 1])) / 864e5);
     return {
       id: p.id, msrp: p.msrp === null || p.msrp === undefined ? null : num(p.msrp) || null, unitCost: cost.get(p.id) ?? null,
+      paidUnitCost: qty3 > 0 ? last3.reduce((n, h) => n + h.value, 0) / qty3 : null,
       recentRestock: last3.length ? last3.reduce((n, h) => n + h.value, 0) / last3.length : null,
       intervalDays: gaps.length ? gaps.reduce((n, g) => n + g, 0) / gaps.length : null,
     };
