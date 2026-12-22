@@ -1231,17 +1231,25 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .tilestat.tilesm b,:where(html:not([data-look="classic"])) .tilestat.tilesm b{font-size:24px;line-height:1.55;white-space:nowrap}
 @media(min-width:900px){.statrow.tilerow{grid-template-columns:repeat(var(--tiles,5),minmax(0,1fr))}}
 
-/* Supplier page (decision 205): details with a small contact photo beside them, order history below. */
-.supdetails{margin-bottom:16px}
-.supbody{display:grid;grid-template-columns:150px minmax(0,1fr);gap:24px;align-items:start}
+/* Supplier page (decisions 204, 205): details first (photo, contact, ordering), then the metric tiles, then order history. */
+.supdetails{margin-bottom:0}
+.supbody{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,1fr);gap:0 28px;align-items:start}
 .supphoto{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
-.supphoto img,.supphoto .noimg{width:150px;height:150px;border-radius:12px;border:1px solid var(--line);background:var(--surface2)}
-.supphoto img{display:block;object-fit:contain}
+.supphoto img,.supphoto .noimg{width:120px;height:120px;border-radius:14px;border:1px solid var(--line);background:var(--surface2)}
+.supphoto img{display:block;object-fit:cover}
 .supphoto .noimg{display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;color:var(--muted);font-size:12.5px;font-weight:500}
-.supphotoctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.supfields{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px 28px}
-.supfields>div{min-width:0}
-.supfields dt{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
-.supfields dd{margin:0;overflow-wrap:anywhere}
-.supfields .wide{grid-column:1 / -1}
-@media(max-width:700px){.supbody{grid-template-columns:minmax(0,1fr);gap:16px}}
+.supphotoctl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;width:120px}
+.supphotoctl .imgup>span.muted{display:none}
+.supphotoctl .imgup button,.supphotoctl .linkbtn{background:none;border:0;border-radius:0;box-shadow:none;min-height:0;padding:0;color:var(--accent);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.sdl{margin:0;display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px 16px;align-content:start;padding-left:28px;border-left:1px solid var(--line)}
+.sdl dt{color:var(--muted);font-size:13px;font-weight:600;line-height:1.5}
+.sdl dd{margin:0;overflow-wrap:anywhere;line-height:1.5}
+.statrow.tilerow{margin-top:16px;margin-bottom:16px}
+@media(max-width:999px){
+  .supbody{grid-template-columns:120px minmax(0,1fr)}
+  .supbody>.sdl:last-child{grid-column:1 / -1;border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+}
+@media(max-width:700px){
+  .supbody{grid-template-columns:minmax(0,1fr);gap:16px 0}
+  .sdl,.supbody>.sdl:last-child{border:0;padding:0;margin:0;grid-column:auto}
+}

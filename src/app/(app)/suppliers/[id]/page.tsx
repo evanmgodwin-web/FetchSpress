@@ -63,13 +63,6 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
         </div>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
-      <StatTiles label={`${supplier.name} summary`}>
-        <StatTile label="Orders" value={(count ?? 0).toLocaleString("en-US")} sub="with this supplier" />
-        <StatTile label="Total spend" value={spent === null ? "—" : money(spent, workspace.currency)} sub="on all orders" />
-        <StatTile label="Average cycle time" value={averageCycleLabel(avgCycle)} sub={avgCycle ? `${avgCycle.orders} delivered order${avgCycle.orders === 1 ? "" : "s"}` : "no delivered orders yet"} />
-        <StatTile label="Products priced" value={(productsPriced ?? 0).toLocaleString("en-US")} sub="priced by this supplier" />
-        <StatTile label="Last order" size="sm" value={lastOrder ? fmtDate(lastOrder) : "—"} sub={lastOrder ? (() => { const d = daysBetween(lastOrder, today); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; })() : "no orders yet"} />
-      </StatTiles>
       <section className="card supdetails">
         <header><h3>Details</h3></header>
         <div className="supbody">
@@ -78,24 +71,33 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photoUrl} alt={`Contact photo for ${supplier.name}`} />
             ) : (
-              <div className="noimg"><span>No contact photo yet</span></div>
+              <div className="noimg"><span>No photo yet</span></div>
             )}
             <div className="supphotoctl">
-              <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
+              <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace" : "Add photo"} />
               {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
             </div>
           </div>
-          <dl className="supfields">
-            <div><dt>Contact</dt><dd>{supplier.contact_name ?? "—"}</dd></div>
-            <div><dt>Email</dt><dd>{supplier.email ? <a href={`mailto:${supplier.email}`}>{supplier.email}</a> : "—"}</dd></div>
-            <div><dt>Phone</dt><dd className="mono">{supplier.phone ?? "—"}</dd></div>
-            <div><dt>WhatsApp</dt><dd className="mono">{supplier.whatsapp ?? "—"}</dd></div>
-            <div><dt>Default production days</dt><dd>{supplier.default_production_days ? `${supplier.default_production_days} business days` : "—"}</dd></div>
-            <div className="wide"><dt>Address</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.address ?? "—"}</dd></div>
-            <div className="wide"><dt>Notes</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.notes ?? "—"}</dd></div>
+          <dl className="sdl">
+            <dt>Contact</dt><dd>{supplier.contact_name ?? <span className="muted">—</span>}</dd>
+            <dt>Email</dt><dd>{supplier.email ? <a href={`mailto:${supplier.email}`}>{supplier.email}</a> : <span className="muted">—</span>}</dd>
+            <dt>Phone</dt><dd className="mono">{supplier.phone ? <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`}>{supplier.phone}</a> : <span className="muted">—</span>}</dd>
+            <dt>WhatsApp</dt><dd className="mono">{supplier.whatsapp ?? <span className="muted">—</span>}</dd>
+          </dl>
+          <dl className="sdl">
+            <dt>Production</dt><dd>{supplier.default_production_days ? `${supplier.default_production_days} business days` : <span className="muted">—</span>}</dd>
+            <dt>Address</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.address ?? <span className="muted">—</span>}</dd>
+            <dt>Notes</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.notes ?? <span className="muted">—</span>}</dd>
           </dl>
         </div>
       </section>
+      <StatTiles label={`${supplier.name} summary`}>
+        <StatTile label="Orders" value={(count ?? 0).toLocaleString("en-US")} sub="with this supplier" />
+        <StatTile label="Total spend" value={spent === null ? "—" : money(spent, workspace.currency)} sub="on all orders" />
+        <StatTile label="Average cycle time" value={averageCycleLabel(avgCycle)} sub={avgCycle ? `${avgCycle.orders} delivered order${avgCycle.orders === 1 ? "" : "s"}` : "no delivered orders yet"} />
+        <StatTile label="Products priced" value={(productsPriced ?? 0).toLocaleString("en-US")} sub="priced by this supplier" />
+        <StatTile label="Last order" size="sm" value={lastOrder ? fmtDate(lastOrder) : "—"} sub={lastOrder ? (() => { const d = daysBetween(lastOrder, today); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; })() : "no orders yet"} />
+      </StatTiles>
       <section className="card" id="order-history">
           <header className="row spread" style={{ marginBottom: 8 }}>
             <h3>Order history</h3>
