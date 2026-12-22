@@ -120,3 +120,16 @@ export function cycleDays(o: { order_date: string; cycle_started_on?: string | n
   return Math.max(0, daysBetween(start, today));
 }
 export const cycleLabel = (n: number | null): string => (n === null ? "—" : `${n} day${n === 1 ? "" : "s"}`);
+
+/**
+ * Average cycle time of a supplier's DELIVERED orders (decision 203). Only orders whose status is Delivered and that have a
+ * delivered date count, so the figure does not move until an order is marked delivered; each order's cycle time is its
+ * frozen one (start to delivered date). Returns null when there is nothing to average.
+ */
+export function averageCycle(orders: { order_date: string; cycle_started_on?: string | null; delivered_on: string | null; status: string }[]): { days: number; orders: number } | null {
+  const done = orders.filter((o) => o.status === "delivered" && o.delivered_on);
+  if (done.length === 0) return null;
+  const total = done.reduce((sum, o) => sum + (cycleDays(o, o.delivered_on as string) ?? 0), 0);
+  return { days: Math.round((total / done.length) * 10) / 10, orders: done.length };
+}
+export const averageCycleLabel = (a: { days: number; orders: number } | null): string => (a === null ? "—" : `${a.days} day${a.days === 1 ? "" : "s"}`);

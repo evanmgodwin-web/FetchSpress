@@ -7,7 +7,7 @@ import type { SupplierValues } from "@/components/SupplierForm";
 import { STATUS_LABEL, UUID_RE, fmtDate, money } from "@/lib/format";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
-import { todayIn } from "@/lib/forecast";
+import { averageCycle, averageCycleLabel, todayIn } from "@/lib/forecast";
 import { StatusChip } from "@/components/Chip";
 import { CompletionDate } from "@/components/CompletionDate";
 import { LiveSearch } from "@/components/LiveSearch";
@@ -41,10 +41,12 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
     supabase.from("orders").select("order_date").eq("workspace_id", workspace.id).eq("supplier_id", id).order("order_date", { ascending: false }).limit(1),
   ]);
   const lastOrder = ((lastOrderRows ?? []) as { order_date: string }[])[0]?.order_date ?? null;
-  const [{ count }, spendRes] = await Promise.all([
+  const [{ data: deliveredRows }, { count }, spendRes] = await Promise.all([
+    supabase.from("orders").select("order_date, cycle_started_on, delivered_on, status").eq("workspace_id", workspace.id).eq("supplier_id", id).eq("status", "delivered").not("delivered_on", "is", null).limit(5000),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("supplier_id", id),
     supabase.rpc("supplier_spend", { p_workspace: workspace.id, p_supplier_ids: [id] }),
   ]);
+  const avgCycle = averageCycle((deliveredRows ?? []) as { order_date: string; cycle_started_on: string | null; delivered_on: string | null; status: string }[]);
   const spent = spendRes.error ? null : Number(((spendRes.data ?? []) as { spend: number | string }[])[0]?.spend ?? 0);
 
   return (
@@ -110,6 +112,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
               <dt>Total spend</dt><dd>{spent === null ? "—" : money(spent, workspace.currency)}</dd>
               <dt>Products priced</dt><dd>{(productsPriced ?? 0).toLocaleString("en-US")}</dd>
               <dt>Last order</dt><dd>{lastOrder ? fmtDate(lastOrder) : "—"}</dd>
+              <dt>Average cycle time</dt><dd>{averageCycleLabel(avgCycle)}{avgCycle && <span className="muted small"> · {avgCycle.orders} delivered order{avgCycle.orders === 1 ? "" : "s"}</span>}</dd>
             </dl>
           </section>
           <section className="card">
