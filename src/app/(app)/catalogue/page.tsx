@@ -7,6 +7,7 @@ import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
 import { RowMenu } from "@/components/RowMenu";
 import { stockLabel } from "@/lib/stock";
+import { loadMarginPcts } from "@/lib/marginData";
 import { Chip } from "@/components/Chip";
 import { redirect } from "next/navigation";
 import { ImportUndoBanner } from "@/components/ImportUndoBanner";
@@ -92,9 +93,10 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   const all: Product[] = rows;
   const ids = all.map((p) => p.id);
 
-  const [levelChunks, priceChunks] = await Promise.all([
+  const [levelChunks, priceChunks, marginPcts] = await Promise.all([
     Promise.all(chunk(ids, 50).map((c) => supabase.from("inventory_levels").select("product_id, cartons_on_hand, needs_reorder, stock_status").eq("workspace_id", workspace.id).in("product_id", c))),
     Promise.all(chunk(ids, 50).map((c) => supabase.from("supplier_products").select("id, product_id, supplier_id, created_at").eq("workspace_id", workspace.id).is("archived_at", null).in("product_id", c))),
+    loadMarginPcts(supabase, workspace.id, all.map((p) => ({ id: p.id, msrp: p.msrp }))),
   ]);
   const supplierRes = await supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id);
 
@@ -102,6 +104,8 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   const catList = ((categoriesRes.data ?? []) as Named[]);
   const subList = ((subcategoriesRes.data ?? []) as { id: string; name: string; category_id: string }[]);
   const labelsOf = (id: string) => describe(memberOf.get(id) ?? [], catList, subList);
+  /** The overflow menu of a row or card, in one order everywhere (decision 208). */
+  const rowMenuItems = (id: string) => [{ label: "Edit product", href: `/catalogue/${id}/edit` }, { label: "New order", href: `/orders/new?product=${id}` }, { label: "View details", href: `/catalogue/${id}` }];
   // inventory_levels comes from the inventory migration; if it is not applied yet the column just shows a dash.
   const levelRows: Level[] = levelChunks.flatMap((r) => (r.error ? [] : ((r.data ?? []) as Level[])));
   const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));
@@ -182,7 +186,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                       <td className="num stockcol">{lv ? stockLabel(lv.cartons_on_hand) : "—"}</td>
                       <td><StockTag lv={lv} /></td>
                       <td className="sup c-act">{(() => { const la = lastCell(p.id); return la ? <span tabIndex={0} data-tip={la.tip}>{la.date}<span className="muted small"> · {la.what}</span></span> : "—"; })()}</td>
-                      <td className="num menucell"><RowMenu label={`More actions for ${p.name}`} items={[{ label: "New order", href: `/orders/new?product=${p.id}` }, { label: "Edit product", href: `/catalogue/${p.id}/edit` }]} /></td>
+                      <td className="num menucell"><RowMenu label={`More actions for ${p.name}`} items={rowMenuItems(p.id)} /></td>
                     </tr>
                   );
                 })}
@@ -197,7 +201,10 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                   <span className="cardsel" data-qv-ignore><RowSelect id={p.id} name={p.name} /></span>
                   <div className="pimg" style={{ background: bg, color: fg }}>{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span>}</div>
                   <div className="pbody">
-                    <div className="pname"><b data-tip={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
+                    <div className="ptitle">
+                      <div className="pname"><Link className="ptitlelink" href={`/catalogue/${p.id}`} data-tip={p.name}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
+                      <span className="pcardmenu" data-qv-ignore><RowMenu label={`More actions for ${p.name}`} items={rowMenuItems(p.id)} /></span>
+                    </div>
                     <div className="tags">
                       {labelsOf(p.id).map((d) => <Chip key={d.key}>{d.label}</Chip>)}
                       {p.archived_at && <Chip>Archived</Chip>}
@@ -205,7 +212,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                       <StockTag lv={lv} />
                     </div>
                     <div className="psup small"><span className="muted">Supplier</span> <SupplierCell names={suppliersOf.get(p.id) ?? []} /></div>
-                    <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div><div><span>Last activity</span><b data-tip={lastCell(p.id)?.tip}>{lastCell(p.id)?.date ?? "—"}</b></div></div>
+                    <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Margin</span><b>{marginPcts.get(p.id) == null ? "—" : `${(marginPcts.get(p.id) as number).toFixed(1)}%`}</b></div><div><span>Last activity</span><b data-tip={lastCell(p.id)?.tip}>{lastCell(p.id)?.date ?? "—"}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div></div>
                     <div className="rowacts"><Link className="pcardopen" href={`/orders/new?product=${p.id}`} data-tip={`Start a new order with ${p.name}`}>New order</Link><Link className="pcardopen" href={`/catalogue/${p.id}`} data-tip={`Open the full page for ${p.name}`}>Details ›</Link></div>
                   </div>
                 </div>

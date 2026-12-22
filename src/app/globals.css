@@ -1258,3 +1258,13 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
   .supbody{grid-template-columns:minmax(0,1fr);gap:16px 0}
   .sdl,.supbody>.sdl:last-child{border:0;padding:0;margin:0;grid-column:auto}
 }
+
+/* Product cards (decision 208): title is the link to the full page; on a phone a ... menu ends the title row and replaces the footer links. */
+.ptitle{display:flex;align-items:flex-start;gap:8px}
+.ptitle .pname{flex:1;min-width:0}
+.pcard .ptitlelink{display:block;min-width:0;color:inherit;text-decoration:none}
+.pcard .ptitlelink:hover b{text-decoration:underline;text-underline-offset:2px}
+.pcardmenu{flex:none;margin:-4px -6px 0 0}
+.pcard .pfoot{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:900px){.pcardmenu{display:none}}
+@media(max-width:899px){.pcard .rowacts{display:none}}
