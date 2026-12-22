@@ -7,7 +7,8 @@ import type { SupplierValues } from "@/components/SupplierForm";
 import { STATUS_LABEL, UUID_RE, fmtDate, money } from "@/lib/format";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
-import { averageCycle, averageCycleLabel, todayIn } from "@/lib/forecast";
+import { averageCycle, averageCycleLabel, daysBetween, todayIn } from "@/lib/forecast";
+import { StatTile, StatTiles } from "@/components/StatTile";
 import { StatusChip } from "@/components/Chip";
 import { CompletionDate } from "@/components/CompletionDate";
 import { LiveSearch } from "@/components/LiveSearch";
@@ -62,8 +63,41 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
         </div>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
-      <div className="cols rev">
-        <div className="stack">
+      <section className="card supdetails">
+        <header><h3>Details</h3></header>
+        <div className="supbody">
+          <div className="supphoto">
+            {photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoUrl} alt={`Contact photo for ${supplier.name}`} />
+            ) : (
+              <div className="noimg"><span>No photo yet</span></div>
+            )}
+            <div className="supphotoctl">
+              <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace" : "Add photo"} />
+              {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
+            </div>
+          </div>
+          <dl className="sdl">
+            <dt>Contact</dt><dd>{supplier.contact_name ?? <span className="muted">—</span>}</dd>
+            <dt>Email</dt><dd>{supplier.email ? <a href={`mailto:${supplier.email}`}>{supplier.email}</a> : <span className="muted">—</span>}</dd>
+            <dt>Phone</dt><dd className="mono">{supplier.phone ? <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`}>{supplier.phone}</a> : <span className="muted">—</span>}</dd>
+            <dt>WhatsApp</dt><dd className="mono">{supplier.whatsapp ?? <span className="muted">—</span>}</dd>
+          </dl>
+          <dl className="sdl">
+            <dt>Production</dt><dd>{supplier.default_production_days ? `${supplier.default_production_days} business days` : <span className="muted">—</span>}</dd>
+            <dt>Address</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.address ?? <span className="muted">—</span>}</dd>
+            <dt>Notes</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.notes ?? <span className="muted">—</span>}</dd>
+          </dl>
+        </div>
+      </section>
+      <StatTiles label={`${supplier.name} summary`}>
+        <StatTile label="Orders" value={(count ?? 0).toLocaleString("en-US")} sub="with this supplier" />
+        <StatTile label="Total spend" value={spent === null ? "—" : money(spent, workspace.currency)} sub="on all orders" />
+        <StatTile label="Average cycle time" value={averageCycleLabel(avgCycle)} sub={avgCycle ? `${avgCycle.orders} delivered order${avgCycle.orders === 1 ? "" : "s"}` : "no delivered orders yet"} />
+        <StatTile label="Products priced" value={(productsPriced ?? 0).toLocaleString("en-US")} sub="priced by this supplier" />
+        <StatTile label="Last order" size="sm" value={lastOrder ? fmtDate(lastOrder) : "—"} sub={lastOrder ? (() => { const d = daysBetween(lastOrder, today); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; })() : "no orders yet"} />
+      </StatTiles>
       <section className="card" id="order-history">
           <header className="row spread" style={{ marginBottom: 8 }}>
             <h3>Order history</h3>
@@ -91,44 +125,6 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
           <div className="empty" data-live-empty data-hide />
           {history.orders.length > 0 && <Pagination base={`/suppliers/${id}`} params={{ q: search.trim() || undefined }} page={pageNo} pageSize={pageSize} total={history.total} noun="orders" />}
         </section>
-        </div>
-        <div className="stack">
-          <section className="card phero" aria-label="Contact photo">
-          {photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photoUrl} alt={`Contact photo for ${supplier.name}`} />
-          ) : (
-            <div className="noimg"><span>No contact photo yet. A photo of the person or their business card helps at the dock.</span></div>
-          )}
-          <div className="row pheroctl">
-            <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
-            {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
-          </div>
-        </section>
-          <section className="card">
-            <header><h3>Summary</h3></header>
-            <dl className="kv">
-              <dt>Orders</dt><dd>{(count ?? 0).toLocaleString("en-US")}</dd>
-              <dt>Total spend</dt><dd>{spent === null ? "—" : money(spent, workspace.currency)}</dd>
-              <dt>Products priced</dt><dd>{(productsPriced ?? 0).toLocaleString("en-US")}</dd>
-              <dt>Last order</dt><dd>{lastOrder ? fmtDate(lastOrder) : "—"}</dd>
-              <dt>Average cycle time</dt><dd>{averageCycleLabel(avgCycle)}{avgCycle && <span className="muted small"> · {avgCycle.orders} delivered order{avgCycle.orders === 1 ? "" : "s"}</span>}</dd>
-            </dl>
-          </section>
-          <section className="card">
-            <header><h3>Details</h3></header>
-            <dl className="kv">
-              <dt>Contact</dt><dd>{supplier.contact_name ?? "—"}</dd>
-              <dt>Email</dt><dd>{supplier.email ? <a href={`mailto:${supplier.email}`}>{supplier.email}</a> : "—"}</dd>
-              <dt>Phone</dt><dd className="mono">{supplier.phone ?? "—"}</dd>
-              <dt>WhatsApp</dt><dd className="mono">{supplier.whatsapp ?? "—"}</dd>
-              <dt>Address</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.address ?? "—"}</dd>
-              <dt>Default production days</dt><dd>{supplier.default_production_days ? `${supplier.default_production_days} business days` : "—"}</dd>
-              <dt>Notes</dt><dd style={{ whiteSpace: "pre-line" }}>{supplier.notes ?? "—"}</dd>
-            </dl>
-          </section>
-        </div>
-      </div>
     </>
   );
 }
