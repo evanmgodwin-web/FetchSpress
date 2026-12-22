@@ -19,6 +19,7 @@ import { timedPage } from "@/lib/timingPage";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { DataTable } from "@/components/DataTable";
+import { StatTile, StatTiles } from "@/components/StatTile";
 
 export const dynamic = "force-dynamic";
 
@@ -79,11 +80,11 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
           )}
         </div>
       )}
-      <div className="statrow">
-        <div className="stat t-info"><span>Products</span><b>{totalAll.toLocaleString("en-US")}</b></div>
-        <div className="stat t-good"><span>Cartons on hand</span><b>{totalCartons}</b></div>
-        <div className="stat t-warn"><span>Reorder soon</span><b>{reorder}</b></div>
-      </div>
+      <StatTiles label="Inventory summary">
+        <StatTile label="Products" value={totalAll.toLocaleString("en-US")} sub="active in the catalogue" />
+        <StatTile label="Cartons on hand" value={totalCartons} sub="across every product" />
+        <StatTile label="Reorder soon" value={reorder} sub="down to their last carton or out" tone={reorder > 0 ? "alert" : undefined} />
+      </StatTiles>
       {totalAll === 0 ? (
         <div className="empty">No products yet.</div>
       ) : (
