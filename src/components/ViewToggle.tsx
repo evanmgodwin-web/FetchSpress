@@ -51,8 +51,11 @@ export function ViewToggle({ initial, targetId, listKey, boardHref }: { initial:
     if (next === view) return;
     setView(next);
     try { localStorage.setItem(storeKey(listKey), next); } catch { /* storage unavailable: the choice just is not remembered */ }
-    if (next === "board" && boardHref) { router.push(boardHref); return; }
-    if (view === "board") { router.push(next === "cards" ? `${path}?view=cards` : path); return; }
+    // The search typed here goes along to the other layout (decision 214).
+    const typed = new URLSearchParams(window.location.search).get("q");
+    const withQ = (href: string) => { if (!typed) return href; const u = new URL(href, window.location.origin); u.searchParams.set("q", typed); return `${u.pathname}${u.search}`; };
+    if (next === "board" && boardHref) { router.push(withQ(boardHref)); return; }
+    if (view === "board") { router.push(withQ(next === "cards" ? `${path}?view=cards` : path)); return; }
     if (next !== "board") carry(next);
   }
 

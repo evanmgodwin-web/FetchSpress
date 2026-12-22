@@ -3,7 +3,8 @@ import { OrderBoard, type BoardColumn, type BoardOrder } from "@/components/Orde
 import { loadOrderThumbs } from "@/lib/orderThumbs";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
 import { orderPace, sortForColumn, typicalCycles, type CycleSource } from "@/lib/orderBoard";
-import type { OrderStatus } from "@/lib/format";
+import { STATUS_LABEL, type OrderStatus } from "@/lib/format";
+import { searchText } from "@/lib/liveSearch";
 
 const OPEN_LIMIT = 200;
 const DELIVERED_SHOWN = 12;
@@ -28,6 +29,7 @@ export async function OrdersBoardData({ supabase, workspace, today }: { supabase
     trackingUrl: o.tracking_url, docs: (o.documents ?? []).length, grand: o.totals.grand, paid: o.totals.paid, net: o.totals.net,
     freightUnrecorded: o.totals.basis === "unrecorded", items: o.items ?? [], thumbs: thumbs.get(o.id) ?? null,
     pace: orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace),
+    hay: searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status as OrderStatus], o.order_date, o.product_text),
   });
   const col = (key: string, label: string, list: OrderFinance[], extra?: Partial<BoardColumn>): BoardColumn => ({
     key, label, orders: sortForColumn(key, list.map(toCard)), ...extra,
@@ -42,12 +44,12 @@ export async function OrdersBoardData({ supabase, workspace, today }: { supabase
   return { columns, canceled: canceledCount.count ?? 0, currency: workspace.currency };
 }
 
-export async function OrdersBoardView(props: Parameters<typeof OrdersBoardData>[0]) {
+export async function OrdersBoardView(props: Parameters<typeof OrdersBoardData>[0] & { query?: string }) {
   const { columns, canceled, currency } = await OrdersBoardData(props);
   const total = columns.reduce((n, c) => n + c.orders.length, 0);
   return (
     <>
-      {total === 0 ? <div className="empty">No orders yet. Use New order to create your first one.</div> : <OrderBoard columns={columns} currency={currency} />}
+      {total === 0 ? <div className="empty">No orders yet. Use New order to create your first one.</div> : <OrderBoard columns={columns} currency={currency} query={props.query ?? ""} />}
       {canceled > 0 && <p className="muted small" style={{ marginTop: 12 }}>{canceled} canceled order{canceled === 1 ? "" : "s"} are not shown on the board. <a href="/orders?status=canceled">View canceled</a></p>}
     </>
   );

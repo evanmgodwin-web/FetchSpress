@@ -1293,6 +1293,9 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .kmore{text-align:center;font-size:13px;padding:6px}
 .kcard{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;width:100%;color:var(--ink)}
 .kcard:hover{border-color:var(--accent)}
+.kcard[draggable="true"]{cursor:grab}
+.kcard.dragging{opacity:.45;cursor:grabbing}
+.kcol.drop{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--surface)}
 .kcard.on{border-color:var(--accent);box-shadow:0 0 0 1.5px var(--accent)}
 .kcard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ktop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}

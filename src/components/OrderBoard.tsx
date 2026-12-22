@@ -1,12 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { StatusChip } from "@/components/Chip";
 import { Sheet } from "@/components/Sheet";
 import { OrderThumbStrip } from "@/components/OrderThumbStrip";
-import { fmtDate, money } from "@/lib/format";
+import { STATUSES, STATUS_LABEL, fmtDate, money } from "@/lib/format";
+import { OrderStatusSelect } from "@/components/OrderStatusSelect";
+import { useToast } from "@/components/Toast";
+import { changeOrderStatus } from "@/app/(app)/orders/actions";
+import { searchAttrs } from "@/lib/liveSearch";
 import { basisNote, paceLine, type Pace } from "@/lib/orderBoard";
 import type { OrderThumbs } from "@/lib/orderThumbTypes";
 import type { OrderStatus } from "@/lib/format";
@@ -14,12 +19,16 @@ import type { OrderStatus } from "@/lib/format";
 /**
  * The Orders board (decision 214): one column per status, a card per order. Each card shows how long the order has taken against
  * how long this supplier's delivered orders usually take, and where it is projected to end. Selecting a card opens that order's
- * details in a drawer (a bottom sheet on a phone) with a link to the full order page.
+ * details in a drawer (a bottom sheet on a phone) with a link to the full order page. Dragging a card to another column changes the
+ * order's status at once (the drawer's status menu does the same where dragging is not possible: a phone, the keyboard).
+ * The search box above the board filters the cards as you type.
  */
 export type BoardOrder = {
   id: string; number: string; status: OrderStatus; supplier: string; orderDate: string; deliveredOn: string | null;
   trackingUrl: string | null; docs: number; pace: Pace; grand: number; paid: number; net: number; freightUnrecorded: boolean;
   items: { name: string; sku: string; qty: number; unit_cost: number }[]; thumbs: OrderThumbs | null;
+  /** What the search box looks at (order number, supplier, status, date, products), lower case. */
+  hay: string;
 };
 export type BoardColumn = { key: string; label: string; hint?: string; orders: BoardOrder[]; more?: { href: string; label: string } };
 
@@ -34,11 +43,21 @@ export function PaceBar({ p, big }: { p: Pace; big?: boolean }) {
   );
 }
 
-function Card({ o, selected, onSelect, cur }: { o: BoardOrder; selected: boolean; onSelect: () => void; cur: string }) {
+function Card({ o, selected, onSelect, onDragStart, onDragEnd, dragging, cur, q }: {
+  o: BoardOrder; selected: boolean; onSelect: () => void; onDragStart: () => void; onDragEnd: () => void; dragging: boolean; cur: string; q: string;
+}) {
   const p = o.pace;
   const open = o.status !== "delivered" && o.status !== "canceled";
   return (
-    <button type="button" className={`kcard${selected ? " on" : ""}`} aria-pressed={selected} onClick={onSelect}>
+    <div
+      role="button" tabIndex={0} aria-pressed={selected} aria-label={`${o.number}, ${o.supplier}. Select for details, or drag to another column to change its status.`}
+      className={`kcard${selected ? " on" : ""}${dragging ? " dragging" : ""}`} draggable
+      onClick={onSelect}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(); } }}
+      onDragStart={(e) => { e.dataTransfer.setData("text/plain", o.id); e.dataTransfer.effectAllowed = "move"; onDragStart(); }}
+      onDragEnd={onDragEnd}
+      {...searchAttrs(o.hay, q)}
+    >
       <span className="ktop">
         <b className="mono">{o.number}</b>
         {p.elapsed !== null && <span className={`kday ${p.state}`}>{open ? `Day ${p.elapsed}` : `${p.elapsed} days`}</span>}
@@ -50,23 +69,57 @@ function Card({ o, selected, onSelect, cur }: { o: BoardOrder; selected: boolean
       {open && !p.projectedEnd && p.plannedEnd && <span className="kend">Supplier estimate <b>{fmtDate(p.plannedEnd)}</b></span>}
       {o.status === "delivered" && o.deliveredOn && <span className="kend">Delivered <b>{fmtDate(o.deliveredOn)}</b></span>}
       <span className="kfoot"><span>{o.items.length} product{o.items.length === 1 ? "" : "s"}</span><b>{money(o.grand, cur)}</b></span>
-    </button>
+    </div>
   );
 }
 
-export function OrderBoard({ columns, currency }: { columns: BoardColumn[]; currency: string }) {
+export function OrderBoard({ columns, currency, query = "" }: { columns: BoardColumn[]; currency: string; query?: string }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [cols, setCols] = useState(columns);
   const [sel, setSel] = useState<string | null>(null);
-  const all = columns.flatMap((c) => c.orders);
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [, start] = useTransition();
+  // After a save the page is read again; its columns replace the ones moved by hand here.
+  useEffect(() => setCols(columns), [columns]);
+
+  const all = cols.flatMap((c) => c.orders);
   const o = all.find((x) => x.id === sel) ?? null;
+  const options = STATUSES.map((v) => ({ value: v, label: STATUS_LABEL[v] }));
+
+  function move(id: string, to: string) {
+    const before = cols;
+    const from = before.find((c) => c.orders.some((x) => x.id === id));
+    const order = from?.orders.find((x) => x.id === id);
+    if (!from || !order || from.key === to || !before.some((c) => c.key === to)) return;
+    setCols(before.map((c) => c.key === from.key ? { ...c, orders: c.orders.filter((x) => x.id !== id) } : c.key === to ? { ...c, orders: [{ ...order, status: to as BoardOrder["status"] }, ...c.orders] } : c));
+    start(async () => {
+      let res: { ok: true } | { ok: false; error: string };
+      try { res = await changeOrderStatus(id, to); } catch { res = { ok: false, error: "The status could not be changed. Check your connection and try again." }; }
+      if (!res.ok) { setCols(before); toast(res.error, { kind: "error", persistent: true }); return; }
+      toast(`${order.number} moved to ${STATUS_LABEL[to as BoardOrder["status"]]}`);
+      router.refresh();
+    });
+  }
+
   return (
     <>
       <div className="kanban" role="group" aria-label="Orders by status">
-        {columns.map((c) => (
-          <section className="kcol" key={c.key} aria-label={c.label}>
+        {cols.map((c) => (
+          <section
+            className={`kcol${over === c.key && drag ? " drop" : ""}`} key={c.key} aria-label={c.label}
+            onDragOver={(e) => { if (drag) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== c.key) setOver(c.key); } }}
+            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((v) => (v === c.key ? null : v)); }}
+            onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/plain") || drag; setDrag(null); setOver(null); if (id) move(id, c.key); }}
+          >
             <header className="khead"><h3>{c.label}</h3><span className="kcount">{c.orders.length}</span>{c.hint && <small className="muted">{c.hint}</small>}</header>
             <div className="klist">
-              {c.orders.length === 0 && <div className="kempty">Nothing here</div>}
-              {c.orders.map((x) => <Card key={x.id} o={x} cur={currency} selected={x.id === sel} onSelect={() => setSel(x.id === sel ? null : x.id)} />)}
+              {c.orders.length === 0 && <div className="kempty">{drag ? "Drop here" : "Nothing here"}</div>}
+              {c.orders.map((x) => (
+                <Card key={x.id} o={x} cur={currency} q={query} selected={x.id === sel} dragging={x.id === drag}
+                  onSelect={() => setSel(x.id === sel ? null : x.id)} onDragStart={() => setDrag(x.id)} onDragEnd={() => { setDrag(null); setOver(null); }} />
+              ))}
               {c.more && <Link className="kmore" href={c.more.href}>{c.more.label}</Link>}
             </div>
           </section>
@@ -74,7 +127,7 @@ export function OrderBoard({ columns, currency }: { columns: BoardColumn[]; curr
       </div>
       <Sheet open={!!o} onClose={() => setSel(null)} heading={o?.number ?? ""} subtitle={o ? <>{o.supplier} · <StatusChip status={o.status} /></> : undefined}
         footer={o ? <Link className="btn primary" href={`/orders/${o.id}`}>Open full order</Link> : undefined}>
-        {o && <Detail o={o} cur={currency} />}
+        {o && <><div style={{ marginBottom: 16 }}><OrderStatusSelect key={`${o.id}-${o.status}`} orderId={o.id} status={o.status} options={options} /></div><Detail o={o} cur={currency} /></>}
       </Sheet>
     </>
   );
