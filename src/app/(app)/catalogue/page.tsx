@@ -22,7 +22,8 @@ import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 import { parseShow } from "@/lib/productShow";
-import { AllCheck, BulkBar, RowCheck, SelectionProvider } from "@/components/ProductSelection";
+import { BulkBar } from "@/components/ProductSelection";
+import { RowSelect, SelectAll, SelectionProvider } from "@/components/TableSelection";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
 
@@ -161,9 +162,9 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
       ) : (
         <div id="viewroot" className={view === "cards" ? "cardsview" : undefined}>
           <SortBar options={[["name", "Name"], ["category", "Category"], ["supplier", "Supplier"], ["msrp", "MSRP"], ["cartons", "In stock"], ["activity", "Last activity"]]} sel={sort} hrefFor={(k) => sortHref("/catalogue", keep, sort, k, pageSize)} />
-          <DataTable kind="list" className="qvtable">
+          <DataTable kind="list" selectable className="qvtable">
               <thead>
-                <tr><SortTh label="Product" col="name" sel={sort} className="prodhead" href={sortHref("/catalogue", keep, sort, "name", pageSize)} lead={<span className="headsel"><AllCheck ids={ids} /></span>} />{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("In stock", "cartons", "num")}<th>Status</th>{th("Last activity", "activity", "c-act")}<th className="num"><span className="sr">More actions</span></th></tr>
+                <tr><SortTh label="Product" col="name" sel={sort} className="selhead" href={sortHref("/catalogue", keep, sort, "name", pageSize)} lead={<span className="headsel"><SelectAll ids={ids} /></span>} />{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("In stock", "cartons", "num")}<th>Status</th>{th("Last activity", "activity", "c-act")}<th className="num"><span className="sr">More actions</span></th></tr>
               </thead>
               <tbody>
                 {products.map((p) => {
@@ -171,7 +172,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                   return (
                     <tr key={p.id} className={[lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : "", p.archived_at ? "archived" : ""].join(" ").trim() || undefined} data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
                       <td className="sup">
-                        <div className="who"><span className="thumbsel">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span className="rowsel" data-qv-ignore><RowCheck id={p.id} name={p.name} /></span></span><span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span>{p.archived_at && <Chip>Archived</Chip>}</div>
+                        <div className="who"><span className="thumbsel">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span className="rowsel" data-qv-ignore><RowSelect id={p.id} name={p.name} /></span></span><span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span>{p.archived_at && <Chip>Archived</Chip>}</div>
                       </td>
                       <td className="sup">
                         {labelsOf(p.id).length === 0 ? "—" : labelsOf(p.id).map((d) => <div key={d.key}>{d.category}{d.subcategory && <span className="muted small"> · {d.subcategory}</span>}</div>)}
@@ -193,7 +194,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
               const [bg, fg] = productPalette(p.name);
               return (
                 <div key={p.id} className={`pcard${p.archived_at ? " archived" : ""}`} data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
-                  <span className="cardsel" data-qv-ignore><RowCheck id={p.id} name={p.name} /></span>
+                  <span className="cardsel" data-qv-ignore><RowSelect id={p.id} name={p.name} /></span>
                   <div className="pimg" style={{ background: bg, color: fg }}>{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span>}</div>
                   <div className="pbody">
                     <div className="pname"><b data-tip={p.name}>{p.name}</b><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
