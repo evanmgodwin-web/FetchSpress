@@ -101,7 +101,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
       <section className="card" id="order-history">
           <header className="row spread" style={{ marginBottom: 8 }}>
             <h3>Order history</h3>
-            {(count ?? 0) > 0 && <LiveSearch initial={search} server placeholder="Search order number, status or date" label="Search this supplier's orders" emptyText="No orders match" />}
+            {(count ?? 0) > 0 && <LiveSearch initial={search} server placeholder="Search order number, product, status or date" label="Search this supplier's orders" emptyText="No orders match" />}
           </header>
           {history.orders.length === 0 ? (
             <div className="empty">{search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this supplier yet."}</div>

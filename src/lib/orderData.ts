@@ -8,6 +8,8 @@ export type OrderFinance = {
   tracking_url: string | null; production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null; totals: OrderTotals;
   /** Names of the documents attached to the order (backlog 61), newest first. Only the Orders list loads them. */
   documents?: string[];
+  /** The names and SKUs of the products on the order, lower case, so the Orders list can filter by product as you type (decision 212). Only the Orders list loads it. */
+  product_text?: string;
 };
 
 type Row = { order_id: string };
@@ -32,6 +34,44 @@ async function rowsForOrders<T>(supabase: SupabaseClient, table: string, columns
 }
 
 
+const PRODUCT_ORDER_CAP = 150; // how many orders one searched word may match through a product (keeps the filter short enough to send)
+
+/**
+ * The ids of the orders that contain a product matching a typed word (name, SKU or barcode, the same fuzzy search as the product
+ * lists). When a word matches more than the cap, the newest orders are kept (decision 212).
+ */
+async function ordersWithProduct(supabase: SupabaseClient, ws: string, word: string): Promise<string[]> {
+  const found = await supabase.rpc("search_products", { p_workspace: ws, p_query: word, p_limit: 200, p_offset: 0, p_archived: "all" });
+  const productIds = ((found.data ?? []) as { id: string }[]).map((p) => p.id);
+  if (found.error || productIds.length === 0) return [];
+  const orderIds = new Set<string>();
+  for (const part of chunk(productIds, 50)) {
+    const { data } = await supabase.from("order_lines").select("order_id").eq("workspace_id", ws).in("product_id", part).limit(1000);
+    for (const r of (data ?? []) as { order_id: string }[]) orderIds.add(r.order_id);
+  }
+  const ids = [...orderIds];
+  if (ids.length <= PRODUCT_ORDER_CAP) return ids;
+  const dated: { id: string; order_date: string }[] = [];
+  for (const part of chunk(ids, 100)) {
+    const { data } = await supabase.from("orders").select("id, order_date").eq("workspace_id", ws).in("id", part);
+    dated.push(...((data ?? []) as { id: string; order_date: string }[]));
+  }
+  return dated.sort((a, b) => b.order_date.localeCompare(a.order_date)).slice(0, PRODUCT_ORDER_CAP).map((o) => o.id);
+}
+
+/** The name and SKU of every product on the given orders, joined into one lower-case string per order (decision 212). */
+async function productTexts(supabase: SupabaseClient, ws: string, lines: Map<string, { product_id?: string }[]>): Promise<Map<string, string>> {
+  const productIds = [...new Set([...lines.values()].flat().map((l) => l.product_id).filter((x): x is string => !!x))];
+  const info = new Map<string, string>();
+  for (const part of chunk(productIds, 50)) {
+    const { data } = await supabase.from("products").select("id, name, sku").eq("workspace_id", ws).in("id", part);
+    for (const p of (data ?? []) as { id: string; name: string; sku: string }[]) info.set(p.id, `${p.name} ${p.sku}`.toLowerCase());
+  }
+  const out = new Map<string, string>();
+  for (const [orderId, ls] of lines) out.set(orderId, [...new Set(ls.map((l) => info.get(l.product_id ?? "")).filter(Boolean))].join(" "));
+  return out;
+}
+
 /** The names of each order's documents (not removed ones), newest first, for the file indicator on the Orders list (decision 147). */
 async function documentNames(supabase: SupabaseClient, ws: string, ids: string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
@@ -43,7 +83,7 @@ async function documentNames(supabase: SupabaseClient, ws: string, ids: string[]
   return out;
 }
 
-type Opts = { status?: string; search?: string; supplierId?: string; limit?: number; offset?: number; sort?: { key: string; dir: "asc" | "desc" } | null };
+type Opts = { status?: string; search?: string; supplierId?: string; limit?: number; offset?: number; withProducts?: boolean; sort?: { key: string; dir: "asc" | "desc" } | null };
 
 /** The orders_list column each sortable title on the Orders list sorts by (decision 136). */
 export const ORDER_SORT_COLUMN: Record<string, string> = {
@@ -74,6 +114,8 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
     const sts = (Object.keys(STATUS_LABEL) as OrderStatus[]).filter((k) => STATUS_LABEL[k].toLowerCase().includes(w) || k.replace(/_/g, " ").includes(w));
     if (sts.length) parts.push(`status.in.(${sts.join(",")})`);
     if (/^\d{4}-\d{2}-\d{2}$/.test(w)) parts.push(`order_date.eq.${w}`);
+    const viaProduct = await ordersWithProduct(supabase, ws, w);
+    if (viaProduct.length) parts.push(`id.in.(${viaProduct.join(",")})`);
     query = query.or(parts.join(",")); // each .or() is ANDed with the others, so every word must match something
   }
   if (sortCol && opts.sort) query = query.order(sortCol, { ascending: opts.sort.dir === "asc", nullsFirst: false });
@@ -83,12 +125,13 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
   const rows = (ordersRes.data ?? []) as O[];
   const ids = rows.map((o) => o.id);
   const [linesAll, freightAll, paysAll] = await Promise.all([
-    rowsForOrders<Row & { quantity: number; unit_cost: number | string }>(supabase, "order_lines", "id, order_id, quantity, unit_cost", ws, ids),
+    rowsForOrders<Row & { product_id: string; quantity: number; unit_cost: number | string }>(supabase, "order_lines", "id, order_id, product_id, quantity, unit_cost", ws, ids),
     rowsForOrders<Row & { amount: number | string }>(supabase, "order_freight_charges", "id, order_id, amount", ws, ids),
     rowsForOrders<Row & { type: string; amount: number | string; voided_at: string | null }>(supabase, "payments", "id, order_id, type, amount, voided_at", ws, ids),
   ]);
   const lines = group(linesAll), freight = group(freightAll), pays = group(paysAll);
   const docs = await documentNames(supabase, ws, ids);
+  const prodText = opts.withProducts ? await productTexts(supabase, ws, lines) : null;
   return {
     total: ordersRes.count ?? rows.length,
     orders: rows.map((o) => ({
@@ -96,6 +139,7 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
       supplier_name: names.get(o.supplier_id) ?? "—",
       totals: orderTotals(lines.get(o.id) ?? [], freight.get(o.id) ?? [], pays.get(o.id) ?? []),
       documents: docs.get(o.id) ?? [],
+      ...(prodText ? { product_text: prodText.get(o.id) ?? "" } : {}),
     })),
   };
 }
