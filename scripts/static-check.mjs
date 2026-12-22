@@ -161,6 +161,8 @@ for (const f of srcFiles) {
   check(supPage.indexOf('<StatTiles') > supPage.indexOf('className="card supdetails"') && supPage.indexOf('id="order-history"') > supPage.indexOf('<StatTiles'), 'supplier page order: details, then metric tiles, then order history');
   check(supPage.indexOf('className="card supdetails"') > 0 && supPage.indexOf('id="order-history"') > supPage.indexOf('className="card supdetails"') && !supPage.includes('className="cols rev"'), 'supplier page: details with the photo first, order history below');
   check(supPage.includes('<StatTiles') && !supPage.includes('<h3>Summary</h3>'), 'supplier page shows its summary as metric tiles');
+  const sc = readFileSync(join(root, 'src', 'components', 'SupplierCarousel.tsx'), 'utf8');
+  check(sc.includes('<CarouselNav') && !sc.includes('carbtns') && readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'both carousels use the shared CarouselNav');
   check(!/selcol/.test(cat) && /\.listpage>\.dtwrap/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'Catalogue has no reserved checkbox column and list pages scroll DataTable wrappers');
   const strayTables = srcFiles.filter((f) => !f.endsWith('DataTable.tsx') && /<table[\s>]/.test(readFileSync(f, 'utf8')));
   check(strayTables.length === 0, 'every table renders through DataTable (stray <table>: ' + strayTables.join(', ') + ')');
