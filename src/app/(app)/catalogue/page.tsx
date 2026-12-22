@@ -22,7 +22,7 @@ import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
 import { parseShow } from "@/lib/productShow";
-import { AllCheck, BulkBar, RowCheck, SelectionProvider } from "@/components/ProductSelection";
+import { BulkBar, RowCheck, SelectionProvider } from "@/components/ProductSelection";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
 
@@ -154,7 +154,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
           ))}
         </div>
       )}
-      <BulkBar archivedView={show === "archived"} />
+      <BulkBar archivedView={show === "archived"} pageIds={ids} />
 
       {totalAll === 0 ? (
         <div className="empty">{show === "archived" ? "No archived products." : "No products yet. Use New product to add your first one, or import them from Shopify."}</div>
@@ -163,16 +163,15 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
           <SortBar options={[["name", "Name"], ["category", "Category"], ["supplier", "Supplier"], ["msrp", "MSRP"], ["cartons", "In stock"], ["activity", "Last activity"]]} sel={sort} hrefFor={(k) => sortHref("/catalogue", keep, sort, k, pageSize)} />
           <DataTable kind="list" className="qvtable">
               <thead>
-                <tr><th className="selcol"><AllCheck ids={ids} /></th>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("In stock", "cartons", "num")}<th>Status</th>{th("Last activity", "activity", "c-act")}<th className="num"><span className="sr">More actions</span></th></tr>
+                <tr>{th("Product", "name")}{th("Category · Subcategory", "category")}{th("Supplier", "supplier")}{th("MSRP", "msrp", "num")}{th("In stock", "cartons", "num")}<th>Status</th>{th("Last activity", "activity", "c-act")}<th className="num"><span className="sr">More actions</span></th></tr>
               </thead>
               <tbody>
                 {products.map((p) => {
                   const lv = levels.get(p.id);
                   return (
                     <tr key={p.id} className={[lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "flag" : "", p.archived_at ? "archived" : ""].join(" ").trim() || undefined} data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
-                      <td className="selcol"><RowCheck id={p.id} name={p.name} /></td>
                       <td className="sup">
-                        <div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span>{p.archived_at && <Chip>Archived</Chip>}</div>
+                        <div className="who"><span className="thumbsel">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span className="rowsel" data-qv-ignore><RowCheck id={p.id} name={p.name} /></span></span><span><Link className="rowlink" href={`/catalogue/${p.id}`}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}</span></span>{p.archived_at && <Chip>Archived</Chip>}</div>
                       </td>
                       <td className="sup">
                         {labelsOf(p.id).length === 0 ? "—" : labelsOf(p.id).map((d) => <div key={d.key}>{d.category}{d.subcategory && <span className="muted small"> · {d.subcategory}</span>}</div>)}

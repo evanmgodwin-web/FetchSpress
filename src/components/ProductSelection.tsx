@@ -93,12 +93,6 @@ export function RowCheck({ id, name }: { id: string; name: string }) {
   return <input type="checkbox" className="selbox" checked={ids.has(id)} aria-label={`Select ${name}`} onChange={() => toggle(id)} />;
 }
 
-export function AllCheck({ ids: pageIds }: { ids: string[] }) {
-  const { ids, setMany } = useContext(Ctx);
-  const all = pageIds.length > 0 && pageIds.every((id) => ids.has(id));
-  return <input type="checkbox" className="selbox" checked={all} aria-label="Select every product on this page" onChange={(e) => setMany(pageIds, e.target.checked)} />;
-}
-
 function summary(deleted: number, kept: number): string {
   const d = `Deleted ${deleted} product${deleted === 1 ? "" : "s"}.`;
   return kept > 0 ? `${d} ${kept} ${kept === 1 ? "is" : "are"} still used by orders or stock, so ${kept === 1 ? "it was" : "they were"} kept. Archive ${kept === 1 ? "it" : "them"} instead.` : d;
@@ -110,8 +104,8 @@ function useBusy() {
 }
 
 /** The bar that appears when products are selected. `archivedView` shows Restore instead of Archive. */
-export function BulkBar({ archivedView }: { archivedView: boolean }) {
-  const { ids, clear } = useContext(Ctx);
+export function BulkBar({ archivedView, pageIds }: { archivedView: boolean; pageIds: string[] }) {
+  const { ids, clear, setMany } = useContext(Ctx);
   const { toast } = useToast();
   const router = useRouter();
   const [asking, setAsking] = useState(false);
@@ -140,6 +134,7 @@ export function BulkBar({ archivedView }: { archivedView: boolean }) {
   return (
     <div className="bulkbar" role="region" aria-label="Selected products">
       <b>{n} selected</b><span className="muted small selhint">Tap or click any product to add or remove it. Esc clears.</span>
+      {!pageIds.every((id) => ids.has(id)) && <button type="button" className="linkbtn" disabled={busy} onClick={() => setMany(pageIds, true)}>Select all {pageIds.length} on this page</button>}
       <button type="button" disabled={busy} onClick={() => void archive()}>{archivedView ? "Restore" : "Archive"}</button>
       <button type="button" className="danger" disabled={busy} onClick={() => setAsking(true)}><ButtonIcon name="delete" />Delete</button>
       <button type="button" className="linkbtn" disabled={busy} onClick={clear}>Clear</button>

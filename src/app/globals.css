@@ -752,15 +752,15 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
   body:has(.listpage) main.page{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
   .listpage{flex:1;min-height:0;display:flex;flex-direction:column}
   .listpage>*{flex:none}
-  .listpage>#viewroot,.listpage>.cardgrid,.listpage>.tablewrap{flex:1 1 auto;min-height:0}
+  .listpage>#viewroot,.listpage>.cardgrid,.listpage>.tablewrap,.listpage>.dtwrap{flex:1 1 auto;min-height:0}
   .listpage>#viewroot{display:flex;flex-direction:column}
   .listpage #viewroot .otablewrap{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
   /* grid-auto-rows keeps every card its natural height: without it the grid squeezes the cards to fit the scroll area */
   .listpage #viewroot .ocards{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding-bottom:4px}
   .listpage>.cardgrid{overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding-bottom:4px}
-  .listpage>.tablewrap{overflow:auto}
+  .listpage>.tablewrap,.listpage>.dtwrap{overflow:auto}
   /* column titles stay at the top of the scrolling list; same look as before (white, like the card), opaque so rows never show through */
-  .listpage>.tablewrap table th,.listpage .otable th{position:sticky;top:0;z-index:2;background:var(--surface)}
+  .listpage>.dtwrap table th,.listpage .otable th{position:sticky;top:0;z-index:2;background:var(--surface)}
   .listpage .pager{margin:12px 0 0;padding-bottom:4px}
 }
 
@@ -816,18 +816,20 @@ ul.plain.insights li{display:block}
 
 /* Select, archive and delete products (decision 153).
    Checkboxes are hidden until the person points at the corner where one belongs or focuses it; once anything is selected every
-   row and card shows an empty box. The space is always reserved, so nothing shifts when a box appears. */
-.selcol{width:1%}
+   row and card shows an empty box. The box sits on the product picture (rows) or its corner (cards), so no column is reserved and every table lines up. */
+.thumbsel{position:relative;flex:none;display:block;line-height:0;min-width:34px;min-height:34px}
+.thumbsel .rowsel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.thumbsel .selbox{background:var(--surface);border-radius:4px;box-shadow:0 0 0 3px var(--surface)}
+.otable.qvtable td.sup .thumbsel .avatar{display:grid}
 .selbox{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent);opacity:0;transition:opacity .12s}
 .selbox:checked,.selbox:focus-visible,.selecting .selbox{opacity:1}
 @media (hover:hover){
-  .selcol:hover .selbox,.cardsel:hover .selbox,tr:hover>.selcol:hover .selbox{opacity:1}
+  .thumbsel:hover .selbox,.cardsel:hover .selbox{opacity:1}
 }
 .pcard{position:relative}
 .cardsel{position:absolute;top:0;left:0;z-index:2;width:56px;height:56px;padding:8px;line-height:0;display:flex;align-items:flex-start;justify-content:flex-start}
 .cardsel .selbox{background:var(--surface);border-radius:4px;box-shadow:0 0 0 4px var(--surface)}
 tr.archived>td,.pcard.archived .pbody,.pcard.archived .pimg{opacity:.6}
-tr.archived>td.selcol{opacity:1}
 .selecting tr[data-qv],.selecting .pcard[data-qv]{cursor:default}
 .selhint{margin-left:4px}
 @media (pointer:coarse){.pcard[data-qv],tr[data-qv]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
@@ -1180,7 +1182,7 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .rowmenu .rmitem{display:block;padding:9px 12px;border-radius:8px;color:var(--ink);font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
 .rowmenu .rmitem:hover,.rowmenu .rmitem:focus-visible{background:var(--accent-soft);outline:none;text-decoration:none}
 .otable.qvtable td{white-space:normal}
-.otable.qvtable td.num,.otable.qvtable td.selcol,.otable.qvtable td.stockcol,.otable.qvtable td.menucell,.otable.qvtable td.stat{white-space:nowrap}
+.otable.qvtable td.num,.otable.qvtable td.stockcol,.otable.qvtable td.menucell,.otable.qvtable td.stat{white-space:nowrap}
 .otable.qvtable td.sup{min-width:0}
 @media(max-width:1100px){.otable.qvtable .c-act{display:none}}
 
