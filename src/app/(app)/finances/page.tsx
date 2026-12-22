@@ -12,6 +12,7 @@ import { fmtDate, money } from "@/lib/format";
 import { SOON_DAYS, forecastBuckets, historyBuckets, isoAdd, readyInfo, readyText, rollup, todayIn, type Paid, type Projected } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
+import { StatTile, StatTiles } from "@/components/StatTile";
 import { WorkingCapitalTab } from "./WorkingCapital";
 
 export const dynamic = "force-dynamic";
@@ -141,12 +142,12 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
     return (
       <>
         {head}
-        <div className="statrow">
-          <div className="stat t-info"><span>Due in next 30 days</span><b>{fmt(R.sum30)}</b><small>{plural(R.n30.length, "order")}, through {fmtDate(isoAdd(today, 30))}</small></div>
-          <div className="stat t-warn"><span>Past due</span><b>{fmt(R.sumPast)}</b><small>{R.past.length ? `${plural(R.past.length, "order")} past the estimated ready date` : "nothing past due"}</small></div>
+        <StatTiles label="Finances summary">
+          <StatTile label="Due in next 30 days" value={fmt(R.sum30)} sub={`${plural(R.n30.length, "order")}, through ${fmtDate(isoAdd(today, 30))}`} />
+          <StatTile label="Past due" value={fmt(R.sumPast)} sub={R.past.length ? `${plural(R.past.length, "order")} past the estimated ready date` : "nothing past due"} tone={R.past.length ? "alert" : undefined} />
           <SoonDrawer items={soon.map(({ o, r }) => ({ id: o.id, number: o.order_number, supplier: suppliers.get(o.supplier_id) ?? "—", line: `${fmtDate(r!.end)} · ${readyText(r!)}` }))} days={SOON_DAYS} sub={`ready within ${SOON_DAYS} business days`} />
-          <div className="stat t-good"><span>Due after 30 days</span><b>{fmt(R.sumLater)}</b><small>{plural(R.later.length, "order")}</small></div>
-        </div>
+          <StatTile label="Due after 30 days" value={fmt(R.sumLater)} sub={plural(R.later.length, "order")} />
+        </StatTiles>
 
         <section className="card" style={{ marginBottom: 16 }}>
           <div className="cardhead"><h3>Coming due</h3>{groupSeg}</div>
@@ -223,11 +224,11 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
   return (
     <>
       {head}
-      <div className="statrow">
-        <div className="stat t-good"><span>Paid in last 30 days</span><b>{fmt(last30)}</b><small>since {fmtDate(from)}</small></div>
-        <div className="stat t-info"><span>Paid to date</span><b>{fmt(sumOf(active))}</b><small>{plural(active.length, "active payment")}</small></div>
-        <div className="stat t-warn"><span>Voided</span><b>{pays.length - active.length}</b><small>kept for the audit trail</small></div>
-      </div>
+      <StatTiles label="Payments summary">
+        <StatTile label="Paid in last 30 days" value={fmt(last30)} sub={`since ${fmtDate(from)}`} />
+        <StatTile label="Paid to date" value={fmt(sumOf(active))} sub={plural(active.length, "active payment")} />
+        <StatTile label="Voided" value={pays.length - active.length} sub="kept for the audit trail" />
+      </StatTiles>
       <section className="card" style={{ marginBottom: 16 }}>
         <div className="cardhead"><h3>Historic spend</h3>{groupSeg}</div>
         <div style={{ marginBottom: 12 }}>{rangeSeg(HISTORY_RANGES, range)}</div>
