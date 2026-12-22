@@ -157,6 +157,10 @@ for (const f of srcFiles) {
   const cssAll = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
   check(/\.dtable>tbody>tr:hover>td\{background:var\(--surface2\)\}/.test(cssAll) && !/\.otable tbody tr:hover/.test(cssAll), 'every table row uses the one DataTable hover state');
   check(/averageCycle\(/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8')) && /status === "delivered" && o\.delivered_on/.test(readFileSync(join(root, 'src', 'lib', 'forecast.ts'), 'utf8')), 'supplier average cycle time counts only Delivered orders');
+  const supPage = readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8');
+  check(supPage.indexOf('<StatTiles') > supPage.indexOf('className="card supdetails"') && supPage.indexOf('id="order-history"') > supPage.indexOf('<StatTiles'), 'supplier page order: details, then metric tiles, then order history');
+  check(supPage.indexOf('className="card supdetails"') > 0 && supPage.indexOf('id="order-history"') > supPage.indexOf('className="card supdetails"') && !supPage.includes('className="cols rev"'), 'supplier page: details with the photo first, order history below');
+  check(supPage.includes('<StatTiles') && !supPage.includes('<h3>Summary</h3>'), 'supplier page shows its summary as metric tiles');
   const spcCss = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
   check(!/\.spcard\.v2\.on\{/.test(spcCss) && /\.spgrid>\.spcard\.v2:hover\{background:var\(--surface2\)\}/.test(spcCss), 'supplier price cards: no highlighted default state, fill only on hover');
   check(!/selcol/.test(cat) && /\.listpage>\.dtwrap/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'Catalogue has no reserved checkbox column and list pages scroll DataTable wrappers');
