@@ -50,11 +50,11 @@ export function PackageRun() {
       const depotX = W * 0.05;
       const floorY = 0;
 
-      // Where the nth package (0-based) sits: row by row, each row centred on the one below.
+      // Where the nth package (0-based) sits: row by row from the bottom, each row centred on the one below and filled from the far end (the right) inward, so the dog starts at the farthest slot and works toward itself.
       const slotFor = (n: number): Slot => {
         let r = 0; let k = n;
         while (k >= ROWS[r]) { k -= ROWS[r]; r++; }
-        return { row: r, x: pileLeft + (pileW - ROWS[r] * bs) / 2 + k * bs, y: r * bs + floorY };
+        return { row: r, x: pileLeft + (pileW - ROWS[r] * bs) / 2 + (ROWS[r] - 1 - k) * bs, y: r * bs + floorY };
       };
 
       root.innerHTML = "";
@@ -118,9 +118,11 @@ export function PackageRun() {
           // hop (higher for the upper rows) and toss the package to its slot
           const hop = slot.row === 0 ? bs * 0.5 : Math.min(bs * 2.2, bs * (0.6 + slot.row * 0.3));
           await moveTo(x, hop, 190, "ease-out");
-          const sx = x + dog * 0.95; const sy = y + dog * 0.7; // where the package leaves the dog's mouth
-          carry.style.display = "none";
+          // the package the dog is holding is the one that goes on the pile: it leaves exactly from where it is in the dog's mouth
+          const cr = carry.getBoundingClientRect(); const rr = root.getBoundingClientRect();
+          const sx = cr.left - rr.left; const sy = rr.bottom - cr.bottom;
           const el = addBox(n);
+          carry.style.display = "none";
           const dx = sx - slot.x; const dy = sy - slot.y;
           const peak = Math.max(dy, 0) + bs * (1.2 + slot.row * 0.35);
           const flight = run(el, [
