@@ -12,6 +12,7 @@ import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { Avatar } from "@/components/Avatar";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { money } from "@/lib/format";
+import { WhatsAppLink } from "@/components/WhatsAppLink";
 import { typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { requireWorkspace } from "@/lib/workspace";
 import { timedPage } from "@/lib/timingPage";
@@ -138,7 +139,7 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
                 <div><span className="small muted">Default production</span><b data-tip="Business days from the order to the estimated ready date" tabIndex={0}>{s.default_production_days ? days(s.default_production_days) : "Not set"}</b></div>
               </div>
             </Link>
-            {whatsappUrl(s.whatsapp) && <a className="swa" href={whatsappUrl(s.whatsapp)!} target="_blank" rel="noopener noreferrer" data-tip="Message on WhatsApp" aria-label={`Message ${s.name} on WhatsApp`}><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.100 1.300 2.400 1.500.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.900.9c.3.1.4.2.5.3.1.2.1.700-.1 1.300Z"/></svg>WhatsApp</a>}
+            {whatsappUrl(s.whatsapp) && <WhatsAppLink className="swa" href={whatsappUrl(s.whatsapp)!} digits={(s.whatsapp ?? "").replace(/\D/g, "")} tip="Message on WhatsApp" label={`Message ${s.name} on WhatsApp`}><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.100 1.300 2.400 1.500.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.900.9c.3.1.4.2.5.3.1.2.1.700-.1 1.300Z"/></svg>WhatsApp</WhatsAppLink>}
             </div>
           ))}
         </div>
