@@ -94,4 +94,4 @@ Rows of a list share one fixed width for the action button so they line up down 
 - Navigation: a pill-shaped current item on a sand fill beside the page (wide screens), a floating pill tab bar (phones).
 
 ### SnoozeButton (decision 248)
-`src/components/SnoozeButton.tsx`. A secondary `Button` that opens the app-drawn `.rowmenu` of snooze lengths (last used first, remembered in `fs:snooze-days`); in its snoozed form it is an Unsnooze button. Used on Home's Reorder soon rows.
+`src/components/SnoozeButton.tsx`. A quiet clock icon (`.snz`, shown on row hover/focus, in `RowCard`'s reserved `slot` column) that opens the app-drawn `.rowmenu` of snooze lengths (last used first, remembered in `fs:snooze-days`); in its snoozed form it is an Unsnooze `Button`. On touch, `RowCard`'s `swipe` prop (`SwipeSnooze`) makes the row swipe left to snooze with the last length. `useToast` accepts an `action` (Undo). Used on Home's Reorder soon rows.

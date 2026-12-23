@@ -4,12 +4,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } fr
 import { createPortal } from "react-dom";
 import { Button } from "@/components/Button";
 import { snoozeReorder, unsnoozeReorder } from "@/app/(app)/home/snooze-actions";
-import { DEFAULT_SNOOZE_DAYS, SNOOZE_CHOICES } from "@/lib/snooze";
-
-const KEY = "fs:snooze-days";
+import { DEFAULT_SNOOZE_DAYS, SNOOZE_CHOICES, SNOOZE_KEY as KEY, readLastSnooze, snoozeUntilLabel } from "@/lib/snoozeUi";
+import { useToast } from "@/components/Toast";
 
 /**
- * Snooze / Unsnooze on a Reorder soon row (decision 248). Snooze opens a short app-drawn menu of lengths; the last one used is remembered on this
+ * Snooze / Unsnooze on a Reorder soon row (decision 248). Snooze is a quiet clock icon in its own reserved column, shown when the row is hovered or focused; it opens a short app-drawn menu of lengths; the last one used is remembered on this
  * device and listed first. Unsnooze is a plain button. Both save for the whole team and refresh the page.
  */
 export function SnoozeButton({ productId, cartons, snoozed }: { productId: string; cartons: number; snoozed?: boolean }) {
@@ -18,11 +17,12 @@ export function SnoozeButton({ productId, cartons, snoozed }: { productId: strin
   const [last, setLast] = useState(DEFAULT_SNOOZE_DAYS);
   const [err, setErr] = useState("");
   const [busy, start] = useTransition();
+  const { toast } = useToast();
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
 
-  useEffect(() => { try { const n = Number(localStorage.getItem(KEY)); if (SNOOZE_CHOICES.some((c) => c.days === n)) setLast(n); } catch { /* storage unavailable */ } }, []);
+  useEffect(() => { setLast(readLastSnooze()); }, []);
   useLayoutEffect(() => {
     if (!open || !menu.current || !btn.current) return;
     const h = menu.current.offsetHeight, r = btn.current.getBoundingClientRect();
@@ -50,7 +50,11 @@ export function SnoozeButton({ productId, cartons, snoozed }: { productId: strin
     setOpen(false); setErr("");
     try { localStorage.setItem(KEY, String(days)); } catch { /* storage unavailable */ }
     setLast(days);
-    start(async () => { const r = await snoozeReorder(productId, days, cartons); if (!r.ok) setErr(r.error); });
+    start(async () => {
+      const r = await snoozeReorder(productId, days, cartons);
+      if (!r.ok) setErr(r.error);
+      else toast(`Snoozed until ${snoozeUntilLabel(days)}`, { action: { label: "Undo", onClick: () => { void unsnoozeReorder(productId); } } });
+    });
   };
   const unsnooze = () => { setErr(""); start(async () => { const r = await unsnoozeReorder(productId); if (!r.ok) setErr(r.error); }); };
   const onKey = (e: React.KeyboardEvent) => {
@@ -66,7 +70,9 @@ export function SnoozeButton({ productId, cartons, snoozed }: { productId: strin
   const ordered = [...SNOOZE_CHOICES].sort((a, b) => Number(b.days === last) - Number(a.days === last));
   return (
     <>
-      <Button buttonRef={btn} disabled={busy} onClick={toggle}>Snooze</Button>
+      <button ref={btn} type="button" className="snz" disabled={busy} data-tip="Snooze" aria-label="Snooze this product" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" /></svg>
+      </button>
       {err && <span className="small" role="alert" style={{ color: "var(--bad)" }}>{err}</span>}
       {open && typeof document !== "undefined" && createPortal(
         <div ref={menu} id={id} role="menu" aria-label="Snooze for" className="rowmenu" style={{ right: pos?.right ?? 8, top: pos?.top ?? 0 }} onKeyDown={onKey}>
