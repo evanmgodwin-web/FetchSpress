@@ -67,17 +67,18 @@ On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens
 
 The mark is the dog-shaped F (`LogoMark` in `src/components/Logo.tsx`): paper-white body, kraft (#d29b5a) ear, paw and parcel, on a green (#2f5d50) rounded square; on dark or green grounds use the same colours. `Wordmark` pairs it with "FetchSpress" in Fraunces 600. Use the tile in the app bar, the wordmark on sign-in and onboarding, and the bare mark on small public pages. Kraft is the brand's warm accent for illustration and highlights; buttons stay green and brown (below).
 
-## Button hierarchy (decisions 220 and 222)
+## Button hierarchy (decisions 220, 222 and 225)
 
-There is one button component, `Button` (`src/components/Button.tsx`), with three variants. Everything that looks like a button uses it (existing `btn` / `btn primary` links render the same, from the same CSS, and are moved over as they are touched).
+There is one button component, `Button` (`src/components/Button.tsx`), with two variants. Everything that looks like a button uses it.
 
-- **Secondary** (the default): green stroke, white fill, green text. Cancel, Edit, Import, Track, and any other button that is not the main thing on the page or the record.
+- **Secondary** (the default): green stroke, white fill, green text. Every ordinary button, including the one repeated on each record of a list (New Order / View Order on Reorder soon rows, Track on Orders, Break carton on Inventory), Cancel, Edit and Import.
 - **Primary** (`variant="primary"`): filled green. The page's own top-level action: one per page, two or three at most (New order or New product in the page header, Save on a form, Record payment). Never repeated down a list.
-- **Action** (`variant="action"`): filled brown (`--brown`, hover `--brown-dk`). The main action on each record when a page repeats the same action on many records (New Order / View Order on every Reorder soon row, Break carton on Inventory rows). It is the "primary" of that record; a row gets one, and anything else goes in its overflow menu.
 
-Options on any variant: `icon` (a trailing icon after the label; for a link that opens in a new tab use `<ArrowUpRight />` with `external`), `size="sm"` (compact rows) and `disabled` (greyed out, not clickable, with `tip` saying why, for example Track without a tracking URL: the same button, same trailing arrow, `aria-disabled`). A button with `href` is a link; without it, a real `<button>` (`type`, `onClick`, `buttonRef`).
+Brown was tried for the repeated per-record action (decision 220) and dropped (decision 225): per-record buttons are secondary like all the others.
 
-Rows of a list share one fixed width for the action button so they line up down the list (`RowCard`'s `action` slot). A static check keeps the Reorder soon rows, Track and Break carton on this component. Plain `<button>` elements that are not yet `Button` still use the older grey default until they are moved over.
+There is one size (40px tall, 8px 16px padding) everywhere, including table rows and cards, so every button matches. Options: `icon` (a trailing icon after the label; for a link that opens in a new tab use `<ArrowUpRight />` with `external`), `disabled` (greyed out, not clickable, with `tip` saying why, for example Track without a tracking URL: the same button, same trailing arrow, `aria-disabled`). A button with `href` is a link; without it, a real `<button>` (`type`, `onClick`, `buttonRef`).
+
+Rows of a list share one fixed width for the action button so they line up down the list (`RowCard`'s `action` slot). Plain `<button>` elements not yet moved to `Button` still use the older grey default.
 
 ## Colour and containers (the Studio skin, decisions 188 and 189)
 

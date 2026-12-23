@@ -216,7 +216,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
           </section>
 
           <section className="card" id="track-card">
-            <header><h3>Tracking</h3>{order.tracking_url ? <Button href={order.tracking_url} external size="sm" icon={<ArrowUpRight />}>Track</Button> : <span className="muted small">No tracking URL yet</span>}</header>
+            <header><h3>Tracking</h3>{order.tracking_url ? <Button href={order.tracking_url} external icon={<ArrowUpRight />}>Track</Button> : <span className="muted small">No tracking URL yet</span>}</header>
             <ActionForm name="orders.setTracking" success="Tracking link saved" className="stack" guard>
               <input type="hidden" name="order_id" value={order.id} />
               <label className="field"><span>Tracking URL</span><input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" /></label>
