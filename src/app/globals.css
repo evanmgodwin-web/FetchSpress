@@ -1186,7 +1186,6 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .otable .oproducts{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:4px}
 .otable .oproducts .othumbs{gap:4px}
 .otable .oproducts .othumbs .thumb{width:28px;height:28px;border-radius:7px}.otable .oproducts .thumbmore{min-width:28px;height:28px;padding:0 6px;border-radius:7px;font-size:11.5px}
-.otable .oproducts .ocount{margin-left:0;font-size:12px;font-weight:500}
 
 /* Inventory rows (decision 198): the product name link covers the row, so a click anywhere opens the product; the carton count and the buttons stay on top of it */
 .invtable a.rowlink{color:inherit;text-decoration:none}.invtable a.rowlink::after{content:"";position:absolute;inset:0}
@@ -1433,36 +1432,29 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
   100%{opacity:0;transform:rotate(0) scale(.3)}
 }
 @media(prefers-reduced-motion:reduce){.navbrand.wag .logotail{animation:none}}
-/* Sign-in page character (decision 230): drifting parcels, a peeking dog that wags now and then, a tagline. Decoration only. */
+/* Sign-in page character (decision 230): the dog runs packages to a growing pile (PackageRun), a soft backdrop, a tagline. Decoration only. */
 .auth{position:relative;overflow:hidden}
-.authstack{position:relative;width:min(420px,100%);z-index:1;margin-top:46px}
+.authstack{position:relative;width:min(420px,100%);z-index:1}
 .authstack .auth-card{position:relative;z-index:1;width:100%}
-.peekdog{position:absolute;z-index:0;top:-62px;right:44px;color:var(--ink);line-height:0}
-.peekdog svg{overflow:visible}
-.peekdog .logotail{animation:peektail 7s ease-in-out 1.2s infinite both}
-.peekdog:hover .logotail{animation:tailwag 1.2s ease-in-out both}
-@keyframes peektail{
-  0%{opacity:0;transform:rotate(0) scale(.3)}
-  2%{opacity:1;transform:rotate(-8deg) scale(1)}
-  5%{transform:rotate(-34deg)}
-  8%{transform:rotate(18deg)}
-  11%{transform:rotate(-34deg)}
-  14%{transform:rotate(18deg)}
-  17%{opacity:1;transform:rotate(-6deg) scale(1)}
-  20%,100%{opacity:0;transform:rotate(0) scale(.3)}
-}
 .auth-tag{margin:-6px 0 4px;text-align:center;font-family:var(--serif,"Fraunces",Georgia,serif);font-size:16px;line-height:1.35;color:var(--muted);text-wrap:balance}
 .loginbg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:0}
 .loginbg .glow{position:absolute;border-radius:50%}
-.loginbg .g1{width:46vmax;height:46vmax;left:-14vmax;top:-18vmax;background:radial-gradient(circle,rgba(221,229,220,.9),rgba(221,229,220,0) 68%);animation:glowdrift 28s ease-in-out infinite alternate}
-.loginbg .g2{width:40vmax;height:40vmax;right:-12vmax;bottom:-16vmax;background:radial-gradient(circle,rgba(240,226,204,.95),rgba(240,226,204,0) 68%);animation:glowdrift 34s ease-in-out -9s infinite alternate-reverse}
-@keyframes glowdrift{from{transform:translate(0,0)}to{transform:translate(6vmax,4vmax)}}
-.loginbg .parcel{position:absolute;left:var(--x);bottom:-90px;width:var(--s);height:var(--s);opacity:.55;animation:parceldrift var(--d) linear var(--delay) infinite}
-@keyframes parceldrift{
-  0%{transform:translate(0,0) rotate(-8deg)}
-  50%{transform:translate(28px,-55vh) rotate(10deg)}
-  100%{transform:translate(-10px,-115vh) rotate(-6deg)}
-}
-@media(max-width:560px){.loginbg .parcel:nth-of-type(n+7){display:none}.peekdog{right:28px}}
-@media(prefers-reduced-motion:reduce){.loginbg .parcel,.loginbg .glow,.peekdog .logotail,.peekdog:hover .logotail{animation:none}.loginbg .parcel{bottom:auto;top:calc(var(--x) * .8)}}
+.loginbg .g1{width:46vmax;height:46vmax;left:-14vmax;top:-18vmax;background:radial-gradient(circle,rgba(221,229,220,.9),rgba(221,229,220,0) 68%)}
+.loginbg .g2{width:40vmax;height:40vmax;right:-12vmax;bottom:-16vmax;background:radial-gradient(circle,rgba(240,226,204,.95),rgba(240,226,204,0) 68%)}
+/* The dog and its pile (PackageRun) */
+.dogscene{position:absolute;left:0;right:0;bottom:0;height:300px;pointer-events:none;z-index:0;overflow:hidden}
+.dogscene .dfloor{position:absolute;left:3%;right:3%;bottom:-2px;height:2px;border-radius:2px;background:var(--line2)}
+.dogscene .dbox{position:absolute;line-height:0}
+.dogscene .dbox svg{width:100%;height:100%;display:block}
+.dogscene .pallet{position:absolute;bottom:0;line-height:0}
+.dogscene .runner{position:absolute;left:0;bottom:0;color:var(--ink);will-change:transform}
+.dogscene .runner svg{width:100%;height:100%;overflow:visible;display:block}
+.dogscene .rflip{position:relative;width:100%;height:100%}
+.dogscene .rbob.running{animation:runbob .3s ease-in-out infinite}
+.dogscene .rcarry{position:absolute;line-height:0;left:62%;top:-30%}
+.dogscene .runner .logotail{opacity:1;animation:runwag .24s ease-in-out infinite alternate}
+@keyframes runbob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-12%) rotate(3deg)}}
+@keyframes runwag{from{transform:rotate(-26deg)}to{transform:rotate(22deg)}}
+@media(max-width:560px){.dogscene{height:160px}}
+@media(prefers-reduced-motion:reduce){.dogscene .rbob.running,.dogscene .runner .logotail{animation:none}}
 body:has(.auth){padding:0}

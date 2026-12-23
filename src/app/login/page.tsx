@@ -1,5 +1,5 @@
 import { Wordmark } from "@/components/Logo";
-import { LoginScene, PeekingDog } from "@/components/LoginScene";
+import { PackageRun } from "@/components/PackageRun";
 import { getSupabaseConfigProblem } from "@/lib/supabase/config";
 import { LoginForm } from "@/components/LoginForm";
 
@@ -11,9 +11,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const problem = getSupabaseConfigProblem();
   return (
     <main className="auth">
-      <LoginScene />
+      <div className="loginbg" aria-hidden="true"><i className="glow g1" /><i className="glow g2" /></div>
+      <PackageRun />
       <div className="authstack">
-        <PeekingDog />
       <div className="auth-card">
         <h1 className="brand"><Wordmark mark={false} /></h1>
         <p className="auth-tag">Know what you ordered, what it cost and when it lands.</p>
