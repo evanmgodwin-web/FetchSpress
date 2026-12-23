@@ -48,7 +48,7 @@ Write a stock count with its unit through `stockLabel()` (`src/lib/stock.ts`): "
 
 ## Row card
 
-`RowCardList` holds `RowCard`s. Each row is a small card of its own: `lead` (the name; `mono` for order numbers), `badge` (a Chip or StatusChip), `meta` (one muted line), `figure` (the one amount, count or Chip at the right, centred on the row), `action` (a primary button, `btn primary` Link, at the far right after the figure; all share one fixed width so they line up down the list, and on a phone it drops to its own full-width line) and `href` (makes the whole card a link) and `leading` (a product picture or Avatar at the far left). Use it for every list of things inside a card, such as the orders behind a Home tile, products to reorder and orders finishing soon, instead of a bare `ul.plain`. The rows are white with a thin border and no fill, in both looks (rounder in Studio); a linked row's border turns green on hover. Do not put a second link around the lead: links inside `meta` stay clickable on their own. Rows that people can reorder still use `ReorderList`.
+`RowCardList` holds `RowCard`s. Each row is a small card of its own: `lead` (the name; `mono` for order numbers), `badge` (a Chip or StatusChip), `meta` (one muted line), `figure` (the one amount, count or Chip at the right, centred on the row), `action` (the record action button, a `btn action` Link, at the far right after the figure; all share one fixed width so they line up down the list, and on a phone it drops to its own full-width line) and `href` (makes the whole card a link) and `leading` (a product picture or Avatar at the far left). Use it for every list of things inside a card, such as the orders behind a Home tile, products to reorder and orders finishing soon, instead of a bare `ul.plain`. The rows are white with a thin border and no fill, in both looks (rounder in Studio); a linked row's border turns green on hover. Do not put a second link around the lead: links inside `meta` stay clickable on their own. Rows that people can reorder still use `ReorderList`.
 
 ## Home board: tiles that open cards, and pinning
 
@@ -62,6 +62,16 @@ On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens
 - **Cards:** put the card inside a `ReorderStack` item and `CollapsibleCard` shows the grip in its title row by itself (`useReorderHandle`). Home keeps its order in the browser (`fs:home-cards`); a card that was not there when the order was saved (or is hidden today) goes after the card it follows by default.
 - **Tasks:** Open and On hold tasks use `ReorderList`; the order is shared by the workspace and saved in the database (`tasks.sort_order`, `reorder_tasks()`). New tasks go to the bottom. Completed tasks are not re-orderable.
 - **Do not** build another drag-and-drop, and do not make rows draggable by their whole surface (buttons and fields inside must keep working).
+
+## Button hierarchy (decision 220)
+
+Three weights, so the eye always knows what the page's one big action is:
+
+- **Green primary** (`btn primary`, `button.primary`): the page's own top-level action, one per page, two or three at most. Examples: New order or New product in the page header, Save on a form, Record payment. Never repeated down a list.
+- **Brown record action** (`btn action`, `button.action`; the espresso brown `--brown`, hover `--brown-dk`): the main action on each record when a page shows the same action on many records, such as New Order / View Order on every Reorder soon row. It is the "primary" of that record, so it is the one button a row gets. If a row needs more, the rest go in its overflow menu.
+- **Plain** (`btn`, `button`): everything else (Cancel, Keep, secondary choices).
+
+A page that has both uses green for the top-level action and brown on the records. Rows in a list use `RowCard`'s `action` slot or a table cell with `btn action`; same-width buttons down a column so they line up. A static check keeps the Reorder soon rows on the brown.
 
 ## Colour and containers (the Studio skin, decisions 188 and 189)
 

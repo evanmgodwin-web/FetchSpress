@@ -218,7 +218,7 @@ async function HomePage() {
                 <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
                   meta={pend ? <>In a Pending order, not started yet: <Link className="mono" href={`/orders/${pend.order_id}`}>{pend.number}</Link></> : undefined}
                   figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>}
-                  action={pend ? <Link className="btn primary" href={`/orders/${pend.order_id}`}>View Order</Link> : <Link className="btn primary" href={`/orders/new?product=${l.product_id}`}>New Order</Link>} />
+                  action={pend ? <Link className="btn action" href={`/orders/${pend.order_id}`}>View Order</Link> : <Link className="btn action" href={`/orders/new?product=${l.product_id}`}>New Order</Link>} />
               );
             })}
           </RowCardList>
@@ -234,7 +234,7 @@ async function HomePage() {
                   <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
                     meta={<><Link className="mono" href={`/orders/${o.order_id}`}>{o.number}</Link> · {onOrderNote(o, fmtDate)}</>}
                     figure={<Chip tone={l.cartons_on_hand <= 0 || o.late ? "bad" : "info"}>{l.cartons_on_hand <= 0 ? (o.late ? "Out of stock · late" : "Out of stock · on order") : o.status === "shipped" ? "Arriving" : o.late ? "Late" : "On order"}</Chip>}
-                    action={<Link className="btn primary" href={`/orders/${o.order_id}`}>View Order</Link>} />
+                    action={<Link className="btn action" href={`/orders/${o.order_id}`}>View Order</Link>} />
                 );
               })}
             </RowCardList>
