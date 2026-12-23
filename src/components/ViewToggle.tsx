@@ -12,10 +12,10 @@ import { usePathname, useRouter } from "next/navigation";
  * A list can also offer a Board (decision 214): it is a different page (the orders grouped by status), so choosing it, or leaving it,
  * goes to that address (`boardHref`) instead of flipping a class.
  */
-type View = "table" | "cards" | "board";
+type View = "table" | "cards" | "board" | "gantt";
 const storeKey = (listKey: string) => `fs:view:${listKey}`;
 function remembered(listKey: string): View | null {
-  try { const v = localStorage.getItem(storeKey(listKey)); return v === "cards" || v === "table" || v === "board" ? v : null; } catch { return null; }
+  try { const v = localStorage.getItem(storeKey(listKey)); return v === "cards" || v === "table" || v === "board" || v === "gantt" ? v : null; } catch { return null; }
 }
 function carry(next: "table" | "cards") {
   const url = new URL(window.location.href);
@@ -28,14 +28,14 @@ function carry(next: "table" | "cards") {
   });
 }
 
-export function ViewToggle({ initial, targetId, listKey, boardHref }: { initial: View; targetId: string; listKey: string; boardHref?: string }) {
+export function ViewToggle({ initial, targetId, listKey, boardHref, ganttHref }: { initial: View; targetId: string; listKey: string; boardHref?: string; ganttHref?: string }) {
   const router = useRouter();
   const path = usePathname();
   const [view, setView] = useState<View>(initial);
 
   // Runs after every render so the wrapper keeps the choice when the page data refreshes underneath it.
   useEffect(() => {
-    if (view !== "board") document.getElementById(targetId)?.classList.toggle("cardsview", view === "cards");
+    if (view !== "board" && view !== "gantt") document.getElementById(targetId)?.classList.toggle("cardsview", view === "cards");
   });
 
   // Arriving with no layout in the address: use the one this person last chose here.
@@ -43,6 +43,7 @@ export function ViewToggle({ initial, targetId, listKey, boardHref }: { initial:
     if (new URLSearchParams(window.location.search).has("view")) return;
     const saved = remembered(listKey);
     if (saved === "board" && boardHref) { router.replace(boardHref); return; }
+    if (saved === "gantt" && ganttHref) { router.replace(ganttHref); return; }
     if (saved === "cards") { setView("cards"); carry("cards"); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -55,8 +56,9 @@ export function ViewToggle({ initial, targetId, listKey, boardHref }: { initial:
     const typed = new URLSearchParams(window.location.search).get("q");
     const withQ = (href: string) => { if (!typed) return href; const u = new URL(href, window.location.origin); u.searchParams.set("q", typed); return `${u.pathname}${u.search}`; };
     if (next === "board" && boardHref) { router.push(withQ(boardHref)); return; }
-    if (view === "board") { router.push(withQ(next === "cards" ? `${path}?view=cards` : path)); return; }
-    if (next !== "board") carry(next);
+    if (next === "gantt" && ganttHref) { router.push(withQ(ganttHref)); return; }
+    if (view === "board" || view === "gantt") { router.push(withQ(next === "cards" ? `${path}?view=cards` : path)); return; }
+    if (next === "table" || next === "cards") carry(next);
   }
 
   return (
@@ -65,6 +67,7 @@ export function ViewToggle({ initial, targetId, listKey, boardHref }: { initial:
       <button type="button" aria-pressed={view === "table"} onClick={() => choose("table")}>Table</button>
       <button type="button" aria-pressed={view === "cards"} onClick={() => choose("cards")}>Cards</button>
       {boardHref && <button type="button" aria-pressed={view === "board"} onClick={() => choose("board")}>Board</button>}
+      {ganttHref && <button type="button" aria-pressed={view === "gantt"} onClick={() => choose("gantt")}>Gantt</button>}
     </div>
   );
 }

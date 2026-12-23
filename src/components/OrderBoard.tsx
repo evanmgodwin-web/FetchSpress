@@ -24,7 +24,7 @@ import type { OrderStatus } from "@/lib/format";
  * The search box above the board filters the cards as you type.
  */
 export type BoardOrder = {
-  id: string; number: string; status: OrderStatus; supplier: string; orderDate: string; deliveredOn: string | null;
+  id: string; number: string; status: OrderStatus; supplier: string; orderDate: string; /** First day of the cycle clock (the order date, or when it left Pending). */ start: string; deliveredOn: string | null;
   trackingUrl: string | null; docs: number; pace: Pace; grand: number; paid: number; net: number; freightUnrecorded: boolean;
   items: { name: string; sku: string; qty: number; unit_cost: number }[]; thumbs: OrderThumbs | null;
   /** What the search box looks at (order number, supplier, status, date, products), lower case. */
@@ -86,7 +86,6 @@ export function OrderBoard({ columns, currency, query = "" }: { columns: BoardCo
 
   const all = cols.flatMap((c) => c.orders);
   const o = all.find((x) => x.id === sel) ?? null;
-  const options = STATUSES.map((v) => ({ value: v, label: STATUS_LABEL[v] }));
 
   function move(id: string, to: string) {
     const before = cols;
@@ -125,11 +124,20 @@ export function OrderBoard({ columns, currency, query = "" }: { columns: BoardCo
           </section>
         ))}
       </div>
-      <Sheet open={!!o} onClose={() => setSel(null)} heading={o?.number ?? ""} subtitle={o ? <>{o.supplier} · <StatusChip status={o.status} /></> : undefined}
-        footer={o ? <Link className="btn primary" href={`/orders/${o.id}`}>Open full order</Link> : undefined}>
-        {o && <><div style={{ marginBottom: 16 }}><OrderStatusSelect key={`${o.id}-${o.status}`} orderId={o.id} status={o.status} options={options} /></div><Detail o={o} cur={currency} /></>}
-      </Sheet>
+      <OrderDrawer o={o} cur={currency} onClose={() => setSel(null)} />
     </>
+  );
+}
+
+const STATUS_OPTIONS = STATUSES.map((v) => ({ value: v, label: STATUS_LABEL[v] }));
+
+/** The drawer that opens when an order is selected on the board or the Gantt chart (decision 214, 215). */
+export function OrderDrawer({ o, cur, onClose }: { o: BoardOrder | null; cur: string; onClose: () => void }) {
+  return (
+    <Sheet open={!!o} onClose={onClose} heading={o?.number ?? ""} subtitle={o ? <>{o.supplier} · <StatusChip status={o.status} /></> : undefined}
+      footer={o ? <Link className="btn primary" href={`/orders/${o.id}`}>Open full order</Link> : undefined}>
+      {o && <><div style={{ marginBottom: 16 }}><OrderStatusSelect key={`${o.id}-${o.status}`} orderId={o.id} status={o.status} options={STATUS_OPTIONS} /></div><Detail o={o} cur={cur} /></>}
+    </Sheet>
   );
 }
 

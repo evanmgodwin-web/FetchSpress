@@ -19,7 +19,7 @@ import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
-import { OrdersBoardView } from "./OrdersBoard";
+import { OrdersBoardView, OrdersGanttView } from "./OrdersBoard";
 
 export const dynamic = "force-dynamic";
 
@@ -63,11 +63,28 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
             <p className="muted">Where every order is, how long it has taken, and when it is projected to end</p>
           </div>
           <div className="row">
-            <ViewToggle initial="board" targetId="viewroot" listKey="orders" boardHref="/orders?view=board" />
+            <ViewToggle initial="board" targetId="viewroot" listKey="orders" boardHref="/orders?view=board" ganttHref="/orders?view=gantt" />
             <Link className="btn primary hide-m" href="/orders/new">New order</Link>
           </div>
         </div>
         <OrdersBoardView supabase={supabase} workspace={workspace} today={today} query={search} />
+      </div>
+    );
+  }
+  if (view === "gantt") {
+    return (
+      <div className="listpage boardpage">
+        <div className="pagehead">
+          <div>
+            <h1>Orders</h1>
+            <p className="muted">Every order on one time line: how long it has taken and when it is projected to end</p>
+          </div>
+          <div className="row">
+            <ViewToggle initial="gantt" targetId="viewroot" listKey="orders" boardHref="/orders?view=board" ganttHref="/orders?view=gantt" />
+            <Link className="btn primary hide-m" href="/orders/new">New order</Link>
+          </div>
+        </div>
+        <OrdersGanttView supabase={supabase} workspace={workspace} today={today} query={search} />
       </div>
     );
   }
@@ -104,7 +121,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
           <p className="muted">{allCount.toLocaleString("en-US")} purchase order{allCount === 1 ? "" : "s"}{search.trim() && <> · {total.toLocaleString("en-US")} match “{search.trim()}”</>}</p>
         </div>
         <div className="row">
-          <ViewToggle initial={cardsOnly ? "cards" : "table"} targetId="viewroot" listKey="orders" boardHref="/orders?view=board" />
+          <ViewToggle initial={cardsOnly ? "cards" : "table"} targetId="viewroot" listKey="orders" boardHref="/orders?view=board" ganttHref="/orders?view=gantt" />
           <Link className="btn primary hide-m" href="/orders/new">New order</Link>
         </div>
       </div>
