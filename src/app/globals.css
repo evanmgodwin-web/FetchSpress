@@ -1439,11 +1439,10 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .auth-tag{margin:-6px 0 4px;text-align:center;font-family:var(--serif,"Fraunces",Georgia,serif);font-size:16px;line-height:1.35;color:var(--muted);text-wrap:balance}
 .loginbg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:0}
 .loginbg .glow{position:absolute;border-radius:50%}
-.loginbg .g1{width:46vmax;height:46vmax;left:-14vmax;top:-18vmax;background:radial-gradient(circle,rgba(221,229,220,.9),rgba(221,229,220,0) 68%)}
-.loginbg .g2{width:40vmax;height:40vmax;right:-12vmax;bottom:-16vmax;background:radial-gradient(circle,rgba(240,226,204,.95),rgba(240,226,204,0) 68%)}
+.loginbg .g1{width:46vmax;height:46vmax;left:-14vmax;top:-18vmax;background:radial-gradient(circle,rgba(233,225,211,.9),rgba(233,225,211,0) 68%)}
+.loginbg .g2{width:40vmax;height:40vmax;right:-12vmax;bottom:-16vmax;background:radial-gradient(circle,rgba(233,225,211,.9),rgba(233,225,211,0) 68%)}
 /* The dog and its pile (PackageRun) */
-.dogscene{position:absolute;left:0;right:0;bottom:0;height:300px;pointer-events:none;z-index:0;overflow:hidden}
-.dogscene .dfloor{position:absolute;left:3%;right:3%;bottom:-2px;height:2px;border-radius:2px;background:var(--line2)}
+.dogscene{position:relative;width:100%;height:150px;pointer-events:none;color:var(--ink)}
 .dogscene .dbox{position:absolute;line-height:0}
 .dogscene .dbox svg{width:100%;height:100%;display:block}
 .dogscene .pallet{position:absolute;bottom:0;line-height:0}
@@ -1455,6 +1454,5 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .dogscene .runner .logotail{opacity:1;animation:runwag .24s ease-in-out infinite alternate}
 @keyframes runbob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-12%) rotate(3deg)}}
 @keyframes runwag{from{transform:rotate(-26deg)}to{transform:rotate(22deg)}}
-@media(max-width:560px){.dogscene{height:160px}}
 @media(prefers-reduced-motion:reduce){.dogscene .rbob.running,.dogscene .runner .logotail{animation:none}}
 body:has(.auth){padding:0}

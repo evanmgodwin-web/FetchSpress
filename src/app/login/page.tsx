@@ -12,8 +12,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="auth">
       <div className="loginbg" aria-hidden="true"><i className="glow g1" /><i className="glow g2" /></div>
-      <PackageRun />
       <div className="authstack">
+        <PackageRun />
       <div className="auth-card">
         <h1 className="brand"><Wordmark mark={false} /></h1>
         <p className="auth-tag">Know what you ordered, what it cost and when it lands.</p>

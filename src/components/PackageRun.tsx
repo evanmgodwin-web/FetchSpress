@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * The sign-in page's scene (decision 230): the dog carries a package from a pallet on the left to a pile on the right, adds it
+ * The sign-in page's scene (decision 230): above the sign-in card and as wide as it, the dog carries a package from a pallet on the left to a pile on the right (all in one colour), adds it
  * on top, and runs back for the next one, up to 50 packages. The pile starts with a single package and is a pyramid
  * (rows of 10, 9, 8, 7, 6, 5, 4 and 1). The dog always knows how many are on the pile (`count`), so it works out the exact slot for the next
  * package: it walks up to the slot in the bottom row, and for the upper rows it stops at the pile's edge, hops and tosses the package
@@ -14,14 +14,13 @@ import { useEffect, useRef } from "react";
  */
 const ROWS = [10, 9, 8, 7, 6, 5, 4, 1]; // 50 slots
 const MAX = ROWS.reduce((a, b) => a + b, 0);
-const TONES = [["#e3b478", "#d29b5a", "#b47f42"], ["#dde5dc", "#b9c9bd", "#869f77"], ["#efe2cc", "#e0cfae", "#c9b184"]];
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
-const parcel = (n: number) => {
-  const t = TONES[n % 3];
-  return `<svg viewBox="10 14 60 56" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M12 28l28-12 28 12v28L40 68 12 56z" fill="${t[1]}"/><path d="M40 40l28-12v28L40 68z" fill="${t[2]}"/><path d="M12 28l28-12 28 12-28 12z" fill="${t[0]}"/><path d="M24 22.9l28 12v9l6-2.6v-9l-28-12z" fill="#fffdf9" opacity=".55"/></svg>`;
-};
-const PALLET = `<svg viewBox="0 0 60 12" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="60" height="4" rx="1" fill="#c9a574"/><rect x="3" y="4" width="9" height="6" fill="#a98558"/><rect x="25.5" y="4" width="9" height="6" fill="#a98558"/><rect x="48" y="4" width="9" height="6" fill="#a98558"/><rect x="0" y="10" width="60" height="2" rx="1" fill="#c9a574"/></svg>`;
+// Everything is one colour (the ink, `currentColor`); the faces of a package are told apart by thin cut lines in the page colour.
+const CUT = "stroke:var(--bg);stroke-width:2;stroke-linejoin:round";
+const parcel = () =>
+  `<svg viewBox="10 14 60 56" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M12 28l28-12 28 12v28L40 68 12 56z" fill="currentColor" style="${CUT}"/><path d="M40 40v28M12 28l28 12 28-12" fill="none" style="${CUT}"/><path d="M24 22.9l28 12v9l6-2.6v-9l-28-12z" style="fill:var(--bg);stroke:none"/></svg>`;
+const PALLET = `<svg viewBox="0 0 60 12" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="60" height="4" rx="1" fill="currentColor"/><rect x="3" y="4" width="9" height="6" fill="currentColor"/><rect x="25.5" y="4" width="9" height="6" fill="currentColor"/><rect x="48" y="4" width="9" height="6" fill="currentColor"/><rect x="0" y="10" width="60" height="2" rx="1" fill="currentColor"/></svg>`;
 
 const DOG = (cut: string) => `<svg viewBox="0 0 96 96" aria-hidden="true"><rect class="logotail" x="9" y="66" width="20" height="8" rx="4" fill="currentColor"/><path d="M26 26A15 15 0 0 1 41 11H50C57 11 61 14 65 19H75A10 10 0 0 1 85 29V31A10 10 0 0 1 75 41H50V80A7 7 0 0 1 43 87H33A7 7 0 0 1 26 80Z" fill="currentColor"/><rect x="15" y="17" width="19" height="37" rx="9.5" fill="currentColor" style="stroke:${cut};stroke-width:3"/><circle cx="50" cy="24" r="3.6" style="fill:${cut}"/><rect x="75" y="18" width="11" height="10" rx="5" fill="currentColor"/><rect x="55" y="45" width="27" height="26" rx="5" fill="currentColor"/><rect x="64.5" y="45" width="8" height="10" style="fill:${cut}"/></svg>`;
 
@@ -44,7 +43,7 @@ export function PackageRun() {
       const anims = new Set<Animation>();
       const timers = new Set<ReturnType<typeof setTimeout>>();
       const W = root.clientWidth;
-      const pileW = clamp(W * 0.26, 150, 300);
+      const pileW = clamp(W * 0.4, 120, 300);
       const bs = pileW / 10; // one package
       const dog = clamp(bs * 2.1, 38, 64);
       const pileLeft = W - W * 0.05 - pileW;
@@ -59,14 +58,14 @@ export function PackageRun() {
       };
 
       root.innerHTML = "";
-      const floor = document.createElement("div"); floor.className = "dfloor"; root.appendChild(floor);
+      root.style.height = `${bs * ROWS.length + dog * 0.8}px`; // the scene stands on the top edge of the sign-in card
       const pallet = document.createElement("div"); pallet.className = "pallet";
       pallet.style.cssText = `left:${depotX - dog * 0.2}px;width:${dog * 1.5}px;height:${dog * 0.2}px`; pallet.innerHTML = PALLET; root.appendChild(pallet);
 
       const placed: HTMLElement[] = [];
       const addBox = (n: number): HTMLElement => {
         const s = slotFor(n); const el = document.createElement("div");
-        el.className = "dbox"; el.style.cssText = `left:${s.x}px;bottom:${s.y}px;width:${bs}px;height:${bs}px;padding:1px`; el.innerHTML = parcel(n);
+        el.className = "dbox"; el.style.cssText = `left:${s.x}px;bottom:${s.y}px;width:${bs}px;height:${bs}px;padding:1px`; el.innerHTML = parcel();
         root.appendChild(el); placed.push(el); return el;
       };
       for (let i = 0; i < countRef.current; i++) addBox(i);
@@ -107,7 +106,7 @@ export function PackageRun() {
           await awake(); if (!alive) return;
           const n = countRef.current;
           const slot = slotFor(n);
-          carry.innerHTML = parcel(n); carry.style.display = "block";
+          carry.innerHTML = parcel(); carry.style.display = "block";
           await run(carry, [{ transform: "scale(.2)" }, { transform: "scale(1)" }], { duration: 220, easing: "ease-out" });
           carry.style.transform = "";
           // run to where the package goes: right up to its slot in the bottom row, to the pile's edge for the upper rows
