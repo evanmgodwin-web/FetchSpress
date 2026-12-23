@@ -6,7 +6,7 @@ One place that says which shared component to use for what. **If a screen needs 
 
 | Component | Use it for | Notes |
 |---|---|---|
-| `CollapsibleCard` (`src/components/CollapsibleCard.tsx`) | Any card on a page of several cards that people may want to fold away | See below. Decision 186. |
+| `CollapsibleCard` (`src/components/CollapsibleCard.tsx`) | Any card on a page of several cards that people may want to fold away | See below. Decision 186. The title row is always at least 40px tall (decision 235) so cards side by side line up, with or without a `center` view switch. |
 | `Sortable` (`src/components/Sortable.tsx`) | A short settings-style list with a grip and up and down buttons on every row, saved straight away with a toast on failure | Used for Categories. For re-ordering in place (rows, cards) use `ReorderList` instead. |
 | `ReorderList`, `ReorderStack` (`src/components/Reorder.tsx`) | Anything people may put in their own order: a list of rows, or a stack of cards | See below. Decision 187. |
 | `RowCard`, `RowCardList` (`src/components/RowCard.tsx`) | Any list of items inside a card: each row is a small card with a name, a chip, a muted line and one figure at the right | See below. Decision 191. |

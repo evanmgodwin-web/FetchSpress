@@ -1465,3 +1465,15 @@ body:has(.auth){padding:0}
 .home-drop{position:absolute;pointer-events:none;border:2px dashed var(--accent);border-radius:14px;background:color-mix(in srgb,var(--accent) 8%,transparent);z-index:4}
 .home-drop.line{border:0;border-radius:2px;background:var(--accent)}
 @media(max-width:899px){.home-stack{grid-template-columns:1fr}.home-cell{grid-column:1 / -1!important;grid-row:auto!important}}
+
+.card.hascenter{container-type:inline-size}
+/* The switch is centred on the card; if the title or the link is too wide for that, it sits centred in the space between them instead (decision 234). */
+.card.hascenter .cardhead{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);column-gap:12px}
+.card.hascenter .cardhead>h3{grid-column:1}
+.card.hascenter .cardhead>.cc-center{grid-column:2;display:flex;justify-content:center}
+.card.hascenter .cardhead>.cc-aside{grid-column:3;justify-self:end}
+/* Only when there is no room for all three on one line does the switch take its own line under the title. */
+@container (max-width:540px){.card.hascenter .cardhead{display:flex}.card.hascenter .cardhead>.cc-center{order:3;flex-basis:100%;padding-top:8px}}
+
+/* Every collapsible card's title row is as tall as one holding a view switch (34px buttons + 3px padding), so cards side by side line up row for row (decision 235). */
+.card.collapsible>.cardhead{min-height:40px}
