@@ -276,7 +276,7 @@ async function HomePage() {
     ) },
     { id: "home-cycle", label: "Average cycle time", node: (
       <CollapsibleCard id="home-cycle" heading="Average cycle time" hint={avgCycle === null ? undefined : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`} aside={pin("home-cycle", <Link href="/orders">Orders</Link>)}>
-        {orderList(recent.map((o) => ({ o, detail: <>delivered {fmtDate(o.delivered_on!)}</>, right: `${cycle(o)} day${cycle(o) === 1 ? "" : "s"}` })), "No deliveries yet, so there is no average.")}
+        {orderList(recent.map((o) => ({ o, detail: <>delivered {fmtDate(o.delivered_on!)}</>, right: <OrderFigure big={plural(cycle(o), "day")} label={avgCycle === null || cycle(o) === avgCycle ? "on the average" : `${plural(Math.abs(cycle(o) - avgCycle), "day")} ${cycle(o) < avgCycle ? "under" : "over"} avg`} pct={Math.round((cycle(o) / Math.max(1, ...recent.map(cycle))) * 100)} /> })), "No deliveries yet, so there is no average.")}
       </CollapsibleCard>
     ) },
     { id: "home-owed", label: "Still owed", node: (
