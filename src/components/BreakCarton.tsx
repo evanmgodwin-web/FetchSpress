@@ -64,7 +64,7 @@ export function BreakCarton({ productId, productName, cartons }: { productId: st
     <>
       <form action={breakCarton} onSubmit={(e) => { e.preventDefault(); setOpen(true); }}>
         <input type="hidden" name="product_id" value={productId} />
-        <button ref={openerRef} type="submit" className="primary" disabled={cartons <= 0} aria-label={`Break one carton of ${productName}`}>Break carton</button>
+        <button ref={openerRef} type="submit" className="action" disabled={cartons <= 0} aria-label={`Break one carton of ${productName}`}>Break carton</button>
       </form>
       {/* In the page body, not inside the table cell: a cell passes on its no-wrap text, and its sticky column titles would paint over the dialog */}
       {open && typeof document !== "undefined" && createPortal(

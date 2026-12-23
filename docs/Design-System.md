@@ -71,7 +71,7 @@ Three weights, so the eye always knows what the page's one big action is:
 - **Brown record action** (`btn action`, `button.action`; the espresso brown `--brown`, hover `--brown-dk`): the main action on each record when a page shows the same action on many records, such as New Order / View Order on every Reorder soon row. It is the "primary" of that record, so it is the one button a row gets. If a row needs more, the rest go in its overflow menu.
 - **Plain** (`btn`, `button`): everything else (Cancel, Keep, secondary choices).
 
-A page that has both uses green for the top-level action and brown on the records. Rows in a list use `RowCard`'s `action` slot or a table cell with `btn action`; same-width buttons down a column so they line up. A static check keeps the Reorder soon rows on the brown.
+A page that has both uses green for the top-level action and brown on the records. Rows in a list use `RowCard`'s `action` slot or a table cell with `btn action`; same-width buttons down a column so they line up. Used so far on: Reorder soon rows (New Order / View Order), Orders (Track, table and cards; its disabled version is the same button greyed out, with the same trailing arrow, no link), Inventory (Break carton). A static check keeps these on the brown.
 
 ## Colour and containers (the Studio skin, decisions 188 and 189)
 

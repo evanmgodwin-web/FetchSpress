@@ -30,7 +30,7 @@ function Track({ url, number, small }: { url: string | null; number: string; sma
       Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
     </a>
   ) : (
-    <span className={`${cls} off`} data-tip="Add a tracking URL on the order page" tabIndex={0} aria-label={`Track ${number} (no tracking URL yet)`}>Track</span>
+    <span className={`${cls} off`} data-tip="Add a tracking URL on the order page" tabIndex={0} aria-label={`Track ${number} (no tracking URL yet)`}>Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg></span>
   );
 }
 
