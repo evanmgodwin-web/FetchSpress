@@ -1466,5 +1466,8 @@ body:has(.auth){padding:0}
 .home-drop.line{border:0;border-radius:2px;background:var(--accent)}
 @media(max-width:899px){.home-stack{grid-template-columns:1fr}.home-cell{grid-column:1 / -1!important;grid-row:auto!important}}
 
-.cc-center{flex:1;display:flex;justify-content:center;min-width:0;padding:0 12px}
-@media(max-width:700px){.cc-center{order:3;flex-basis:100%;padding:8px 0 0}}
+.card.hascenter{container-type:inline-size}
+.card.hascenter .cardhead{position:relative}
+.cc-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+/* Too narrow to centre it clear of the title and the link (a half-width card, a phone): it takes its own line under them. */
+@container (max-width:700px){.cc-center{position:static;transform:none;order:3;flex-basis:100%;display:flex;justify-content:center;padding-top:8px}}
