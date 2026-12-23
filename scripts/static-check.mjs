@@ -405,6 +405,11 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(/\.pcard \.pnm\{[^}]*-webkit-line-clamp:2[^}]*height:2\.44em/.test(css) && /\.pcfoot\{[^}]*min-height:56px/.test(css), 'product card name and footer have fixed heights so every card is the same height');
 }
 
+{
+  const sp = readFileSync("src/app/(app)/suppliers/page.tsx", "utf8");
+  check(/wa\.me\//.test(sp) && /className="swa"/.test(sp) && sp.indexOf('className="swa"') > sp.indexOf("</Link>", sp.indexOf('className="scard"')), "supplier card links to WhatsApp via wa.me, outside the card link");
+  check(!/<b className="mono">\{s\.phone/.test(sp), "supplier card does not show the phone number");
+}
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 
