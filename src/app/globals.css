@@ -1382,3 +1382,4 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .switch[aria-checked="true"] .swtrack{background:var(--accent)}
 .switch[aria-checked="true"] .swtrack i{transform:translateX(16px)}
 @media(prefers-reduced-motion:reduce){.swtrack,.swtrack i{transition:none}}
+.onorderchip{text-decoration:none;display:inline-flex}

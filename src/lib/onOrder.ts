@@ -1,0 +1,55 @@
+/**
+ * Reorder soon, "On order" state (backlog 76 slice 1, decision 218). A product that is low on stock stays flagged until it is received,
+ * but once an order that includes it is In production (or Shipped) it is no longer something to do: it is "On order". A Pending order
+ * changes nothing (it has not started), it is only mentioned so the product is not ordered twice. An In production order that has run
+ * past its ready date no longer covers the product: the order is late, so the product goes back to "needs an order, but one is late".
+ * All of it is worked out from the orders; nothing is stored.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export type OnOrder = { order_id: string; number: string; status: "in_production" | "shipped"; endsOn: string | null; late: boolean };
+export type PendingOrder = { order_id: string; number: string };
+export type OnOrderInfo = { covered: Map<string, OnOrder>; pending: Map<string, PendingOrder> };
+
+const chunks = <T,>(a: T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < a.length; i += n) out.push(a.slice(i, i + n)); return out; };
+
+/** A product counts as on order (and off the to-do list) while an open order covers it and that order is not late. */
+export const isCovered = (o: OnOrder | undefined): o is OnOrder => !!o && !o.late;
+
+export async function loadOnOrder(supabase: SupabaseClient, ws: string, productIds: string[], today: string): Promise<OnOrderInfo> {
+  const covered = new Map<string, OnOrder>();
+  const pending = new Map<string, PendingOrder>();
+  const ids = [...new Set(productIds)];
+  if (ids.length === 0) return { covered, pending };
+  const lines: { order_id: string; product_id: string }[] = [];
+  for (const c of await Promise.all(chunks(ids, 100).map((c) => supabase.from("order_lines").select("order_id, product_id").eq("workspace_id", ws).in("product_id", c).limit(5000)))) {
+    if (!c.error) lines.push(...((c.data ?? []) as typeof lines));
+  }
+  const orderIds = [...new Set(lines.map((l) => l.order_id))];
+  if (orderIds.length === 0) return { covered, pending };
+  const orders = new Map<string, { id: string; order_number: string; status: string; production_ends_on: string | null }>();
+  for (const c of await Promise.all(chunks(orderIds, 100).map((c) => supabase.from("orders").select("id, order_number, status, production_ends_on").eq("workspace_id", ws).in("status", ["pending", "in_production", "shipped"]).in("id", c)))) {
+    if (!c.error) for (const o of (c.data ?? []) as { id: string; order_number: string; status: string; production_ends_on: string | null }[]) orders.set(o.id, o);
+  }
+  for (const l of lines) {
+    const o = orders.get(l.order_id);
+    if (!o) continue;
+    if (o.status === "pending") { if (!pending.has(l.product_id)) pending.set(l.product_id, { order_id: o.id, number: o.order_number }); continue; }
+    const next: OnOrder = {
+      order_id: o.id, number: o.order_number, status: o.status as OnOrder["status"], endsOn: o.production_ends_on,
+      late: o.status === "in_production" && !!o.production_ends_on && o.production_ends_on < today,
+    };
+    const cur = covered.get(l.product_id);
+    // The order that will arrive first wins: a shipped one, then a not-late one, then the earliest ready date.
+    const rank = (x: OnOrder) => (x.status === "shipped" ? 0 : x.late ? 2 : 1);
+    if (!cur || rank(next) < rank(cur) || (rank(next) === rank(cur) && (next.endsOn ?? "9999") < (cur.endsOn ?? "9999"))) covered.set(l.product_id, next);
+  }
+  return { covered, pending };
+}
+
+/** "In production · ready Jan 5" style line for a product that is on order. */
+export function onOrderNote(o: OnOrder, fmtDate: (iso: string) => string): string {
+  if (o.status === "shipped") return "Shipped, on its way";
+  if (o.late) return `Late: was due ${o.endsOn ? fmtDate(o.endsOn) : "earlier"}`;
+  return o.endsOn ? `In production · ready ${fmtDate(o.endsOn)}` : "In production";
+}

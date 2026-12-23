@@ -20,6 +20,9 @@ import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { DataTable } from "@/components/DataTable";
 import { StatTile, StatTiles } from "@/components/StatTile";
+import { isCovered, loadOnOrder } from "@/lib/onOrder";
+import { OnOrderChip } from "@/components/OnOrderChip";
+import { todayIn } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +56,11 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
   const products = rows; // the search box filters the rows on screen at once, then searches every product
   const images = await productImageUrls(supabase, ws, products);
   const totalCartons = allLevels.reduce((n, l) => n + l.cartons_on_hand, 0);
-  const reorder = allLevels.filter((l) => l.needs_reorder).length;
+  // Low products already covered by an In production or Shipped order are "on order", not to-do (decision 218).
+  const flagged = allLevels.filter((l) => l.needs_reorder).map((l) => l.product_id);
+  const oo = await loadOnOrder(supabase, ws, flagged, todayIn(workspace.timezone));
+  const onOrderCount = flagged.filter((id) => isCovered(oo.covered.get(id))).length;
+  const reorder = flagged.length - onOrderCount;
 
   return (
     <div className="listpage">
@@ -83,7 +90,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
       <StatTiles label="Inventory summary">
         <StatTile label="Products" value={totalAll.toLocaleString("en-US")} sub="active in the catalogue" />
         <StatTile label="Cartons on hand" value={totalCartons} sub="across every product" />
-        <StatTile label="Reorder soon" value={reorder} sub="down to their last carton or out" tone={reorder > 0 ? "alert" : undefined} />
+        <StatTile label="Reorder soon" value={reorder} sub={`down to their last carton or out${onOrderCount ? ` · +${onOrderCount} on order` : ""}`} tone={reorder > 0 ? "alert" : undefined} />
       </StatTiles>
       {totalAll === 0 ? (
         <div className="empty">No products yet.</div>
@@ -101,8 +108,8 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
                     <td className="num"><CartonCount productId={p.id} productName={p.name} cartons={n} hasHistory={!!lv && lv.stock_status !== "none"} /></td>
                     <td>
                       {!lv || lv.stock_status === "none" ? <Chip>No stock recorded</Chip>
-                        : lv.stock_status === "out" ? <Chip tone="bad">Out of stock · reorder</Chip>
-                        : lv.stock_status === "reorder" ? <Chip tone="bad">Reorder</Chip>
+                        : lv.stock_status === "out" ? (isCovered(oo.covered.get(p.id)) ? <OnOrderChip o={oo.covered.get(p.id)!} out /> : <Chip tone="bad">Out of stock · reorder</Chip>)
+                        : lv.stock_status === "reorder" ? (isCovered(oo.covered.get(p.id)) ? <OnOrderChip o={oo.covered.get(p.id)!} /> : <Chip tone="bad">Reorder</Chip>)
                         : <Chip tone="good">In stock</Chip>}
                     </td>
                     <td className="num">

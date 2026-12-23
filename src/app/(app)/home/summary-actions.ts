@@ -1,5 +1,6 @@
 "use server";
 
+import { isCovered, loadOnOrder } from "@/lib/onOrder";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrders } from "@/lib/orderData";
 import { todayIn } from "@/lib/forecast";
@@ -40,6 +41,9 @@ export async function generateSummary(force: boolean): Promise<SummaryResult> {
   ]);
   const received = new Set(((receiptsRes.data ?? []) as { order_id: string }[]).map((r) => r.order_id));
   const names = new Map<string, string>(((productsRes.data ?? []) as { id: string; name: string }[]).map((p): [string, string] => [p.id, p.name]));
+  // Low products already covered by an In production or Shipped order are not "to reorder" (decision 218).
+  const lowIds = ((levelsRes.data ?? []) as { product_id: string; stock_status: string }[]).filter((l) => l.stock_status === "reorder" || l.stock_status === "out").map((l) => l.product_id);
+  const onOrder = await loadOnOrder(supabase, ws, lowIds, today);
   const { facts, keys } = buildFacts({
     today, currency: workspace.currency,
     orders: orders.map((o) => ({
@@ -49,7 +53,7 @@ export async function generateSummary(force: boolean): Promise<SummaryResult> {
     })),
     due: ((projRes.data ?? []) as { order_id: string; due_on: string; balance_due: number }[]).map((d) => ({ order_id: d.order_id, due_on: d.due_on, balance_due: Number(d.balance_due) })),
     reorder: ((levelsRes.data ?? []) as { product_id: string; cartons_on_hand: number; stock_status: string }[])
-      .filter((l) => l.stock_status === "reorder" || l.stock_status === "out")
+      .filter((l) => (l.stock_status === "reorder" || l.stock_status === "out") && !isCovered(onOrder.covered.get(l.product_id)))
       .map((l) => ({ product_id: l.product_id, name: names.get(l.product_id) ?? "A product", cartons: l.cartons_on_hand, status: l.stock_status })),
     openTasks: ((tasksRes.data ?? []) as Pick<TaskRow, "title">[]).map((t) => t.title),
   });
