@@ -171,6 +171,8 @@ for (const f of srcFiles) {
   check(readFileSync(join(root, 'src', 'lib', 'orderData.ts'), 'utf8').includes('ordersWithProduct') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8').includes('product_text'), 'the Orders search matches products');
   check(readFileSync(join(root, 'src', 'lib', 'orderBoard.ts'), 'utf8').includes('orderPace') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8').includes('view === "board"'), 'the Orders board shows pace against the supplier typical cycle');
   check(readFileSync(join(root, 'src', 'components', 'OrderBoard.tsx'), 'utf8').includes('changeOrderStatus') && readFileSync(join(root, 'src', 'components', 'OrderBoard.tsx'), 'utf8').includes('onDrop') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'OrdersBoard.tsx'), 'utf8').includes('<LiveSearch'), 'the Orders board can drag orders between columns and has search');
+  check(readFileSync(join(root, 'src', 'app', '(app)', 'orders', '[id]', 'RecordPaymentForm.tsx'), 'utf8').includes('in_production') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', '[id]', 'page.tsx'), 'utf8').includes('<RecordPaymentForm'), 'a payment on a Pending order asks to move it to In production');
+  check(readFileSync(join(root, 'src', 'components', 'CapturePhone.tsx'), 'utf8').includes('capture_remove_photo'), 'the phone capture page can remove a photo');
   check(readFileSync(join(root, 'src', 'lib', 'orderGantt.ts'), 'utf8').includes('ganttRows') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8').includes('view === "gantt"'), 'the Orders page has a Gantt chart');
   check(!/selcol/.test(cat) && /\.listpage>\.dtwrap/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'Catalogue has no reserved checkbox column and list pages scroll DataTable wrappers');
   const strayTables = srcFiles.filter((f) => !f.endsWith('DataTable.tsx') && /<table[\s>]/.test(readFileSync(f, 'utf8')));
@@ -254,7 +256,7 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   // supplier price card (its Cancel leaves the typed value in the box) are left out on purpose.
   const guardedForms = [
     ['src/components/SupplierForm.tsx', 1], ['src/app/(app)/orders/[id]/receive/page.tsx', 1], ['src/components/InlineEdit.tsx', 1], ['src/components/CartonCount.tsx', 1],
-    ['src/app/(app)/catalogue/[id]/page.tsx', 1], ['src/app/(app)/catalogue/categories/page.tsx', 4], ['src/app/(app)/orders/[id]/page.tsx', 4], ['src/app/(app)/workspace/page.tsx', 2],
+    ['src/app/(app)/catalogue/[id]/page.tsx', 1], ['src/app/(app)/catalogue/categories/page.tsx', 4], ['src/app/(app)/orders/[id]/page.tsx', 3], ['src/app/(app)/orders/[id]/RecordPaymentForm.tsx', 1], ['src/app/(app)/workspace/page.tsx', 2],
   ];
   for (const [f, n] of guardedForms) {
     check((src(f).match(/<ActionForm[^>]*\bguard\b/g) || []).length >= n, `${f} has ${n} ActionForm${n > 1 ? 's' : ''} with the unsaved-changes guard on`);
