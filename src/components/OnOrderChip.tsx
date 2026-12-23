@@ -8,10 +8,10 @@ import type { OnOrder } from "@/lib/onOrder";
  * Used on Catalogue and Inventory; Home's Reorder soon card shows the same wording.
  */
 export function OnOrderChip({ o, out = false }: { o: OnOrder; out?: boolean }) {
-  const word = o.status === "shipped" ? "Arriving" : "On order";
+  const word = o.status === "shipped" ? "Arriving" : o.late ? "On order, late" : "On order";
   return (
     <Link href={`/orders/${o.order_id}`} className="onorderchip">
-      <Chip tone={out ? "bad" : "info"}>{out ? `Out of stock · ${word.toLowerCase()}` : word} · {o.number}</Chip>
+      <Chip tone={out || o.late ? "bad" : "info"}>{out ? `Out of stock · ${word.toLowerCase()}` : word} · {o.number}</Chip>
     </Link>
   );
 }

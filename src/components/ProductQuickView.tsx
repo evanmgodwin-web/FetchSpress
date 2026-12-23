@@ -17,8 +17,8 @@ const STOCK: Record<string, { label: string; tone: ChipTone }> = {
 function stockChip(st: NonNullable<QuickViewData["stock"]>): { label: string; tone: ChipTone } {
   const base = STOCK[st.status] ?? STOCK.none;
   if (!st.onOrder) return base;
-  const word = st.onOrder.shipped ? "arriving" : "on order";
-  return st.status === "out" ? { label: `Out of stock · ${word} · ${st.onOrder.number}`, tone: "bad" } : { label: `${word[0].toUpperCase()}${word.slice(1)} · ${st.onOrder.number}`, tone: "info" };
+  const word = st.onOrder.shipped ? "arriving" : st.onOrder.late ? "on order, late" : "on order";
+  return st.status === "out" ? { label: `Out of stock · ${word} · ${st.onOrder.number}`, tone: "bad" } : { label: `${word[0].toUpperCase()}${word.slice(1)} · ${st.onOrder.number}`, tone: st.onOrder.late ? "bad" : "info" };
 }
 const IGNORE = "a, button, input, select, textarea, label, summary, [data-qv-ignore]";
 

@@ -2,8 +2,8 @@
  * Reorder soon, "On order" state (backlog 76 slice 1, decision 218). A product that is low on stock stays flagged until it is received,
  * but once an order that includes it is In production (or Shipped) it is no longer something to do: it is "On order". A Pending order
  * changes nothing (it has not started), it is only mentioned so the product is not ordered twice. An In production order that has run
- * past its ready date no longer covers the product: the order is late, so the product goes back to "needs an order, but one is late".
- * All of it is worked out from the orders; nothing is stored.
+ * past its ready date still covers the product, but it is marked late: the thing to do is follow up with the supplier, not place a new
+ * order, so the product stays "on order" and is shown first with a Late warning. All of it is worked out from the orders; nothing is stored.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -13,8 +13,8 @@ export type OnOrderInfo = { covered: Map<string, OnOrder>; pending: Map<string, 
 
 const chunks = <T,>(a: T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < a.length; i += n) out.push(a.slice(i, i + n)); return out; };
 
-/** A product counts as on order (and off the to-do list) while an open order covers it and that order is not late. */
-export const isCovered = (o: OnOrder | undefined): o is OnOrder => !!o && !o.late;
+/** A product counts as on order (and off the "needs an order" list) while an open order covers it, late or not. */
+export const isCovered = (o: OnOrder | undefined): o is OnOrder => !!o;
 
 export async function loadOnOrder(supabase: SupabaseClient, ws: string, productIds: string[], today: string): Promise<OnOrderInfo> {
   const covered = new Map<string, OnOrder>();
@@ -50,6 +50,6 @@ export async function loadOnOrder(supabase: SupabaseClient, ws: string, productI
 /** "In production · ready Jan 5" style line for a product that is on order. */
 export function onOrderNote(o: OnOrder, fmtDate: (iso: string) => string): string {
   if (o.status === "shipped") return "Shipped, on its way";
-  if (o.late) return `Late: was due ${o.endsOn ? fmtDate(o.endsOn) : "earlier"}`;
+  if (o.late) return `Late, was due ${o.endsOn ? fmtDate(o.endsOn) : "earlier"}`;
   return o.endsOn ? `In production · ready ${fmtDate(o.endsOn)}` : "In production";
 }

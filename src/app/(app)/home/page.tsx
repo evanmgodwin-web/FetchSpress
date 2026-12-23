@@ -67,7 +67,9 @@ async function HomePage() {
   // Low products that an In production or Shipped order already covers are "on order", not to-do (decision 218).
   const oo = await loadOnOrder(supabase, ws, reorder.map((l) => l.product_id), today);
   const needs = reorder.filter((l) => !isCovered(oo.covered.get(l.product_id)));
-  const onOrderNow = reorder.filter((l) => isCovered(oo.covered.get(l.product_id)));
+  // Late orders come first: the thing to do is follow up with the supplier, so they stay under On order with a warning, not under Needs an order.
+  const onOrderNow = reorder.filter((l) => isCovered(oo.covered.get(l.product_id))).sort((a, b) => Number(!!oo.covered.get(b.product_id)?.late) - Number(!!oo.covered.get(a.product_id)?.late));
+  const lateCount = onOrderNow.filter((l) => oo.covered.get(l.product_id)?.late).length;
   const soon = orders
     .map((o) => ({ o, r: readyInfo(o.status, o.production_ends_on, today) }))
     .filter((x) => x.r && (x.r.state === "soon" || x.r.state === "overdue"))
@@ -97,7 +99,7 @@ async function HomePage() {
     if (ranked.length === 1 && all > 0) insights.push(`All active orders are with ${ranked[0].name}, worth ${fmt(all / 100)} in total.`);
     else if (ranked.length > 1 && all > 0) insights.push(`${ranked[0].name} is your largest supplier, with ${fmt(ranked[0].cents / 100)} (${Math.round((ranked[0].cents / all) * 100)}%) of ${fmt(all / 100)} on active orders.`);
     if (needs.length) insights.push(<>Reorder soon: {needs.flatMap((l, i) => [i ? ", " : "", <Link key={l.product_id} href="/inventory">{productName.get(l.product_id) ?? "A product"}</Link>, ` (${l.cartons_on_hand <= 0 ? "out of stock" : "1 carton left"})`])}.</>);
-    if (onOrderNow.length) insights.push(`${onOrderNow.length} low product${onOrderNow.length === 1 ? " is" : "s are"} already on order and waiting to arrive.`);
+    if (onOrderNow.length) insights.push(`${onOrderNow.length} low product${onOrderNow.length === 1 ? " is" : "s are"} already on order and waiting to arrive${lateCount ? `, ${lateCount} on an order that is late` : ""}.`);
     const cartons = levels.reduce((n, l) => n + l.cartons_on_hand, 0);
     const stocked = levels.filter((l) => l.cartons_on_hand > 0).length;
     if (levels.some((l) => l.stock_status !== "none")) insights.push(`${cartons} carton${cartons === 1 ? "" : "s"} on hand across ${stocked} product${stocked === 1 ? "" : "s"}.`);
@@ -129,7 +131,7 @@ async function HomePage() {
     { id: "owed", label: "Still owed", value: fmt(owed), sub: "across active orders", tone: "warn", panel: "home-owed" },
     { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", tone: "good", panel: "home-cycle" },
     { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "warn", panel: "home-freight" },
-    { id: "reorder", label: "Reorder soon", value: needs.length, sub: `products down to their last carton or out${onOrderNow.length ? ` · +${onOrderNow.length} on order` : ""}`, tone: needs.length ? "alert" : "warn", panel: "home-reorder" },
+    { id: "reorder", label: "Reorder soon", value: needs.length, sub: `products down to their last carton or out${onOrderNow.length ? ` · +${onOrderNow.length} on order${lateCount ? ` (${lateCount} late)` : ""}` : ""}`, tone: needs.length ? "alert" : "warn", panel: "home-reorder" },
     { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the ready date`, tone: "warn", panel: "home-finishing" },
     { id: "due30", label: "Due in 30 days", value: fmt(R.sum30), sub: "projected product balances", tone: "info", panel: "home-due30" },
     // To-do has no card of its own to open: its tile takes the person down to the To-do card, which is always on Home (decision 193)
@@ -211,11 +213,10 @@ async function HomePage() {
           <RowCardList>
             {needs.map((l) => {
               const name = productName.get(l.product_id) ?? "A product";
-              const late = oo.covered.get(l.product_id);
               const pend = oo.pending.get(l.product_id);
               return (
                 <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                  meta={late ? <>On order, but late: <Link className="mono" href={`/orders/${late.order_id}`}>{late.number}</Link> {onOrderNote(late, fmtDate).toLowerCase()}</> : pend ? <>In a Pending order, not started yet: <Link className="mono" href={`/orders/${pend.order_id}`}>{pend.number}</Link></> : undefined}
+                  meta={pend ? <>In a Pending order, not started yet: <Link className="mono" href={`/orders/${pend.order_id}`}>{pend.number}</Link></> : undefined}
                   figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>} />
               );
             })}
@@ -223,7 +224,7 @@ async function HomePage() {
         ) : <p className="muted">{onOrderNow.length ? "Nothing needs a new order. What is low is already on order." : "Nothing needs reordering."}</p>}
         {onOrderNow.length > 0 && (
           <>
-            <p className="small" style={{ margin: "16px 0 8px", fontWeight: 600 }}>On order ({onOrderNow.length}) <span className="muted" style={{ fontWeight: 400 }}>still low, waiting for the order to arrive</span></p>
+            <p className="small" style={{ margin: "16px 0 8px", fontWeight: 600 }}>On order ({onOrderNow.length}) <span className="muted" style={{ fontWeight: 400 }}>still low, waiting for the order to arrive{lateCount ? `. ${lateCount} ${lateCount === 1 ? "is" : "are"} late: follow up with the supplier` : ""}</span></p>
             <RowCardList>
               {onOrderNow.map((l) => {
                 const name = productName.get(l.product_id) ?? "A product";
@@ -231,7 +232,7 @@ async function HomePage() {
                 return (
                   <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
                     meta={<><Link className="mono" href={`/orders/${o.order_id}`}>{o.number}</Link> · {onOrderNote(o, fmtDate)}</>}
-                    figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "info"}>{l.cartons_on_hand <= 0 ? "Out of stock · on order" : o.status === "shipped" ? "Arriving" : "On order"}</Chip>} />
+                    figure={<Chip tone={l.cartons_on_hand <= 0 || o.late ? "bad" : "info"}>{l.cartons_on_hand <= 0 ? (o.late ? "Out of stock · late" : "Out of stock · on order") : o.status === "shipped" ? "Arriving" : o.late ? "Late" : "On order"}</Chip>} />
                 );
               })}
             </RowCardList>
