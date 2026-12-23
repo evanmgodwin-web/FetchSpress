@@ -7,6 +7,8 @@ import { marginBasis, marginPct, type LatestOrderLine, type PriceIn } from "@/li
 import { sizeLabel, type QuickViewData } from "@/lib/quickView";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
+import { isCovered, loadOnOrder } from "@/lib/onOrder";
+import { todayIn } from "@/lib/forecast";
 
 
 type OrderRow = { id: string; order_number: string; order_date: string; status: string; supplier_id: string; created_at: string };
@@ -56,6 +58,9 @@ export async function quickViewProduct(id: string): Promise<{ ok: true; data: Qu
   const msrp = p.msrp === null || p.msrp === undefined || p.msrp === "" ? null : Number(p.msrp);
   const images = await productImageUrls(supabase, ws, [{ id: p.id, primary_image_file_id: p.primary_image_file_id }]);
   const level = levelRes.error ? null : (levelRes.data as { cartons_on_hand: number; stock_status: string } | null);
+  // A low product that an In production or Shipped order covers reads "On order" (decision 218).
+  const low = !!level && (level.stock_status === "reorder" || level.stock_status === "out");
+  const onNow = low ? (await loadOnOrder(supabase, ws, [id], todayIn(workspace.timezone))).covered.get(id) : undefined;
 
   return {
     ok: true,
@@ -65,7 +70,7 @@ export async function quickViewProduct(id: string): Promise<{ ok: true; data: Qu
       msrp, currency: workspace.currency, imageUrl: images.get(p.id) ?? null,
       size: sizeLabel(p.length_value, p.width_value, p.height_value, p.dimension_unit),
       notes: p.notes && p.notes.trim() ? p.notes.trim().slice(0, 600) : null,
-      stock: level ? { cartons: level.cartons_on_hand, status: level.stock_status } : null,
+      stock: level ? { cartons: level.cartons_on_hand, status: level.stock_status, ...(isCovered(onNow) ? { onOrder: { number: onNow.number, shipped: onNow.status === "shipped" } } : {}) } : null,
       prices: priceIn.map((x) => ({ supplier: names.get(x.supplier_id) ?? "Supplier", cost: x.cost, margin: basis.flagId === x.id })),
       margin: { pct: marginPct(msrp, basis.cost), cost: basis.cost, source: basis.source, orderNumber: basis.order?.order_number ?? null },
       orders: history.slice(0, 3).map((h) => ({ id: h.o.id, number: h.o.order_number, date: h.o.order_date, status: h.o.status, supplier: names.get(h.o.supplier_id) ?? "Supplier", qty: h.qty, unitCost: h.unitCost })),

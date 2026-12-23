@@ -13,6 +13,13 @@ const STOCK: Record<string, { label: string; tone: ChipTone }> = {
   none: { label: "No stock recorded", tone: "neutral" }, out: { label: "Out of stock · reorder", tone: "bad" },
   reorder: { label: "Reorder", tone: "bad" }, ok: { label: "In stock", tone: "good" },
 };
+/** The stock chip: a low product that is already on an order reads "On order · PO-…" instead of Reorder. */
+function stockChip(st: NonNullable<QuickViewData["stock"]>): { label: string; tone: ChipTone } {
+  const base = STOCK[st.status] ?? STOCK.none;
+  if (!st.onOrder) return base;
+  const word = st.onOrder.shipped ? "arriving" : "on order";
+  return st.status === "out" ? { label: `Out of stock · ${word} · ${st.onOrder.number}`, tone: "bad" } : { label: `${word[0].toUpperCase()}${word.slice(1)} · ${st.onOrder.number}`, tone: "info" };
+}
 const IGNORE = "a, button, input, select, textarea, label, summary, [data-qv-ignore]";
 
 /**
@@ -132,7 +139,7 @@ export function ProductQuickView() {
               </div>}
               <div className="tags">
                 {data.categories.length === 0 ? <Chip>No category</Chip> : data.categories.map((c) => <Chip key={c}>{c}</Chip>)}
-                {!docked && data.stock && <Chip tone={(STOCK[data.stock.status] ?? STOCK.none).tone}>{(STOCK[data.stock.status] ?? STOCK.none).label}</Chip>}
+                {!docked && data.stock && <Chip tone={stockChip(data.stock).tone}>{stockChip(data.stock).label}</Chip>}
               </div>
               <div className="pfoot">
                 <div><span>MSRP</span><b>{data.msrp === null ? "—" : money(data.msrp)}</b></div>
@@ -180,7 +187,7 @@ export function ProductQuickView() {
   );
 
   if (wide) {
-    const stock = data?.stock ? (STOCK[data.stock.status] ?? STOCK.none) : null;
+    const stock = data?.stock ? stockChip(data.stock) : null;
     return (
       <aside className="qvpanel" data-leaving={leaving ? "" : undefined} aria-label={`Preview of ${data?.name ?? "product"}`}>
         <div className="qvcrumb">

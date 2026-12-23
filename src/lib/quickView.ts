@@ -6,7 +6,7 @@ export type QuickViewData = {
   categories: string[];
   msrp: number | null; currency: string; imageUrl: string | null;
   size: string | null; notes: string | null;
-  stock: { cartons: number; status: string } | null;
+  stock: { cartons: number; status: string; onOrder?: { number: string; shipped: boolean } } | null;
   prices: { supplier: string; cost: number; margin: boolean }[];
   margin: { pct: number | null; cost: number | null; source: "order" | "supplier" | "none"; orderNumber: string | null };
   orders: { id: string; number: string; date: string; status: string; supplier: string; qty: number; unitCost: number }[];
