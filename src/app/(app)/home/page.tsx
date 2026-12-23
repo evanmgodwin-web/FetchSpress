@@ -269,7 +269,7 @@ async function HomePage() {
     ) },
     { id: "home-freight", label: "Freight to record", node: (
       <CollapsibleCard id="home-freight" heading="Freight to record" hint={plural(noFreight.length, "order")} aside={pin("home-freight", <Link href="/orders">Orders</Link>)}>
-        {orderList(noFreight.map((o) => ({ o, detail: <>{o.totals.grand > 0 ? `total so far ${fmt(o.totals.grand)}, ` : ""}may be understated</>, right: undefined, action: <Button href={`/orders/${o.id}`}>Add freight</Button> })), "Freight is recorded on every active order.")}
+        {orderList(noFreight.map((o) => ({ o, detail: <>{o.totals.grand > 0 ? `total so far ${fmt(o.totals.grand)}` : "no total yet"}</>, right: undefined, action: <Button href={`/orders/${o.id}`}>Add freight</Button> })), "Freight is recorded on every active order.")}
       </CollapsibleCard>
     ) },
     { id: "home-cycle", label: "Average cycle time", node: (
