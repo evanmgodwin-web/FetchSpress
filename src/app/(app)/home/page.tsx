@@ -252,19 +252,8 @@ async function HomePage() {
                 const o = orderById.get(l.order_id)!;
                 return (
                   <RowCard key={`${l.order_id}:${l.product_id}`} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                    meta={<>{plural(l.quantity, "piece")} on its way</>}
-                    figure={(() => {
-                      const tl = timelineOf.get(l.order_id);
-                      if (!tl) return null;
-                      return (
-                        <div className="arrfig">
-                          <span className="small muted">{tl.label}</span>
-                          <b className="arrdate">{tl.date ? fmtDate(tl.date) : "No estimate yet"}</b>
-                          <span className={`otbar${tl.tone === "over" ? " over" : tl.tone === "none" ? " none" : ""}`}><i style={{ width: `${tl.pct}%` }} />{tl.marker !== null && <u style={{ left: `${tl.marker}%` }} />}</span>
-                          <span className="otnote small muted"><span>{tl.left}</span><span>{tl.right}</span></span>
-                        </div>
-                      );
-                    })()}
+                    meta={<>{plural(l.quantity, "piece")} on its way{timelineOf.get(l.order_id)?.date ? ` · est. ${fmtDate(timelineOf.get(l.order_id)!.date!)}` : ""}</>}
+                    figure={<Chip tone={timelineOf.get(l.order_id)?.tone === "over" ? "bad" : "info"}>{timelineOf.get(l.order_id)?.tone === "over" ? "Late" : "Arriving"}</Chip>}
                     action={<Button href={`/orders/${o.id}`}>View Order</Button>} />
                 );
               })}
