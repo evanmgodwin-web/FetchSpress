@@ -17,7 +17,12 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
   const [sel, setSel] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
-  const sorted = sortGantt(orders);
+  // Delivered orders can be hidden (the choice is remembered in this browser); the time line then fits the open work only.
+  const [hideDone, setHideDone] = useState(false);
+  useEffect(() => { try { setHideDone(localStorage.getItem("gantt.hideDelivered") === "1"); } catch { /* storage unavailable */ } }, []);
+  const toggleDone = (v: boolean) => { setHideDone(v); try { localStorage.setItem("gantt.hideDelivered", v ? "1" : "0"); } catch { /* storage unavailable */ } };
+  const delivered = orders.filter((x) => x.status === "delivered").length;
+  const sorted = sortGantt(hideDone ? orders.filter((x) => x.status !== "delivered") : orders);
   const { rows, scale } = ganttRows(sorted.map((o) => ({ id: o.id, status: o.status, start: o.start, deliveredOn: o.deliveredOn, pace: o.pace })), today);
   const byId = new Map(orders.map((o) => [o.id, o]));
   const o = sel ? byId.get(sel) ?? null : null;
@@ -46,6 +51,7 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
 
   return (
     <>
+      <div className="gtop">
       <ul className="glegend" aria-label="How to read the chart">
         <li><i className="gk real" />Time taken</li>
         <li><i className="gk rest" />Projected remaining</li>
@@ -54,6 +60,11 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
         <li><i className="gk plan" />Supplier estimate</li>
         <li><i className="gk today" />Today</li>
       </ul>
+      {delivered > 0 && (
+        <label className="gtoggle"><input type="checkbox" checked={hideDone} onChange={(e) => toggleDone(e.target.checked)} />Hide delivered ({delivered})</label>
+      )}
+      </div>
+      {sorted.length === 0 && <div className="empty">Every order shown here is delivered. Untick Hide delivered to see them.</div>}
       <div className="gantt" ref={box} role="group" aria-label="Orders on a time line" tabIndex={0}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClickCapture={swallow}>
         <div className="gwrap" style={{ width }}>
