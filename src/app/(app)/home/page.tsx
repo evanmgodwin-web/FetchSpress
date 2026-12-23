@@ -170,7 +170,7 @@ async function HomePage() {
   // The balance on an order row: what is still owed, of the total, with a paid-so-far line (decision 254, shared by Open orders and Still owed)
   const balanceFigure = (o: { totals: { grand: number; net: number } }) => o.totals.grand > 0 ? (o.totals.net > 0 ? <OrderFigure big={fmt(o.totals.net)} label={o.totals.net < o.totals.grand ? `owed of ${fmt(o.totals.grand)}` : "still owed"} pct={Math.round(((o.totals.grand - o.totals.net) / o.totals.grand) * 100)} /> : <OrderFigure big={fmt(o.totals.grand)} label="paid in full" tone="good" pct={100} />) : undefined;
   const pin = (id: string, extra?: ReactNode) => <span className="cc-actions">{extra}<PanelActions id={id} /></span>;
-  const supplierOf = new Map<string, string>(orders.map((o): [string, string] => [o.id, o.supplier_name]));
+  const orderOf = new Map(orders.map((o) => [o.id, o]));
   const recent = delivered.slice().sort((a, b) => (b.delivered_on ?? "").localeCompare(a.delivered_on ?? ""));
 
   const panels: BoardCard[] = [
@@ -290,10 +290,14 @@ async function HomePage() {
           <>
             <p className="muted small" style={{ marginBottom: 8 }}>{fmt(R.sum30)} across {plural(R.n30.length, "order")}{R.past.length ? ` · ${fmt(R.sumPast)} already past due` : ""}</p>
             <RowCardList>
-              {[...R.past, ...R.n30].map((d) => (
-                <RowCard key={d.order_id} href={`/orders/${d.order_id}`} leading={<Avatar name={supplierOf.get(d.order_id) ?? d.order_number} />} mono lead={d.order_number} badge={d.due_on < today ? <Chip tone="bad">Past due</Chip> : undefined} meta={<>{supplierOf.get(d.order_id) ? `${supplierOf.get(d.order_id)} · ` : ""}balance due</>}
-                  figure={<OrderFigure tone={d.due_on < today ? "bad" : undefined} big={fmt(d.due)} label={`${d.due_on < today ? "was due" : "due"} ${fmtDate(d.due_on)}`} />} />
-              ))}
+              {[...R.past, ...R.n30].map((d) => {
+                const o = orderOf.get(d.order_id);
+                const pct = o && o.totals.grand > 0 ? Math.round(((o.totals.grand - o.totals.net) / o.totals.grand) * 100) : undefined;
+                return (
+                  <RowCard key={d.order_id} href={`/orders/${d.order_id}`} leading={<Avatar name={o?.supplier_name ?? d.order_number} />} mono lead={d.order_number} badge={o ? <StatusChip status={o.status} /> : undefined} meta={o ? <>{o.supplier_name} · ordered {fmtDate(o.order_date)}</> : undefined}
+                    figure={<OrderFigure tone={d.due_on < today ? "bad" : undefined} big={fmt(d.due)} label={`${d.due_on < today ? "was due" : "due"} ${fmtDate(d.due_on)}`} pct={pct} />} />
+                );
+              })}
             </RowCardList>
           </>
         ) : <p className="muted">No product balances are due in the next 30 days.</p>}
