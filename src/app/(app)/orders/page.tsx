@@ -122,12 +122,12 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   const cardsOnly = view === "cards";
   const keep = { status: status === "all" ? undefined : status, view, q: search.trim() || undefined };
   const sortChoices = ([
-    ["", "Default order", null],
-    ["date:desc", "Order date, newest first", { key: "date", dir: "desc" }], ["date:asc", "Order date, oldest first", { key: "date", dir: "asc" }],
-    ["est:asc", "Est. delivery, soonest first", { key: "est", dir: "asc" }], ["est:desc", "Est. delivery, latest first", { key: "est", dir: "desc" }],
-    ["total:desc", "Order value, highest first", { key: "total", dir: "desc" }], ["total:asc", "Order value, lowest first", { key: "total", dir: "asc" }],
-    ["products:desc", "Products, most first", { key: "products", dir: "desc" }], ["products:asc", "Products, fewest first", { key: "products", dir: "asc" }],
-  ] as const).map(([value, label, sel]) => ({ value, label, href: pagingHref("/orders", { ...keep, ...sortParams(sel as SortSel) }, 1, pageSize) }));
+    ["", "Default order", undefined, undefined, null],
+    ["date:desc", "Order date, newest first", "Order date", "Newest first", { key: "date", dir: "desc" }], ["date:asc", "Order date, oldest first", "Order date", "Oldest first", { key: "date", dir: "asc" }],
+    ["est:asc", "Est. delivery, soonest first", "Est. delivery", "Soonest first", { key: "est", dir: "asc" }], ["est:desc", "Est. delivery, latest first", "Est. delivery", "Latest first", { key: "est", dir: "desc" }],
+    ["total:desc", "Order value, highest first", "Order value", "Highest first", { key: "total", dir: "desc" }], ["total:asc", "Order value, lowest first", "Order value", "Lowest first", { key: "total", dir: "asc" }],
+    ["products:desc", "Products, most first", "Products", "Most first", { key: "products", dir: "desc" }], ["products:asc", "Products, fewest first", "Products", "Fewest first", { key: "products", dir: "asc" }],
+  ] as const).map(([value, label, group, short, sel]) => ({ value, label, group, short, href: pagingHref("/orders", { ...keep, ...sortParams(sel as SortSel) }, 1, pageSize) }));
   const sortValue = sort ? `${sort.key}:${sort.dir}` : "";
   const th = (label: React.ReactNode, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/orders", keep, sort, col, pageSize)} />;
   const hay = (o: OrderFinance) => searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status], o.order_date, o.product_text);
