@@ -1601,3 +1601,5 @@ a.ocard,.kcard{gap:0}
 .snzgroup[open]>summary::before{transform:rotate(45deg)}
 .snzgroup>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .snzgroup>.rowcards{margin-top:8px}
+/* The name column keeps clear of the slide, so the chip never runs over the product name when the row's button moves left (decision 248). */
+@media(hover:hover){.rowcard:has(.rc-snooze) .rc-main{padding-right:44px}}
