@@ -8,7 +8,7 @@ import { shrink } from "@/lib/shrink";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 
 type Info = { workspace_id: string; receipt_id: string; product_name: string; sku: string; receipt_number: string; cartons: number; photos: number; expires_at: string };
-type Item = { id: string; file: File; url: string; status: "sending" | "sent" | "failed"; note?: string };
+type Item = { id: string; file: File; url: string; status: "sending" | "sent" | "failed"; note?: string; path?: string };
 
 const PARALLEL = 3;
 
@@ -21,6 +21,9 @@ export function CapturePhone({ token }: { token: string }) {
   const [count, setCount] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [askId, setAskId] = useState<string | null>(null); // the photo whose "Remove?" question is showing
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState("");
   const queue = useRef<Item[]>([]);
   const active = useRef(0);
 
@@ -59,7 +62,7 @@ export function CapturePhone({ token }: { token: string }) {
       const reg = await supabase.rpc("capture_add_photo", { p_link: token, p_path: path, p_content_type: type, p_size: body.size });
       if (reg.error) return fail("The link has ended. Ask for a new QR code.");
       setCount(reg.data as number);
-      patch(item.id, { status: "sent", note: undefined });
+      patch(item.id, { status: "sent", note: undefined, path });
     } catch {
       fail("Something went wrong.");
     }
@@ -88,6 +91,22 @@ export function CapturePhone({ token }: { token: string }) {
     patch(item.id, { status: "sending", note: undefined });
     queue.current.push(item);
     pump(info);
+  }
+
+  /** Takes back a photo from this phone: a sent one comes off the receipt too (a soft remove, like on the computer); one that failed is just dropped. */
+  async function remove(item: Item) {
+    setRemoveError("");
+    if (item.status === "sent" && item.path) {
+      setRemoving(item.id);
+      const r = await createBrowserSupabase().rpc("capture_remove_photo", { p_link: token, p_path: item.path });
+      setRemoving(null);
+      if (r.error) { setRemoveError("Could not remove that photo. Check your connection, or the link may have ended."); return; }
+      setCount(r.data as number);
+    }
+    queue.current = queue.current.filter((q) => q.id !== item.id);
+    URL.revokeObjectURL(item.url);
+    setItems((list) => list.filter((i) => i.id !== item.id));
+    setAskId(null);
   }
 
   function finish() {
@@ -145,10 +164,19 @@ export function CapturePhone({ token }: { token: string }) {
               {it.status === "sending" && <span className="pbadge">Sending…</span>}
               {it.status === "sent" && <span className="pbadge ok">Sent</span>}
               {it.status === "failed" && <button type="button" className="pbadge bad" onClick={() => retry(it)} data-tip={it.note}>Retry</button>}
+              {it.status !== "sending" && (askId === it.id ? (
+                <span className="pconfirm" role="group" aria-label="Remove this photo?">
+                  <button type="button" className="bad" disabled={removing === it.id} onClick={() => remove(it)}>Remove</button>
+                  <button type="button" onClick={() => setAskId(null)}>Keep</button>
+                </span>
+              ) : (
+                <button type="button" className="px" aria-label="Remove this photo" onClick={() => setAskId(it.id)}>×</button>
+              ))}
             </div>
           ))}
         </div>
       )}
+      {removeError && <p className="alert" role="alert" style={{ margin: 0 }}>{removeError}</p>}
       {items.some((i) => i.status === "failed") && <p className="alert" role="alert" style={{ margin: 0 }}>{items.find((i) => i.status === "failed")?.note} Tap Retry on the photo.</p>}
       <button type="button" onClick={() => setConfirming(true)}>I&rsquo;m done</button>
       <p className="muted small" style={{ margin: 0 }}>Photos go straight to the receipt on the computer. Keep taking photos while others send.</p>

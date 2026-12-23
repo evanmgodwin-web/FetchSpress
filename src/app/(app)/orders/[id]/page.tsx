@@ -23,6 +23,7 @@ import { addOrderDocument } from "../document-actions";
 import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
+import { RecordPaymentForm } from "./RecordPaymentForm";
 
 export const dynamic = "force-dynamic";
 
@@ -306,7 +307,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
                 </DataTable>
             )}
             <hr style={{ margin: "16px 0" }} />
-            <ActionForm name="orders.recordPayment" success="Payment recorded" reset className="stack" guard>
+            <RecordPaymentForm orderId={order.id} orderNumber={order.order_number} status={order.status}>
               <h3>Record a payment</h3>
               <input type="hidden" name="order_id" value={order.id} />
               <input type="hidden" name="idempotency_key" value={randomUUID()} />
@@ -322,7 +323,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
                 </label>
               </div>
               <div className="row"><button type="submit" className="primary">Record payment</button><span className="muted small">Retrying the same submission never creates a second record.</span></div>
-            </ActionForm>
+            </RecordPaymentForm>
           </section>
 
           <section className="card">
