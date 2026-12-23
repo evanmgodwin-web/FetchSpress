@@ -440,6 +440,12 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   const css = readFileSync("src/app/globals.css", "utf8");
   check(/\.card\.collapsible\.closed>\.cardhead\{flex-wrap:nowrap\}/.test(css) && /\.card\.collapsible\.closed \.cc-aside\{flex:none/.test(css), "a folded card keeps its header on one line");
 }
+{
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  const home = rd('src/app/(app)/home/page.tsx');
+  check(home.includes('OrderFigure') && home.includes('Add freight') && home.includes('est. ${fmtDate(tl.date)}'), 'Home order rows use the OrderFigure key figure (decision 254)');
+  check(rd('src/app/globals.css').includes('.ofig-big') && rd('src/components/OrderFigure.tsx').includes('ofig-bar'), 'OrderFigure styles exist');
+}
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 

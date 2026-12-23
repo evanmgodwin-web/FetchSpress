@@ -11,6 +11,7 @@ import { AiSummary } from "@/components/AiSummary";
 import { RowCard, RowCardList } from "@/components/RowCard";
 import { Button } from "@/components/Button";
 import { Avatar } from "@/components/Avatar";
+import { OrderFigure } from "@/components/OrderFigure";
 import { productImageUrls } from "@/lib/thumbs";
 import { isCovered, loadOnOrder, onOrderNote } from "@/lib/onOrder";
 import { loadSnoozes, snoozeActive } from "@/lib/snooze";
@@ -139,7 +140,7 @@ async function HomePage() {
   // Estimated arrival of each shipped order: the "Typical end" the Orders Gantt draws (start of the cycle plus the supplier's typical cycle).
   const typical = typicalCycles((historyRes.data ?? []) as CycleSource[]);
   const arrivalOf = new Map<string, string | null>(shipped.map((o): [string, string | null] => [o.id, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace).projectedEnd]));
-  const timelineOf = new Map<string, OrderTimeline>(shipped.map((o): [string, OrderTimeline] => [o.id, orderTimeline(o.status, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.delivered_on)]));
+  const timelineOf = new Map<string, OrderTimeline>(open.map((o): [string, OrderTimeline] => [o.id, orderTimeline(o.status, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.delivered_on)]));
   const orderById = new Map<string, (typeof shipped)[number]>(shipped.map((o): [string, (typeof shipped)[number]] => [o.id, o]));
   const arrivalLines = shippedLines.filter((l) => orderById.has(l.order_id)).sort((a, b) => (arrivalOf.get(a.order_id) ?? "9999").localeCompare(arrivalOf.get(b.order_id) ?? "9999") || (productName.get(a.product_id) ?? "").localeCompare(productName.get(b.product_id) ?? ""));
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -156,23 +157,24 @@ async function HomePage() {
 
   // A card for a plain list of orders: each row is the order, its supplier and a line of detail, with a figure at the right.
   const LIMIT = 10;
-  const orderList = (rows: { o: { id: string; order_number: string; supplier_name: string; status: "pending" | "in_production" | "shipped" | "delivered" | "canceled" }; detail: ReactNode; right?: ReactNode }[], empty: string) => rows.length ? (
+  const orderList = (rows: { o: { id: string; order_number: string; supplier_name: string; status: "pending" | "in_production" | "shipped" | "delivered" | "canceled" }; detail: ReactNode; right?: ReactNode; action?: ReactNode }[], empty: string) => rows.length ? (
     <>
       <RowCardList>
-        {rows.slice(0, LIMIT).map(({ o, detail, right }) => (
-          <RowCard key={o.id} href={`/orders/${o.id}`} mono lead={o.order_number} badge={<StatusChip status={o.status} />} meta={<>{o.supplier_name} · {detail}</>} figure={right} />
+        {rows.slice(0, LIMIT).map(({ o, detail, right, action }) => (
+          <RowCard key={o.id} href={`/orders/${o.id}`} leading={<Avatar name={o.supplier_name} />} mono lead={o.order_number} badge={<StatusChip status={o.status} />} meta={<>{o.supplier_name} · {detail}</>} figure={right} action={action} />
         ))}
       </RowCardList>
       {rows.length > LIMIT && <p className="muted small" style={{ marginTop: 8 }}>and {rows.length - LIMIT} more. <Link href="/orders">Open Orders</Link></p>}
     </>
   ) : <p className="muted">{empty}</p>;
   const pin = (id: string, extra?: ReactNode) => <span className="cc-actions">{extra}<PanelActions id={id} /></span>;
+  const supplierOf = new Map<string, string>(orders.map((o): [string, string] => [o.id, o.supplier_name]));
   const recent = delivered.slice().sort((a, b) => (b.delivered_on ?? "").localeCompare(a.delivered_on ?? ""));
 
   const panels: BoardCard[] = [
     { id: "home-open", label: "Open orders", node: (
       <CollapsibleCard id="home-open" heading="Open orders" hint={plural(open.length, "order")} aside={pin("home-open", <Link href="/orders">Orders</Link>)}>
-        {orderList(open.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: o.totals.net > 0 ? fmt(o.totals.net) : undefined })), "Nothing in the pipeline.")}
+        {orderList(open.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: o.totals.grand > 0 ? (o.totals.net > 0 ? <OrderFigure big={fmt(o.totals.net)} label={o.totals.net < o.totals.grand ? `owed of ${fmt(o.totals.grand)}` : "still owed"} pct={Math.round(((o.totals.grand - o.totals.net) / o.totals.grand) * 100)} /> : <OrderFigure big={fmt(o.totals.grand)} label="paid in full" tone="good" pct={100} />) : undefined })), "Nothing in the pipeline.")}
       </CollapsibleCard>
     ) },
     { id: "home-reorder", label: "Reorder soon", node: (
@@ -233,7 +235,8 @@ async function HomePage() {
         {soon.length ? (
           <RowCardList>
             {soon.map(({ o, r }) => (
-              <RowCard key={o.id} href={`/orders/${o.id}`} mono lead={o.order_number} badge={r!.state === "overdue" ? <Chip tone="bad">Past ready date</Chip> : <Chip tone="warn">{readyText(r!)}</Chip>} meta={<>{o.supplier_name} · ready {fmtDate(r!.end)}</>} />
+              <RowCard key={o.id} href={`/orders/${o.id}`} leading={<Avatar name={o.supplier_name} />} mono lead={o.order_number} badge={<StatusChip status={o.status} />} meta={<>{o.supplier_name} · {readyText(r!)}</>}
+                figure={r!.state === "overdue" ? <OrderFigure tone="bad" big={`${plural(r!.late, "day")} over`} label={`was ${fmtDate(r!.end)}`} pct={100} /> : <OrderFigure big={r!.left === 0 ? "Today" : plural(r!.left, "day")} label={`ready ${fmtDate(r!.end)}`} pct={timelineOf.get(o.id)?.pct} />} />
             ))}
           </RowCardList>
         ) : <p className="muted">Nothing finishing in the next {SOON_DAYS} business days.</p>}
@@ -243,7 +246,10 @@ async function HomePage() {
       <ArrivingCard hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Orders</Link>)}
           orders={orderList(shipped.map((o) => {
             const a = arriving.get(o.id) ?? { products: 0, units: 0 };
-            return { o, detail: <>{plural(a.products, "product")}, {plural(a.units, "piece")}{o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : ""}</>, right: undefined };
+            const tl = timelineOf.get(o.id);
+            const n = tl?.date ? daysBetween(today, tl.date) : null;
+            const figure = tl?.date && n !== null ? <OrderFigure tone={n < 0 || tl.tone === "over" ? "bad" : undefined} big={n < 0 ? `${plural(-n, "day")} late` : n === 0 ? "Today" : plural(n, "day")} label={`est. ${fmtDate(tl.date)}`} pct={tl.pct} /> : undefined;
+            return { o, detail: <>{plural(a.products, "product")}, {plural(a.units, "piece")}{o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : ""}</>, right: figure };
           }), "Nothing has shipped yet.")}
           products={arrivalLines.length ? (
             <RowCardList>
@@ -252,19 +258,8 @@ async function HomePage() {
                 const o = orderById.get(l.order_id)!;
                 return (
                   <RowCard key={`${l.order_id}:${l.product_id}`} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                    meta={<>{plural(l.quantity, "piece")} on its way</>}
-                    figure={(() => {
-                      const tl = timelineOf.get(l.order_id);
-                      if (!tl) return null;
-                      return (
-                        <div className="arrfig">
-                          <span className="small muted">{tl.label}</span>
-                          <b className="arrdate">{tl.date ? fmtDate(tl.date) : "No estimate yet"}</b>
-                          <span className={`otbar${tl.tone === "over" ? " over" : tl.tone === "none" ? " none" : ""}`}><i style={{ width: `${tl.pct}%` }} />{tl.marker !== null && <u style={{ left: `${tl.marker}%` }} />}</span>
-                          <span className="otnote small muted"><span>{tl.left}</span><span>{tl.right}</span></span>
-                        </div>
-                      );
-                    })()}
+                    meta={<>{plural(l.quantity, "piece")} on its way{timelineOf.get(l.order_id)?.date ? ` · est. ${fmtDate(timelineOf.get(l.order_id)!.date!)}` : ""}</>}
+                    figure={<Chip tone={timelineOf.get(l.order_id)?.tone === "over" ? "bad" : "info"}>{timelineOf.get(l.order_id)?.tone === "over" ? "Late" : "Arriving"}</Chip>}
                     action={<Button href={`/orders/${o.id}`}>View Order</Button>} />
                 );
               })}
@@ -274,7 +269,7 @@ async function HomePage() {
     ) },
     { id: "home-freight", label: "Freight to record", node: (
       <CollapsibleCard id="home-freight" heading="Freight to record" hint={plural(noFreight.length, "order")} aside={pin("home-freight", <Link href="/orders">Orders</Link>)}>
-        {orderList(noFreight.map((o) => ({ o, detail: <>total may be understated</>, right: undefined })), "Freight is recorded on every active order.")}
+        {orderList(noFreight.map((o) => ({ o, detail: <>{o.totals.grand > 0 ? `total so far ${fmt(o.totals.grand)}` : "no total yet"}</>, right: undefined, action: <Button href={`/orders/${o.id}`}>Add freight</Button> })), "Freight is recorded on every active order.")}
       </CollapsibleCard>
     ) },
     { id: "home-cycle", label: "Average cycle time", node: (
@@ -294,7 +289,8 @@ async function HomePage() {
             <p className="muted small" style={{ marginBottom: 8 }}>{fmt(R.sum30)} across {plural(R.n30.length, "order")}{R.past.length ? ` · ${fmt(R.sumPast)} already past due` : ""}</p>
             <RowCardList>
               {[...R.past, ...R.n30].map((d) => (
-                <RowCard key={d.order_id} href={`/orders/${d.order_id}`} mono lead={d.order_number} badge={d.due_on < today ? <Chip tone="bad">Past due</Chip> : undefined} meta={<>due {fmtDate(d.due_on)}</>} figure={fmt(d.due)} />
+                <RowCard key={d.order_id} href={`/orders/${d.order_id}`} leading={<Avatar name={supplierOf.get(d.order_id) ?? d.order_number} />} mono lead={d.order_number} badge={d.due_on < today ? <Chip tone="bad">Past due</Chip> : undefined} meta={<>{supplierOf.get(d.order_id) ? `${supplierOf.get(d.order_id)} · ` : ""}balance due</>}
+                  figure={<OrderFigure tone={d.due_on < today ? "bad" : undefined} big={fmt(d.due)} label={`${d.due_on < today ? "was due" : "due"} ${fmtDate(d.due_on)}`} />} />
               ))}
             </RowCardList>
           </>
