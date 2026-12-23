@@ -409,6 +409,18 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   const sp = readFileSync("src/app/(app)/suppliers/page.tsx", "utf8");
   check(/wa\.me\//.test(sp) && /className="swa"/.test(sp) && sp.indexOf('className="swa"') > sp.indexOf("</Link>", sp.indexOf('className="scard"')), "supplier card links to WhatsApp via wa.me, outside the card link");
   check(!/<b className="mono">\{s\.phone/.test(sp), "supplier card does not show the phone number");
+  const hp = readFileSync("src/app/(app)/home/page.tsx", "utf8");
+  const sn = readFileSync("src/lib/snooze.ts", "utf8");
+  check(/snoozeActive/.test(hp) && /SnoozeButton/.test(hp), "Home Reorder soon uses snoozes");
+  check(/stock_at_snooze > 0 && cartonsOnHand <= 0/.test(sn), "a snooze ends early when the product runs out");
+  check(!/<button[^>]*className="btn"/.test(readFileSync("src/components/SnoozeButton.tsx", "utf8")), "SnoozeButton uses the Button component");
+}
+{
+  const sw = readFileSync("src/components/SwipeSnooze.tsx", "utf8");
+  const rc = readFileSync("src/components/RowCard.tsx", "utf8");
+  check(/pointerType !== "touch"/.test(sw) && /touch-action:pan-y/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze swipe is touch-only and keeps vertical scrolling");
+  check(/SwipeSnooze/.test(rc) && /rc-snooze/.test(rc), "RowCard supports the snooze slot and swipe");
+  check(/className="snz"/.test(readFileSync("src/components/SnoozeButton.tsx", "utf8")) && /\.rowcard:hover \.snz/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze clock shows on row hover and focus");
 }
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
