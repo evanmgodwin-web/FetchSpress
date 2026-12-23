@@ -1412,3 +1412,24 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
   html[data-nav="collapsed"] nav.tabs::after{transition:opacity .12s ease,transform .18s ease}
 }
 @media(prefers-reduced-motion:reduce){nav.tabs::after{transition:none!important}}
+
+/* The logo in the side navigation is a real element (not the old ::before image) so its tail can wag (decision 229). The tail is hidden at rest, so the mark matches the approved logo. */
+.navbrand{display:none}
+.logotail{opacity:0;transform-box:view-box;transform-origin:27px 70px}
+@media(min-width:900px){
+  nav.tabs::before{content:none}
+  .navbrand{display:block;position:fixed;left:24px;top:25px;width:26px;height:26px;z-index:16;color:var(--ink);line-height:0}
+  .navbrand svg{width:26px;height:26px;overflow:visible}
+  .navbrand.wag .logotail{animation:tailwag 1.2s ease-in-out both}
+}
+@keyframes tailwag{
+  0%{opacity:0;transform:rotate(0) scale(.3)}
+  10%{opacity:1;transform:rotate(-8deg) scale(1)}
+  24%{transform:rotate(-34deg)}
+  38%{transform:rotate(18deg)}
+  52%{transform:rotate(-34deg)}
+  66%{transform:rotate(18deg)}
+  80%{opacity:1;transform:rotate(-6deg) scale(1)}
+  100%{opacity:0;transform:rotate(0) scale(.3)}
+}
+@media(prefers-reduced-motion:reduce){.navbrand.wag .logotail{animation:none}}
