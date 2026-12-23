@@ -180,7 +180,7 @@ for (const f of srcFiles) {
 check(readFileSync(join(root, 'src', 'components', 'CapitalApproach.tsx'), 'utf8').includes('aria-pressed={choice === k}') && readFileSync(join(root, 'src', 'app', '(app)', 'finances', 'WorkingCapital.tsx'), 'utf8').includes('<CapitalApproach current={approach} />') && readFileSync(join(root, 'src', 'app', '(app)', 'finances', 'capital-actions.ts'), 'utf8').includes('export async function setCapitalApproach'), 'the Working capital tab has the Conservative / Moderate / Aggressive switch, which saves the approach and works the estimate out again');
 check(/20261222000200_working_capital_approach/.test(readdirSync(join(root, 'supabase', 'migrations')).join('\n')), 'the working capital approach has its migration');
   check(readFileSync(join(root, 'src', 'lib', 'orderGantt.ts'), 'utf8').includes('ganttRows') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8').includes('view === "gantt"'), 'the Orders page has a Gantt chart');
-  check(!/selcol/.test(cat) && /\.listpage>\.dtwrap/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'Catalogue has no reserved checkbox column and list pages scroll DataTable wrappers');
+  check(!/selcol/.test(cat) && /\.listpage:not\(\.boardpage\):not\(\.qvsplit\) :is\(\.otablewrap,\.tablewrap,\.dtwrap\)/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'Catalogue has no reserved checkbox column and list pages scroll DataTable wrappers');
   const strayTables = srcFiles.filter((f) => !f.endsWith('DataTable.tsx') && /<table[\s>]/.test(readFileSync(f, 'utf8')));
   check(strayTables.length === 0, 'every table renders through DataTable (stray <table>: ' + strayTables.join(', ') + ')');
   const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
@@ -227,8 +227,8 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
 }
 check(/\.field>\.ferr/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'the field message style also wins inside .field labels');
 
-// List screens (decision 128): every screen whose page IS a list uses the `listpage` wrapper, so the header, filters and column titles stay put
-// and only the list scrolls. Add a new list screen to this list.
+// List screens (decisions 128 and 239): every screen whose page IS a list uses the `listpage` wrapper; the page scrolls as a whole with the
+// column titles and the pager sticking. Add a new list screen to this list.
 for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 'inventory/received/page.tsx', 'suppliers/page.tsx', 'finances/page.tsx']) {
   check(/className="listpage"/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} is a list screen and uses the listpage wrapper`);
 }
@@ -237,8 +237,8 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
 // height, or the page is 16px taller than the window, can scroll a little, and the top bar jumps 8px between list and other screens.
 {
   const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
-  check(/body:has\(\.listpage\)\{height:calc\(100vh - 16px\);/.test(css), 'the list-screen page height leaves room for the 8px body margin (no scrolling slack, top bar does not jump)');
-  check(!/body:has\(\.listpage\)\{height:100vh;/.test(css), 'the list-screen page is not a plain 100vh (that is 16px too tall)');
+  check(/body:has\(:is\(\.boardpage,\.qvsplit\)\)\{height:calc\(100vh - 16px\);/.test(css), 'the list-screen page height leaves room for the 8px body margin (no scrolling slack, top bar does not jump)');
+  check(!/body:has\(:is\(\.boardpage,\.qvsplit\)\)\{height:100vh;/.test(css), 'the list-screen page is not a plain 100vh (that is 16px too tall)');
 }
 
 // Home's Daily summary (decision 139): sentences with order links are running text, not a two-column row.
