@@ -27,7 +27,7 @@ h3{font-size:15px;font-weight:700}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* top bar */
 .appbar{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:14px;position:sticky;top:0;z-index:12;background:var(--bg)}
-.logo{width:36px;height:36px;border-radius:9px;background:var(--accent);overflow:hidden;color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:17px;flex:none;cursor:pointer;user-select:none}
+.logo{width:36px;height:36px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:17px;flex:none;cursor:pointer;user-select:none}
 .brand{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.2}.brand b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brand span{font-size:12.5px;color:var(--muted)}
 .userpick select{max-width:min(240px,48vw);min-height:38px;border-radius:8px;padding:6px 32px 6px 12px;font-size:13px;font-weight:600;background-color:var(--surface);border:1px solid var(--line2)}
 .protonote{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--surface);border:1px dashed var(--line2);color:var(--muted);border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:600;margin:0 0 18px}
@@ -1393,12 +1393,24 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 
 /* Brand (decision 223): the dog-shaped F from the website, with a serif wordmark. */
 .logomark{display:block;flex:none}
-.logo .logomark{width:100%;height:100%}
 .wordmark{display:inline-flex;align-items:center;gap:10px;font-family:var(--serif,"Fraunces",Georgia,serif);font-weight:600;font-size:26px;letter-spacing:-.02em;line-height:1;color:var(--ink)}
 .auth-card .brand{font-weight:600}
-:where(html:not([data-look="classic"])) .logo{background:none;border-radius:12px}
 .brand .wordmark{font-size:26px;color:var(--ink)}.brand .wordmark span{font-size:inherit;color:inherit}
 
 /* Working capital approach switch (decision 224) */
 .capapproach{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:2px 0 14px}
 .capapproach .muted{margin:0}
+
+/* The FetchSpress mark at the top of the side navigation (desktop only; a phone's bottom bar has no room for it). Muted: one colour. */
+.navbrand{display:none}
+@media(min-width:900px){
+  .navbrand{display:flex;align-items:center;gap:10px;position:fixed;top:18px;left:0;width:var(--side);z-index:16;padding:0 26px;color:var(--muted);text-decoration:none;font-family:var(--serif,"Fraunces",Georgia,serif);font-weight:600;font-size:20px;letter-spacing:-.02em;line-height:1}
+  .navbrand:hover{color:var(--accent)}
+  html[data-nav="collapsed"] .navbrand{padding:0;justify-content:center}
+  html[data-nav="collapsed"] .navbrand span{display:none}
+}
+.wordmark .logomark{color:var(--accent)}
+/* Freight missing on an order row (decision 228): a small box beside the total, in a space reserved to the right of the amount, so the amounts stay aligned. */
+.amt{position:relative;display:inline-block;padding-right:22px}
+.otable td .amt>.frt{position:absolute;right:0;top:50%;transform:translateY(-50%);display:inline-grid;place-items:center;width:16px;height:16px;color:var(--warn);cursor:help;z-index:1}
+.frt svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

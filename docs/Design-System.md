@@ -63,9 +63,9 @@ On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens
 - **Tasks:** Open and On hold tasks use `ReorderList`; the order is shared by the workspace and saved in the database (`tasks.sort_order`, `reorder_tasks()`). New tasks go to the bottom. Completed tasks are not re-orderable.
 - **Do not** build another drag-and-drop, and do not make rows draggable by their whole surface (buttons and fields inside must keep working).
 
-## Brand (decision 223)
+## Brand (decisions 223 and 228)
 
-The mark is the dog-shaped F (`LogoMark` in `src/components/Logo.tsx`): paper-white body, kraft (#d29b5a) ear, paw and parcel, on a green (#2f5d50) rounded square; on dark or green grounds use the same colours. `Wordmark` pairs it with "FetchSpress" in Fraunces 600. Use the tile in the app bar, the wordmark on sign-in and onboarding, and the bare mark on small public pages. Kraft is the brand's warm accent for illustration and highlights; buttons stay green and brown (below).
+The mark is the dog-shaped F (`LogoMark` in `src/components/Logo.tsx`). **In the product it is one muted colour** (it takes the colour of the text around it, with the eye and paw notch cut out); the full-colour version (green tile, paper body, kraft ear and parcel) is used only for the browser tab icon (`src/app/icon.svg`). Places: top of the side navigation (mark plus serif "FetchSpress", the mark alone when the navigation is collapsed; not shown on a phone), the sign-in and onboarding wordmark (`Wordmark`, Fraunces 600) and the small phone carton-photo page. The tile beside the workspace switcher in the top bar is the *workspace's* (its first letter), never the FetchSpress logo.
 
 ## Button hierarchy (decisions 220 and 222)
 
