@@ -1031,7 +1031,7 @@ button.tdico:hover{background:var(--surface);color:var(--ink)}button.tdico.dange
 @media(prefers-reduced-motion:reduce){.cc-chev{transition:none}}
 
 /* reorder lists and the Home card stack (decision 187; docs/Design-System.md) */
-.home-stack{display:flex;flex-direction:column;gap:16px}
+.home-stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;position:relative}
 .rl-handle{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:28px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--muted);opacity:.55;cursor:grab;touch-action:none;border-radius:6px}
 .rl-handle:hover,.rl-handle:focus-visible{opacity:1;background:var(--surface2);color:var(--ink)}
 .reordering .rl-handle{cursor:grabbing}
@@ -1459,3 +1459,9 @@ body:has(.auth){padding:0}
 
 /* A quiet note under a field (decision 233): fainter and smaller than the label. */
 .fieldhint{font-size:12px;font-weight:400;color:var(--muted);opacity:.7;line-height:1.3}
+/* Side-by-side Home cards (decision 232): the stack is a two-column grid; a card alone in its row spans both columns, two in a row share it and stretch to the taller one. */
+.home-cell{display:flex;flex-direction:column;min-width:0}
+.home-cell>.card{flex:1;margin:0;min-width:0}
+.home-drop{position:absolute;pointer-events:none;border:2px dashed var(--accent);border-radius:14px;background:color-mix(in srgb,var(--accent) 8%,transparent);z-index:4}
+.home-drop.line{border:0;border-radius:2px;background:var(--accent)}
+@media(max-width:899px){.home-stack{grid-template-columns:1fr}.home-cell{grid-column:1 / -1!important;grid-row:auto!important}}
