@@ -7,7 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
-import { Chip, StatusChip } from "@/components/Chip";
+import { StatusChip } from "@/components/Chip";
 import { OrderThumbStrip } from "@/components/OrderThumbStrip";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
 import { CompletionDate, completionLabel } from "@/components/CompletionDate";
@@ -23,6 +23,14 @@ import { OrdersBoardView, OrdersGanttView } from "./OrdersBoard";
 import { ArrowUpRight, Button } from "@/components/Button";
 
 export const dynamic = "force-dynamic";
+
+const FREIGHT_NOTE = "Freight is not recorded yet, so this total is too low";
+/** The small box beside a total when freight is missing (decision 228). Reserves its space only inside `.amt`, so amounts stay aligned. */
+function FreightIcon() {
+  return (
+    <span className="frt" data-tip={FREIGHT_NOTE} role="img" aria-label={FREIGHT_NOTE} tabIndex={0}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8l8.5-4 8.5 4v9l-8.5 4-8.5-4z" /><path d="M3.5 8l8.5 4 8.5-4M12 12v9" /></svg></span>
+  );
+}
 
 function Track({ url, number }: { url: string | null; number: string }) {
   // The secondary button with a trailing arrow; without a tracking link the same button is shown disabled, with the same arrow
@@ -156,7 +164,9 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                       </td>
                       <td><span className="cyc">{cycleLabel(cycleDays(o, today))}</span></td>
                       <td><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} today={today} /></td>
-                      <td className="num">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && <div><Chip tone="warn">Freight?</Chip></div>}</td>
+                      <td className="num"><span className="amt">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && (
+                        <FreightIcon />
+                      )}</span></td>
                       <td className="num">
                         {o.status === "canceled" ? "—" : (
                           <div className="bal"><b className={t.net < 0 ? "pass" : undefined}>{money(Math.abs(t.net), cur)}{t.net < 0 ? " credit" : ""}</b><span className="mini" data-tip={`${paidPct}% paid`} tabIndex={0}><i style={{ width: `${paidPct}%` }} /></span></div>
@@ -185,14 +195,9 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                     <div className="oest small muted"><span>{completionLabel(o.status, o.delivered_on)}</span><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} today={today} /></div>
                     <div className="ostats">
                       <div><span>Subtotal</span><b>{money(t.sub, cur)}</b></div>
-                      <div><span>Grand total</span><b>{money(t.grand, cur)}</b></div>
+                      <div><span>Grand total</span><b><span className="amt">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && <FreightIcon />}</span></b></div>
                       <div><span>{t.net < 0 ? "Credit" : "Balance"}</span><b className={t.net < 0 ? "pass" : undefined}>{o.status === "canceled" ? "—" : money(Math.abs(t.net), cur)}</b></div>
                     </div>
-                    {t.basis === "unrecorded" && o.status !== "canceled" && (
-                      <div className="tags">
-                        <Chip tone="warn">Freight unrecorded</Chip>
-                      </div>
-                    )}
                   </Link>
                   <div className="ocfoot"><Docs names={o.documents ?? []} /><Track url={o.tracking_url} number={o.order_number} /></div>
                 </div>
