@@ -1497,3 +1497,7 @@ body:has(.auth){padding:0}
 
 /* Every collapsible card's title row is as tall as one holding a view switch (34px buttons + 3px padding), so cards side by side line up row for row (decision 235). */
 .card.collapsible>.cardhead{min-height:40px}
+
+/* Product rows keep the name to one line (decision 242). */
+.rowcard:has(.rc-lead) .rc-top{flex-wrap:nowrap}
+.rowcard:has(.rc-lead) .rc-name{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}

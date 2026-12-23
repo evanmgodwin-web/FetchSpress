@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
  * Server-safe: no state.
  *
  * - `lead` is the name ("PO-00004", a product name); `mono` sets it in the order-number face. `badge` is a Chip or StatusChip beside it.
+ * - A row with a `leading` picture is a product row: its name stays on one line and is cut with an ellipsis (the full name is the hover text), so rows side by side stay the same height (decision 242).
  * - `meta` is the muted second line. Links inside it stay clickable.
  * - `figure` is the one thing at the right: an amount, a count of days, or a Chip. Leave it out and the row simply has no right side.
  * - `leading` is a picture at the far left (a product thumbnail or an Avatar), centred on the row.
@@ -20,7 +21,7 @@ export function RowCardList({ children }: { children: ReactNode }) {
 }
 
 export function RowCard({ lead, mono = false, badge, meta, figure, action, href, leading }: { lead: ReactNode; mono?: boolean; badge?: ReactNode; meta?: ReactNode; figure?: ReactNode; action?: ReactNode; href?: string; leading?: ReactNode }) {
-  const name = <span className={mono ? "mono rc-name" : "rc-name"}>{lead}</span>;
+  const name = <span className={mono ? "mono rc-name" : "rc-name"} title={leading && typeof lead === "string" ? lead : undefined}>{lead}</span>;
   return (
     <li className={`rowcard${href ? " linked" : ""}`}>
       {leading && <div className="rc-lead">{leading}</div>}
