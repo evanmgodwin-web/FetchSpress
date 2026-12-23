@@ -22,7 +22,7 @@ const parcel = () =>
   `<svg viewBox="10 14 60 56" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M12 28l28-12 28 12v28L40 68 12 56z" fill="currentColor" style="${CUT}"/><path d="M40 40v28M12 28l28 12 28-12" fill="none" style="${CUT}"/><path d="M24 22.9l28 12v9l6-2.6v-9l-28-12z" style="fill:var(--bg);stroke:none"/></svg>`;
 const PALLET = `<svg viewBox="0 0 60 12" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="60" height="4" rx="1" fill="currentColor"/><rect x="3" y="4" width="9" height="6" fill="currentColor"/><rect x="25.5" y="4" width="9" height="6" fill="currentColor"/><rect x="48" y="4" width="9" height="6" fill="currentColor"/><rect x="0" y="10" width="60" height="2" rx="1" fill="currentColor"/></svg>`;
 
-const DOG = (cut: string) => `<svg viewBox="0 0 96 96" aria-hidden="true"><rect class="logotail" x="9" y="66" width="20" height="8" rx="4" fill="currentColor"/><path d="M26 26A15 15 0 0 1 41 11H50C57 11 61 14 65 19H75A10 10 0 0 1 85 29V31A10 10 0 0 1 75 41H50V80A7 7 0 0 1 43 87H33A7 7 0 0 1 26 80Z" fill="currentColor"/><rect x="15" y="17" width="19" height="37" rx="9.5" fill="currentColor" style="stroke:${cut};stroke-width:3"/><circle cx="50" cy="24" r="3.6" style="fill:${cut}"/><rect x="75" y="18" width="11" height="10" rx="5" fill="currentColor"/><rect x="55" y="45" width="27" height="26" rx="5" fill="currentColor"/><rect x="64.5" y="45" width="8" height="10" style="fill:${cut}"/></svg>`;
+const DOG = (cut: string) => `<svg viewBox="0 0 96 96" aria-hidden="true"><rect class="logotail" x="9" y="66" width="20" height="8" rx="4" fill="currentColor"/><path d="M26 26A15 15 0 0 1 41 11H50C57 11 61 14 65 19H75A10 10 0 0 1 85 29V31A10 10 0 0 1 75 41H50V80A7 7 0 0 1 43 87H33A7 7 0 0 1 26 80Z" fill="currentColor"/><rect x="15" y="17" width="19" height="37" rx="9.5" fill="currentColor" style="stroke:${cut};stroke-width:3"/><circle cx="50" cy="24" r="3.6" style="fill:${cut}"/><rect x="75" y="18" width="11" height="10" rx="5" fill="currentColor"/></svg>`;
 
 type Slot = { row: number; x: number; y: number };
 
@@ -106,7 +106,7 @@ export function PackageRun() {
           await awake(); if (!alive) return;
           const n = countRef.current;
           const slot = slotFor(n);
-          carry.innerHTML = parcel(); carry.style.display = "block";
+          carry.innerHTML = parcel(); carry.style.visibility = "visible"; carry.style.display = "block";
           await run(carry, [{ transform: "scale(.2)" }, { transform: "scale(1)" }], { duration: 220, easing: "ease-out" });
           carry.style.transform = "";
           // run to where the package goes: right up to its slot in the bottom row, to the pile's edge for the upper rows
@@ -122,7 +122,7 @@ export function PackageRun() {
           const cr = carry.getBoundingClientRect(); const rr = root.getBoundingClientRect();
           const sx = cr.left - rr.left; const sy = rr.bottom - cr.bottom;
           const el = addBox(n);
-          carry.style.display = "none";
+          carry.style.display = "none"; carry.style.visibility = "hidden"; carry.innerHTML = "";
           const dx = sx - slot.x; const dy = sy - slot.y;
           const peak = Math.max(dy, 0) + bs * (1.2 + slot.row * 0.35);
           const flight = run(el, [

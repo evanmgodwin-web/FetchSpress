@@ -1442,7 +1442,7 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .loginbg .g1{width:46vmax;height:46vmax;left:-14vmax;top:-18vmax;background:radial-gradient(circle,rgba(233,225,211,.9),rgba(233,225,211,0) 68%)}
 .loginbg .g2{width:40vmax;height:40vmax;right:-12vmax;bottom:-16vmax;background:radial-gradient(circle,rgba(233,225,211,.9),rgba(233,225,211,0) 68%)}
 /* The dog and its pile (PackageRun) */
-.dogscene{position:relative;width:100%;height:150px;pointer-events:none;color:var(--ink)}
+.dogscene{position:relative;width:100%;margin-bottom:-2px;height:150px;pointer-events:none;color:var(--ink)}
 .dogscene .dbox{position:absolute;line-height:0}
 .dogscene .dbox svg{width:100%;height:100%;display:block}
 .dogscene .pallet{position:absolute;bottom:0;line-height:0}
@@ -1450,7 +1450,7 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .dogscene .runner svg{width:100%;height:100%;overflow:visible;display:block}
 .dogscene .rflip{position:relative;width:100%;height:100%}
 .dogscene .rbob.running{animation:runbob .3s ease-in-out infinite}
-.dogscene .rcarry{position:absolute;line-height:0;left:62%;top:-30%}
+.dogscene .rcarry{position:absolute;line-height:0;left:66%;top:4%}
 .dogscene .runner .logotail{opacity:1;animation:runwag .24s ease-in-out infinite alternate}
 @keyframes runbob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-12%) rotate(3deg)}}
 @keyframes runwag{from{transform:rotate(-26deg)}to{transform:rotate(22deg)}}
