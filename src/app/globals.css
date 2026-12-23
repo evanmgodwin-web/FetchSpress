@@ -1375,6 +1375,7 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 
 /* Switch (decision 216): an on/off setting that applies as soon as it is flipped. */
 .switch{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;flex:none;min-height:32px}
+.switch:hover,.switch:active{background:none;transform:none}
 .switch:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:999px}
 .swtrack{position:relative;width:36px;height:20px;border-radius:999px;background:var(--line2);transition:background .18s ease;flex:none}
 .swtrack i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(31,42,35,.3);transition:transform .18s ease}
