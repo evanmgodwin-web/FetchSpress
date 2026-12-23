@@ -1,6 +1,5 @@
 "use client";
 
-import { LogoMark } from "@/components/Logo";
 import { Sheet } from "@/components/Sheet";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -50,7 +49,6 @@ export function AppNav() {
 
   return (
     <>
-      <Link href="/home" className="navbrand" aria-label="FetchSpress home"><LogoMark size={30} cut="var(--bg)" /><span>FetchSpress</span></Link>
       <nav className="tabs" aria-label="Primary">
         {ITEMS.map((i) => (
           <Link key={i.key} href={i.href} className={i.main ? undefined : "sec"} aria-current={active === i.key ? "page" : undefined} data-tip={collapsed ? i.label : undefined}>
