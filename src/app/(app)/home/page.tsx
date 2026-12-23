@@ -13,7 +13,7 @@ import { Button } from "@/components/Button";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { isCovered, loadOnOrder, onOrderNote } from "@/lib/onOrder";
-import { ArrivingView } from "@/components/ArrivingView";
+import { ArrivingCard } from "@/components/ArrivingCard";
 import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { HomeBoard, PanelActions, type BoardCard, type BoardTile } from "@/components/HomeBoard";
@@ -169,8 +169,7 @@ async function HomePage() {
       </CollapsibleCard>
     ) },
     { id: "home-arriving", label: "Arriving soon", node: (
-      <CollapsibleCard id="home-arriving" heading="Arriving soon" hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Open Orders</Link>)}>
-        <ArrivingView
+      <ArrivingCard hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Orders</Link>)}
           orders={orderList(shipped.map((o) => {
             const a = arriving.get(o.id) ?? { products: 0, units: 0 };
             return { o, detail: <>{plural(a.products, "product")}, {plural(a.units, "piece")}{o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : ""}</>, right: undefined };
@@ -183,14 +182,13 @@ async function HomePage() {
                 const eta = arrivalOf.get(l.order_id);
                 return (
                   <RowCard key={`${l.order_id}:${l.product_id}`} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                    meta={<>{plural(l.quantity, "piece")} on its way · {eta ? (eta < today ? `typical arrival ${fmtDate(eta)} has passed` : `estimated arrival ${fmtDate(eta)}`) : "no estimate yet"} · <Link className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link></>}
+                    meta={<>{plural(l.quantity, "piece")} on its way · {eta ? (eta < today ? `typical arrival ${fmtDate(eta)} has passed` : `estimated arrival ${fmtDate(eta)}`) : "no estimate yet"}</>}
                     action={<Button href={`/orders/${o.id}`}>View Order</Button>} />
                 );
               })}
             </RowCardList>
           ) : <p className="muted">Nothing has shipped yet.</p>}
-        />
-      </CollapsibleCard>
+      />
     ) },
     { id: "home-owed", label: "Still owed", node: (
       <CollapsibleCard id="home-owed" heading="Still owed" hint={fmt(owed)} aside={pin("home-owed", <Link href="/finances">Open Finances</Link>)}>

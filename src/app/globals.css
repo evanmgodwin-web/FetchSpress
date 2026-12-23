@@ -1465,3 +1465,6 @@ body:has(.auth){padding:0}
 .home-drop{position:absolute;pointer-events:none;border:2px dashed var(--accent);border-radius:14px;background:color-mix(in srgb,var(--accent) 8%,transparent);z-index:4}
 .home-drop.line{border:0;border-radius:2px;background:var(--accent)}
 @media(max-width:899px){.home-stack{grid-template-columns:1fr}.home-cell{grid-column:1 / -1!important;grid-row:auto!important}}
+
+.cc-center{flex:1;display:flex;justify-content:center;min-width:0;padding:0 12px}
+@media(max-width:700px){.cc-center{order:3;flex-basis:100%;padding:8px 0 0}}

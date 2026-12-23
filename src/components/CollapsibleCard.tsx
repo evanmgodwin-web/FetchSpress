@@ -9,11 +9,12 @@ import { useReorderHandle } from "@/components/Reorder";
  *
  * - `id` is stable and unique ("home-todo"); each person's open or closed choice is remembered per browser under it.
  * - `aside` sits at the right of the title row: a link or a control. It is hidden while the card is closed when `asideOpenOnly`.
+ * - `center` sits in the middle of the title row, between the title and the aside (a view switch); shown only while the card is open.
  * - `hint` is a short muted note beside the title while the card is closed ("3 open").
  * The body stays mounted while closed, so anything typed or selected inside it is kept.
  */
-export function CollapsibleCard({ id, heading, aside, asideOpenOnly = false, hint, className, style, label, children }: {
-  id: string; heading: ReactNode; aside?: ReactNode; asideOpenOnly?: boolean; hint?: ReactNode; className?: string; style?: CSSProperties; label?: string; children: ReactNode;
+export function CollapsibleCard({ id, heading, aside, center, asideOpenOnly = false, hint, className, style, label, children }: {
+  id: string; heading: ReactNode; aside?: ReactNode; center?: ReactNode; asideOpenOnly?: boolean; hint?: ReactNode; className?: string; style?: CSSProperties; label?: string; children: ReactNode;
 }) {
   const key = `fs:card:${id}`;
   const handle = useReorderHandle(); // a grip to drag the card, when it sits in a sortable stack (decision 187)
@@ -38,6 +39,7 @@ export function CollapsibleCard({ id, heading, aside, asideOpenOnly = false, hin
           </button>
           {!open && hint && <span className="cc-hint muted small">{hint}</span>}
         </h3>
+        {center && open && <div className="cc-center">{center}</div>}
         {aside && (open || !asideOpenOnly) && <div className="cc-aside">{aside}</div>}
       </div>
       <div id={body} className="cc-body" hidden={!open}>{children}</div>
