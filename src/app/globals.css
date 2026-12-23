@@ -1398,3 +1398,7 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .auth-card .brand{font-weight:600}
 :where(html:not([data-look="classic"])) .logo{background:none;border-radius:12px}
 .brand .wordmark{font-size:26px;color:var(--ink)}.brand .wordmark span{font-size:inherit;color:inherit}
+
+/* Working capital approach switch (decision 224) */
+.capapproach{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:2px 0 14px}
+.capapproach .muted{margin:0}
