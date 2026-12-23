@@ -406,7 +406,6 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
 }
 
 {
-<<<<<<< HEAD
   const cc = readFileSync(join(root, 'src', 'components', 'CollapsibleCard.tsx'), 'utf8');
   const hb = readFileSync(join(root, 'src', 'components', 'HomeBoard.tsx'), 'utf8');
   const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
@@ -414,7 +413,7 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(/\.home-cell>\.card\.closed\{flex:none\}/.test(css), 'a folded Home card does not stretch to match the card beside it');
 }
 
-=======
+{
   const sp = readFileSync("src/app/(app)/suppliers/page.tsx", "utf8");
   check(/wa\.me\//.test(sp) && /className="swa"/.test(sp) && sp.indexOf('className="swa"') > sp.indexOf("</Link>", sp.indexOf('className="scard"')), "supplier card links to WhatsApp via wa.me, outside the card link");
   check(!/<b className="mono">\{s\.phone/.test(sp), "supplier card does not show the phone number");
@@ -431,7 +430,6 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(/SwipeSnooze/.test(rc) && /rc-snooze/.test(rc), "RowCard supports the snooze slot and swipe");
   check(/className="snz"/.test(readFileSync("src/components/SnoozeButton.tsx", "utf8")) && /\.rowcard:hover \.snz/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze clock shows on row hover and focus");
 }
->>>>>>> origin/main
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 
