@@ -7,7 +7,7 @@
   --shadow:0 1px 0 rgba(36,48,42,.03);
   --accent:#588061; --accent-dk:#4a6c52; --accent-ink:#ffffff; --accent-soft:#e8f0e9; --sage:#869f77; --blush:#f9e0db; --rose:#e7b5ac;
   --warn-bg:#f8ecc9; --warn:#76550d; --bad-bg:#f8d7d1; --bad:#a23a2c; --good-bg:#dcebdd; --good:#2f6a45;
-  --brown:#52392a; --brown-dk:#3d2a1e; /* record action buttons (decision 220) */
+  --brown:#7d5c44; --brown-dk:#664a36; /* record action buttons (decision 220) */
   --info-bg:#dce9f6; --info:#2a5d91; --violet-bg:#e9e1f4; --violet:#5b3f8a;
   color-scheme:light;
   --font:"Hanken Grotesk","Segoe UI",system-ui,-apple-system,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
