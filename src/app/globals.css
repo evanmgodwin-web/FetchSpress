@@ -772,8 +772,12 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
   .listpage:not(.boardpage):not(.qvsplit) :is(.otablewrap,.tablewrap,.dtwrap){max-height:none;overflow:clip}
   .listpage:not(.boardpage):not(.qvsplit) :is(.dtwrap table th,.otable th){position:sticky;top:0;z-index:2;background:var(--surface)}
   .listpage:not(.boardpage):not(.qvsplit) .pager{position:sticky;bottom:0;z-index:3;margin:0;padding:12px 0;background:var(--bg)}
-  /* The workspace bar scrolls away with the rest of the header here, so the column titles can stick to the very top of the window. */
-  body:has(.listpage:not(.boardpage):not(.qvsplit)) .appbar{position:static}
+  /* The top of the page stays pinned (decision 241): the workspace bar, the title row and the search row stack at the top of the window, and the
+     column titles stick under them. Their heights come from StickyOffsets. Tabs, chips and summary tiles scroll away. */
+  body:has(.listpage:not(.boardpage):not(.qvsplit)) .appbar{margin-bottom:0}
+  .listpage:not(.boardpage):not(.qvsplit)>.pagehead{position:sticky;top:var(--stk-a,0px);z-index:11;background:var(--bg);margin:0;padding:4px 0 12px}
+  .listpage:not(.boardpage):not(.qvsplit)>.toolrow{position:sticky;top:var(--stk-b,0px);z-index:10;background:var(--bg);margin:0;padding:2px 0 12px}
+  .listpage:not(.boardpage):not(.qvsplit) :is(.dtwrap table th,.otable th){top:var(--stk-c,0px)}
 }
 /* The Orders table is wide: on a narrower window it scrolls sideways (its column titles then scroll away with the page rather than stick) so nothing is cut off. */
 @media(min-width:900px) and (max-width:1320px){
