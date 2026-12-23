@@ -15,7 +15,6 @@ export function SnoozeButton({ productId, cartons, snoozed }: { productId: strin
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ right: number; top: number } | null>(null);
   const [last, setLast] = useState(DEFAULT_SNOOZE_DAYS);
-  const [err, setErr] = useState("");
   const [busy, start] = useTransition();
   const { toast } = useToast();
   const btn = useRef<HTMLButtonElement>(null);
@@ -47,16 +46,16 @@ export function SnoozeButton({ productId, cartons, snoozed }: { productId: strin
     setOpen(true);
   };
   const choose = (days: number) => {
-    setOpen(false); setErr("");
+    setOpen(false);
     try { localStorage.setItem(KEY, String(days)); } catch { /* storage unavailable */ }
     setLast(days);
     start(async () => {
       const r = await snoozeReorder(productId, days, cartons);
-      if (!r.ok) setErr(r.error);
+      if (!r.ok) toast(r.error, { kind: "error" });
       else toast(`Snoozed until ${snoozeUntilLabel(days)}`, { action: { label: "Undo", onClick: () => { void unsnoozeReorder(productId); } } });
     });
   };
-  const unsnooze = () => { setErr(""); start(async () => { const r = await unsnoozeReorder(productId); if (!r.ok) setErr(r.error); }); };
+  const unsnooze = () => { start(async () => { const r = await unsnoozeReorder(productId); if (!r.ok) toast(r.error, { kind: "error" }); }); };
   const onKey = (e: React.KeyboardEvent) => {
     const els = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? []);
     const i = els.indexOf(document.activeElement as HTMLElement);
@@ -66,14 +65,14 @@ export function SnoozeButton({ productId, cartons, snoozed }: { productId: strin
     else if (e.key === "Tab") setOpen(false);
   };
 
-  if (snoozed) return <><Button disabled={busy} onClick={unsnooze}>Unsnooze</Button>{err && <span className="small" role="alert" style={{ color: "var(--bad)" }}>{err}</span>}</>;
+  if (snoozed) return <><Button disabled={busy} onClick={unsnooze}>Unsnooze</Button></>;
   const ordered = [...SNOOZE_CHOICES].sort((a, b) => Number(b.days === last) - Number(a.days === last));
   return (
     <>
       <button ref={btn} type="button" className="snz" disabled={busy} data-tip="Snooze" aria-label="Snooze this product" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" /></svg>
       </button>
-      {err && <span className="small" role="alert" style={{ color: "var(--bad)" }}>{err}</span>}
+      
       {open && typeof document !== "undefined" && createPortal(
         <div ref={menu} id={id} role="menu" aria-label="Snooze for" className="rowmenu sortmenu snoozemenu" style={{ right: pos?.right ?? 8, top: pos?.top ?? 0 }} onKeyDown={onKey}>
           {ordered.map((c) => <button key={c.days} type="button" role="menuitem" className="rmitem smitem" onClick={() => choose(c.days)}><span>{c.label}</span>{c.days === last && <span className="small muted">last used</span>}</button>)}
