@@ -166,8 +166,8 @@ for (const f of srcFiles) {
   check(!/\.spcard\.v2\.on\{/.test(spcCss) && /\.spgrid>\.spcard\.v2:hover\{background:var\(--surface2\)\}/.test(spcCss), 'supplier price cards: no highlighted default state, fill only on hover');
   const sc = readFileSync(join(root, 'src', 'components', 'SupplierCarousel.tsx'), 'utf8');
   check(sc.includes('<CarouselNav') && !sc.includes('carbtns') && readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'both carousels use the shared CarouselNav');
-  check(cat.includes('loadMarginPcts') && cat.includes('className="ptitlelink"') && cat.includes('View details') && readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8').includes('View details'), 'product cards show margin, link the title, and the row menus include View details');
-  check(cat.includes('ChipScroller') && !cat.includes('className="rowacts"><Link className="pcardopen"'), 'product cards keep categories in one scrolling row and have no footer links (the menu has them)');
+  check(cat.includes('loadMarginPcts') && cat.includes('className="ptitlelink pnm"') && cat.includes('View details') && readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8').includes('View details'), 'product cards show margin, link the title, and the row menus include View details');
+  check(!cat.includes('className="rowacts"><Link className="pcardopen"'), 'product cards have no footer links (the row menu has them)');
   { const wc = readFileSync(join(root, 'src', 'lib', 'workingCapital.ts'), 'utf8'); const wcp = readFileSync(join(root, 'src', 'app', '(app)', 'finances', 'WorkingCapital.tsx'), 'utf8'); check(wc.includes('AI_BAND') && wcp.includes('Not financial advice') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'actions.ts'), 'utf8').split('queueCapitalRefresh(').length >= 5, 'working capital: the AI is held to a band, the disclaimer is shown and order events refresh it'); }
   check(readFileSync(join(root, 'src', 'lib', 'orderData.ts'), 'utf8').includes('ordersWithProduct') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8').includes('product_text'), 'the Orders search matches products');
   check(readFileSync(join(root, 'src', 'lib', 'orderBoard.ts'), 'utf8').includes('orderPace') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8').includes('view === "board"'), 'the Orders board shows pace against the supplier typical cycle');
@@ -396,6 +396,13 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(page.includes('<SortSelect choices={sortChoices}') && ['date:desc','est:asc','total:desc','products:desc'].every((k) => page.includes(k)), 'the Orders search row has a Sort menu with order date, estimated delivery, value and product count, each both ways (decision 243)');
   check(/\.listpage>\.pagehead\{margin:0;padding:18px 0 12px\}/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'every list page title row has the same box, pinned or not, so titles never move between views (decision 244)');
   check(/date: "order_date"/.test(data) && /products: "product_count"/.test(data), 'Orders sort keys date and products map to database columns');
+}
+
+{
+  const page = readFileSync(join(root, 'src', 'app', '(app)', 'catalogue', 'page.tsx'), 'utf8');
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(page.includes('stockLine(') && page.includes('className="pstock"') && page.includes('className="pcfoot"'), 'Catalogue product cards use the stock line and the price footer (decision 245)');
+  check(/\.pcard \.pnm\{[^}]*-webkit-line-clamp:2[^}]*height:2\.44em/.test(css) && /\.pcfoot\{[^}]*min-height:56px/.test(css), 'product card name and footer have fixed heights so every card is the same height');
 }
 
 console.log(`\n${passes.length} passed, ${failures.length} failed`);

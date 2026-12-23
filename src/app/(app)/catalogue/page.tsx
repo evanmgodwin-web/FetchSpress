@@ -6,8 +6,8 @@ import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
 import { RowMenu } from "@/components/RowMenu";
-import { ChipScroller } from "@/components/ChipScroller";
 import { stockLabel } from "@/lib/stock";
+import { stockLine } from "@/lib/stockLine";
 import { loadMarginPcts } from "@/lib/marginData";
 import { Chip } from "@/components/Chip";
 import { redirect } from "next/navigation";
@@ -202,23 +202,29 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
             {products.map((p) => {
               const lv = levels.get(p.id);
               const [bg, fg] = productPalette(p.name);
+              const sl = stockLine(lv, oo.covered.get(p.id), lastCell(p.id)?.date ?? null);
               return (
                 <div key={p.id} className={`pcard${p.archived_at ? " archived" : ""}`} data-qv={p.id} tabIndex={0} aria-label={`Quick view of ${p.name}`} {...searchAttrs(hay(p), q)}>
                   <span className="cardsel" data-qv-ignore><RowSelect id={p.id} name={p.name} /></span>
                   <div className="pimg" style={{ background: bg, color: fg }}>{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <span className="ph">{(p.name.match(/[A-Za-z0-9]/) ?? ["?"])[0].toUpperCase()}</span>}</div>
                   <div className="pbody">
-                    <div className="ptitle">
-                      <div className="pname"><Link className="ptitlelink" href={`/catalogue/${p.id}`} data-tip={p.name}><b>{p.name}</b></Link><span className="mono muted small">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span></div>
+                    <div className="ptop">
+                      <span className="mono small muted psku" data-tip={p.gtin ? `GTIN ${p.gtin}` : undefined} tabIndex={p.gtin ? 0 : undefined}>{p.sku}</span>
+                      <span className="pchip" data-qv-ignore>{p.archived_at ? <Chip>Archived</Chip> : <StockTag lv={lv} on={oo.covered.get(p.id)} />}</span>
+                    </div>
+                    <Link className="ptitlelink pnm" href={`/catalogue/${p.id}`} data-tip={p.name}><b>{p.name}</b></Link>
+                    {sl && (
+                      <div className="pstock">
+                        <span className="small muted">On hand</span>
+                        <b className="pbig">{sl.big}</b>
+                        <span className={`otbar${sl.tone === "low" ? " over" : sl.tone === "none" ? " none" : ""}`}><i style={{ width: `${sl.pct}%` }} /><u style={{ left: `${sl.marker}%` }} /></span>
+                        <span className="otnote small muted"><span>{sl.left}</span><span>{sl.right}</span></span>
+                      </div>
+                    )}
+                    <div className="pcfoot">
+                      <span className="pprice"><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b><span className="small muted">{marginPcts.get(p.id) == null ? "no margin yet" : `${(marginPcts.get(p.id) as number).toFixed(1)}% margin`}</span></span>
                       <span className="pcardmenu" data-qv-ignore><RowMenu label={`More actions for ${p.name}`} items={rowMenuItems(p.id)} /></span>
                     </div>
-                    <ChipScroller>
-                      {labelsOf(p.id).map((d) => <Chip key={d.key}>{d.label}</Chip>)}
-                      {p.archived_at && <Chip>Archived</Chip>}
-                      {labelsOf(p.id).length === 0 && <Chip>No category</Chip>}
-                    </ChipScroller>
-                    {lv && <div className="tags"><StockTag lv={lv} on={oo.covered.get(p.id)} /></div>}
-                    <div className="psup small"><span className="muted">Supplier</span> <SupplierCell names={suppliersOf.get(p.id) ?? []} /></div>
-                    <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Margin</span><b>{marginPcts.get(p.id) == null ? "—" : `${(marginPcts.get(p.id) as number).toFixed(1)}%`}</b></div><div><span>Last activity</span><b data-tip={lastCell(p.id)?.tip}>{lastCell(p.id)?.date ?? "—"}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div></div>
                   </div>
                 </div>
               );
