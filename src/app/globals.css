@@ -340,7 +340,7 @@ button.statbtn:hover{border-color:var(--accent)}button.statbtn:focus-visible{out
 .ocwrap{position:relative;display:flex;flex-direction:column;min-width:0}
 .ocwrap>a.ocard{flex:1;padding-bottom:0}
 .ocfoot{position:absolute;left:14px;right:14px;bottom:12px;display:flex;justify-content:flex-end}
-a@media(max-width:1299px){.otable td.sup .avatar{display:none}}
+@media(max-width:1299px){.otable td.sup .avatar,.otablewrap td.sup .avatar{display:none}}
 /* ---- mobile bottom navigation: three main tabs plus More, with a bottom sheet ---- */
 .morebtn{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:0;min-height:0;padding:6px 1px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
 .morebtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -790,6 +790,8 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
 /* The Orders table is wide: on a narrower window it scrolls sideways (its column titles then scroll away with the page rather than stick) so nothing is cut off. */
 @media(min-width:900px) and (max-width:1320px){
   .listpage:not(.boardpage):not(.qvsplit) .otablewrap{overflow-x:auto;overflow-y:visible}
+  /* a sideways-scrolling wrapper is the table's scroll box, so titles cannot stick to the page: they stay in place (not pushed down by the pinned-top offset) */
+  .listpage:not(.boardpage):not(.qvsplit) .otablewrap table th{position:static;top:auto}
 }
 
 /* List screen headers (decision 131): the title and the buttons share the first row, and the count line ("120 products · 45 match ...")
