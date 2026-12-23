@@ -1,7 +1,7 @@
 "use client";
 
 import { stackOrder } from "@/lib/stackOrder";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 
 /** The drag handle of the item being rendered, for components inside a sortable item (a card's title row). Null outside a sortable list. */
 const HandleCtx = createContext<ReactNode>(null);
@@ -138,7 +138,7 @@ export function ReorderList({ items, onReorder, as = "div", className, noun = "i
  * order lives in this browser, like whether a card is folded. A card that was not there when the order was saved (or is hidden
  * today) is slotted in after the card it follows in the default order.
  */
-export function ReorderStack({ storageKey, cards, noun = "card" }: { storageKey: string; cards: { id: string; label: string; node: ReactNode }[]; noun?: string }) {
+export function ReorderStack({ storageKey, cards, noun = "card", half = [] }: { storageKey: string; cards: { id: string; label: string; node: ReactNode }[]; noun?: string; half?: string[] }) {
   const defaults = cards.map((c) => c.id);
   const [saved, setSaved] = useState<string[]>([]);
   useEffect(() => {
@@ -146,8 +146,20 @@ export function ReorderStack({ storageKey, cards, noun = "card" }: { storageKey:
   }, [storageKey]);
   const order = stackOrder(defaults, saved);
   const byId = new Map(cards.map((c) => [c.id, c]));
+  // Two half-width cards that follow each other share one row (decision 232): the row is dragged as one item, and its two cards are
+  // stretched to the same height. A half-width card with no half-width neighbour just takes the full width.
+  const wide = new Set(half);
+  const rows: string[][] = [];
+  for (let i = 0; i < order.length; i++) {
+    const a = order[i]; const b = order[i + 1];
+    if (wide.has(a) && b && wide.has(b)) { rows.push([a, b]); i++; } else rows.push([a]);
+  }
+  const items: ReorderItem[] = rows.map((ids) => ids.length === 2
+    ? { id: ids.join("|"), label: `${byId.get(ids[0])!.label} and ${byId.get(ids[1])!.label}`, className: "home-pair", node: <div className="home-pair-grid">{ids.map((id) => <Fragment key={id}>{byId.get(id)!.node}</Fragment>)}</div> }
+    : { id: ids[0], label: byId.get(ids[0])!.label, node: byId.get(ids[0])!.node });
   return (
-    <ReorderList noun={noun} className="home-stack" items={order.map((id) => byId.get(id)!)} onReorder={(ids) => {
+    <ReorderList noun={noun} className="home-stack" items={items} onReorder={(rowIds) => {
+      const ids = rowIds.flatMap((r) => r.split("|"));
       setSaved(ids);
       try { localStorage.setItem(storageKey, JSON.stringify(ids)); } catch { /* the order just is not remembered */ }
     }} />

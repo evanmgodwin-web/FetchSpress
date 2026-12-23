@@ -1456,3 +1456,10 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 @keyframes runwag{from{transform:rotate(-26deg)}to{transform:rotate(22deg)}}
 @media(prefers-reduced-motion:reduce){.dogscene .rbob.running,.dogscene .runner .logotail{animation:none}}
 body:has(.auth){padding:0}
+
+/* Half-width Home cards (decision 232): two follow each other side by side on a wide screen, stretched to the same height. */
+.home-pair-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.home-pair-grid>.card{height:100%;margin:0;min-width:0}
+.halfbtn{display:none}
+@media(min-width:900px){.halfbtn{display:inline-flex}}
+@media(max-width:899px){.home-pair-grid{grid-template-columns:1fr}}
