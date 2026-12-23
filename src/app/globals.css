@@ -1092,7 +1092,9 @@ html:not([data-look="classic"]){
 :where(html:not([data-look="classic"])) .stat b{font-family:var(--serif);font-weight:500;font-size:30px;letter-spacing:-.02em}
 :where(html:not([data-look="classic"])) .stat.t-info,:where(html:not([data-look="classic"])) .stat.t-warn,:where(html:not([data-look="classic"])) .stat.t-good,:where(html:not([data-look="classic"])) .stat.t-violet{border-top:0}
 :where(html:not([data-look="classic"])) a.ocard,:where(html:not([data-look="classic"])) .pcard,:where(html:not([data-look="classic"])) a.scard{border:0;border-radius:20px;box-shadow:var(--shadow);transition:box-shadow .15s,transform .12s}
-:where(html:not([data-look="classic"])) a.ocard:hover,:where(html:not([data-look="classic"])) .pcard:hover,:where(html:not([data-look="classic"])) a.scard:hover{box-shadow:var(--shadow-lift);transform:translateY(-1px);text-decoration:none}
+:where(html:not([data-look="classic"])) .pcard:hover,:where(html:not([data-look="classic"])) a.scard:hover{box-shadow:var(--shadow-lift);transform:translateY(-1px);text-decoration:none}
+/* Order cards lift with the shadow only: moving the card under a still pointer made the freight icon's hover flicker on and off. */
+:where(html:not([data-look="classic"])) a.ocard:hover{box-shadow:var(--shadow-lift);text-decoration:none}
 :where(html:not([data-look="classic"])) .spcard{border:0;border-radius:18px;box-shadow:var(--shadow)}
 :where(html:not([data-look="classic"])) dialog.modal{border-radius:24px}
 :where(html:not([data-look="classic"])) .auth-card{border-radius:28px}
@@ -1529,3 +1531,6 @@ a.ocard,.kcard{gap:0}
 :where(html:not([data-look="classic"])) .kcard:hover{border:0;box-shadow:var(--shadow-lift)}
 .kcard.on{box-shadow:0 0 0 2px var(--accent)}
 .otop .odate{white-space:nowrap}
+
+.ocard .frt,.kcard .frt{touch-action:manipulation}
+.amt>.frt[data-tip]::after{content:"";position:absolute;inset:-6px}
