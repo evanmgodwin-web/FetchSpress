@@ -1411,5 +1411,6 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .wordmark .logomark{color:var(--accent)}
 /* Freight missing on an order row (decision 228): a small box beside the total, in a space reserved to the right of the amount, so the amounts stay aligned. */
 .amt{position:relative;display:inline-block;padding-right:22px}
-.otable td .amt>.frt{position:absolute;right:0;top:50%;transform:translateY(-50%);display:inline-grid;place-items:center;width:16px;height:16px;color:var(--warn);cursor:help;z-index:1}
+.amt>.frt{position:absolute;right:0;top:50%;transform:translateY(-50%);display:inline-grid;place-items:center;width:16px;height:16px;color:var(--warn);cursor:help;z-index:1}
 .frt svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ostats .amt{font-size:inherit;color:inherit;font-weight:inherit}.ostats .frt{color:var(--warn)}
