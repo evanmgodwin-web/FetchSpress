@@ -1467,10 +1467,13 @@ body:has(.auth){padding:0}
 @media(max-width:899px){.home-stack{grid-template-columns:1fr}.home-cell{grid-column:1 / -1!important;grid-row:auto!important}}
 
 .card.hascenter{container-type:inline-size}
-.card.hascenter .cardhead{position:relative}
-.cc-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
-/* Too narrow to centre it clear of the title and the link (a half-width card, a phone): it takes its own line under them. */
-@container (max-width:700px){.cc-center{position:static;transform:none;order:3;flex-basis:100%;display:flex;justify-content:center;padding-top:8px}}
+/* The switch is centred on the card; if the title or the link is too wide for that, it sits centred in the space between them instead (decision 234). */
+.card.hascenter .cardhead{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);column-gap:12px}
+.card.hascenter .cardhead>h3{grid-column:1}
+.card.hascenter .cardhead>.cc-center{grid-column:2;display:flex;justify-content:center}
+.card.hascenter .cardhead>.cc-aside{grid-column:3;justify-self:end}
+/* Only when there is no room for all three on one line does the switch take its own line under the title. */
+@container (max-width:540px){.card.hascenter .cardhead{display:flex}.card.hascenter .cardhead>.cc-center{order:3;flex-basis:100%;padding-top:8px}}
 
 /* Every collapsible card's title row is as tall as one holding a view switch (34px buttons + 3px padding), so cards side by side line up row for row (decision 235). */
 .card.collapsible>.cardhead{min-height:40px}

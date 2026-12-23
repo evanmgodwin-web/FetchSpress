@@ -9,7 +9,7 @@ import { useReorderHandle } from "@/components/Reorder";
  *
  * - `id` is stable and unique ("home-todo"); each person's open or closed choice is remembered per browser under it.
  * - `aside` sits at the right of the title row: a link or a control. It is hidden while the card is closed when `asideOpenOnly`.
- * - `center` sits centered on the card in the title row (a view switch); on a card narrower than 700px it takes its own line under the title; shown only while the card is open.
+ * - `center` sits centered on the card in the title row (a view switch), or centered between the title and the aside when they leave no room for that, and on its own line under the title only on a card narrower than 540px; shown only while the card is open.
  * - `hint` is a short muted note beside the title while the card is closed ("3 open").
  * The body stays mounted while closed, so anything typed or selected inside it is kept.
  */
