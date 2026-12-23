@@ -685,7 +685,7 @@ input.edited,select.edited{background:var(--warn-bg);border-color:var(--warn)}
   nav.tabs .navtoggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
   html[data-nav="collapsed"]{--side:76px}
   html[data-nav="collapsed"] nav.tabs{padding-left:10px;padding-right:10px}
-  html[data-nav="collapsed"] nav.tabs::after{display:none}
+  html[data-nav="collapsed"] nav.tabs::after{opacity:0;transform:translateX(-10px);transition-delay:0s}
   html[data-nav="collapsed"] nav.tabs a,html[data-nav="collapsed"] nav.tabs .navtoggle{justify-content:center;padding:0}
   html[data-nav="collapsed"] nav.tabs a span,html[data-nav="collapsed"] nav.tabs .navtoggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   html[data-nav="collapsed"] nav.tabs .navtoggle svg{transform:rotate(180deg)}
@@ -1405,3 +1405,10 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .amt>.frt[data-tip]{position:absolute;right:0;top:50%;transform:translateY(-50%);display:inline-grid;place-items:center;width:16px;height:16px;color:var(--warn);cursor:help;z-index:1}
 .frt svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ostats .amt{font-size:inherit;color:inherit;font-weight:inherit}.ostats .frt{color:var(--warn)}
+
+/* The wordmark slides and fades in and out as the side navigation expands and collapses (it is hidden, not removed, so it can animate). */
+@media(min-width:900px){
+  nav.tabs::after{opacity:1;transform:none;pointer-events:none;transition:opacity .22s ease .08s,transform .22s ease .08s}
+  html[data-nav="collapsed"] nav.tabs::after{transition:opacity .12s ease,transform .18s ease}
+}
+@media(prefers-reduced-motion:reduce){nav.tabs::after{transition:none!important}}
