@@ -167,6 +167,8 @@ async function HomePage() {
       {rows.length > LIMIT && <p className="muted small" style={{ marginTop: 8 }}>and {rows.length - LIMIT} more. <Link href="/orders">Open Orders</Link></p>}
     </>
   ) : <p className="muted">{empty}</p>;
+  // The balance on an order row: what is still owed, of the total, with a paid-so-far line (decision 254, shared by Open orders and Still owed)
+  const balanceFigure = (o: { totals: { grand: number; net: number } }) => o.totals.grand > 0 ? (o.totals.net > 0 ? <OrderFigure big={fmt(o.totals.net)} label={o.totals.net < o.totals.grand ? `owed of ${fmt(o.totals.grand)}` : "still owed"} pct={Math.round(((o.totals.grand - o.totals.net) / o.totals.grand) * 100)} /> : <OrderFigure big={fmt(o.totals.grand)} label="paid in full" tone="good" pct={100} />) : undefined;
   const pin = (id: string, extra?: ReactNode) => <span className="cc-actions">{extra}<PanelActions id={id} /></span>;
   const supplierOf = new Map<string, string>(orders.map((o): [string, string] => [o.id, o.supplier_name]));
   const recent = delivered.slice().sort((a, b) => (b.delivered_on ?? "").localeCompare(a.delivered_on ?? ""));
@@ -174,7 +176,7 @@ async function HomePage() {
   const panels: BoardCard[] = [
     { id: "home-open", label: "Open orders", node: (
       <CollapsibleCard id="home-open" heading="Open orders" hint={plural(open.length, "order")} aside={pin("home-open", <Link href="/orders">Orders</Link>)}>
-        {orderList(open.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: o.totals.grand > 0 ? (o.totals.net > 0 ? <OrderFigure big={fmt(o.totals.net)} label={o.totals.net < o.totals.grand ? `owed of ${fmt(o.totals.grand)}` : "still owed"} pct={Math.round(((o.totals.grand - o.totals.net) / o.totals.grand) * 100)} /> : <OrderFigure big={fmt(o.totals.grand)} label="paid in full" tone="good" pct={100} />) : undefined })), "Nothing in the pipeline.")}
+        {orderList(open.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: balanceFigure(o) })), "Nothing in the pipeline.")}
       </CollapsibleCard>
     ) },
     { id: "home-reorder", label: "Reorder soon", node: (
@@ -279,7 +281,7 @@ async function HomePage() {
     ) },
     { id: "home-owed", label: "Still owed", node: (
       <CollapsibleCard id="home-owed" heading="Still owed" hint={fmt(owed)} aside={pin("home-owed", <Link href="/finances">Finances</Link>)}>
-        {orderList(owing.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: fmt(o.totals.net) })), "Every active order is paid in full.")}
+        {orderList(owing.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: balanceFigure(o) })), "Every active order is paid in full.")}
       </CollapsibleCard>
     ) },
     { id: "home-due30", label: "Due in 30 days", node: (
