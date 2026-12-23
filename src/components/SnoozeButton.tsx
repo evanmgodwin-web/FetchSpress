@@ -8,7 +8,7 @@ import { DEFAULT_SNOOZE_DAYS, SNOOZE_CHOICES, SNOOZE_KEY as KEY, readLastSnooze,
 import { useToast } from "@/components/Toast";
 
 /**
- * Snooze / Unsnooze on a Reorder soon row (decision 248). Snooze is a quiet clock icon in its own reserved column, shown when the row is hovered or focused; it opens a short app-drawn menu of lengths; the last one used is remembered on this
+ * Snooze / Unsnooze on a Reorder soon row (decision 248). Snooze is a quiet clock icon at the row's right edge: when the row is hovered or focused its button slides gently left to make room for it; it opens a short app-drawn menu of lengths; the last one used is remembered on this
  * device and listed first. Unsnooze is a plain button. Both save for the whole team and refresh the page.
  */
 export function SnoozeButton({ productId, cartons, snoozed }: { productId: string; cartons: number; snoozed?: boolean }) {
@@ -75,8 +75,8 @@ export function SnoozeButton({ productId, cartons, snoozed }: { productId: strin
       </button>
       {err && <span className="small" role="alert" style={{ color: "var(--bad)" }}>{err}</span>}
       {open && typeof document !== "undefined" && createPortal(
-        <div ref={menu} id={id} role="menu" aria-label="Snooze for" className="rowmenu" style={{ right: pos?.right ?? 8, top: pos?.top ?? 0 }} onKeyDown={onKey}>
-          {ordered.map((c) => <button key={c.days} type="button" role="menuitem" className="rmitem" onClick={() => choose(c.days)}><span>{c.label}</span>{c.days === last && <span className="small muted">last used</span>}</button>)}
+        <div ref={menu} id={id} role="menu" aria-label="Snooze for" className="rowmenu sortmenu snoozemenu" style={{ right: pos?.right ?? 8, top: pos?.top ?? 0 }} onKeyDown={onKey}>
+          {ordered.map((c) => <button key={c.days} type="button" role="menuitem" className="rmitem smitem" onClick={() => choose(c.days)}><span>{c.label}</span>{c.days === last && <span className="small muted">last used</span>}</button>)}
         </div>,
         document.body,
       )}

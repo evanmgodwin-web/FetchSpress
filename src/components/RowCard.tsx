@@ -14,7 +14,7 @@ import { SwipeSnooze } from "@/components/SwipeSnooze";
  * - `leading` is a picture at the far left (a product thumbnail or an Avatar), centred on the row.
  * - `action` is a primary button at the far right, after the figure (a Link with className "btn primary"). Every row of a list gives the same
  *   wording length so the buttons line up; they share one fixed width.
- * - `slot` is a small quiet control after the action in its own reserved column, so the buttons keep their alignment (the snooze clock, decision 248).
+ * - `slot` is a small quiet control at the row's right edge that appears when the row is hovered or focused, while the figure and action slide gently left to make room (the snooze clock, decision 248). Nothing is reserved when it is hidden.
  * - `swipe` makes the row swipe left on touch screens to snooze that product (decision 248).
  * - `href` makes the whole card a link (the lead is the link, stretched over the card). Without it the card is plain.
  */

@@ -1574,13 +1574,20 @@ a.ocard,.kcard{gap:0}
 .pcard .pcardmenu{margin:0 -6px 0 auto}
 .pstock{padding-bottom:14px}
 
-/* Snooze on Reorder soon rows (decision 248): a clock icon in its own column, shown on hover or focus; on touch the row swipes instead. */
-.rc-snooze{flex:none;width:34px;display:flex;justify-content:center}
-.snz{width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .12s}
+/* Snooze on Reorder soon rows (decision 248): a clock icon at the row's right edge. On hover or focus the figure and button slide gently left to
+   make room for it; on touch the row swipes instead. Nothing is reserved while it is hidden, so every row's button sits at the same right edge. */
+.rc-snooze{position:absolute;right:14px;top:50%;margin-top:-16px;width:32px;height:32px;display:flex;justify-content:center;align-items:center}
+.rc-slide{position:relative}
+.rc-snooze{pointer-events:none}.rowcard:hover .rc-snooze,.rowcard:focus-within .rc-snooze{pointer-events:auto}
+.rowcard:has(.rc-snooze) .rc-figure,.rowcard:has(.rc-snooze) .rc-action{transition:transform .22s ease}
+@media(hover:hover){.rowcard:hover:has(.rc-snooze) .rc-figure,.rowcard:hover:has(.rc-snooze) .rc-action,.rowcard:focus-within:has(.rc-snooze) .rc-figure,.rowcard:focus-within:has(.rc-snooze) .rc-action,.rowcard:has(.snz[aria-expanded="true"]) .rc-figure,.rowcard:has(.snz[aria-expanded="true"]) .rc-action{transform:translateX(-44px)}}
+.snz{box-sizing:border-box;width:32px;height:32px;min-height:0;min-width:0;padding:0;margin:0;border-radius:50%;border:0;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .18s ease,background .12s}
+.snz svg{display:block;flex:none}
 .rowcard:hover .snz,.snz:focus-visible,.snz[aria-expanded="true"]{opacity:1}
 .snz:hover,.snz[aria-expanded="true"]{background:var(--sand);color:var(--accent)}
 .snz:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @media(hover:none){.rc-snooze{display:none}}
+.snoozemenu{min-width:190px}.snoozemenu .smitem .small{font-weight:400}
 .rowcard.rc-swipe{padding:0;overflow:hidden;touch-action:pan-y}
 .rc-slide{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface)}
 .rc-swact{position:absolute;right:0;top:0;bottom:0;width:104px;border:0;background:var(--sand);color:var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
