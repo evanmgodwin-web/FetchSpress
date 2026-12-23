@@ -16,6 +16,7 @@ import { searchAttrs } from "@/lib/liveSearch";
 export function OrderGantt({ orders, currency, today, query = "" }: { orders: BoardOrder[]; currency: string; today: string; query?: string }) {
   const [sel, setSel] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
   const sorted = sortGantt(orders);
   const { rows, scale } = ganttRows(sorted.map((o) => ({ id: o.id, status: o.status, start: o.start, deliveredOn: o.deliveredOn, pace: o.pace })), today);
   const byId = new Map(orders.map((o) => [o.id, o]));
@@ -27,6 +28,22 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
     if (el) el.scrollLeft = Math.max(0, 240 + (scale.todayPos / 100) * (width - 240) - el.clientWidth * 0.4);
   }, [scale.todayPos, width]);
 
+  // The scrollbars are hidden, so a mouse can also drag the chart to move around it (a click without movement still selects).
+  const down = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || !box.current) return;
+    drag.current = { x: e.clientX, y: e.clientY, left: box.current.scrollLeft, top: box.current.scrollTop, moved: false };
+  };
+  const move = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current; const el = box.current;
+    if (!d || !el) return;
+    const dx = e.clientX - d.x; const dy = e.clientY - d.y;
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+    if (!d.moved) { d.moved = true; el.setPointerCapture(e.pointerId); el.classList.add("panning"); }
+    el.scrollLeft = d.left - dx; el.scrollTop = d.top - dy;
+  };
+  const up = () => { box.current?.classList.remove("panning"); };
+  const swallow = (e: React.MouseEvent) => { if (drag.current?.moved) { e.stopPropagation(); e.preventDefault(); } drag.current = null; };
+
   return (
     <>
       <ul className="glegend" aria-label="How to read the chart">
@@ -37,7 +54,8 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
         <li><i className="gk plan" />Supplier estimate</li>
         <li><i className="gk today" />Today</li>
       </ul>
-      <div className="gantt" ref={box} role="group" aria-label="Orders on a time line" tabIndex={0}>
+      <div className="gantt" ref={box} role="group" aria-label="Orders on a time line" tabIndex={0}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClickCapture={swallow}>
         <div className="gwrap" style={{ width }}>
           <div className="grow ghead">
             <div className="glabel muted small">Order</div>
