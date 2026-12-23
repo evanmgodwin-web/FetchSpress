@@ -23,6 +23,7 @@ import { addOrderDocument } from "../document-actions";
 import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
+import { ArrowUpRight, Button } from "@/components/Button";
 import { RecordPaymentForm } from "./RecordPaymentForm";
 
 export const dynamic = "force-dynamic";
@@ -215,7 +216,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
           </section>
 
           <section className="card" id="track-card">
-            <header><h3>Tracking</h3>{order.tracking_url ? <a className="trackbtn sm" href={order.tracking_url} target="_blank" rel="noopener noreferrer">Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg></a> : <span className="muted small">No tracking URL yet</span>}</header>
+            <header><h3>Tracking</h3>{order.tracking_url ? <Button href={order.tracking_url} external size="sm" icon={<ArrowUpRight />}>Track</Button> : <span className="muted small">No tracking URL yet</span>}</header>
             <ActionForm name="orders.setTracking" success="Tracking link saved" className="stack" guard>
               <input type="hidden" name="order_id" value={order.id} />
               <label className="field"><span>Tracking URL</span><input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" /></label>

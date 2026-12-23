@@ -340,12 +340,7 @@ button.statbtn:hover{border-color:var(--accent)}button.statbtn:focus-visible{out
 .ocwrap{position:relative;display:flex;flex-direction:column;min-width:0}
 .ocwrap>a.ocard{flex:1;padding-bottom:58px}
 .ocfoot{position:absolute;left:14px;right:14px;bottom:12px;display:flex;justify-content:flex-end}
-.trackbtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 16px;border-radius:8px;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
-a.trackbtn{background:var(--brown);color:#fff;border:1px solid var(--brown)}a.trackbtn:hover{background:var(--brown-dk);border-color:var(--brown-dk);text-decoration:none}
-.trackbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.trackbtn.sm{min-height:30px;padding:0 10px;font-size:13px}
-button.trackbtn:disabled{background:var(--surface2);color:var(--muted);border:1px solid var(--line);cursor:not-allowed;opacity:.8}
-@media(max-width:1299px){.otable td.sup .avatar{display:none}}
+a@media(max-width:1299px){.otable td.sup .avatar{display:none}}
 /* ---- mobile bottom navigation: three main tabs plus More, with a bottom sheet ---- */
 .morebtn{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:0;min-height:0;padding:6px 1px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
 .morebtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -410,11 +405,18 @@ body{padding-block:0 96px}
 .page{padding:4px 0 24px}
 .alert{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px;font-weight:600}
 .notice{background:var(--good-bg);color:var(--good);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px;font-weight:600}
-a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 16px;border-radius:8px;background:var(--surface2);color:var(--ink);font-weight:600;font-size:14px;text-decoration:none;border:1px solid transparent;white-space:nowrap}
-a.btn:hover{background:var(--accent-soft);text-decoration:none}
-a.btn.primary{background:var(--accent);color:var(--accent-ink)}a.btn.primary:hover{background:var(--accent-dk)}
+/* The one button (decision 222; component src/components/Button.tsx). Variants: secondary (the default: green stroke, white fill, green text), primary (green fill), action (brown fill, the main action on each record, decision 220). Optional trailing icon; a disabled version for each. */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 16px;border-radius:8px;background:var(--surface);color:var(--accent);font-weight:600;font-size:14px;text-decoration:none;border:1px solid var(--accent);white-space:nowrap;cursor:pointer}
+.btn:hover{background:var(--accent-soft);color:var(--accent);text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.btn.primary:hover{background:var(--accent-dk);border-color:var(--accent-dk);color:var(--accent-ink)}
 /* Record action (decision 220): the brown (--brown) button for the main action on each record of a list; the green primary stays for the page's own top-level action */
-a.btn.action,button.action{background:var(--brown);border-color:var(--brown);color:#fffdf9}a.btn.action:hover,button.action:hover{background:var(--brown-dk);border-color:var(--brown-dk);text-decoration:none}
+.btn.action,button.action{background:var(--brown);border-color:var(--brown);color:#fffdf9}.btn.action:hover,button.action:hover{background:var(--brown-dk);border-color:var(--brown-dk);color:#fffdf9;text-decoration:none}
+.btn.sm{min-height:30px;padding:0 12px;font-size:13px}
+.btn svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* Disabled: greyed out, not clickable, still hoverable so its note can say why */
+.btn[aria-disabled="true"],.btn.off{background:var(--surface2);border-color:var(--line);color:var(--muted);opacity:.8;cursor:not-allowed}
+.btn[aria-disabled="true"]:hover,.btn.off:hover{background:var(--surface2);color:var(--muted)}
+button.btn:disabled{background:var(--surface2);border-color:var(--line);color:var(--muted);opacity:.8;cursor:not-allowed}
 a.btn.disabled,span.btn.disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
 .pagehead .btn.primary,.pagehead button.primary{position:relative}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -468,9 +470,8 @@ tr.void td{opacity:.55;text-decoration:line-through}
 /* order table rows: the order number link covers the row */
 .otable tbody tr{position:relative}
 .otable a.rowlink::after{content:"";position:absolute;inset:0}
-.otable .trackbtn,.ocfoot .trackbtn{position:relative;z-index:1}
+.otable .btn,.ocfoot .btn{position:relative;z-index:1}
 .otable td [data-tip]{position:relative;z-index:1}
-span.trackbtn.off{background:var(--surface2);color:var(--muted);border:1px solid var(--line);opacity:.8;cursor:not-allowed}
 .sheetlist a.sheetlink{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 10px;border-radius:12px;color:var(--ink);font-size:16px;font-weight:600;text-decoration:none}
 .sheetlist a.sheetlink:hover{background:var(--surface2)}
 .sheetlist a.sheetlink[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}

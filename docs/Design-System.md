@@ -63,15 +63,17 @@ On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens
 - **Tasks:** Open and On hold tasks use `ReorderList`; the order is shared by the workspace and saved in the database (`tasks.sort_order`, `reorder_tasks()`). New tasks go to the bottom. Completed tasks are not re-orderable.
 - **Do not** build another drag-and-drop, and do not make rows draggable by their whole surface (buttons and fields inside must keep working).
 
-## Button hierarchy (decision 220)
+## Button hierarchy (decisions 220 and 222)
 
-Three weights, so the eye always knows what the page's one big action is:
+There is one button component, `Button` (`src/components/Button.tsx`), with three variants. Everything that looks like a button uses it (existing `btn` / `btn primary` links render the same, from the same CSS, and are moved over as they are touched).
 
-- **Green primary** (`btn primary`, `button.primary`): the page's own top-level action, one per page, two or three at most. Examples: New order or New product in the page header, Save on a form, Record payment. Never repeated down a list.
-- **Brown record action** (`btn action`, `button.action`; the espresso brown `--brown`, hover `--brown-dk`): the main action on each record when a page shows the same action on many records, such as New Order / View Order on every Reorder soon row. It is the "primary" of that record, so it is the one button a row gets. If a row needs more, the rest go in its overflow menu.
-- **Plain** (`btn`, `button`): everything else (Cancel, Keep, secondary choices).
+- **Secondary** (the default): green stroke, white fill, green text. Cancel, Edit, Import, Track, and any other button that is not the main thing on the page or the record.
+- **Primary** (`variant="primary"`): filled green. The page's own top-level action: one per page, two or three at most (New order or New product in the page header, Save on a form, Record payment). Never repeated down a list.
+- **Action** (`variant="action"`): filled brown (`--brown`, hover `--brown-dk`). The main action on each record when a page repeats the same action on many records (New Order / View Order on every Reorder soon row, Break carton on Inventory rows). It is the "primary" of that record; a row gets one, and anything else goes in its overflow menu.
 
-A page that has both uses green for the top-level action and brown on the records. Rows in a list use `RowCard`'s `action` slot or a table cell with `btn action`; same-width buttons down a column so they line up. Used so far on: Reorder soon rows (New Order / View Order), Orders (Track, table and cards; its disabled version is the same button greyed out, with the same trailing arrow, no link), Inventory (Break carton). A static check keeps these on the brown.
+Options on any variant: `icon` (a trailing icon after the label; for a link that opens in a new tab use `<ArrowUpRight />` with `external`), `size="sm"` (compact rows) and `disabled` (greyed out, not clickable, with `tip` saying why, for example Track without a tracking URL: the same button, same trailing arrow, `aria-disabled`). A button with `href` is a link; without it, a real `<button>` (`type`, `onClick`, `buttonRef`).
+
+Rows of a list share one fixed width for the action button so they line up down the list (`RowCard`'s `action` slot). A static check keeps the Reorder soon rows, Track and Break carton on this component. Plain `<button>` elements that are not yet `Button` still use the older grey default until they are moved over.
 
 ## Colour and containers (the Studio skin, decisions 188 and 189)
 
