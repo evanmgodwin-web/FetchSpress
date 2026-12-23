@@ -165,12 +165,12 @@ async function HomePage() {
 
   const panels: BoardCard[] = [
     { id: "home-open", label: "Open orders", node: (
-      <CollapsibleCard id="home-open" heading="Open orders" hint={plural(open.length, "order")} aside={pin("home-open", <Link href="/orders">Open Orders</Link>)}>
+      <CollapsibleCard id="home-open" heading="Open orders" hint={plural(open.length, "order")} aside={pin("home-open", <Link href="/orders">Orders</Link>)}>
         {orderList(open.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: o.totals.net > 0 ? fmt(o.totals.net) : undefined })), "Nothing in the pipeline.")}
       </CollapsibleCard>
     ) },
     { id: "home-reorder", label: "Reorder soon", node: (
-      <CollapsibleCard id="home-reorder" heading="Reorder soon" aside={pin("home-reorder", <Link href="/inventory">Open Inventory</Link>)} hint={onOrderNow.length ? `${plural(needs.length, "product")} · ${onOrderNow.length} on order` : plural(needs.length, "product")}>
+      <CollapsibleCard id="home-reorder" heading="Reorder soon" aside={pin("home-reorder", <Link href="/inventory">Inventory</Link>)} hint={onOrderNow.length ? `${plural(needs.length, "product")} · ${onOrderNow.length} on order` : plural(needs.length, "product")}>
         {needs.length ? (
           <RowCardList>
             {needs.map((l) => {
@@ -205,7 +205,7 @@ async function HomePage() {
       </CollapsibleCard>
     ) },
     { id: "home-finishing", label: "Finishing soon", node: (
-      <CollapsibleCard id="home-finishing" heading="Finishing soon" hint={plural(soon.length, "order")} aside={pin("home-finishing", <Link href="/orders">Open Orders</Link>)}>
+      <CollapsibleCard id="home-finishing" heading="Finishing soon" hint={plural(soon.length, "order")} aside={pin("home-finishing", <Link href="/orders">Orders</Link>)}>
         {soon.length ? (
           <RowCardList>
             {soon.map(({ o, r }) => (
@@ -238,22 +238,22 @@ async function HomePage() {
       />
     ) },
     { id: "home-freight", label: "Freight to record", node: (
-      <CollapsibleCard id="home-freight" heading="Freight to record" hint={plural(noFreight.length, "order")} aside={pin("home-freight", <Link href="/orders">Open Orders</Link>)}>
+      <CollapsibleCard id="home-freight" heading="Freight to record" hint={plural(noFreight.length, "order")} aside={pin("home-freight", <Link href="/orders">Orders</Link>)}>
         {orderList(noFreight.map((o) => ({ o, detail: <>total may be understated</>, right: undefined })), "Freight is recorded on every active order.")}
       </CollapsibleCard>
     ) },
     { id: "home-cycle", label: "Average cycle time", node: (
-      <CollapsibleCard id="home-cycle" heading="Average cycle time" hint={avgCycle === null ? undefined : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`} aside={pin("home-cycle", <Link href="/orders">Open Orders</Link>)}>
+      <CollapsibleCard id="home-cycle" heading="Average cycle time" hint={avgCycle === null ? undefined : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`} aside={pin("home-cycle", <Link href="/orders">Orders</Link>)}>
         {orderList(recent.map((o) => ({ o, detail: <>delivered {fmtDate(o.delivered_on!)}</>, right: `${cycle(o)} day${cycle(o) === 1 ? "" : "s"}` })), "No deliveries yet, so there is no average.")}
       </CollapsibleCard>
     ) },
     { id: "home-owed", label: "Still owed", node: (
-      <CollapsibleCard id="home-owed" heading="Still owed" hint={fmt(owed)} aside={pin("home-owed", <Link href="/finances">Open Finances</Link>)}>
+      <CollapsibleCard id="home-owed" heading="Still owed" hint={fmt(owed)} aside={pin("home-owed", <Link href="/finances">Finances</Link>)}>
         {orderList(owing.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: fmt(o.totals.net) })), "Every active order is paid in full.")}
       </CollapsibleCard>
     ) },
     { id: "home-due30", label: "Due in 30 days", node: (
-      <CollapsibleCard id="home-due30" heading="Due in 30 days" hint={fmt(R.sum30)} aside={pin("home-due30", <Link href="/finances">Open Finances</Link>)}>
+      <CollapsibleCard id="home-due30" heading="Due in 30 days" hint={fmt(R.sum30)} aside={pin("home-due30", <Link href="/finances">Finances</Link>)}>
         {R.past.length + R.n30.length ? (
           <>
             <p className="muted small" style={{ marginBottom: 8 }}>{fmt(R.sum30)} across {plural(R.n30.length, "order")}{R.past.length ? ` · ${fmt(R.sumPast)} already past due` : ""}</p>
