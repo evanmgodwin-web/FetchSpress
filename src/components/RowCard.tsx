@@ -11,13 +11,15 @@ import type { ReactNode } from "react";
  * - `meta` is the muted second line. Links inside it stay clickable.
  * - `figure` is the one thing at the right: an amount, a count of days, or a Chip. Leave it out and the row simply has no right side.
  * - `leading` is a picture at the far left (a product thumbnail or an Avatar), centred on the row.
+ * - `action` is a primary button at the far right, after the figure (a Link with className "btn primary"). Every row of a list gives the same
+ *   wording length so the buttons line up; they share one fixed width.
  * - `href` makes the whole card a link (the lead is the link, stretched over the card). Without it the card is plain.
  */
 export function RowCardList({ children }: { children: ReactNode }) {
   return <ul className="rowcards">{children}</ul>;
 }
 
-export function RowCard({ lead, mono = false, badge, meta, figure, href, leading }: { lead: ReactNode; mono?: boolean; badge?: ReactNode; meta?: ReactNode; figure?: ReactNode; href?: string; leading?: ReactNode }) {
+export function RowCard({ lead, mono = false, badge, meta, figure, action, href, leading }: { lead: ReactNode; mono?: boolean; badge?: ReactNode; meta?: ReactNode; figure?: ReactNode; action?: ReactNode; href?: string; leading?: ReactNode }) {
   const name = <span className={mono ? "mono rc-name" : "rc-name"}>{lead}</span>;
   return (
     <li className={`rowcard${href ? " linked" : ""}`}>
@@ -27,6 +29,7 @@ export function RowCard({ lead, mono = false, badge, meta, figure, href, leading
         {meta && <div className="rc-meta muted small">{meta}</div>}
       </div>
       {figure !== undefined && figure !== null && <div className="rc-figure">{figure}</div>}
+      {action && <div className="rc-action">{action}</div>}
     </li>
   );
 }
