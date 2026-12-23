@@ -1647,3 +1647,39 @@ a.scard{gap:0;padding:16px 18px 0}
 .osuprow{display:flex;align-items:center;gap:10px;margin-top:6px;min-width:0}
 .osuprow .osup{margin-top:0;flex:1;min-width:0}
 .osuprow .docbadge{flex:none}
+
+/* ---- Home metrics card (decision 250) ----
+   The summary tiles in one card: six metrics in a row, each a button with a small icon, the figure large and the open one underlined; the two
+   money figures sit in a green band at the bottom. Clicking a metric does what the tiles always did (open or go to its card). */
+.hmetrics{background:var(--surface);border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin:0 0 16px}
+.hm-top{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.hm-cell{border-radius:0;box-shadow:none;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:0;background:transparent;font:inherit;color:var(--ink);cursor:pointer;min-width:0;padding:16px 18px 14px}
+.hm-top .hm-cell{border-right:1px solid var(--line)}.hm-top .hm-cell:last-child{border-right:0}
+.hm-head{display:flex;align-items:center;gap:7px;width:100%;min-width:0}
+.hm-ico{flex:none;color:var(--accent)}
+.hm-label{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hm-cell b{font-family:var(--serif);font-weight:500;font-size:32px;line-height:1.1}
+.hm-pin{margin-left:auto;flex:none;color:var(--muted)}
+.hm-dot{margin-left:auto;flex:none;width:7px;height:7px;border-radius:50%;background:var(--bad)}
+.hm-top .hm-cell:hover{background:rgba(47,93,80,.05)}
+.hm-top .hm-cell.selected{box-shadow:inset 0 -3px 0 var(--accent)}
+.hm-top .hm-cell.t-alert{background:var(--blush)}.hm-top .hm-cell.t-alert .hm-ico,.hm-top .hm-cell.t-alert .hm-label,.hm-top .hm-cell.t-alert b{color:#8a3a2c}
+.hm-cell:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.hm-money{display:grid;grid-template-columns:1fr 1fr;background:var(--accent);color:#f4efe7}
+.hm-money .hm-cell{color:#f4efe7;padding:16px 22px;flex-direction:row;align-items:center;gap:14px;justify-content:flex-start}
+.hm-money .hm-cell+.hm-cell{border-left:1px solid rgba(244,239,231,.28)}
+.hm-money .hm-head{width:auto;flex-direction:column;align-items:flex-start;gap:2px}
+.hm-money .hm-ico{color:#f4efe7;width:22px;height:22px}
+.hm-money .hm-label{color:rgba(244,239,231,.82)}
+.hm-money .hm-cell b{font-size:28px;margin-left:auto}
+.hm-money .hm-pin{color:rgba(244,239,231,.82)}
+.hm-money .hm-cell:hover{background:rgba(255,255,255,.07)}
+.hm-money .hm-cell.selected{box-shadow:inset 0 -3px 0 #f4efe7}
+@media(max-width:1100px){.hm-top{grid-template-columns:repeat(3,minmax(0,1fr))}.hm-top .hm-cell{border-bottom:1px solid var(--line)}.hm-top .hm-cell:nth-child(3n){border-right:0}.hm-top .hm-cell:nth-last-child(-n+3){border-bottom:0}}
+@media(max-width:600px){.hm-top{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-top .hm-cell:nth-child(3n){border-right:1px solid var(--line)}.hm-top .hm-cell:nth-child(2n){border-right:0}.hm-top .hm-cell:nth-last-child(-n+3){border-bottom:1px solid var(--line)}.hm-top .hm-cell:nth-last-child(-n+2){border-bottom:0}.hm-money{grid-template-columns:1fr}.hm-money .hm-cell+.hm-cell{border-left:0;border-top:1px solid rgba(244,239,231,.28)}.hm-cell b{font-size:28px}}
+.hm-money .hm-cell{display:grid;grid-template-columns:auto 1fr auto;column-gap:14px;row-gap:0;align-items:center}
+.hm-money .hm-head{display:contents}
+.hm-money .hm-ico{grid-column:1;grid-row:1/3}
+.hm-money .hm-label{grid-column:2;grid-row:1;align-self:end}
+.hm-money .hm-cell b{grid-column:2;grid-row:2;margin-left:0;align-self:start}
+.hm-money .hm-pin{grid-column:3;grid-row:1}

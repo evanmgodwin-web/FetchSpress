@@ -152,8 +152,6 @@ async function HomePage() {
     { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", tone: "good", panel: "home-cycle" },
     { id: "owed", label: "Still owed", value: fmt(owed), sub: "across active orders", tone: "warn", panel: "home-owed" },
     { id: "due30", label: "Due in 30 days", value: fmt(R.sum30), sub: "projected product balances", tone: "info", panel: "home-due30" },
-    // To-do has no card of its own to open: its tile takes the person down to the To-do card, which is always on Home (decision 193)
-    ...(tasks ? [{ id: "todo", label: "To-do", value: tasks.filter((t) => t.status === "open").length, sub: tasks.some((t) => t.status === "on_hold") ? `open tasks, ${tasks.filter((t) => t.status === "on_hold").length} on hold` : "open tasks", tone: "good", panel: "home-todo" }] : []),
   ];
 
   // A card for a plain list of orders: each row is the order, its supplier and a line of detail, with a figure at the right.

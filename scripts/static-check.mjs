@@ -430,6 +430,12 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(/SwipeSnooze/.test(rc) && /rc-snooze/.test(rc), "RowCard supports the snooze slot and swipe");
   check(/className="snz"/.test(readFileSync("src/components/SnoozeButton.tsx", "utf8")) && /\.rowcard:hover \.snz/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze clock shows on row hover and focus");
 }
+{
+  const hb = readFileSync("src/components/HomeBoard.tsx", "utf8");
+  const hp = readFileSync("src/app/(app)/home/page.tsx", "utf8");
+  check(/className="hmetrics"/.test(hb) && /const MONEY = \["owed", "due30"\]/.test(hb), "Home metrics are one card with the money figures in a band");
+  check(!/id: "todo"/.test(hp), "the To-do metric tile is removed");
+}
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 
