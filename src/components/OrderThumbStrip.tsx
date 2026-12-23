@@ -82,7 +82,7 @@ export function OrderThumbStrip({ thumbs, orderNumber, href, compact = false }: 
         {thumbs.items.slice(0, shown).map((it, i) => <Pic key={i} it={it} />)}
         {more > 0 && <span className="thumbmore">+{more}</span>}
       </div>
-      <span className="ocount">{count}</span>
+      {!compact && <span className="ocount">{count}</span>}
       {typeof document !== "undefined" && createPortal(
         <div style={{ display: "contents" }} onClick={(e) => e.stopPropagation()}>
           {hover && (
