@@ -2,15 +2,14 @@ import Link from "next/link";
 import type { MouseEventHandler, ReactNode, Ref } from "react";
 
 /**
- * The one button (decision 222; Design System, "Button hierarchy"). Everything that looks like a button is this component, in one of three variants:
+ * The one button (decision 222; Design System, "Button hierarchy"). Everything that looks like a button is this component, in one of two variants:
  *  - `secondary` (the default): green stroke, white fill, green text.
  *  - `primary`: filled green, the page's own top-level action.
- *  - `action`: filled brown, the main action on each record of a list.
  * Any variant can have a trailing icon (`icon`, for example `<ArrowUpRight />` for a link that opens in a new tab) and a disabled version
  * (greyed out, not clickable, and `tip` says why). It renders a link when `href` is given, otherwise a real button.
  * Server-safe: no state.
  */
-export type ButtonVariant = "secondary" | "primary" | "action";
+export type ButtonVariant = "secondary" | "primary";
 
 type Props = {
   variant?: ButtonVariant;

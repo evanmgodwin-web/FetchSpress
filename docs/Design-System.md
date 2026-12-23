@@ -63,17 +63,18 @@ On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens
 - **Tasks:** Open and On hold tasks use `ReorderList`; the order is shared by the workspace and saved in the database (`tasks.sort_order`, `reorder_tasks()`). New tasks go to the bottom. Completed tasks are not re-orderable.
 - **Do not** build another drag-and-drop, and do not make rows draggable by their whole surface (buttons and fields inside must keep working).
 
-## Button hierarchy (decisions 220 and 222)
+## Button hierarchy (decisions 220, 222 and 225)
 
-There is one button component, `Button` (`src/components/Button.tsx`), with three variants. Everything that looks like a button uses it (existing `btn` / `btn primary` links render the same, from the same CSS, and are moved over as they are touched).
+There is one button component, `Button` (`src/components/Button.tsx`), with two variants. Everything that looks like a button uses it.
 
-- **Secondary** (the default): green stroke, white fill, green text. Cancel, Edit, Import, Track, and any other button that is not the main thing on the page or the record.
+- **Secondary** (the default): green stroke, white fill, green text. Every ordinary button, including the one repeated on each record of a list (New Order / View Order on Reorder soon rows, Track on Orders, Break carton on Inventory), Cancel, Edit and Import.
 - **Primary** (`variant="primary"`): filled green. The page's own top-level action: one per page, two or three at most (New order or New product in the page header, Save on a form, Record payment). Never repeated down a list.
-- **Action** (`variant="action"`): filled brown (`--brown`, hover `--brown-dk`). The main action on each record when a page repeats the same action on many records (New Order / View Order on every Reorder soon row, Break carton on Inventory rows). It is the "primary" of that record; a row gets one, and anything else goes in its overflow menu.
 
-Options on any variant: `icon` (a trailing icon after the label; for a link that opens in a new tab use `<ArrowUpRight />` with `external`), `size="sm"` (compact rows) and `disabled` (greyed out, not clickable, with `tip` saying why, for example Track without a tracking URL: the same button, same trailing arrow, `aria-disabled`). A button with `href` is a link; without it, a real `<button>` (`type`, `onClick`, `buttonRef`).
+Brown was tried for the repeated per-record action (decision 220) and dropped (decision 225): per-record buttons are secondary like all the others.
 
-Rows of a list share one fixed width for the action button so they line up down the list (`RowCard`'s `action` slot). A static check keeps the Reorder soon rows, Track and Break carton on this component. Plain `<button>` elements that are not yet `Button` still use the older grey default until they are moved over.
+Options: `icon` (a trailing icon after the label; for a link that opens in a new tab use `<ArrowUpRight />` with `external`), `size="sm"` (compact rows) and `disabled` (greyed out, not clickable, with `tip` saying why, for example Track without a tracking URL: the same button, same trailing arrow, `aria-disabled`). A button with `href` is a link; without it, a real `<button>` (`type`, `onClick`, `buttonRef`).
+
+Rows of a list share one fixed width for the action button so they line up down the list (`RowCard`'s `action` slot). Plain `<button>` elements not yet moved to `Button` still use the older grey default.
 
 ## Colour and containers (the Studio skin, decisions 188 and 189)
 
