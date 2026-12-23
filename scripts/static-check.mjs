@@ -173,6 +173,7 @@ for (const f of srcFiles) {
   check(readFileSync(join(root, 'src', 'components', 'OrderBoard.tsx'), 'utf8').includes('changeOrderStatus') && readFileSync(join(root, 'src', 'components', 'OrderBoard.tsx'), 'utf8').includes('onDrop') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'OrdersBoard.tsx'), 'utf8').includes('<LiveSearch'), 'the Orders board can drag orders between columns and has search');
   check(readFileSync(join(root, 'src', 'app', '(app)', 'orders', '[id]', 'RecordPaymentForm.tsx'), 'utf8').includes('in_production') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', '[id]', 'page.tsx'), 'utf8').includes('<RecordPaymentForm'), 'a payment on a Pending order asks to move it to In production');
   check(readFileSync(join(root, 'src', 'components', 'CapturePhone.tsx'), 'utf8').includes('capture_remove_photo'), 'the phone capture page can remove a photo');
+  check(home.includes('loadOnOrder') && readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8').includes('loadOnOrder') && readFileSync(join(root, 'src', 'app', '(app)', 'catalogue', 'page.tsx'), 'utf8').includes('OnOrderChip'), 'a low product on an In production or Shipped order shows as On order, not Reorder');
   check(readFileSync(join(root, 'src', 'lib', 'orderGantt.ts'), 'utf8').includes('ganttRows') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8').includes('view === "gantt"'), 'the Orders page has a Gantt chart');
   check(!/selcol/.test(cat) && /\.listpage>\.dtwrap/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'Catalogue has no reserved checkbox column and list pages scroll DataTable wrappers');
   const strayTables = srcFiles.filter((f) => !f.endsWith('DataTable.tsx') && /<table[\s>]/.test(readFileSync(f, 'utf8')));
@@ -180,7 +181,7 @@ for (const f of srcFiles) {
   const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
   check(!/\.otable(?:\.[\w-]+)* (?:th|td)\b[^{]*\{[^}]*padding/.test(css), 'table cell padding is set only in the .dtable block');
   check(home.includes('<RowCardList>') && !home.includes('className="plain"'), 'Home lists use the row card');
-  check(/tone: reorder\.length \? "alert"/.test(home), 'Reorder soon is red only when something needs reordering');
+  check(/tone: needs\.length \? "alert"/.test(home), 'Reorder soon is red only when something needs reordering');
   check(!/id: "freight"[^\n]*tone: "(violet|alert)"/.test(home), 'Freight to record is not red');
   check(todo.includes('<ReorderList'), 'Open and On hold tasks can be rearranged');
 }

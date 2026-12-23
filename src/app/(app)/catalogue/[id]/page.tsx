@@ -28,6 +28,8 @@ import { MARGIN_TIP, type LatestOrderLine, type PriceIn } from "@/lib/margin";
 import { TREND_RANGES, trendWindow, unitBuckets, type TrendRow } from "@/lib/trends";
 import { orderTotals } from "@/lib/totals";
 import { requireWorkspace } from "@/lib/workspace";
+import { isCovered, loadOnOrder } from "@/lib/onOrder";
+import { OnOrderChip } from "@/components/OnOrderChip";
 import { setProductImage } from "../image-actions";
 import { addProductAttachment } from "../attachment-actions";
 import { timedPage } from "@/lib/timingPage";
@@ -75,6 +77,8 @@ async function ProductPage({ params, searchParams }: {
   const priced = new Set(allPrices.map((p) => p.supplier_id));
   const available = suppliers.filter((s) => !s.archived_at && !priced.has(s.id));
   const level = levelRes.error ? null : (levelRes.data as { cartons_on_hand: number; stock_status: string } | null);
+  // A low product that an In production or Shipped order covers shows as On order (decision 218).
+  const lowOnOrder = level && (level.stock_status === "reorder" || level.stock_status === "out") ? (await loadOnOrder(supabase, ws, [id], todayIn(workspace.timezone))).covered.get(id) : undefined;
   const msrp = num(product.msrp);
   let imageUrl: string | null = null;
   if (product.primary_image_file_id) {
@@ -186,7 +190,7 @@ async function ProductPage({ params, searchParams }: {
       <div className="pagehead">
         <div>
           <h1>{product.name}{product.archived_at && <> <Chip>Archived</Chip></>}</h1>
-          <p className="muted"><span className="mono">{product.sku}</span>{level && <> · <Link href="/inventory">{level.cartons_on_hand} carton{level.cartons_on_hand === 1 ? "" : "s"} on hand</Link></>}</p>
+          <p className="muted"><span className="mono">{product.sku}</span>{level && <> · <Link href="/inventory">{level.cartons_on_hand} carton{level.cartons_on_hand === 1 ? "" : "s"} on hand</Link></>}{level && isCovered(lowOnOrder) && <> · <OnOrderChip o={lowOnOrder} out={level.cartons_on_hand <= 0} /></>}</p>
         </div>
         <div className="row">
           <Link className="btn primary" href={`/orders/new?product=${id}`}><ButtonIcon name="neworder" />New order</Link>

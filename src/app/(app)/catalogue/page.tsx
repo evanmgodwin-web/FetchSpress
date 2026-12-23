@@ -23,6 +23,9 @@ import { PageInfo, Pagination } from "@/components/Pagination";
 import { chunk, pagingHref, parsePaging } from "@/lib/paging";
 import { productImageUrls } from "@/lib/thumbs";
 import { requireWorkspace } from "@/lib/workspace";
+import { isCovered, loadOnOrder, type OnOrder } from "@/lib/onOrder";
+import { OnOrderChip } from "@/components/OnOrderChip";
+import { todayIn } from "@/lib/forecast";
 import { parseShow } from "@/lib/productShow";
 import { BulkBar } from "@/components/ProductSelection";
 import { RowSelect, SelectAll, SelectionProvider } from "@/components/TableSelection";
@@ -35,11 +38,12 @@ type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boole
 // Depends on the signed-in user and on runtime environment variables, so never prerender at build time.
 export const dynamic = "force-dynamic";
 
-function StockTag({ lv }: { lv: Level | undefined }) {
+/** The stock tag. A low product that an In production or Shipped order covers reads "On order · PO-…" instead of the red Reorder (decision 218). */
+function StockTag({ lv, on }: { lv: Level | undefined; on?: OnOrder }) {
   if (!lv) return null;
   if (lv.stock_status === "none") return <Chip>No stock recorded</Chip>;
-  if (lv.stock_status === "out") return <Chip tone="bad">Out of stock · reorder</Chip>;
-  if (lv.stock_status === "reorder") return <Chip tone="bad">Reorder</Chip>;
+  if (lv.stock_status === "out") return isCovered(on) ? <OnOrderChip o={on} out /> : <Chip tone="bad">Out of stock · reorder</Chip>;
+  if (lv.stock_status === "reorder") return isCovered(on) ? <OnOrderChip o={on} /> : <Chip tone="bad">Reorder</Chip>;
   return <Chip tone="good">In stock</Chip>;
 }
 
@@ -110,6 +114,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   // inventory_levels comes from the inventory migration; if it is not applied yet the column just shows a dash.
   const levelRows: Level[] = levelChunks.flatMap((r) => (r.error ? [] : ((r.data ?? []) as Level[])));
   const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));
+  const oo = await loadOnOrder(supabase, workspace.id, levelRows.filter((l) => l.stock_status === "reorder" || l.stock_status === "out").map((l) => l.product_id), todayIn(workspace.timezone));
 
   // Each product's suppliers, in the order their prices were added (archived prices are left out), for the Supplier column.
   const supplierNames = new Map<string, string>((supplierRes.data ?? []).map((x): [string, string] => [x.id as string, x.name as string]));
@@ -185,7 +190,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                       <td className="sup"><SupplierCell names={suppliersOf.get(p.id) ?? []} /></td>
                       <td className="num">{p.msrp == null ? "—" : money.format(Number(p.msrp))}</td>
                       <td className="num stockcol">{lv ? stockLabel(lv.cartons_on_hand) : "—"}</td>
-                      <td><StockTag lv={lv} /></td>
+                      <td><StockTag lv={lv} on={oo.covered.get(p.id)} /></td>
                       <td className="sup c-act">{(() => { const la = lastCell(p.id); return la ? <span tabIndex={0} data-tip={la.tip}>{la.date}<span className="muted small"> · {la.what}</span></span> : "—"; })()}</td>
                       <td className="num menucell"><RowMenu label={`More actions for ${p.name}`} items={rowMenuItems(p.id)} /></td>
                     </tr>
@@ -211,7 +216,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                       {p.archived_at && <Chip>Archived</Chip>}
                       {labelsOf(p.id).length === 0 && <Chip>No category</Chip>}
                     </ChipScroller>
-                    {lv && <div className="tags"><StockTag lv={lv} /></div>}
+                    {lv && <div className="tags"><StockTag lv={lv} on={oo.covered.get(p.id)} /></div>}
                     <div className="psup small"><span className="muted">Supplier</span> <SupplierCell names={suppliersOf.get(p.id) ?? []} /></div>
                     <div className="pfoot"><div><span>MSRP</span><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b></div><div><span>Margin</span><b>{marginPcts.get(p.id) == null ? "—" : `${(marginPcts.get(p.id) as number).toFixed(1)}%`}</b></div><div><span>Last activity</span><b data-tip={lastCell(p.id)?.tip}>{lastCell(p.id)?.date ?? "—"}</b></div><div><span>Cartons</span><b>{lv ? lv.cartons_on_hand : "—"}</b></div></div>
                   </div>
@@ -227,7 +232,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                 <div key={p.id} className={`qvitem${p.archived_at ? " archived" : ""}`} data-qv={p.id} tabIndex={0} aria-label={`Preview ${p.name}`} {...searchAttrs(hay(p), q)}>
                   {images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}
                   <span className="qvtext"><b>{p.name}</b><span className="mono muted small">{p.sku}{lv ? ` · ${lv.cartons_on_hand} on hand` : ""}</span></span>
-                  {p.archived_at ? <Chip>Archived</Chip> : lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? <StockTag lv={lv} /> : null}
+                  {p.archived_at ? <Chip>Archived</Chip> : lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? <StockTag lv={lv} on={oo.covered.get(p.id)} /> : null}
                 </div>
               );
             })}
