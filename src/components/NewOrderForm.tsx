@@ -308,8 +308,9 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
                   </div>
                   <div className="grid3" style={{ marginTop: 8 }}>
                     <label className="field"><span>Quantity</span><input inputMode="numeric" autoFocus={!!start && l.productId === start.product.id} className={inv(`qty:${l.productId}`)} value={l.qty} onChange={(e) => { clr(`qty:${l.productId}`); patch(i, { qty: e.target.value }); }} />{ferr(`qty:${l.productId}`)}</label>
-                    <label className="field"><span>Unit cost {l.defaultCost !== null ? <span className="muted">(default {costFmt(l.defaultCost)})</span> : <span className="muted">(not linked: enter manually)</span>}</span>
-                      <CostInput className={inv(`cost:${l.productId}`)} value={l.cost} onChange={(e) => { clr(`cost:${l.productId}`); patch(i, { cost: e.target.value }); }} />{ferr(`cost:${l.productId}`)}</label>
+                    <label className="field"><span>Unit cost</span>
+                      <CostInput className={inv(`cost:${l.productId}`)} value={l.cost} onChange={(e) => { clr(`cost:${l.productId}`); patch(i, { cost: e.target.value }); }} />{ferr(`cost:${l.productId}`)}
+                      <small className="fieldhint">{l.defaultCost !== null ? `Default ${costFmt(l.defaultCost)}` : "Not linked: enter manually"}</small></label>
                     <div className="field"><span>Line total</span>
                       <div className="num" style={{ textAlign: "left", padding: "7px 0" }}>{qty !== null && c.value !== undefined ? moneyFmt(subtotalCents([{ quantity: qty, unit_cost: c.value }]) / 100, currency) : "—"}</div></div>
                   </div>

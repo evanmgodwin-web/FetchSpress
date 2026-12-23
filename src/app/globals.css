@@ -1457,6 +1457,8 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 @media(prefers-reduced-motion:reduce){.dogscene .rbob.running,.dogscene .runner .logotail{animation:none}}
 body:has(.auth){padding:0}
 
+/* A quiet note under a field (decision 233): fainter and smaller than the label. */
+.fieldhint{font-size:12px;font-weight:400;color:var(--muted);opacity:.7;line-height:1.3}
 /* Side-by-side Home cards (decision 232): the stack is a two-column grid; a card alone in its row spans both columns, two in a row share it and stretch to the taller one. */
 .home-cell{display:flex;flex-direction:column;min-width:0}
 .home-cell>.card{flex:1;margin:0;min-width:0}
