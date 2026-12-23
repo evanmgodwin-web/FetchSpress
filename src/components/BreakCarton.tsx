@@ -3,6 +3,7 @@
 import { Chip } from "@/components/Chip";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { breakCarton, breakCartonQuick, undoBreakQuick, type QuickResult } from "@/app/(app)/inventory/actions";
 import { confetti } from "@/lib/confetti";
 
@@ -65,7 +66,8 @@ export function BreakCarton({ productId, productName, cartons }: { productId: st
         <input type="hidden" name="product_id" value={productId} />
         <button ref={openerRef} type="submit" className="primary" disabled={cartons <= 0} aria-label={`Break one carton of ${productName}`}>Break carton</button>
       </form>
-      {open && (
+      {/* In the page body, not inside the table cell: a cell passes on its no-wrap text, and its sticky column titles would paint over the dialog */}
+      {open && typeof document !== "undefined" && createPortal(
         <>
           <div className="scrim rscrim" onClick={close} />
           <div className="cutbox" role="dialog" aria-modal="true" aria-labelledby="cutTitle">
@@ -104,7 +106,8 @@ export function BreakCarton({ productId, productName, cartons }: { productId: st
               </div>
             )}
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </>
   );
