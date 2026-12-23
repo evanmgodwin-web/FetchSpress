@@ -13,6 +13,8 @@ import { Button } from "@/components/Button";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { isCovered, loadOnOrder, onOrderNote } from "@/lib/onOrder";
+import { ArrivingView } from "@/components/ArrivingView";
+import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { HomeBoard, PanelActions, type BoardCard, type BoardTile } from "@/components/HomeBoard";
 import { summaryEnabled } from "@/lib/aiConfig";
@@ -33,7 +35,7 @@ async function HomePage() {
   const today = todayIn(workspace.timezone);
 
   const aiOn = summaryEnabled();
-  const [orders, projRes, levelsRes, receiptsRes, productsRes, tasksRes, summaryRes] = await Promise.all([
+  const [orders, projRes, levelsRes, receiptsRes, productsRes, tasksRes, summaryRes, historyRes] = await Promise.all([
     loadOrders(supabase, ws),
     supabase.from("projected_payments").select("order_id, order_number, supplier_id, due_on, balance_due").eq("workspace_id", ws),
     supabase.from("inventory_levels").select("product_id, cartons_on_hand, stock_status").eq("workspace_id", ws),
@@ -41,6 +43,7 @@ async function HomePage() {
     supabase.from("products").select("id, name, primary_image_file_id").eq("workspace_id", ws).limit(2000),
     supabase.from("tasks").select("id, title, due_on, status, completed_at, created_at, sort_order").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(500),
     aiOn ? supabase.from("daily_summaries").select("insights, generated_at").eq("workspace_id", ws).eq("summary_date", today).maybeSingle() : Promise.resolve(null),
+    supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", ws).eq("status", "delivered").not("delivered_on", "is", null).limit(2000),
   ]);
   const todaySummary = summaryRes && !summaryRes.error && summaryRes.data ? { insights: summaryRes.data.insights as Insight[], generatedAt: summaryRes.data.generated_at as string } : null;
   const tasks = (tasksRes.error ? null : (tasksRes.data ?? [])) as TaskRow[] | null; // null while the tasks table has not been added to this database yet
@@ -123,8 +126,13 @@ async function HomePage() {
   // Product pictures for the Reorder soon rows (decision 192)
   const fileOf = new Map(((productsRes.data ?? []) as { id: string; primary_image_file_id: string | null }[]).map((p) => [p.id, p.primary_image_file_id]));
   const reorderIds = reorder.map((l) => l.product_id);
-  const wantImages = reorderIds.slice(0, 400);
+  const wantImages = [...new Set([...reorderIds, ...shippedLines.map((l) => l.product_id)])].slice(0, 400);
   const images = await productImageUrls(supabase, ws, wantImages.map((id) => ({ id, primary_image_file_id: fileOf.get(id) ?? null })));
+  // Estimated arrival of each shipped order: the "Typical end" the Orders Gantt draws (start of the cycle plus the supplier's typical cycle).
+  const typical = typicalCycles((historyRes.data ?? []) as CycleSource[]);
+  const arrivalOf = new Map<string, string | null>(shipped.map((o): [string, string | null] => [o.id, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace).projectedEnd]));
+  const orderById = new Map<string, (typeof shipped)[number]>(shipped.map((o): [string, (typeof shipped)[number]] => [o.id, o]));
+  const arrivalLines = shippedLines.filter((l) => orderById.has(l.order_id)).sort((a, b) => (arrivalOf.get(a.order_id) ?? "9999").localeCompare(arrivalOf.get(b.order_id) ?? "9999") || (productName.get(a.product_id) ?? "").localeCompare(productName.get(b.product_id) ?? ""));
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const tiles: BoardTile[] = [
     { id: "open", label: "Open orders", value: open.length, sub: "pending, in production or shipped", tone: "info", panel: "home-open" },
@@ -162,10 +170,26 @@ async function HomePage() {
     ) },
     { id: "home-arriving", label: "Arriving soon", node: (
       <CollapsibleCard id="home-arriving" heading="Arriving soon" hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Open Orders</Link>)}>
-        {orderList(shipped.map((o) => {
-          const a = arriving.get(o.id) ?? { products: 0, units: 0 };
-          return { o, detail: <>{plural(a.products, "product")}, {plural(a.units, "piece")}{o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : ""}</>, right: undefined };
-        }), "Nothing has shipped yet.")}
+        <ArrivingView
+          orders={orderList(shipped.map((o) => {
+            const a = arriving.get(o.id) ?? { products: 0, units: 0 };
+            return { o, detail: <>{plural(a.products, "product")}, {plural(a.units, "piece")}{o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : ""}</>, right: undefined };
+          }), "Nothing has shipped yet.")}
+          products={arrivalLines.length ? (
+            <RowCardList>
+              {arrivalLines.map((l) => {
+                const name = productName.get(l.product_id) ?? "A product";
+                const o = orderById.get(l.order_id)!;
+                const eta = arrivalOf.get(l.order_id);
+                return (
+                  <RowCard key={`${l.order_id}:${l.product_id}`} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
+                    meta={<>{plural(l.quantity, "piece")} on its way · {eta ? (eta < today ? `typical arrival ${fmtDate(eta)} has passed` : `estimated arrival ${fmtDate(eta)}`) : "no estimate yet"} · <Link className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link></>}
+                    action={<Button href={`/orders/${o.id}`}>View Order</Button>} />
+                );
+              })}
+            </RowCardList>
+          ) : <p className="muted">Nothing has shipped yet.</p>}
+        />
       </CollapsibleCard>
     ) },
     { id: "home-owed", label: "Still owed", node: (

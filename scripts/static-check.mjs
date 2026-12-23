@@ -144,6 +144,7 @@ for (const f of srcFiles) {
   check(todo.includes('id="home-todo"'), "Home's to-do card is collapsible");
   const board = readFileSync(join(root, 'src', 'components', 'HomeBoard.tsx'), 'utf8');
   check(board.includes('<ReorderStack'), 'Home cards can be rearranged');
+  check(home.includes('<ArrivingView') && home.includes('projectedEnd') && /products=\{/.test(home), 'Arriving soon has an order view and a product view with the Gantt typical end as the arrival (decision 234)');
   check(home.includes('<HomeBoard') && /id: "arriving"/.test(home) && /id="home-arriving"/.test(home), 'Home has an Arriving soon tile and card');
   for (const id of ['home-open', 'home-owed', 'home-cycle', 'home-freight']) check(home.includes(`id="${id}"`), `Home's ${id} card is collapsible`);
   check(/fs:home-pins/.test(board) && /PanelActions/.test(board) && /aria-pressed/.test(board), 'Home tiles open cards that can be pinned (decision 190)');
