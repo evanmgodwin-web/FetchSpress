@@ -33,6 +33,10 @@ export function ViewToggle({ initial, targetId, listKey, boardHref, ganttHref }:
   const path = usePathname();
   const [view, setView] = useState<View>(initial);
 
+  // The toggle stays mounted when the page under it changes (Table to Gantt through the remembered layout, or the back button), so it
+  // follows the layout the page was built for instead of keeping the one it first mounted with.
+  useEffect(() => { setView(initial); }, [initial]);
+
   // Runs after every render so the wrapper keeps the choice when the page data refreshes underneath it.
   useEffect(() => {
     if (view !== "board" && view !== "gantt") document.getElementById(targetId)?.classList.toggle("cardsview", view === "cards");
