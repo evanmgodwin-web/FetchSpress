@@ -1515,8 +1515,15 @@ a.ocard,.kcard{gap:0}
 .ofoot,.kfoot{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin-top:auto;padding:12px 0;border-top:1px solid var(--line);min-height:53px;font-size:13px;color:var(--muted)}
 .ofoot .ototal .amt,.kfoot b{font-family:var(--serif);font-weight:500;font-size:20px;color:var(--ink)}
 .ofoot .due,.kfoot .due{color:var(--bad);font-weight:600}.ofoot .pass,.kfoot .pass{color:var(--good);font-weight:600}
-.ocwrap>a.ocard{padding:18px 20px 0}.ocfoot{left:20px;right:20px;bottom:6px;gap:12px;align-items:center;justify-content:flex-end}
+.ocwrap>a.ocard{padding:18px 20px 0}.ocfoot{left:20px;right:20px;bottom:13px;gap:10px;align-items:center;justify-content:flex-end}
+/* The Track button and attachment icon sit over the footer's right end, so the total and what is due stack in the room left of them and never run underneath. */
+.ocwrap .ofoot{min-height:66px;padding-right:140px}
+.ocwrap .ofoot .ototal{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ocwrap .ofoot .ototal .amt{white-space:nowrap}
+.ocwrap .ofoot .ototal .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kfoot{flex-wrap:wrap;row-gap:2px}
 .kcard{padding:16px 18px 0}
 :where(html:not([data-look="classic"])) .kcard{border:0;border-radius:16px;box-shadow:var(--shadow)}
 :where(html:not([data-look="classic"])) .kcard:hover{border:0;box-shadow:var(--shadow-lift)}
 .kcard.on{box-shadow:0 0 0 2px var(--accent)}
+.otop .odate{white-space:nowrap}
