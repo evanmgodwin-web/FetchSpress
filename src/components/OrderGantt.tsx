@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Switch } from "@/components/Switch";
 import { Avatar } from "@/components/Avatar";
 import { OrderDrawer, type BoardOrder } from "@/components/OrderBoard";
 import { fmtDate } from "@/lib/format";
@@ -61,7 +62,7 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
         <li><i className="gk today" />Today</li>
       </ul>
       {delivered > 0 && (
-        <label className="gtoggle"><input type="checkbox" checked={hideDone} onChange={(e) => toggleDone(e.target.checked)} />Hide delivered ({delivered})</label>
+        <Switch checked={hideDone} onChange={toggleDone} label="Hide delivered" count={delivered} />
       )}
       </div>
       {sorted.length === 0 && <div className="empty">Every order shown here is delivered. Untick Hide delivered to see them.</div>}

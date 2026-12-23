@@ -1327,8 +1327,6 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 
 /* Orders Gantt chart (decision 215). */
 .gtop{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;flex-wrap:wrap;margin:0 0 10px}
-.gtoggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;flex:none}
-.gtoggle input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
 .glegend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--muted)}
 .glegend li{display:flex;align-items:center;gap:6px}
 .gk{display:inline-block;width:22px;height:8px;border-radius:999px}
@@ -1374,3 +1372,12 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .gend{position:absolute;top:50%;width:2px;height:32px;transform:translate(-1px,-50%);background:var(--ink);opacity:.55;border-radius:1px}
 .gplan{position:absolute;top:50%;width:10px;height:10px;transform:translate(-5px,-50%) rotate(45deg);background:var(--ink);border-radius:2px;z-index:1}
 .grow:hover .gbar.real{filter:brightness(1.06)}
+
+/* Switch (decision 216): an on/off setting that applies as soon as it is flipped. */
+.switch{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;flex:none;min-height:32px}
+.switch:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:999px}
+.swtrack{position:relative;width:36px;height:20px;border-radius:999px;background:var(--line2);transition:background .18s ease;flex:none}
+.swtrack i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(31,42,35,.3);transition:transform .18s ease}
+.switch[aria-checked="true"] .swtrack{background:var(--accent)}
+.switch[aria-checked="true"] .swtrack i{transform:translateX(16px)}
+@media(prefers-reduced-motion:reduce){.swtrack,.swtrack i{transition:none}}
