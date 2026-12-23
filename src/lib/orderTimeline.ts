@@ -1,0 +1,44 @@
+import type { Pace } from "@/lib/orderBoard";
+
+/**
+ * What an order card says about time (decision 242): a small label over one date (the estimate, or the delivery), a progress line against
+ * the supplier's typical cycle, and two words under it. Pure, so the Cards view and the Board use the same words.
+ */
+export type OrderTimeline = {
+  /** "Est. completion", "Est. arrival", "Delivered", "Not started", "Canceled". */
+  label: string;
+  /** The date under the label (ISO), or null when there is none. */
+  date: string | null;
+  /** 0 to 100: how full the line is. */
+  pct: number;
+  /** Where the typical end falls on the line (0 to 100); null for no marker. */
+  marker: number | null;
+  tone: "open" | "over" | "done" | "none";
+  left: string;
+  right: string;
+};
+
+const d = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+
+export function orderTimeline(status: string, p: Pace, deliveredOn: string | null): OrderTimeline {
+  if (status === "canceled") return { label: "Canceled", date: null, pct: 0, marker: null, tone: "none", left: "", right: "" };
+  if (status === "delivered" || deliveredOn) {
+    const taken = p.elapsed;
+    return {
+      label: "Delivered", date: deliveredOn, pct: 100, tone: "done",
+      marker: p.expected && taken ? Math.min(100, Math.round((p.expected / Math.max(taken, 1)) * 100)) : null,
+      left: taken !== null ? d(taken) : "", right: p.expected ? `typical ${p.expected}` : "",
+    };
+  }
+  if (status === "pending" || p.state === "not_started") return { label: "Not started", date: null, pct: 0, marker: null, tone: "none", left: "Waiting to start", right: "" };
+  const shipped = status === "shipped";
+  const date = shipped ? (p.projectedEnd ?? p.plannedEnd) : (p.plannedEnd ?? p.projectedEnd);
+  const e = p.elapsed ?? 0;
+  const over = p.state === "over" && p.expected !== null;
+  return {
+    label: shipped ? "Est. arrival" : "Est. completion", date,
+    pct: p.expected ? Math.max(2, p.pct) : 0, marker: p.expected ? 100 : null, tone: over ? "over" : p.expected ? "open" : "none",
+    left: `${d(e)} in`,
+    right: p.expected === null ? "" : over ? `${d(e - p.expected)} over typical` : `${d(p.expected - e)} left`,
+  };
+}

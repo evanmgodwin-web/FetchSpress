@@ -338,7 +338,7 @@ button.statbtn:hover{border-color:var(--accent)}button.statbtn:focus-visible{out
 @media (prefers-reduced-motion:reduce){.scrim{animation:none}}
 /* ---- order card footer, track button ---- */
 .ocwrap{position:relative;display:flex;flex-direction:column;min-width:0}
-.ocwrap>a.ocard{flex:1;padding-bottom:58px}
+.ocwrap>a.ocard{flex:1;padding-bottom:0}
 .ocfoot{position:absolute;left:14px;right:14px;bottom:12px;display:flex;justify-content:flex-end}
 a@media(max-width:1299px){.otable td.sup .avatar{display:none}}
 /* ---- mobile bottom navigation: three main tabs plus More, with a bottom sheet ---- */
@@ -759,6 +759,8 @@ button.sm{min-height:34px;padding:5px 14px;font-size:13px}
   /* grid-auto-rows keeps every card its natural height: without it the grid squeezes the cards to fit the scroll area */
   .listpage:is(.boardpage,.qvsplit) #viewroot .ocards{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding-bottom:4px}
   .listpage:is(.boardpage,.qvsplit)>.cardgrid{overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding-bottom:4px}
+  /* the Board fills the space under the search row and scrolls inside it; its columns keep their natural height */
+  .listpage:is(.boardpage,.qvsplit)>.kanban{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;scrollbar-width:thin}
   .listpage:is(.boardpage,.qvsplit)>.tablewrap,.listpage:is(.boardpage,.qvsplit)>.dtwrap{overflow:auto}
   /* column titles stay at the top of the scrolling list; same look as before (white, like the card), opaque so rows never show through */
   .listpage:is(.boardpage,.qvsplit)>.dtwrap table th,.listpage:is(.boardpage,.qvsplit) .otable th{position:sticky;top:0;z-index:2;background:var(--surface)}
@@ -1090,7 +1092,9 @@ html:not([data-look="classic"]){
 :where(html:not([data-look="classic"])) .stat b{font-family:var(--serif);font-weight:500;font-size:30px;letter-spacing:-.02em}
 :where(html:not([data-look="classic"])) .stat.t-info,:where(html:not([data-look="classic"])) .stat.t-warn,:where(html:not([data-look="classic"])) .stat.t-good,:where(html:not([data-look="classic"])) .stat.t-violet{border-top:0}
 :where(html:not([data-look="classic"])) a.ocard,:where(html:not([data-look="classic"])) .pcard,:where(html:not([data-look="classic"])) a.scard{border:0;border-radius:20px;box-shadow:var(--shadow);transition:box-shadow .15s,transform .12s}
-:where(html:not([data-look="classic"])) a.ocard:hover,:where(html:not([data-look="classic"])) .pcard:hover,:where(html:not([data-look="classic"])) a.scard:hover{box-shadow:var(--shadow-lift);transform:translateY(-1px);text-decoration:none}
+:where(html:not([data-look="classic"])) .pcard:hover,:where(html:not([data-look="classic"])) a.scard:hover{box-shadow:var(--shadow-lift);transform:translateY(-1px);text-decoration:none}
+/* Order cards lift with the shadow only: moving the card under a still pointer made the freight icon's hover flicker on and off. */
+:where(html:not([data-look="classic"])) a.ocard:hover{box-shadow:var(--shadow-lift);text-decoration:none}
 :where(html:not([data-look="classic"])) .spcard{border:0;border-radius:18px;box-shadow:var(--shadow)}
 :where(html:not([data-look="classic"])) dialog.modal{border-radius:24px}
 :where(html:not([data-look="classic"])) .auth-card{border-radius:28px}
@@ -1497,3 +1501,36 @@ body:has(.auth){padding:0}
 
 /* Every collapsible card's title row is as tall as one holding a view switch (34px buttons + 3px padding), so cards side by side line up row for row (decision 235). */
 .card.collapsible>.cardhead{min-height:40px}
+
+/* Order cards (decision 242): the Cards view and the Board share one look. The date is the headline, the line under it is progress against the
+   supplier's typical cycle, and the footer is the total with what is still due. */
+a.ocard,.kcard{gap:0}
+.otop{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.otop .odate{margin-left:auto}
+.osup,.ksup{margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;font-size:13px;min-width:0;display:block}
+.otl{display:flex;flex-direction:column;margin-top:16px}
+.otdate{font-family:var(--serif);font-weight:500;font-size:26px;line-height:1.1;letter-spacing:-.01em}
+.otbar{position:relative;display:block;height:6px;border-radius:3px;background:var(--sand);margin:12px 0 6px}
+.otbar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent)}
+.otbar.over i{background:var(--bad)}.otbar.done i{background:var(--good)}
+.otbar.none{background:repeating-linear-gradient(90deg,var(--sand) 0 6px,transparent 6px 10px)}
+.otbar u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-2px;background:var(--ink);opacity:.45}
+.otnote{display:flex;justify-content:space-between;gap:8px;min-height:1.3em}
+.ocard .oproducts,.kcard .oproducts{margin:14px 0 14px}
+.ofoot,.kfoot{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin-top:auto;padding:12px 0;border-top:1px solid var(--line);min-height:53px;font-size:13px;color:var(--muted)}
+.ofoot .ototal .amt,.kfoot b{font-family:var(--serif);font-weight:500;font-size:20px;color:var(--ink)}
+.ofoot .due,.kfoot .due{color:var(--bad);font-weight:600}.ofoot .pass,.kfoot .pass{color:var(--good);font-weight:600}
+.ocwrap>a.ocard{padding:18px 20px 0}.ocfoot{left:20px;right:20px;bottom:13px;gap:10px;align-items:center;justify-content:flex-end}
+/* The Track button and attachment icon sit over the footer's right end, so the total and what is due stack in the room left of them and never run underneath. */
+.ocwrap .ofoot{min-height:66px;padding-right:140px}
+.ocwrap .ofoot .ototal{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ocwrap .ofoot .ototal .amt{white-space:nowrap}
+.ocwrap .ofoot .ototal .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kfoot{flex-wrap:wrap;row-gap:2px}
+.kcard{padding:16px 18px 0}
+:where(html:not([data-look="classic"])) .kcard{border:0;border-radius:16px;box-shadow:var(--shadow)}
+:where(html:not([data-look="classic"])) .kcard:hover{border:0;box-shadow:var(--shadow-lift)}
+.kcard.on{box-shadow:0 0 0 2px var(--accent)}
+.otop .odate{white-space:nowrap}
+
+.ocard .frt,.kcard .frt{touch-action:manipulation}
+.amt>.frt[data-tip]::after{content:"";position:absolute;inset:-6px}
