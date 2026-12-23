@@ -25,6 +25,21 @@ export const DEFAULT_INTERVAL_DAYS = 90;
 export const DEFAULT_QTY = 24; // pieces per order line when there is no order history at all
 export const DEFAULT_MARGIN = 0.6; // used to guess a cost from an MSRP when nothing better is known
 export const CLUSTER_Z = 1.28;
+
+/**
+ * The approach the owner picks (decision 223): how much of a busy stretch the cash should cover. Moderate is the original
+ * formula, unchanged. Conservative covers nearly every busy stretch (1.65 deviations, about 19 in 20) and adds a 10% cushion.
+ * Aggressive covers an ordinary busy stretch only (0.52 deviations, about 7 in 10): a rare pile-up of restocks would have to wait
+ * for sales or supplier terms. The floor (one average order) and what is already due apply to all three.
+ */
+export type Approach = "conservative" | "moderate" | "aggressive";
+export const APPROACHES: Record<Approach, { label: string; z: number; buffer: number; blurb: string; odds: string }> = {
+  conservative: { label: "Conservative", z: 1.65, buffer: 0.1, odds: "about 19 in 20", blurb: "Covers nearly every busy stretch, with a 10% cushion on top. Ties up the most cash." },
+  moderate: { label: "Moderate", z: CLUSTER_Z, buffer: 0, odds: "about 9 in 10", blurb: "Covers most busy stretches. The default." },
+  aggressive: { label: "Aggressive", z: 0.52, buffer: 0, odds: "about 7 in 10", blurb: "Covers an ordinary busy stretch and keeps less cash idle. A rare pile-up of restocks would have to wait." },
+};
+export const APPROACH_KEYS = Object.keys(APPROACHES) as Approach[];
+export const asApproach = (v: unknown): Approach => (v === "conservative" || v === "aggressive" ? v : "moderate");
 export const AI_BAND = { min: 0.75, max: 1.4 }; // the AI may move the baseline by this much, no more
 
 export type SkuIn = {
@@ -84,6 +99,7 @@ export type Baseline = {
   high: number;
   perNewSku: number;
   confidence: Confidence;
+  approach: Approach;
 };
 
 const median = (a: number[]): number | null => {
@@ -143,13 +159,14 @@ function rowsFor(i: CapitalInput, cycle: number, typicalInterval: number): { row
   return { rows, counts, marginUsed };
 }
 
-function cashFor(rows: Row[]): { expected: number; peak: number } {
+function cashFor(rows: Row[], z: number = CLUSTER_Z): { expected: number; peak: number } {
   let expected = 0; let variance = 0; let all = 0;
   for (const r of rows) { expected += r.p * r.restock; variance += r.p * (1 - r.p) * r.restock * r.restock; all += r.restock; }
-  return { expected, peak: Math.min(all, expected + CLUSTER_Z * Math.sqrt(variance)) };
+  return { expected, peak: Math.min(all, expected + z * Math.sqrt(variance)) };
 }
 
-export function baselineEstimate(i: CapitalInput): Baseline {
+export function baselineEstimate(i: CapitalInput, approach: Approach = "moderate"): Baseline {
+  const ap = APPROACHES[approach];
   const cycle = clamp(i.cycleDays ?? DEFAULT_CYCLE_DAYS, 14, 120);
   const intervals = i.skus.map((s) => s.intervalDays).filter((x): x is number => x !== null);
   const typicalInterval = clamp(median(intervals) ?? DEFAULT_INTERVAL_DAYS, 14, 365);
@@ -158,23 +175,24 @@ export function baselineEstimate(i: CapitalInput): Baseline {
   const floor = i.orders90 > 0 ? i.spend90 / i.orders90 : 0;
   const empty: Baseline = {
     ok: false, skus: i.skus.length, basisCounts: counts, margin: marginUsed, estimatedShare: 1, avgRestock: 0, typicalIntervalDays: typicalInterval, cycleDays: cycle,
-    expected: 0, peak: 0, floor, committed30, low: 0, baseline: 0, high: 0, perNewSku: 0, confidence: "low",
+    expected: 0, peak: 0, floor, committed30, low: 0, baseline: 0, high: 0, perNewSku: 0, confidence: "low", approach,
   };
   if (rows.length === 0) return empty;
-  const { expected, peak } = cashFor(rows);
+  const { expected, peak: rawPeak } = cashFor(rows, ap.z);
+  const peak = rawPeak * (1 + ap.buffer);
   const base = Math.max(peak, floor) + committed30;
-  const low = Math.max(expected, floor) + committed30;
+  const low = Math.min(base, Math.max(expected, floor) + committed30);
   const avgRestock = rows.reduce((n, r) => n + r.restock, 0) / rows.length;
   // What one more product adds: a typical product (typical restock cost, typical reorder rhythm).
   const typicalRestock = median(rows.map((r) => r.restock)) ?? avgRestock;
-  const extra = cashFor([...rows, { restock: typicalRestock, p: Math.min(1, cycle / typicalInterval), basis: "typical" }]);
-  const perNewSku = Math.max(0, Math.max(extra.peak, floor) - Math.max(peak, floor));
+  const extra = cashFor([...rows, { restock: typicalRestock, p: Math.min(1, cycle / typicalInterval), basis: "typical" }], ap.z);
+  const perNewSku = Math.max(0, Math.max(extra.peak * (1 + ap.buffer), floor) - Math.max(peak, floor));
   const estimated = rows.filter((r) => r.basis !== "history").length;
   const estimatedShare = estimated / rows.length;
   const confidence: Confidence = i.ordersTotal >= 8 && estimatedShare <= 0.35 ? "high" : i.ordersTotal >= 3 && estimatedShare <= 0.7 ? "medium" : "low";
   return {
     ok: true, skus: i.skus.length, basisCounts: counts, margin: marginUsed, estimatedShare, avgRestock: r2(avgRestock), typicalIntervalDays: Math.round(typicalInterval), cycleDays: Math.round(cycle),
-    expected: r2(expected), peak: r2(peak), floor: r2(floor), committed30: r2(committed30), low: r2(low), baseline: r2(base), high: r2(base * 1.25), perNewSku: r2(perNewSku), confidence,
+    expected: r2(expected), peak: r2(peak), floor: r2(floor), committed30: r2(committed30), low: r2(low), baseline: r2(base), high: r2(base * 1.25), perNewSku: r2(perNewSku), confidence, approach,
   };
 }
 
@@ -190,6 +208,7 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 export function buildCapitalFacts(i: CapitalInput, b: Baseline): unknown {
   return {
     today: i.today, currency: i.currency,
+    chosen_approach: { name: APPROACHES[b.approach].label, covers_busy_stretches: APPROACHES[b.approach].odds, note: "chosen by the owner; the formula baseline already reflects it" },
     active_skus: b.skus,
     skus_with_order_history: b.basisCounts.history, skus_cost_estimated_from_supplier_price: b.basisCounts.cost,
     skus_cost_estimated_from_msrp_less_typical_margin: b.basisCounts.msrp, skus_cost_filled_with_typical_value: b.basisCounts.typical,
@@ -212,7 +231,7 @@ export const CAPITAL_SYSTEM_PROMPT = `You are a careful cash-flow analyst for a 
 You are given business figures and a formula baseline. Decide the recommended working-capital target, a low and a high.
 
 Rules:
-- Start from the formula baseline. Move it only for a reason found in the data: rising or falling monthly spend, a large share of costs that are estimates (be more cautious, so go higher), long supplier cycles, big payments due soon or overdue, very few orders of history. Stay within 75% to 140% of the baseline.
+- Start from the formula baseline, which already reflects the approach the owner chose (conservative, moderate or aggressive). Do not undo that choice: a conservative owner wants a bigger target and an aggressive owner a smaller one. Move it only for a reason found in the data: rising or falling monthly spend, a large share of costs that are estimates (be more cautious, so go higher), long supplier cycles, big payments due soon or overdue, very few orders of history. Stay within 75% to 140% of the baseline.
 - Costs estimated from an MSRP are the MSRP less the typical margin given (typical_margin), never the MSRP itself. When you mention them, say they use the typical margin and name its percent (for example "4 costs estimated from MSRP at your typical 55% margin"). When typical_margin is the default, say it is a default and lower the confidence.
 - Never invent a figure. Use only the numbers given. Money is in the currency given.
 - "summary": two sentences at most on what the target means for this business. "drivers": 3 to 5 short phrases, most important first, each naming the number behind it. "expansion": one sentence on when it is sensible to add products (when the account holds at or above the target) and what each extra product adds, using added_target_per_extra_sku. "confidence": "low", "medium" or "high", lower when many costs are estimates or there is little history.
@@ -264,7 +283,7 @@ export function formulaFinal(i: CapitalInput, b: Baseline, money: (n: number) =>
   return {
     source: "formula", recommended: b.baseline, low: b.low, high: b.high,
     narrative: {
-      summary: b.ok ? "Worked out from your products, what they cost to restock, how often you reorder and what is already due." : "Add products and record orders and this estimate will appear.",
+      summary: b.ok ? `Worked out from your products, what they cost to restock, how often you reorder and what is already due, covering busy stretches ${APPROACHES[b.approach].odds} (${APPROACHES[b.approach].label.toLowerCase()}).` : "Add products and record orders and this estimate will appear.",
       drivers, expansion: b.ok && b.perNewSku > 0 ? `Each extra product adds roughly ${money(b.perNewSku)} to the target.` : "", confidence: b.confidence,
     },
   };
@@ -284,7 +303,7 @@ export function standing(saved: number | null, target: number, perNewSku: number
 }
 
 export const REASON_LABEL: Record<string, string> = {
-  order_created: "New order", order_status: "Order status changed", payment: "Payment recorded", manual: "Refreshed", first_view: "First estimate",
+  order_created: "New order", order_status: "Order status changed", payment: "Payment recorded", manual: "Refreshed", first_view: "First estimate", approach: "Approach changed",
 };
 
 export const monthsBack = (today: string, n: number): string[] => {

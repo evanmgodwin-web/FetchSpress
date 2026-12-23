@@ -7,6 +7,7 @@
   --shadow:0 1px 0 rgba(36,48,42,.03);
   --accent:#588061; --accent-dk:#4a6c52; --accent-ink:#ffffff; --accent-soft:#e8f0e9; --sage:#869f77; --blush:#f9e0db; --rose:#e7b5ac;
   --warn-bg:#f8ecc9; --warn:#76550d; --bad-bg:#f8d7d1; --bad:#a23a2c; --good-bg:#dcebdd; --good:#2f6a45;
+  --brown:#7d5c44; --brown-dk:#664a36; /* record action buttons (decision 220) */
   --info-bg:#dce9f6; --info:#2a5d91; --violet-bg:#e9e1f4; --violet:#5b3f8a;
   color-scheme:light;
   --font:"Hanken Grotesk","Segoe UI",system-ui,-apple-system,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -26,7 +27,7 @@ h3{font-size:15px;font-weight:700}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* top bar */
 .appbar{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:14px;position:sticky;top:0;z-index:12;background:var(--bg)}
-.logo{width:36px;height:36px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:17px;flex:none;cursor:pointer;user-select:none}
+.logo{width:36px;height:36px;border-radius:9px;background:var(--accent);overflow:hidden;color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:17px;flex:none;cursor:pointer;user-select:none}
 .brand{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.2}.brand b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brand span{font-size:12.5px;color:var(--muted)}
 .userpick select{max-width:min(240px,48vw);min-height:38px;border-radius:8px;padding:6px 32px 6px 12px;font-size:13px;font-weight:600;background-color:var(--surface);border:1px solid var(--line2)}
 .protonote{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--surface);border:1px dashed var(--line2);color:var(--muted);border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:600;margin:0 0 18px}
@@ -339,12 +340,7 @@ button.statbtn:hover{border-color:var(--accent)}button.statbtn:focus-visible{out
 .ocwrap{position:relative;display:flex;flex-direction:column;min-width:0}
 .ocwrap>a.ocard{flex:1;padding-bottom:58px}
 .ocfoot{position:absolute;left:14px;right:14px;bottom:12px;display:flex;justify-content:flex-end}
-.trackbtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 16px;border-radius:8px;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
-a.trackbtn{background:var(--accent);color:#fff;border:1px solid var(--accent)}a.trackbtn:hover{background:var(--accent-dk);text-decoration:none}
-.trackbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.trackbtn.sm{min-height:30px;padding:0 10px;font-size:13px}
-button.trackbtn:disabled{background:var(--surface2);color:var(--muted);border:1px solid var(--line);cursor:not-allowed;opacity:.8}
-@media(max-width:1299px){.otable td.sup .avatar{display:none}}
+a@media(max-width:1299px){.otable td.sup .avatar{display:none}}
 /* ---- mobile bottom navigation: three main tabs plus More, with a bottom sheet ---- */
 .morebtn{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:0;min-height:0;padding:6px 1px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
 .morebtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -409,9 +405,18 @@ body{padding-block:0 96px}
 .page{padding:4px 0 24px}
 .alert{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px;font-weight:600}
 .notice{background:var(--good-bg);color:var(--good);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px;font-weight:600}
-a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 16px;border-radius:8px;background:var(--surface2);color:var(--ink);font-weight:600;font-size:14px;text-decoration:none;border:1px solid transparent;white-space:nowrap}
-a.btn:hover{background:var(--accent-soft);text-decoration:none}
-a.btn.primary{background:var(--accent);color:var(--accent-ink)}a.btn.primary:hover{background:var(--accent-dk)}
+/* The one button (decision 222; component src/components/Button.tsx). Variants: secondary (the default: green stroke, white fill, green text), primary (green fill), action (brown fill, the main action on each record, decision 220). Optional trailing icon; a disabled version for each. */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 16px;border-radius:8px;background:var(--surface);color:var(--accent);font-weight:600;font-size:14px;text-decoration:none;border:1px solid var(--accent);white-space:nowrap;cursor:pointer}
+.btn:hover{background:var(--accent-soft);color:var(--accent);text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.btn.primary:hover{background:var(--accent-dk);border-color:var(--accent-dk);color:var(--accent-ink)}
+/* Record action (decision 220): the brown (--brown) button for the main action on each record of a list; the green primary stays for the page's own top-level action */
+.btn.action,button.action{background:var(--brown);border-color:var(--brown);color:#fffdf9}.btn.action:hover,button.action:hover{background:var(--brown-dk);border-color:var(--brown-dk);color:#fffdf9;text-decoration:none}
+.btn.sm{min-height:30px;padding:0 12px;font-size:13px}
+.btn svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* Disabled: greyed out, not clickable, still hoverable so its note can say why */
+.btn[aria-disabled="true"],.btn.off{background:var(--surface2);border-color:var(--line);color:var(--muted);opacity:.8;cursor:not-allowed}
+.btn[aria-disabled="true"]:hover,.btn.off:hover{background:var(--surface2);color:var(--muted)}
+button.btn:disabled{background:var(--surface2);border-color:var(--line);color:var(--muted);opacity:.8;cursor:not-allowed}
 a.btn.disabled,span.btn.disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
 .pagehead .btn.primary,.pagehead button.primary{position:relative}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -465,9 +470,8 @@ tr.void td{opacity:.55;text-decoration:line-through}
 /* order table rows: the order number link covers the row */
 .otable tbody tr{position:relative}
 .otable a.rowlink::after{content:"";position:absolute;inset:0}
-.otable .trackbtn,.ocfoot .trackbtn{position:relative;z-index:1}
+.otable .btn,.ocfoot .btn{position:relative;z-index:1}
 .otable td [data-tip]{position:relative;z-index:1}
-span.trackbtn.off{background:var(--surface2);color:var(--muted);border:1px solid var(--line);opacity:.8;cursor:not-allowed}
 .sheetlist a.sheetlink{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 10px;border-radius:12px;color:var(--ink);font-size:16px;font-weight:600;text-decoration:none}
 .sheetlist a.sheetlink:hover{background:var(--surface2)}
 .sheetlist a.sheetlink[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
@@ -1158,6 +1162,9 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .rc-lead{flex:none;display:flex}.rc-lead .thumb,.rc-lead .avatar{width:40px;height:40px}
 .rc-meta{margin-top:2px;min-width:0}
 .rc-meta a{position:relative;z-index:1}
+.rc-action{flex:none;width:116px;display:flex;position:relative;z-index:1}
+.rc-action .btn{width:100%;min-height:36px;padding:6px 12px;white-space:nowrap}
+@media(max-width:600px){.rowcard:has(.rc-action){flex-wrap:wrap}.rc-action{order:9;width:100%}}
 .rc-figure{flex:none;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 :where(html:not([data-look="classic"])) .rowcard{border:1px solid var(--line2);border-radius:16px;background:var(--surface);padding:12px 16px}
 :where(html:not([data-look="classic"])) .rowcard.linked:hover{border-color:var(--accent)}
@@ -1383,3 +1390,15 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .switch[aria-checked="true"] .swtrack i{transform:translateX(16px)}
 @media(prefers-reduced-motion:reduce){.swtrack,.swtrack i{transition:none}}
 .onorderchip{text-decoration:none;display:inline-flex}
+
+/* Brand (decision 223): the dog-shaped F from the website, with a serif wordmark. */
+.logomark{display:block;flex:none}
+.logo .logomark{width:100%;height:100%}
+.wordmark{display:inline-flex;align-items:center;gap:10px;font-family:var(--serif,"Fraunces",Georgia,serif);font-weight:600;font-size:26px;letter-spacing:-.02em;line-height:1;color:var(--ink)}
+.auth-card .brand{font-weight:600}
+:where(html:not([data-look="classic"])) .logo{background:none;border-radius:12px}
+.brand .wordmark{font-size:26px;color:var(--ink)}.brand .wordmark span{font-size:inherit;color:inherit}
+
+/* Working capital approach switch (decision 224) */
+.capapproach{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:2px 0 14px}
+.capapproach .muted{margin:0}

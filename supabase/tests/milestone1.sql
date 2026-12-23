@@ -1346,6 +1346,11 @@ select tap.throws($q$update public.working_capital_estimates set recommended = 1
 select tap.affects($q$insert into public.working_capital_settings (workspace_id, saved_amount) values (current_setting('tap.ws_a')::uuid, 2500)$q$, 1, 'a Member can record the amount set aside');
 select tap.affects($q$update public.working_capital_settings set saved_amount = 3000 where workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'and change it');
 select tap.throws($q$update public.working_capital_settings set saved_amount = -5 where workspace_id = current_setting('tap.ws_a')::uuid$q$, '23514', 'the amount set aside cannot be negative');
+select tap.affects($q$update public.working_capital_settings set approach = 'conservative' where workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'a Member can choose the working capital approach');
+select tap.throws($q$update public.working_capital_settings set approach = 'reckless' where workspace_id = current_setting('tap.ws_a')::uuid$q$, '23514', 'the approach must be a known one');
+select tap.affects($q$update public.working_capital_settings set saved_amount = null where workspace_id = current_setting('tap.ws_a')::uuid$q$, 1, 'the amount set aside can be unset so the approach can be saved alone');
+select tap.affects($q$insert into public.working_capital_estimates (workspace_id, reason, source, currency, recommended, low, high, baseline, skus, inputs, narrative, approach) values (current_setting('tap.ws_a')::uuid, 'approach', 'formula', 'USD', 6000, 4000, 7500, 6000, 10, '{}'::jsonb, '{}'::jsonb, 'aggressive')$q$, 1, 'an estimate can be saved for an approach change');
+select tap.throws($q$insert into public.working_capital_estimates (workspace_id, reason, source, currency, recommended, low, high, baseline, inputs, narrative, approach) values (current_setting('tap.ws_a')::uuid, 'manual', 'formula', 'USD', 1, 1, 1, 1, '{}'::jsonb, '{}'::jsonb, 'wild')$q$, '23514', 'an estimate records only a known approach');
 select tap.logout();
 select tap.login('33333333-3333-4333-8333-333333333333');
 select tap.count_is($q$select 1 from public.working_capital_estimates$q$, 0, 'another workspace cannot read the estimates');

@@ -4,8 +4,8 @@ import { averageCycle, isoAdd, ms } from "@/lib/forecast";
 import { money as fmtMoney } from "@/lib/format";
 import { SUMMARY_MODEL_DEFAULT } from "@/lib/aiSummary";
 import {
-  CAPITAL_SYSTEM_PROMPT, baselineEstimate, buildCapitalFacts, formulaFinal, monthsBack, parseCapitalReply,
-  type Baseline, type CapitalInput, type Final, type Narrative, type SkuIn,
+  asApproach, CAPITAL_SYSTEM_PROMPT, baselineEstimate, buildCapitalFacts, formulaFinal, monthsBack, parseCapitalReply,
+  type Approach, type Baseline, type CapitalInput, type Final, type Narrative, type SkuIn,
 } from "@/lib/workingCapital";
 
 /**
@@ -13,12 +13,12 @@ import {
  * it can be called from other actions (an order was created, changed or paid) and from the Finances page. The AI step is
  * optional: with no key, or if the call fails, the formula number is saved and shown instead.
  */
-export type Reason = "order_created" | "order_status" | "payment" | "manual" | "first_view";
+export type Reason = "order_created" | "order_status" | "payment" | "manual" | "first_view" | "approach";
 export type StoredEstimate = {
-  id: string; created_at: string; reason: string; source: "ai" | "formula"; model: string | null; currency: string;
+  id: string; created_at: string; reason: string; approach: Approach; source: "ai" | "formula"; model: string | null; currency: string;
   recommended: number; low: number; high: number; baseline: number; per_new_sku: number; skus: number; narrative: Narrative;
 };
-export const ESTIMATE_COLUMNS = "id, created_at, reason, source, model, currency, recommended, low, high, baseline, per_new_sku, skus, narrative";
+export const ESTIMATE_COLUMNS = "id, created_at, reason, approach, source, model, currency, recommended, low, high, baseline, per_new_sku, skus, narrative";
 
 const CALL_TIMEOUT_MS = 40_000;
 const MAX_ORDERS = 400;
@@ -126,25 +126,32 @@ async function askModel(facts: unknown, b: Baseline): Promise<{ final: Final; mo
   }
 }
 
+/** The approach this workspace has chosen (Moderate until someone picks one). */
+export async function loadApproach(supabase: SupabaseClient, workspaceId: string): Promise<Approach> {
+  const r = await supabase.from("working_capital_settings").select("approach").eq("workspace_id", workspaceId).maybeSingle();
+  return asApproach((r.data as { approach?: string } | null)?.approach);
+}
+
 /** Works out a new estimate, saves it as a new row and returns it. Never throws: a failure to save still returns the estimate. */
 export async function refreshWorkingCapital(supabase: SupabaseClient, ws: Ws, today: string, reason: Reason): Promise<StoredEstimate | null> {
   try {
     const input = await loadCapitalInput(supabase, ws, today);
-    const b = baselineEstimate(input);
+    const approach = await loadApproach(supabase, ws.id);
+    const b = baselineEstimate(input, approach);
     if (!b.ok) return null;
     const facts = buildCapitalFacts(input, b);
     const ai = await askModel(facts, b);
     const final = ai?.final ?? formulaFinal(input, b, (n) => fmtMoney(n, ws.currency));
     const scale = b.baseline > 0 ? final.recommended / b.baseline : 1;
     const row = {
-      workspace_id: ws.id, reason, source: final.source, model: ai?.model ?? null, currency: ws.currency,
+      workspace_id: ws.id, reason, approach, source: final.source, model: ai?.model ?? null, currency: ws.currency,
       recommended: final.recommended, low: final.low, high: final.high, baseline: b.baseline, per_new_sku: Math.round(b.perNewSku * scale * 100) / 100,
       skus: b.skus, inputs: facts as object, narrative: final.narrative,
     };
     const saved = await supabase.from("working_capital_estimates").insert(row).select(ESTIMATE_COLUMNS).single();
     if (saved.error) { console.error("Working capital estimate could not be saved", saved.error.message); }
     const got = saved.data as unknown as StoredEstimate | null;
-    return got ? normalise(got) : { id: "", created_at: new Date().toISOString(), reason, source: final.source, model: ai?.model ?? null, currency: ws.currency, recommended: row.recommended, low: row.low, high: row.high, baseline: row.baseline, per_new_sku: row.per_new_sku, skus: row.skus, narrative: final.narrative };
+    return got ? normalise(got) : { id: "", created_at: new Date().toISOString(), reason, approach, source: final.source, model: ai?.model ?? null, currency: ws.currency, recommended: row.recommended, low: row.low, high: row.high, baseline: row.baseline, per_new_sku: row.per_new_sku, skus: row.skus, narrative: final.narrative };
   } catch (e) {
     console.error("Working capital refresh failed", e instanceof Error ? e.message : e);
     return null;

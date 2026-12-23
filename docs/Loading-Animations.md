@@ -29,4 +29,5 @@ Whole-screen waits (moving between pages) use the grey skeleton in `src/app/(app
 | Shopify import: reading the file, importing products and pictures | `src/components/ShopifyImport.tsx` | Reading, then products n of N, then pictures n of N |
 | Undoing a Shopify import | `src/components/ImportUndoBanner.tsx` | Undo step n of N |
 | Working capital estimate: first estimate and Refresh on Finances | `src/components/CapitalRefresh.tsx` | "Working out your working capital" while the estimate and AI check run |
+| Working capital approach switch (Conservative / Moderate / Aggressive) | `src/components/CapitalApproach.tsx` | "Working out your working capital" while the estimate is worked out again |
 | Searching the rest of a paged list (Catalogue, Inventory) | `src/components/LiveSearch.tsx` | "Searching the rest of your warehouse" with rotating lines, while the list dims |

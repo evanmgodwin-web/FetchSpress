@@ -20,18 +20,15 @@ import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
 import { OrdersBoardView, OrdersGanttView } from "./OrdersBoard";
+import { ArrowUpRight, Button } from "@/components/Button";
 
 export const dynamic = "force-dynamic";
 
 function Track({ url, number, small }: { url: string | null; number: string; small?: boolean }) {
-  const cls = `trackbtn${small ? " sm" : ""}`;
-  return url ? (
-    <a className={cls} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Track ${number} (opens in a new tab)`}>
-      Track<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
-    </a>
-  ) : (
-    <span className={`${cls} off`} data-tip="Add a tracking URL on the order page" tabIndex={0} aria-label={`Track ${number} (no tracking URL yet)`}>Track</span>
-  );
+  // The secondary button with a trailing arrow; without a tracking link the same button is shown disabled, with the same arrow
+  return url
+    ? <Button href={url} external size={small ? "sm" : "md"} icon={<ArrowUpRight />} aria-label={`Track ${number} (opens in a new tab)`}>Track</Button>
+    : <Button href="#" disabled size={small ? "sm" : "md"} icon={<ArrowUpRight />} tip="Add a tracking URL on the order page" aria-label={`Track ${number} (no tracking URL yet)`}>Track</Button>;
 }
 
 /** The paperclip on an order: its document count, or a faint one when it has none (decision 147). */

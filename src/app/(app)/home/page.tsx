@@ -9,6 +9,7 @@ import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
 import { RowCard, RowCardList } from "@/components/RowCard";
+import { Button } from "@/components/Button";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { isCovered, loadOnOrder, onOrderNote } from "@/lib/onOrder";
@@ -217,7 +218,8 @@ async function HomePage() {
               return (
                 <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
                   meta={pend ? <>In a Pending order, not started yet: <Link className="mono" href={`/orders/${pend.order_id}`}>{pend.number}</Link></> : undefined}
-                  figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>} />
+                  figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>}
+                  action={pend ? <Button variant="action" href={`/orders/${pend.order_id}`}>View Order</Button> : <Button variant="action" href={`/orders/new?product=${l.product_id}`}>New Order</Button>} />
               );
             })}
           </RowCardList>
@@ -232,7 +234,8 @@ async function HomePage() {
                 return (
                   <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
                     meta={<><Link className="mono" href={`/orders/${o.order_id}`}>{o.number}</Link> · {onOrderNote(o, fmtDate)}</>}
-                    figure={<Chip tone={l.cartons_on_hand <= 0 || o.late ? "bad" : "info"}>{l.cartons_on_hand <= 0 ? (o.late ? "Out of stock · late" : "Out of stock · on order") : o.status === "shipped" ? "Arriving" : o.late ? "Late" : "On order"}</Chip>} />
+                    figure={<Chip tone={l.cartons_on_hand <= 0 || o.late ? "bad" : "info"}>{l.cartons_on_hand <= 0 ? (o.late ? "Out of stock · late" : "Out of stock · on order") : o.status === "shipped" ? "Arriving" : o.late ? "Late" : "On order"}</Chip>}
+                    action={<Button variant="action" href={`/orders/${o.order_id}`}>View Order</Button>} />
                 );
               })}
             </RowCardList>

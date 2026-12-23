@@ -1,3 +1,4 @@
+import { Wordmark } from "@/components/Logo";
 import { getSupabaseConfigProblem } from "@/lib/supabase/config";
 import { LoginForm } from "@/components/LoginForm";
 
@@ -10,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="auth">
       <div className="auth-card">
-        <h1 className="brand">FetchSpress</h1>
+        <h1 className="brand"><Wordmark size={44} /></h1>
         {problem && <p className="alert" role="alert">{problem}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
         <LoginForm configured={problem === null} initialError={error} />
