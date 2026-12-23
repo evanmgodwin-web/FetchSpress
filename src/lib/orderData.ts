@@ -93,7 +93,7 @@ type Opts = { status?: string; search?: string; supplierId?: string; limit?: num
 
 /** The orders_list column each sortable title on the Orders list sorts by (decision 136). */
 export const ORDER_SORT_COLUMN: Record<string, string> = {
-  order: "order_number", supplier: "supplier_name", status: "status", cycle: "cycle_days", est: "completion_on", total: "grand_total", balance: "balance",
+  order: "order_number", date: "order_date", products: "product_count", supplier: "supplier_name", status: "status", cycle: "cycle_days", est: "completion_on", total: "grand_total", balance: "balance",
 };
 
 /**

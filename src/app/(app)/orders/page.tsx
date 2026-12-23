@@ -1,5 +1,6 @@
 import { SortTh } from "@/components/SortTh";
-import { parseSort, sortHref, sortParams } from "@/lib/sort";
+import { SortSelect } from "@/components/SortSelect";
+import { parseSort, sortHref, sortParams, type SortSel } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -57,7 +58,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   const sp = await searchParams;
   const { status = "all", view, q: search = "" } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
-  const sort = parseSort(sp, ["order", "supplier", "status", "cycle", "est", "total", "balance"]);
+  const sort = parseSort(sp, ["order", "date", "supplier", "status", "cycle", "est", "total", "balance", "products"]);
   const { supabase, workspace } = await requireWorkspace();
   const cur = workspace.currency;
   const today = todayIn(workspace.timezone);
@@ -120,6 +121,14 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   const typical = typicalCycles((history.data ?? []) as CycleSource[]);
   const cardsOnly = view === "cards";
   const keep = { status: status === "all" ? undefined : status, view, q: search.trim() || undefined };
+  const sortChoices = ([
+    ["", "Default order", undefined, undefined, null],
+    ["date:desc", "Order date, newest first", "Order date", "Newest first", { key: "date", dir: "desc" }], ["date:asc", "Order date, oldest first", "Order date", "Oldest first", { key: "date", dir: "asc" }],
+    ["est:asc", "Est. delivery, soonest first", "Est. delivery", "Soonest first", { key: "est", dir: "asc" }], ["est:desc", "Est. delivery, latest first", "Est. delivery", "Latest first", { key: "est", dir: "desc" }],
+    ["total:desc", "Order value, highest first", "Order value", "Highest first", { key: "total", dir: "desc" }], ["total:asc", "Order value, lowest first", "Order value", "Lowest first", { key: "total", dir: "asc" }],
+    ["products:desc", "Products, most first", "Products", "Most first", { key: "products", dir: "desc" }], ["products:asc", "Products, fewest first", "Products", "Fewest first", { key: "products", dir: "asc" }],
+  ] as const).map(([value, label, group, short, sel]) => ({ value, label, group, short, href: pagingHref("/orders", { ...keep, ...sortParams(sel as SortSel) }, 1, pageSize) }));
+  const sortValue = sort ? `${sort.key}:${sort.dir}` : "";
   const th = (label: React.ReactNode, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/orders", keep, sort, col, pageSize)} />;
   const hay = (o: OrderFinance) => searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status], o.order_date, o.product_text);
 
@@ -137,6 +146,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
       </div>
       <SearchRow>
         <LiveSearch initial={search} server placeholder="Search order, supplier, product or status" label="Search orders" emptyText="No orders match" />
+        <SortSelect choices={sortChoices} value={sortValue} />
         <PageInfo base="/orders" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />
       </SearchRow>
       <div className="chips scroll" role="group" aria-label="Filter by status">
@@ -153,7 +163,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
         <div id="viewroot" className={cardsOnly ? "cardsview" : undefined}>
           <DataTable kind="list">
               <thead>
-                <tr>{th("Order", "order")}{th("Supplier", "supplier")}<th>Products</th>{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
+                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Products", "products")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => {
