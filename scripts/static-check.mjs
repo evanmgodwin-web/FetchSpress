@@ -392,3 +392,11 @@ process.exit(failures.length ? 1 : 0);
   check(variants.length > 0 && variants.every((r) => !/border-radius/.test(r)), 'primary and danger buttons do not set their own corner radius (one shape for every button)');
 }
 
+
+{
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(/\.listpage:is\(\.boardpage,\.qvsplit\)>\.kanban\{[^}]*overflow-y:auto/.test(css), 'the Board scrolls inside the fixed page layout (its columns are a direct child of the page)');
+  const page = readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8');
+  const board = readFileSync(join(root, 'src', 'components', 'OrderBoard.tsx'), 'utf8');
+  check(page.includes('orderTimeline(') && board.includes('orderTimeline('), 'Cards view and Board build their date line from orderTimeline (decision 242)');
+}
