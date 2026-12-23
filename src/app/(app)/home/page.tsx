@@ -13,6 +13,7 @@ import { Button } from "@/components/Button";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { isCovered, loadOnOrder, onOrderNote } from "@/lib/onOrder";
+import { Greeting } from "@/components/Greeting";
 import { ArrivingCard } from "@/components/ArrivingCard";
 import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { CollapsibleCard } from "@/components/CollapsibleCard";
@@ -113,7 +114,7 @@ async function HomePage() {
   }
 
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: workspace.timezone })) % 24;
-  const greeting = hour < 5 ? "Burning the midnight oil" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const period = hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
   // Arriving soon: everything that has shipped and not yet been delivered, counted in products (decision 190)
   const shipped = orders.filter((o) => o.status === "shipped");
   const arriving = new Map<string, { products: number; units: number }>();
@@ -136,12 +137,12 @@ async function HomePage() {
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const tiles: BoardTile[] = [
     { id: "open", label: "Open orders", value: open.length, sub: "pending, in production or shipped", tone: "info", panel: "home-open" },
-    { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving" },
-    { id: "owed", label: "Still owed", value: fmt(owed), sub: "across active orders", tone: "warn", panel: "home-owed" },
-    { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", tone: "good", panel: "home-cycle" },
-    { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "warn", panel: "home-freight" },
     { id: "reorder", label: "Reorder soon", value: needs.length, sub: `products down to their last carton or out${onOrderNow.length ? ` · +${onOrderNow.length} on order${lateCount ? ` (${lateCount} late)` : ""}` : ""}`, tone: needs.length ? "alert" : "warn", panel: "home-reorder" },
     { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the ready date`, tone: "warn", panel: "home-finishing" },
+    { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving" },
+    { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "warn", panel: "home-freight" },
+    { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", tone: "good", panel: "home-cycle" },
+    { id: "owed", label: "Still owed", value: fmt(owed), sub: "across active orders", tone: "warn", panel: "home-owed" },
     { id: "due30", label: "Due in 30 days", value: fmt(R.sum30), sub: "projected product balances", tone: "info", panel: "home-due30" },
     // To-do has no card of its own to open: its tile takes the person down to the To-do card, which is always on Home (decision 193)
     ...(tasks ? [{ id: "todo", label: "To-do", value: tasks.filter((t) => t.status === "open").length, sub: tasks.some((t) => t.status === "on_hold") ? `open tasks, ${tasks.filter((t) => t.status === "on_hold").length} on hold` : "open tasks", tone: "good", panel: "home-todo" }] : []),
@@ -166,68 +167,6 @@ async function HomePage() {
     { id: "home-open", label: "Open orders", node: (
       <CollapsibleCard id="home-open" heading="Open orders" hint={plural(open.length, "order")} aside={pin("home-open", <Link href="/orders">Open Orders</Link>)}>
         {orderList(open.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: o.totals.net > 0 ? fmt(o.totals.net) : undefined })), "Nothing in the pipeline.")}
-      </CollapsibleCard>
-    ) },
-    { id: "home-arriving", label: "Arriving soon", node: (
-      <ArrivingCard hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Orders</Link>)}
-          orders={orderList(shipped.map((o) => {
-            const a = arriving.get(o.id) ?? { products: 0, units: 0 };
-            return { o, detail: <>{plural(a.products, "product")}, {plural(a.units, "piece")}{o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : ""}</>, right: undefined };
-          }), "Nothing has shipped yet.")}
-          products={arrivalLines.length ? (
-            <RowCardList>
-              {arrivalLines.map((l) => {
-                const name = productName.get(l.product_id) ?? "A product";
-                const o = orderById.get(l.order_id)!;
-                const eta = arrivalOf.get(l.order_id);
-                return (
-                  <RowCard key={`${l.order_id}:${l.product_id}`} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                    meta={<>{plural(l.quantity, "piece")} on its way · {eta ? (eta < today ? `typical arrival ${fmtDate(eta)} has passed` : `estimated arrival ${fmtDate(eta)}`) : "no estimate yet"}</>}
-                    action={<Button href={`/orders/${o.id}`}>View Order</Button>} />
-                );
-              })}
-            </RowCardList>
-          ) : <p className="muted">Nothing has shipped yet.</p>}
-      />
-    ) },
-    { id: "home-owed", label: "Still owed", node: (
-      <CollapsibleCard id="home-owed" heading="Still owed" hint={fmt(owed)} aside={pin("home-owed", <Link href="/finances">Open Finances</Link>)}>
-        {orderList(owing.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: fmt(o.totals.net) })), "Every active order is paid in full.")}
-      </CollapsibleCard>
-    ) },
-    { id: "home-cycle", label: "Average cycle time", node: (
-      <CollapsibleCard id="home-cycle" heading="Average cycle time" hint={avgCycle === null ? undefined : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`} aside={pin("home-cycle", <Link href="/orders">Open Orders</Link>)}>
-        {orderList(recent.map((o) => ({ o, detail: <>delivered {fmtDate(o.delivered_on!)}</>, right: `${cycle(o)} day${cycle(o) === 1 ? "" : "s"}` })), "No deliveries yet, so there is no average.")}
-      </CollapsibleCard>
-    ) },
-    { id: "home-freight", label: "Freight to record", node: (
-      <CollapsibleCard id="home-freight" heading="Freight to record" hint={plural(noFreight.length, "order")} aside={pin("home-freight", <Link href="/orders">Open Orders</Link>)}>
-        {orderList(noFreight.map((o) => ({ o, detail: <>total may be understated</>, right: undefined })), "Freight is recorded on every active order.")}
-      </CollapsibleCard>
-    ) },
-    { id: "home-finishing", label: "Finishing soon", node: (
-      <CollapsibleCard id="home-finishing" heading="Finishing soon" hint={plural(soon.length, "order")} aside={pin("home-finishing", <Link href="/orders">Open Orders</Link>)}>
-        {soon.length ? (
-          <RowCardList>
-            {soon.map(({ o, r }) => (
-              <RowCard key={o.id} href={`/orders/${o.id}`} mono lead={o.order_number} badge={r!.state === "overdue" ? <Chip tone="bad">Past ready date</Chip> : <Chip tone="warn">{readyText(r!)}</Chip>} meta={<>{o.supplier_name} · ready {fmtDate(r!.end)}</>} />
-            ))}
-          </RowCardList>
-        ) : <p className="muted">Nothing finishing in the next {SOON_DAYS} business days.</p>}
-      </CollapsibleCard>
-    ) },
-    { id: "home-due30", label: "Due in 30 days", node: (
-      <CollapsibleCard id="home-due30" heading="Due in 30 days" hint={fmt(R.sum30)} aside={pin("home-due30", <Link href="/finances">Open Finances</Link>)}>
-        {R.past.length + R.n30.length ? (
-          <>
-            <p className="muted small" style={{ marginBottom: 8 }}>{fmt(R.sum30)} across {plural(R.n30.length, "order")}{R.past.length ? ` · ${fmt(R.sumPast)} already past due` : ""}</p>
-            <RowCardList>
-              {[...R.past, ...R.n30].map((d) => (
-                <RowCard key={d.order_id} href={`/orders/${d.order_id}`} mono lead={d.order_number} badge={d.due_on < today ? <Chip tone="bad">Past due</Chip> : undefined} meta={<>due {fmtDate(d.due_on)}</>} figure={fmt(d.due)} />
-              ))}
-            </RowCardList>
-          </>
-        ) : <p className="muted">No product balances are due in the next 30 days.</p>}
       </CollapsibleCard>
     ) },
     { id: "home-reorder", label: "Reorder soon", node: (
@@ -265,6 +204,68 @@ async function HomePage() {
         )}
       </CollapsibleCard>
     ) },
+    { id: "home-finishing", label: "Finishing soon", node: (
+      <CollapsibleCard id="home-finishing" heading="Finishing soon" hint={plural(soon.length, "order")} aside={pin("home-finishing", <Link href="/orders">Open Orders</Link>)}>
+        {soon.length ? (
+          <RowCardList>
+            {soon.map(({ o, r }) => (
+              <RowCard key={o.id} href={`/orders/${o.id}`} mono lead={o.order_number} badge={r!.state === "overdue" ? <Chip tone="bad">Past ready date</Chip> : <Chip tone="warn">{readyText(r!)}</Chip>} meta={<>{o.supplier_name} · ready {fmtDate(r!.end)}</>} />
+            ))}
+          </RowCardList>
+        ) : <p className="muted">Nothing finishing in the next {SOON_DAYS} business days.</p>}
+      </CollapsibleCard>
+    ) },
+    { id: "home-arriving", label: "Arriving soon", node: (
+      <ArrivingCard hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Orders</Link>)}
+          orders={orderList(shipped.map((o) => {
+            const a = arriving.get(o.id) ?? { products: 0, units: 0 };
+            return { o, detail: <>{plural(a.products, "product")}, {plural(a.units, "piece")}{o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : ""}</>, right: undefined };
+          }), "Nothing has shipped yet.")}
+          products={arrivalLines.length ? (
+            <RowCardList>
+              {arrivalLines.map((l) => {
+                const name = productName.get(l.product_id) ?? "A product";
+                const o = orderById.get(l.order_id)!;
+                const eta = arrivalOf.get(l.order_id);
+                return (
+                  <RowCard key={`${l.order_id}:${l.product_id}`} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
+                    meta={<>{plural(l.quantity, "piece")} on its way · {eta ? (eta < today ? `typical arrival ${fmtDate(eta)} has passed` : `estimated arrival ${fmtDate(eta)}`) : "no estimate yet"}</>}
+                    action={<Button href={`/orders/${o.id}`}>View Order</Button>} />
+                );
+              })}
+            </RowCardList>
+          ) : <p className="muted">Nothing has shipped yet.</p>}
+      />
+    ) },
+    { id: "home-freight", label: "Freight to record", node: (
+      <CollapsibleCard id="home-freight" heading="Freight to record" hint={plural(noFreight.length, "order")} aside={pin("home-freight", <Link href="/orders">Open Orders</Link>)}>
+        {orderList(noFreight.map((o) => ({ o, detail: <>total may be understated</>, right: undefined })), "Freight is recorded on every active order.")}
+      </CollapsibleCard>
+    ) },
+    { id: "home-cycle", label: "Average cycle time", node: (
+      <CollapsibleCard id="home-cycle" heading="Average cycle time" hint={avgCycle === null ? undefined : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`} aside={pin("home-cycle", <Link href="/orders">Open Orders</Link>)}>
+        {orderList(recent.map((o) => ({ o, detail: <>delivered {fmtDate(o.delivered_on!)}</>, right: `${cycle(o)} day${cycle(o) === 1 ? "" : "s"}` })), "No deliveries yet, so there is no average.")}
+      </CollapsibleCard>
+    ) },
+    { id: "home-owed", label: "Still owed", node: (
+      <CollapsibleCard id="home-owed" heading="Still owed" hint={fmt(owed)} aside={pin("home-owed", <Link href="/finances">Open Finances</Link>)}>
+        {orderList(owing.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: fmt(o.totals.net) })), "Every active order is paid in full.")}
+      </CollapsibleCard>
+    ) },
+    { id: "home-due30", label: "Due in 30 days", node: (
+      <CollapsibleCard id="home-due30" heading="Due in 30 days" hint={fmt(R.sum30)} aside={pin("home-due30", <Link href="/finances">Open Finances</Link>)}>
+        {R.past.length + R.n30.length ? (
+          <>
+            <p className="muted small" style={{ marginBottom: 8 }}>{fmt(R.sum30)} across {plural(R.n30.length, "order")}{R.past.length ? ` · ${fmt(R.sumPast)} already past due` : ""}</p>
+            <RowCardList>
+              {[...R.past, ...R.n30].map((d) => (
+                <RowCard key={d.order_id} href={`/orders/${d.order_id}`} mono lead={d.order_number} badge={d.due_on < today ? <Chip tone="bad">Past due</Chip> : undefined} meta={<>due {fmtDate(d.due_on)}</>} figure={fmt(d.due)} />
+              ))}
+            </RowCardList>
+          </>
+        ) : <p className="muted">No product balances are due in the next 30 days.</p>}
+      </CollapsibleCard>
+    ) },
   ];
   const fixed: BoardCard[] = [
     { id: "home-summary", label: "Daily summary", node: (
@@ -280,8 +281,8 @@ async function HomePage() {
     <>
       <div className="pagehead">
         <div>
-          <h1>Home</h1>
-          <p className="muted">{greeting}. {open.length ? `${open.length} order${open.length === 1 ? " is" : "s are"} still on the move.` : "Nothing in the pipeline. Enjoy the quiet."}</p>
+          <Greeting period={period} today={today} />
+          <p className="muted">{open.length ? `${open.length} order${open.length === 1 ? " is" : "s are"} still on the move.` : "Nothing in the pipeline. Enjoy the quiet."}</p>
         </div>
         <Link className="btn primary hide-m" href="/orders/new">New order</Link>
       </div>
