@@ -1690,3 +1690,13 @@ a.scard{gap:0;padding:16px 18px 0}
 .card.collapsible.closed>.cardhead>h3{flex:1 1 auto;min-width:0}
 .card.collapsible.closed .cc-toggle{flex:none}
 .card.collapsible.closed .cc-aside{flex:none;white-space:nowrap}
+
+/* Order rows on Home (decision 254): one key figure at the right, a label under it and, where it means something, a thin bar */
+.ofig{display:flex;flex-direction:column;align-items:flex-end;width:132px;text-align:right}
+.ofig-big{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1.15;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ofig-lab{font-family:var(--font);font-weight:400;font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap}
+.ofig-bar{align-self:stretch;height:4px;border-radius:9px;background:var(--sand);margin-top:7px;overflow:hidden}
+.ofig-bar i{display:block;height:100%;border-radius:9px;background:var(--accent)}
+.ofig.bad .ofig-big{color:var(--bad)}.ofig.bad .ofig-bar i{background:var(--bad)}
+.ofig.good .ofig-big{color:var(--accent)}
+@media(max-width:600px){.ofig{width:auto;min-width:96px}}
