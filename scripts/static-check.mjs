@@ -436,6 +436,10 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(/className="hmetrics"/.test(hb) && /const MONEY = \["owed", "due30"\]/.test(hb), "Home metrics are one card with the money figures in a band");
   check(!/id: "todo"/.test(hp), "the To-do metric tile is removed");
 }
+{
+  const css = readFileSync("src/app/globals.css", "utf8");
+  check(/\.card\.collapsible\.closed>\.cardhead\{flex-wrap:nowrap\}/.test(css) && /\.card\.collapsible\.closed \.cc-aside\{flex:none/.test(css), "a folded card keeps its header on one line");
+}
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 
