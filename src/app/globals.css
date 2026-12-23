@@ -1357,11 +1357,12 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .gline{position:absolute;top:0;bottom:0;width:1px;background:var(--line);opacity:.7}
 .gnow{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);z-index:1}
 .gnow b{position:absolute;top:2px;left:4px;font-size:10px;color:var(--bad)}
-.gbar{position:absolute;top:50%;height:24px;transform:translateY(-50%);border-radius:999px;min-width:6px}
+.gbar{box-sizing:border-box;position:absolute;top:50%;height:24px;transform:translateY(-50%);border-radius:999px;min-width:6px}
 .gbar.real{background:var(--accent)}
+.gbar.real.join{border-radius:999px 0 0 999px}
 .gbar.real.fast{background:var(--good)}
 .gbar.real.slow,.gbar.over{background:var(--bad)}
-.gbar.rest{background:repeating-linear-gradient(135deg,var(--accent) 0 4px,transparent 4px 8px);border:1.5px solid var(--accent);opacity:.7;border-radius:0 999px 999px 0}
+.gbar.rest{background:repeating-linear-gradient(135deg,var(--accent) 0 4px,transparent 4px 8px);border:1.5px solid var(--accent);border-left:0;opacity:.7;border-radius:0 999px 999px 0}
 .gbar.over{border-radius:0 999px 999px 0}
 .gbar.pend{border:1.5px dashed var(--muted);background:transparent}
 .gend{position:absolute;top:50%;width:2px;height:32px;transform:translate(-1px,-50%);background:var(--ink);opacity:.55;border-radius:1px}

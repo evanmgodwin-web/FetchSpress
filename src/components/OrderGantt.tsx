@@ -54,7 +54,7 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
               const ord = byId.get(r.id) as BoardOrder;
               const open = r.status !== "delivered" && r.status !== "canceled";
               const solid = Math.max(0.6, r.realEndPos - r.startPos);
-              const tone = r.status === "delivered" ? (r.pace.state === "done_slow" ? "slow" : "fast") : "ok";
+              const tone = r.status === "delivered" ? (r.pace.state === "done_slow" ? "slow" : "fast") : "open";
               return (
                 <div className={`grow${r.id === sel ? " on" : ""}`} key={r.id} {...searchAttrs(ord.hay, query)}>
                   <button type="button" className="glabel" onClick={() => setSel(r.id === sel ? null : r.id)} aria-pressed={r.id === sel}>
@@ -67,7 +67,7 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
                       <span className="gbar pend" style={{ left: `${r.startPos}%`, width: `${Math.max(1.5, (r.plannedPos ?? r.startPos + 4) - r.startPos)}%` }} />
                     ) : (
                       <>
-                        <span className={`gbar real ${tone}`} style={{ left: `${r.startPos}%`, width: `${r.over ? Math.max(0.6, r.over[0] - r.startPos) : solid}%` }} />
+                        <span className={`gbar real ${tone}${r.remaining || r.over ? " join" : ""}`} style={{ left: `${r.startPos}%`, width: `${r.over ? Math.max(0.6, r.over[0] - r.startPos) : solid}%` }} />
                         {r.remaining && <span className="gbar rest" style={{ left: `${r.remaining[0]}%`, width: `${r.remaining[1] - r.remaining[0]}%` }} />}
                         {r.over && <span className="gbar over" style={{ left: `${r.over[0]}%`, width: `${r.over[1] - r.over[0]}%` }} />}
                       </>
