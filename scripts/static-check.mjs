@@ -382,6 +382,14 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(!/className="(drawer|sheet|bsheet)[ "-]/.test(t), `${rel(f)} uses the shared Sheet, not its own drawer or bottom sheet`);
 }
 
+{
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(/\.listpage:is\(\.boardpage,\.qvsplit\)>\.kanban\{[^}]*overflow-y:auto/.test(css), 'the Board scrolls inside the fixed page layout (its columns are a direct child of the page)');
+  const page = readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8');
+  const board = readFileSync(join(root, 'src', 'components', 'OrderBoard.tsx'), 'utf8');
+  check(page.includes('orderTimeline(') && board.includes('orderTimeline('), 'Cards view and Board build their date line from orderTimeline (decision 242)');
+}
+
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 
@@ -393,10 +401,3 @@ process.exit(failures.length ? 1 : 0);
 }
 
 
-{
-  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
-  check(/\.listpage:is\(\.boardpage,\.qvsplit\)>\.kanban\{[^}]*overflow-y:auto/.test(css), 'the Board scrolls inside the fixed page layout (its columns are a direct child of the page)');
-  const page = readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8');
-  const board = readFileSync(join(root, 'src', 'components', 'OrderBoard.tsx'), 'utf8');
-  check(page.includes('orderTimeline(') && board.includes('orderTimeline('), 'Cards view and Board build their date line from orderTimeline (decision 242)');
-}
