@@ -406,6 +406,9 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
 }
 
 {
+  const sp = readFileSync("src/app/(app)/suppliers/page.tsx", "utf8");
+  check(/wa\.me\//.test(sp) && /className="swa"/.test(sp) && sp.indexOf('className="swa"') > sp.indexOf("</Link>", sp.indexOf('className="scard"')), "supplier card links to WhatsApp via wa.me, outside the card link");
+  check(!/<b className="mono">\{s\.phone/.test(sp), "supplier card does not show the phone number");
   const hp = readFileSync("src/app/(app)/home/page.tsx", "utf8");
   const sn = readFileSync("src/lib/snooze.ts", "utf8");
   check(/snoozeActive/.test(hp) && /SnoozeButton/.test(hp), "Home Reorder soon uses snoozes");
