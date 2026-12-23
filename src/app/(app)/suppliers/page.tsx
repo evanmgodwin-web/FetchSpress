@@ -24,7 +24,7 @@ function whatsappUrl(phone: string | null): string | null {
   return d.length >= 7 ? `https://wa.me/${d}` : null;
 }
 
-type Row = { id: string; name: string; contact_name: string | null; email: string | null; phone: string | null; archived_at: string | null; contact_photo_file_id: string | null; default_production_days: number | null };
+type Row = { id: string; name: string; contact_name: string | null; email: string | null; phone: string | null; whatsapp: string | null; archived_at: string | null; contact_photo_file_id: string | null; default_production_days: number | null };
 
 /** How many rows each supplier has in a table, counted for just the suppliers on the page and read in pages of 1,000. */
 async function countBySupplier(supabase: SupabaseClient, table: string, ws: string, ids: string[], onlyActive?: boolean): Promise<Map<string, number>> {
@@ -55,7 +55,7 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
 
   // One page of suppliers; the search covers every supplier (decision 100/102): each typed word must match the name, contact, email or phone.
   // A sorted list reads the suppliers_list view (it carries order count, product count and spend to sort by); the normal order reads the table.
-  let query = supabase.from(sort ? "suppliers_list" : "suppliers").select("id, name, contact_name, email, phone, archived_at, contact_photo_file_id, default_production_days", { count: "exact" }).eq("workspace_id", ws);
+  let query = supabase.from(sort ? "suppliers_list" : "suppliers").select("id, name, contact_name, email, phone, whatsapp, archived_at, contact_photo_file_id, default_production_days", { count: "exact" }).eq("workspace_id", ws);
   if (!showArchived) query = query.is("archived_at", null);
   for (const w of searchWords(q)) query = query.or(`name.ilike.*${w}*,contact_name.ilike.*${w}*,email.ilike.*${w}*,phone.ilike.*${w}*`);
   const [pageRes, activeRes] = await Promise.all([
@@ -112,7 +112,7 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
       {rows.length === 0 ? <div className="empty">{q.trim() ? `No suppliers match “${q.trim()}”.` : "No suppliers yet."}</div> : (
         <div className="cardgrid">
           {rows.map((s) => (
-            <div key={s.id} className="scwrap" {...searchAttrs(searchText(s.name, s.contact_name, s.email, s.phone), q)}>
+            <div key={s.id} className="scwrap" {...searchAttrs(searchText(s.name, s.contact_name, s.email, s.phone, s.whatsapp), q)}>
             <Link className="scard" href={`/suppliers/${s.id}`}>
               <div className="stop">
                 {photos.get(s.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb round" src={photos.get(s.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={s.name} round />}
@@ -138,7 +138,7 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
                 <div><span className="small muted">Default production</span><b data-tip="Business days from the order to the estimated ready date" tabIndex={0}>{s.default_production_days ? days(s.default_production_days) : "Not set"}</b></div>
               </div>
             </Link>
-            {whatsappUrl(s.phone) && <a className="swa" href={whatsappUrl(s.phone)!} target="_blank" rel="noopener noreferrer" data-tip="Message on WhatsApp" aria-label={`Message ${s.name} on WhatsApp`}><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.100 1.300 2.400 1.500.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.900.9c.3.1.4.2.5.3.1.2.1.700-.1 1.300Z"/></svg>WhatsApp</a>}
+            {whatsappUrl(s.whatsapp) && <a className="swa" href={whatsappUrl(s.whatsapp)!} target="_blank" rel="noopener noreferrer" data-tip="Message on WhatsApp" aria-label={`Message ${s.name} on WhatsApp`}><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.100 1.300 2.400 1.500.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.900.9c.3.1.4.2.5.3.1.2.1.700-.1 1.300Z"/></svg>WhatsApp</a>}
             </div>
           ))}
         </div>

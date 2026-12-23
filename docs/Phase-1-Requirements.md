@@ -482,4 +482,4 @@ Database layer: `supabase/migrations/20261211000100_inventory.sql`. Tables `inve
 
 
 ### Decision 247: Supplier cards follow the order-card rhythm
-Contact on top, supplier name in serif, total spend as the headline with a share-of-all-spend line, and a footer with the average cycle time (delivered orders) and the default production time. The phone number is not shown on the card; instead a WhatsApp pill (`https://wa.me/<digits>`, new tab) sits top right when the supplier has a phone. The number needs its country code to work.
+Contact on top, supplier name in serif, total spend as the headline with a share-of-all-spend line, and a footer with the average cycle time (delivered orders) and the default production time. The phone number is not shown on the card; instead a WhatsApp pill (`https://wa.me/<digits>`, new tab) sits top right when the supplier has a WhatsApp number (its own field, not Phone). The number needs its country code to work.
