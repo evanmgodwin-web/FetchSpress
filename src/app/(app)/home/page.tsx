@@ -16,6 +16,7 @@ import { isCovered, loadOnOrder, onOrderNote } from "@/lib/onOrder";
 import { Greeting } from "@/components/Greeting";
 import { ArrivingCard } from "@/components/ArrivingCard";
 import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
+import { orderTimeline, type OrderTimeline } from "@/lib/orderTimeline";
 import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { HomeBoard, PanelActions, type BoardCard, type BoardTile } from "@/components/HomeBoard";
 import { summaryEnabled } from "@/lib/aiConfig";
@@ -132,6 +133,7 @@ async function HomePage() {
   // Estimated arrival of each shipped order: the "Typical end" the Orders Gantt draws (start of the cycle plus the supplier's typical cycle).
   const typical = typicalCycles((historyRes.data ?? []) as CycleSource[]);
   const arrivalOf = new Map<string, string | null>(shipped.map((o): [string, string | null] => [o.id, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace).projectedEnd]));
+  const timelineOf = new Map<string, OrderTimeline>(shipped.map((o): [string, OrderTimeline] => [o.id, orderTimeline(o.status, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.delivered_on)]));
   const orderById = new Map<string, (typeof shipped)[number]>(shipped.map((o): [string, (typeof shipped)[number]] => [o.id, o]));
   const arrivalLines = shippedLines.filter((l) => orderById.has(l.order_id)).sort((a, b) => (arrivalOf.get(a.order_id) ?? "9999").localeCompare(arrivalOf.get(b.order_id) ?? "9999") || (productName.get(a.product_id) ?? "").localeCompare(productName.get(b.product_id) ?? ""));
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -226,10 +228,21 @@ async function HomePage() {
               {arrivalLines.map((l) => {
                 const name = productName.get(l.product_id) ?? "A product";
                 const o = orderById.get(l.order_id)!;
-                const eta = arrivalOf.get(l.order_id);
                 return (
                   <RowCard key={`${l.order_id}:${l.product_id}`} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                    meta={<>{plural(l.quantity, "piece")} on its way · {eta ? (eta < today ? `typical arrival ${fmtDate(eta)} has passed` : `estimated arrival ${fmtDate(eta)}`) : "no estimate yet"}</>}
+                    meta={<>{plural(l.quantity, "piece")} on its way</>}
+                    figure={(() => {
+                      const tl = timelineOf.get(l.order_id);
+                      if (!tl) return null;
+                      return (
+                        <div className="arrfig">
+                          <span className="small muted">{tl.label}</span>
+                          <b className="arrdate">{tl.date ? fmtDate(tl.date) : "No estimate yet"}</b>
+                          <span className={`otbar${tl.tone === "over" ? " over" : tl.tone === "none" ? " none" : ""}`}><i style={{ width: `${tl.pct}%` }} />{tl.marker !== null && <u style={{ left: `${tl.marker}%` }} />}</span>
+                          <span className="otnote small muted"><span>{tl.left}</span><span>{tl.right}</span></span>
+                        </div>
+                      );
+                    })()}
                     action={<Button href={`/orders/${o.id}`}>View Order</Button>} />
                 );
               })}

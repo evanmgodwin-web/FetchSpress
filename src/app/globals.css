@@ -1573,3 +1573,24 @@ a.ocard,.kcard{gap:0}
 .pprice{display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap}.pprice b{font-family:var(--serif);font-weight:500;font-size:20px;color:var(--ink)}
 .pcard .pcardmenu{margin:0 -6px 0 auto}
 .pstock{padding-bottom:14px}
+
+/* Home as tabs and rows (decision 246): the tile you pick opens its card just under the tiles; a pinned card starts as one slim row, its title and a one-line summary,
+   and opens on a click. A folded card never stretches to match the card beside it, so a row stays a row. */
+.card.collapsible.closed{padding-top:12px;padding-bottom:12px}
+.home-cell>.card.closed{flex:none}
+.card.collapsible.closed .cardhead h3{flex-wrap:nowrap;min-width:0}
+.card.collapsible.closed .cc-hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Arriving soon, product view: each row shows the estimated arrival as a date over the order-card progress line */
+.arrfig{display:flex;flex-direction:column;align-items:stretch;gap:0;width:176px;text-align:left}
+.arrfig .arrdate{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1.15;color:var(--ink)}
+.arrfig .otbar{margin:7px 0 4px}
+.arrfig .otnote{font-size:12px}
+@media(max-width:600px){.arrfig{width:100%}}
+/* In a card too narrow for the name, the date line and the button on one row (two cards side by side), the date line drops under the name */
+@container (max-width:700px){
+  .rowcard:has(.arrfig){flex-wrap:wrap}
+  .rowcard:has(.arrfig) .rc-main{flex:1 1 0}
+  .rowcard:has(.arrfig) .rc-action{order:2}
+  .rowcard:has(.arrfig) .rc-figure{order:3;flex:1 1 100%;text-align:left}
+  .rowcard:has(.arrfig) .arrfig{width:100%}
+}

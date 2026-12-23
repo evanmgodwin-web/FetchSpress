@@ -2,12 +2,14 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useReorderHandle } from "@/components/Reorder";
+import { useStartsClosed } from "@/components/HomeBoard";
 
 /**
  * The collapsible card (decision 186; registered in docs/Design-System.md). A card whose title row folds the body away, so a page
  * of several cards can be tidied to the ones that matter. Use it for any card on a page of cards; do not hand-roll a toggle.
  *
- * - `id` is stable and unique ("home-todo"); each person's open or closed choice is remembered per browser under it.
+ * - `id` is stable and unique ("home-todo"); each person's open or closed choice is remembered per browser under it. Until they choose, a card
+ *   starts open, except a card pinned to Home, which starts folded to its one-line row (decision 246).
  * - `aside` sits at the right of the title row: a link or a control. It is hidden while the card is closed when `asideOpenOnly`.
  * - `center` sits centered on the card in the title row (a view switch), or centered between the title and the aside when they leave no room for that, and on its own line under the title only on a card narrower than 540px; shown only while the card is open.
  * - `hint` is a short muted note beside the title while the card is closed ("3 open").
@@ -18,14 +20,18 @@ export function CollapsibleCard({ id, heading, aside, center, asideOpenOnly = fa
 }) {
   const key = `fs:card:${id}`;
   const handle = useReorderHandle(); // a grip to drag the card, when it sits in a sortable stack (decision 187)
+  const startsClosed = useStartsClosed(id);
   const [open, setOpen] = useState(true);
   useEffect(() => {
-    try { if (localStorage.getItem(key) === "closed") setOpen(false); } catch { /* storage blocked: the card just starts open */ }
-  }, [key]);
+    try {
+      const saved = localStorage.getItem(key); // "open" or "closed" once the person has chosen
+      setOpen(saved === "closed" ? false : saved === "open" ? true : !startsClosed);
+    } catch { setOpen(!startsClosed); /* storage blocked: the card just starts the way it would for a new device */ }
+  }, [key, startsClosed]);
   function toggle() {
     const next = !open;
     setOpen(next);
-    try { if (next) localStorage.removeItem(key); else localStorage.setItem(key, "closed"); } catch { /* the choice just is not remembered */ }
+    try { localStorage.setItem(key, next ? "open" : "closed"); } catch { /* the choice just is not remembered */ }
   }
   const body = `${id}-body`;
   return (

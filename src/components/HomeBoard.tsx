@@ -29,6 +29,12 @@ const PinIcon = ({ filled }: { filled: boolean }) => (
   </svg>
 );
 
+/** Whether a Home card starts folded when its person has not chosen yet (decision 246): a pinned card does, so Home reads as a short list of one-line rows; a card that is only open for the moment, and the cards that are always on Home, start open. */
+export function useStartsClosed(id: string): boolean {
+  const ctx = useContext(BoardCtx);
+  return !!ctx && ctx.pins.includes(id) && ctx.open !== id;
+}
+
 /** The pin (and, for a card that is only open for the moment, the close button) in a panel's title row. */
 export function PanelActions({ id }: { id: string }) {
   const ctx = useContext(BoardCtx);
@@ -60,6 +66,7 @@ export function HomeBoard({ tiles, panels, fixed }: { tiles: BoardTile[]; panels
   const save = (next: string[]) => { setPins(next); try { localStorage.setItem(PINS_KEY, JSON.stringify(next)); } catch { /* the pins just are not remembered */ } };
 
   function togglePin(id: string) {
+    if (!pins.includes(id)) { try { localStorage.setItem(`fs:card:${id}`, "open"); } catch { /* it just starts folded next time */ } } // a card you just pinned stays open until you fold it
     save(pins.includes(id) ? pins.filter((p) => p !== id) : [...pins, id]); // unpinning takes the card off Home; pinning moves it into the stack
     setOpen((o) => (o === id ? null : o));
   }

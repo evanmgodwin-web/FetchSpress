@@ -405,6 +405,14 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(/\.pcard \.pnm\{[^}]*-webkit-line-clamp:2[^}]*height:2\.44em/.test(css) && /\.pcfoot\{[^}]*min-height:56px/.test(css), 'product card name and footer have fixed heights so every card is the same height');
 }
 
+{
+  const cc = readFileSync(join(root, 'src', 'components', 'CollapsibleCard.tsx'), 'utf8');
+  const hb = readFileSync(join(root, 'src', 'components', 'HomeBoard.tsx'), 'utf8');
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(cc.includes('useStartsClosed(id)') && hb.includes('export function useStartsClosed') && hb.includes('fs:card:${id}'), 'a card pinned to Home starts folded to a row, and a card you just pinned stays open (decision 246)');
+  check(/\.home-cell>\.card\.closed\{flex:none\}/.test(css), 'a folded Home card does not stretch to match the card beside it');
+}
+
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 
