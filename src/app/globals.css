@@ -1623,3 +1623,7 @@ a.scard{gap:0;padding:16px 18px 0}
 .snzgroup>.rowcards{margin-top:8px}
 /* The name column keeps clear of the slide, so the chip never runs over the product name when the row's button moves left (decision 248). */
 @media(hover:hover){.rowcard:has(.rc-snooze) .rc-main{padding-right:44px}}
+/* The paperclip sits at the right end of the supplier's row on an order card (decision 249). */
+.osuprow{display:flex;align-items:center;gap:10px;margin-top:6px;min-width:0}
+.osuprow .osup{margin-top:0;flex:1;min-width:0}
+.osuprow .docbadge{flex:none}

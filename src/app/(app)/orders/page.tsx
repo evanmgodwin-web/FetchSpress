@@ -43,11 +43,11 @@ function Track({ url, number }: { url: string | null; number: string }) {
 }
 
 /** The paperclip on an order: its document count, or a faint one when it has none (decision 147). */
-function Docs({ names }: { names: string[] }) {
+function Docs({ names, inCard = false }: { names: string[]; inCard?: boolean }) {
   const n = names.length;
   const tip = n === 0 ? "No documents attached yet" : `${n} document${n === 1 ? "" : "s"}: ${names.slice(0, 4).join(", ")}${n > 4 ? `, and ${n - 4} more` : ""}`;
   return (
-    <span className={`docbadge${n === 0 ? " none" : ""}`} data-tip={tip} tabIndex={0} aria-label={n === 0 ? "No documents attached" : `${n} document${n === 1 ? "" : "s"} attached`}>
+    <span className={`docbadge${n === 0 ? " none" : ""}`} data-tip={tip} tabIndex={inCard ? undefined : 0} aria-label={n === 0 ? "No documents attached" : `${n} document${n === 1 ? "" : "s"} attached`}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 01-7.1-7.1l8.6-8.6a3.4 3.4 0 014.8 4.8l-8.6 8.6a1.8 1.8 0 01-2.5-2.5l7.9-7.9" /></svg>
       {n > 0 ? <b>{n}</b> : null}
     </span>
@@ -206,7 +206,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                       <StatusChip status={o.status} />
                       <span className="odate small muted">{fmtDate(o.order_date)}</span>
                     </div>
-                    <div className="osup muted small">{o.supplier_name}</div>
+                    <div className="osuprow"><div className="osup muted small">{o.supplier_name}</div><Docs names={o.documents ?? []} inCard /></div>
                     <div className="otl">
                       <span className="small muted">{tl.label}</span>
                       <b className="otdate">{tl.date ? fmtDate(tl.date) : "—"}</b>
@@ -221,7 +221,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                         {o.status === "canceled" ? null : t.net < 0 ? <span className="small pass">{money(Math.abs(t.net), cur)} credit</span> : t.net === 0 ? <span className="small muted">paid in full</span> : <span className="small due">{money(t.net, cur)} due</span>}</div>
                     </div>
                   </Link>
-                  <div className="ocfoot"><Docs names={o.documents ?? []} /><Track url={o.tracking_url} number={o.order_number} /></div>
+                  <div className="ocfoot"><Track url={o.tracking_url} number={o.order_number} /></div>
                 </div>
               );
             })}
