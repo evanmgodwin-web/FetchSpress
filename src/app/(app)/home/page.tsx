@@ -192,23 +192,6 @@ async function HomePage() {
             })}
           </RowCardList>
         ) : <p className="muted">{onOrderNow.length ? "Nothing needs a new order. What is low is already on order." : snoozedNow.length ? "Nothing needs reordering right now. The rest is snoozed." : "Nothing needs reordering."}</p>}
-        {snoozedNow.length > 0 && (
-          <>
-            <p className="small" style={{ margin: "16px 0 8px", fontWeight: 600 }}>Snoozed ({snoozedNow.length}) <span className="muted" style={{ fontWeight: 400 }}>hidden from the list until the date, or until the product runs out</span></p>
-            <RowCardList>
-              {snoozedNow.map((l) => {
-                const name = productName.get(l.product_id) ?? "A product";
-                const z = snoozes.get(l.product_id)!;
-                return (
-                  <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                    meta={<>Snoozed until {fmtDate(z.until)}{z.by ? ` by ${z.by}` : ""}</>}
-                    figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>}
-                    action={<SnoozeButton productId={l.product_id} cartons={l.cartons_on_hand} snoozed />} />
-                );
-              })}
-            </RowCardList>
-          </>
-        )}
         {onOrderNow.length > 0 && (
           <>
             <p className="small" style={{ margin: "16px 0 8px", fontWeight: 600 }}>On order ({onOrderNow.length}) <span className="muted" style={{ fontWeight: 400 }}>still low, waiting for the order to arrive{lateCount ? `. ${lateCount} ${lateCount === 1 ? "is" : "are"} late: follow up with the supplier` : ""}</span></p>
@@ -225,6 +208,23 @@ async function HomePage() {
               })}
             </RowCardList>
           </>
+        )}
+        {snoozedNow.length > 0 && (
+          <details className="snzgroup">
+            <summary><span><b>Snoozed ({snoozedNow.length})</b> <span className="muted">hidden from the list until the date, or until the product runs out</span></span></summary>
+            <RowCardList>
+              {snoozedNow.map((l) => {
+                const name = productName.get(l.product_id) ?? "A product";
+                const z = snoozes.get(l.product_id)!;
+                return (
+                  <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
+                    meta={<>Snoozed until {fmtDate(z.until)}{z.by ? ` by ${z.by}` : ""}</>}
+                    figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>}
+                    action={<SnoozeButton productId={l.product_id} cartons={l.cartons_on_hand} snoozed />} />
+                );
+              })}
+            </RowCardList>
+          </details>
         )}
       </CollapsibleCard>
     ) },
