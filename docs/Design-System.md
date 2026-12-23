@@ -63,6 +63,10 @@ On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens
 - **Tasks:** Open and On hold tasks use `ReorderList`; the order is shared by the workspace and saved in the database (`tasks.sort_order`, `reorder_tasks()`). New tasks go to the bottom. Completed tasks are not re-orderable.
 - **Do not** build another drag-and-drop, and do not make rows draggable by their whole surface (buttons and fields inside must keep working).
 
+## Brand (decision 223)
+
+The mark is the dog-shaped F (`LogoMark` in `src/components/Logo.tsx`): paper-white body, kraft (#d29b5a) ear, paw and parcel, on a green (#2f5d50) rounded square; on dark or green grounds use the same colours. `Wordmark` pairs it with "FetchSpress" in Fraunces 600. Use the tile in the app bar, the wordmark on sign-in and onboarding, and the bare mark on small public pages. Kraft is the brand's warm accent for illustration and highlights; buttons stay green and brown (below).
+
 ## Button hierarchy (decisions 220, 222 and 225)
 
 There is one button component, `Button` (`src/components/Button.tsx`), with two variants. Everything that looks like a button uses it.

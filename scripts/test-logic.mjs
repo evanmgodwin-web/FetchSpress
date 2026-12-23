@@ -606,4 +606,11 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   eq([facts.typical_margin.percent, facts.skus_cost_estimated_from_msrp_less_typical_margin], [50, 1], "capital facts: the AI is told the margin used");
   const fin = wc.formulaFinal({ ...base, skus: [] }, b, (n) => "$" + n);
   eq(fin.narrative.drivers.some((d) => d.includes("estimated from MSRP at your typical 50% margin")), true, "capital formula text names the margin");
+  const ap = (a) => wc.baselineEstimate({ ...base, skus: [sku("a", 100, 40), sku("b", 100, 60), sku("c", 200, null), sku("d", 100, 50)], dueNext30: 500 }, a);
+  eq(ap("moderate").baseline, wc.baselineEstimate({ ...base, skus: [sku("a", 100, 40), sku("b", 100, 60), sku("c", 200, null), sku("d", 100, 50)], dueNext30: 500 }).baseline, "capital approach: Moderate is the original formula, unchanged");
+  eq(ap("conservative").baseline > ap("moderate").baseline && ap("moderate").baseline > ap("aggressive").baseline, true, "capital approach: Conservative > Moderate > Aggressive");
+  eq(ap("aggressive").baseline >= 500, true, "capital approach: what is already due is always included");
+  eq([ap("conservative").approach, ap("aggressive").low <= ap("aggressive").baseline, ap("conservative").low <= ap("conservative").baseline], ["conservative", true, true], "capital approach: carried on the result and low never exceeds the target");
+  eq([wc.asApproach("aggressive"), wc.asApproach("nonsense"), wc.asApproach(null)], ["aggressive", "moderate", "moderate"], "capital approach: unknown values mean Moderate");
+  eq(wc.buildCapitalFacts({ ...base, skus: [] }, ap("conservative")).chosen_approach.name, "Conservative", "capital facts: the AI is told the approach chosen");
 }

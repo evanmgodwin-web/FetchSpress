@@ -1,3 +1,4 @@
+import { LogoMark } from "@/components/Logo";
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/AppNav";
 import { UnsavedController } from "@/components/UnsavedGuard";
@@ -27,7 +28,7 @@ async function AppLayout({ children }: { children: React.ReactNode }) {
       <UnsavedController />
       <div className="wrap">
         <header className="appbar">
-          <div className="logo" aria-hidden="true">F</div>
+          <div className="logo" aria-hidden="true"><LogoMark size={40} /></div>
           <WorkspaceSwitcher current={items.find((w) => w.id === workspace.id) ?? { id: workspace.id, name: workspace.name, role: null }} items={items} email={user.email} />
           <form action={signOut}>
             <button type="submit">Sign out</button>

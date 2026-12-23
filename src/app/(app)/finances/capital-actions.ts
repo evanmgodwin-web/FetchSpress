@@ -6,6 +6,7 @@ import { requireWorkspace } from "@/lib/workspace";
 import { todayIn } from "@/lib/forecast";
 import { failFields, failTo, friendlyDbError, parseMoney, text } from "@/lib/forms";
 import { ESTIMATE_COLUMNS, normalise, refreshWorkingCapital, type StoredEstimate } from "@/lib/workingCapitalRun";
+import { APPROACH_KEYS, type Approach } from "@/lib/workingCapital";
 
 const REFRESH_GAP_MS = 2 * 60 * 1000; // the Refresh button waits two minutes between calls, to keep the cost small
 
@@ -22,6 +23,21 @@ export async function refreshCapital(reason: "manual" | "first_view"): Promise<C
   const est = await refreshWorkingCapital(supabase, workspace, todayIn(workspace.timezone), reason);
   if (!est) return { ok: false, error: "Add some products to the catalogue first, then the estimate can be worked out." };
   revalidatePath("/finances");
+  return { ok: true, estimate: est };
+}
+
+/**
+ * The Conservative / Moderate / Aggressive switch (decision 224): saves the workspace's approach, then works out a new
+ * estimate with it (saved as its own row, so the history shows the change). Nothing waits on the two-minute Refresh gap.
+ */
+export async function setCapitalApproach(approach: Approach): Promise<CapitalResult> {
+  if (!APPROACH_KEYS.includes(approach)) return { ok: false, error: "Choose Conservative, Moderate or Aggressive." };
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.from("working_capital_settings").upsert({ workspace_id: workspace.id, approach, updated_at: new Date().toISOString() }, { onConflict: "workspace_id" });
+  if (error) return { ok: false, error: friendlyDbError(error, "The approach") };
+  const est = await refreshWorkingCapital(supabase, workspace, todayIn(workspace.timezone), "approach");
+  revalidatePath("/finances");
+  if (!est) return { ok: false, error: "Add some products to the catalogue first, then the estimate can be worked out." };
   return { ok: true, estimate: est };
 }
 
