@@ -94,7 +94,7 @@ export function HomeBoard({ tiles, panels, fixed }: { tiles: BoardTile[]; panels
           );
         })}
       </div>
-      <ReorderStack storageKey="fs:home-cards" cards={[
+      <ReorderStack storageKey="fs:home-cards" pairable={pinnedCards.map((p) => p.id)} cards={[
         // The card that is only open for the moment sits in the stack under one fixed slot, so it can be dragged like the others, and picking another tile swaps it in place.
         ...(transient ? [{ id: "home-peek", label: transient.label, node: <Fragment key={transient.id}>{transient.node}</Fragment> }] : []),
         ...pinnedCards, ...fixed,
