@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoMark } from "@/components/Logo";
 import { Sheet } from "@/components/Sheet";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -33,6 +34,7 @@ export function AppNav() {
   const path = usePathname() ?? "";
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false); // desktop only: icons without labels
+  const [wag, setWag] = useState(0); // counts collapses and expands; each one wags the logo's tail once (decision 229)
   const moreRef = useRef<HTMLButtonElement>(null);
   const active = ITEMS.find((i) => path === i.href || path.startsWith(i.href + "/"))?.key ?? "";
   const moreActive = ITEMS.some((i) => !i.main && i.key === active);
@@ -41,7 +43,7 @@ export function AppNav() {
   useEffect(() => { setCollapsed(document.documentElement.dataset.nav === "collapsed"); }, []);
   function toggleCollapsed() {
     const next = !collapsed;
-    setCollapsed(next);
+    setCollapsed(next); setWag((n) => n + 1);
     if (next) document.documentElement.dataset.nav = "collapsed"; else delete document.documentElement.dataset.nav;
     try { if (next) localStorage.setItem("fs:nav", "collapsed"); else localStorage.removeItem("fs:nav"); } catch { /* the choice just is not remembered */ }
   }
@@ -49,6 +51,7 @@ export function AppNav() {
 
   return (
     <>
+      <Link href="/home" className={`navbrand${wag > 0 ? " wag" : ""}`} key={wag} aria-label="FetchSpress home"><LogoMark size={26} cut="var(--bg)" tail /></Link>
       <nav className="tabs" aria-label="Primary">
         {ITEMS.map((i) => (
           <Link key={i.key} href={i.href} className={i.main ? undefined : "sec"} aria-current={active === i.key ? "page" : undefined} data-tip={collapsed ? i.label : undefined}>
