@@ -21,7 +21,7 @@ export function RowCardList({ children }: { children: ReactNode }) {
 }
 
 export function RowCard({ lead, mono = false, badge, meta, figure, action, href, leading }: { lead: ReactNode; mono?: boolean; badge?: ReactNode; meta?: ReactNode; figure?: ReactNode; action?: ReactNode; href?: string; leading?: ReactNode }) {
-  const name = <span className={mono ? "mono rc-name" : "rc-name"} title={leading && typeof lead === "string" ? lead : undefined}>{lead}</span>;
+  const name = <span className={mono ? "mono rc-name" : "rc-name"} data-tip={leading && typeof lead === "string" ? lead : undefined}>{lead}</span>;
   return (
     <li className={`rowcard${href ? " linked" : ""}`}>
       {leading && <div className="rc-lead">{leading}</div>}
