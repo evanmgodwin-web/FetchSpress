@@ -18,6 +18,11 @@ export function fmtActivityDate(at: string, timeZone: string): string {
   return new Date(at).toLocaleDateString("en-US", { timeZone, dateStyle: "medium" });
 }
 
+/** "12/18/26" (month/day/year), the short form on a product card. */
+export function fmtActivityShort(at: string, timeZone: string): string {
+  return new Date(at).toLocaleDateString("en-US", { timeZone, month: "2-digit", day: "2-digit", year: "2-digit" });
+}
+
 /** "Dec 18, 2026, 9:23 PM" for the hover note. */
 export function fmtActivityFull(at: string, timeZone: string): string {
   return new Date(at).toLocaleString("en-US", { timeZone, dateStyle: "medium", timeStyle: "short" });
