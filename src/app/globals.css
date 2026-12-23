@@ -743,35 +743,25 @@ button.ieedit:hover{background:var(--accent-soft);color:var(--accent)}
 .ieact{display:flex;gap:8px}
 button.sm{min-height:34px;padding:5px 14px;font-size:13px}
 
-/* The fixed page layout (decision 128): the header, search, filters and column titles stay put, only the list scrolls and the pager stays at
-   the bottom. Since decision 239 only the Orders Board and Gantt, and a list while a product is docked open beside it (qvsplit), use it; the
-   other list pages scroll as a whole (the block after this one). On a phone the whole page scrolls. */
+/* List pages (Orders, Catalogue, Inventory, Suppliers) on a wide screen: the header, search, filters and column titles stay put,
+   only the list itself scrolls, and the pager stays at the bottom (decision 128). On a phone the whole page scrolls as before. */
 @media(min-width:900px){
-  body:has(:is(.boardpage,.qvsplit)){height:calc(100vh - 16px);box-sizing:border-box;padding-bottom:16px;overflow:hidden;display:flex;flex-direction:column}
-  body:has(:is(.boardpage,.qvsplit)) .wrap{flex:1 1 auto;align-self:stretch;margin:0;width:auto;max-width:none;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-  body:has(:is(.boardpage,.qvsplit)) .appbar{flex:none}
-  body:has(:is(.boardpage,.qvsplit)) main.page{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
-  .listpage:is(.boardpage,.qvsplit){flex:1;min-height:0;display:flex;flex-direction:column}
-  .listpage:is(.boardpage,.qvsplit)>*{flex:none}
-  .listpage:is(.boardpage,.qvsplit)>#viewroot,.listpage:is(.boardpage,.qvsplit)>.cardgrid,.listpage:is(.boardpage,.qvsplit)>.tablewrap,.listpage:is(.boardpage,.qvsplit)>.dtwrap{flex:1 1 auto;min-height:0}
-  .listpage:is(.boardpage,.qvsplit)>#viewroot{display:flex;flex-direction:column}
-  .listpage:is(.boardpage,.qvsplit) #viewroot .otablewrap{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
+  body:has(.listpage){height:calc(100vh - 16px);box-sizing:border-box;padding-bottom:16px;overflow:hidden;display:flex;flex-direction:column}
+  body:has(.listpage) .wrap{flex:1 1 auto;align-self:stretch;margin:0;width:auto;max-width:none;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  body:has(.listpage) .appbar{flex:none}
+  body:has(.listpage) main.page{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
+  .listpage{flex:1;min-height:0;display:flex;flex-direction:column}
+  .listpage>*{flex:none}
+  .listpage>#viewroot,.listpage>.cardgrid,.listpage>.tablewrap,.listpage>.dtwrap{flex:1 1 auto;min-height:0}
+  .listpage>#viewroot{display:flex;flex-direction:column}
+  .listpage #viewroot .otablewrap{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
   /* grid-auto-rows keeps every card its natural height: without it the grid squeezes the cards to fit the scroll area */
-  .listpage:is(.boardpage,.qvsplit) #viewroot .ocards{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding-bottom:4px}
-  .listpage:is(.boardpage,.qvsplit)>.cardgrid{overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding-bottom:4px}
-  .listpage:is(.boardpage,.qvsplit)>.tablewrap,.listpage:is(.boardpage,.qvsplit)>.dtwrap{overflow:auto}
+  .listpage #viewroot .ocards{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding-bottom:4px}
+  .listpage>.cardgrid{overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding-bottom:4px}
+  .listpage>.tablewrap,.listpage>.dtwrap{overflow:auto}
   /* column titles stay at the top of the scrolling list; same look as before (white, like the card), opaque so rows never show through */
-  .listpage:is(.boardpage,.qvsplit)>.dtwrap table th,.listpage:is(.boardpage,.qvsplit) .otable th{position:sticky;top:0;z-index:2;background:var(--surface)}
-  .listpage:is(.boardpage,.qvsplit) .pager{margin:12px 0 0;padding-bottom:4px}
-}
-
-
-/* List pages on a wide screen (decision 239): the whole page scrolls, so the title, summary tiles and search move up and off as you read
-   and the table can use the full height of the window. The column titles stick at the top and the pager at the bottom. */
-@media(min-width:900px){
-  .listpage:not(.boardpage):not(.qvsplit) :is(.otablewrap,.tablewrap,.dtwrap){max-height:none;overflow:clip}
-  .listpage:not(.boardpage):not(.qvsplit) :is(.dtwrap table th,.otable th){position:sticky;top:0;z-index:2;background:var(--surface)}
-  .listpage:not(.boardpage):not(.qvsplit) .pager{position:sticky;bottom:0;z-index:3;margin:0;padding:12px 0;background:var(--bg)}
+  .listpage>.dtwrap table th,.listpage .otable th{position:sticky;top:0;z-index:2;background:var(--surface)}
+  .listpage .pager{margin:12px 0 0;padding-bottom:4px}
 }
 
 /* List screen headers (decision 131): the title and the buttons share the first row, and the count line ("120 products · 45 match ...")
