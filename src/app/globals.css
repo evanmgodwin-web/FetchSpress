@@ -468,6 +468,8 @@ tr.void td{opacity:.55;text-decoration:line-through}
 .otable tbody tr{position:relative}
 .otable a.rowlink::after{content:"";position:absolute;inset:0}
 .otable .btn,.ocfoot .btn{position:relative;z-index:1}
+/* The button keeps its full size in a table row but its height does not count toward the row, so a row is as tall as its other cells (decision 227). */
+td .btn,td button.btn{margin-block:-7px}
 .otable td [data-tip]{position:relative;z-index:1}
 .sheetlist a.sheetlink{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 10px;border-radius:12px;color:var(--ink);font-size:16px;font-weight:600;text-decoration:none}
 .sheetlist a.sheetlink:hover{background:var(--surface2)}
