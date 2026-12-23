@@ -1,3 +1,4 @@
+import { StickyOffsets } from "@/components/StickyOffsets";
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/AppNav";
 import { UnsavedController } from "@/components/UnsavedGuard";
@@ -24,6 +25,7 @@ async function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <AppNav />
+      <StickyOffsets />
       <UnsavedController />
       <div className="wrap">
         <header className="appbar">
