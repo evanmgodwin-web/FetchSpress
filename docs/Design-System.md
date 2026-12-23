@@ -92,3 +92,6 @@ Rows of a list share one fixed width for the action button so they line up down 
   - **Dark panel** (`.card.ai-panel`): AI-written content only (Daily summary). Inside it, insight cards are lifted dark tiles and the privacy note is dashed. Indigo (`--ai`) is reserved for AI content; on the dark panel it is the lighter lavender.
 - Status labels (`.lbl-*`) are pills; buttons, chips and segmented controls are pills; fields and cards are rounded rectangles.
 - Navigation: a pill-shaped current item on a sand fill beside the page (wide screens), a floating pill tab bar (phones).
+
+### SnoozeButton (decision 248)
+`src/components/SnoozeButton.tsx`. A quiet clock icon (`.snz`, shown on row hover/focus, at the row edge via `RowCard`'s `slot`, the figure and button sliding left on hover) that opens the app-drawn `.rowmenu` of snooze lengths (last used first, remembered in `fs:snooze-days`); in its snoozed form it is an Unsnooze `Button`. On touch, `RowCard`'s `swipe` prop (`SwipeSnooze`) makes the row swipe left to snooze with the last length. `useToast` accepts an `action` (Undo). Used on Home's Reorder soon rows.

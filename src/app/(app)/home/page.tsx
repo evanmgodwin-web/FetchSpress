@@ -13,6 +13,8 @@ import { Button } from "@/components/Button";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { isCovered, loadOnOrder, onOrderNote } from "@/lib/onOrder";
+import { loadSnoozes, snoozeActive } from "@/lib/snooze";
+import { SnoozeButton } from "@/components/SnoozeButton";
 import { Greeting } from "@/components/Greeting";
 import { ArrivingCard } from "@/components/ArrivingCard";
 import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
@@ -72,7 +74,11 @@ async function HomePage() {
   const reorder = levels.filter((l) => l.stock_status === "reorder" || l.stock_status === "out");
   // Low products that an In production or Shipped order already covers are "on order", not to-do (decision 218).
   const oo = await loadOnOrder(supabase, ws, reorder.map((l) => l.product_id), today);
-  const needs = reorder.filter((l) => !isCovered(oo.covered.get(l.product_id)));
+  // Snoozed by the team (decision 248): hidden from Needs an order until the date, or until the product runs out if it was snoozed with stock left.
+  const snoozes = await loadSnoozes(supabase, ws);
+  const notCovered = reorder.filter((l) => !isCovered(oo.covered.get(l.product_id)));
+  const snoozedNow = notCovered.filter((l) => snoozeActive(snoozes.get(l.product_id), today, l.cartons_on_hand));
+  const needs = notCovered.filter((l) => !snoozeActive(snoozes.get(l.product_id), today, l.cartons_on_hand));
   // Late orders come first: the thing to do is follow up with the supplier, so they stay under On order with a warning, not under Needs an order.
   const onOrderNow = reorder.filter((l) => isCovered(oo.covered.get(l.product_id))).sort((a, b) => Number(!!oo.covered.get(b.product_id)?.late) - Number(!!oo.covered.get(a.product_id)?.late));
   const lateCount = onOrderNow.filter((l) => oo.covered.get(l.product_id)?.late).length;
@@ -139,7 +145,7 @@ async function HomePage() {
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const tiles: BoardTile[] = [
     { id: "open", label: "Open orders", value: open.length, sub: "pending, in production or shipped", tone: "info", panel: "home-open" },
-    { id: "reorder", label: "Reorder soon", value: needs.length, sub: `products down to their last carton or out${onOrderNow.length ? ` · +${onOrderNow.length} on order${lateCount ? ` (${lateCount} late)` : ""}` : ""}`, tone: needs.length ? "alert" : "warn", panel: "home-reorder" },
+    { id: "reorder", label: "Reorder soon", value: needs.length, sub: `products down to their last carton or out${onOrderNow.length ? ` · +${onOrderNow.length} on order${lateCount ? ` (${lateCount} late)` : ""}` : ""}${snoozedNow.length ? ` · ${snoozedNow.length} snoozed` : ""}`, tone: needs.length ? "alert" : "warn", panel: "home-reorder" },
     { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the ready date`, tone: "warn", panel: "home-finishing" },
     { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving" },
     { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "warn", panel: "home-freight" },
@@ -172,7 +178,7 @@ async function HomePage() {
       </CollapsibleCard>
     ) },
     { id: "home-reorder", label: "Reorder soon", node: (
-      <CollapsibleCard id="home-reorder" heading="Reorder soon" aside={pin("home-reorder", <Link href="/inventory">Inventory</Link>)} hint={onOrderNow.length ? `${plural(needs.length, "product")} · ${onOrderNow.length} on order` : plural(needs.length, "product")}>
+      <CollapsibleCard id="home-reorder" heading="Reorder soon" aside={pin("home-reorder", <Link href="/inventory">Inventory</Link>)} hint={[plural(needs.length, "product"), onOrderNow.length ? `${onOrderNow.length} on order` : "", snoozedNow.length ? `${snoozedNow.length} snoozed` : ""].filter(Boolean).join(" · ")}>
         {needs.length ? (
           <RowCardList>
             {needs.map((l) => {
@@ -182,11 +188,12 @@ async function HomePage() {
                 <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
                   meta={pend ? <>In a Pending order, not started yet: <Link className="mono" href={`/orders/${pend.order_id}`}>{pend.number}</Link></> : undefined}
                   figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>}
-                  action={pend ? <Button href={`/orders/${pend.order_id}`}>View Order</Button> : <Button href={`/orders/new?product=${l.product_id}`}>New Order</Button>} />
+                  action={pend ? <Button href={`/orders/${pend.order_id}`}>View Order</Button> : <Button href={`/orders/new?product=${l.product_id}`}>New Order</Button>}
+                  slot={<SnoozeButton productId={l.product_id} cartons={l.cartons_on_hand} />} swipe={{ productId: l.product_id, cartons: l.cartons_on_hand, name }} />
               );
             })}
           </RowCardList>
-        ) : <p className="muted">{onOrderNow.length ? "Nothing needs a new order. What is low is already on order." : "Nothing needs reordering."}</p>}
+        ) : <p className="muted">{onOrderNow.length ? "Nothing needs a new order. What is low is already on order." : snoozedNow.length ? "Nothing needs reordering right now. The rest is snoozed." : "Nothing needs reordering."}</p>}
         {onOrderNow.length > 0 && (
           <>
             <p className="small" style={{ margin: "16px 0 8px", fontWeight: 600 }}>On order ({onOrderNow.length}) <span className="muted" style={{ fontWeight: 400 }}>still low, waiting for the order to arrive{lateCount ? `. ${lateCount} ${lateCount === 1 ? "is" : "are"} late: follow up with the supplier` : ""}</span></p>
@@ -203,6 +210,23 @@ async function HomePage() {
               })}
             </RowCardList>
           </>
+        )}
+        {snoozedNow.length > 0 && (
+          <details className="snzgroup">
+            <summary><span><b>Snoozed ({snoozedNow.length})</b> <span className="muted">hidden from the list until the date, or until the product runs out</span></span></summary>
+            <RowCardList>
+              {snoozedNow.map((l) => {
+                const name = productName.get(l.product_id) ?? "A product";
+                const z = snoozes.get(l.product_id)!;
+                return (
+                  <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
+                    meta={<>Snoozed until {fmtDate(z.until)}{z.by ? ` by ${z.by}` : ""}</>}
+                    figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>}
+                    action={<SnoozeButton productId={l.product_id} cartons={l.cartons_on_hand} snoozed />} />
+                );
+              })}
+            </RowCardList>
+          </details>
         )}
       </CollapsibleCard>
     ) },
