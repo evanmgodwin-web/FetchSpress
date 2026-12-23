@@ -55,7 +55,10 @@ export function ganttRows(rows: GanttIn[], today: string): { rows: GanttRow[]; s
       if (typicalPos > realEndPos) remaining = [realEndPos, typicalPos];
       else if (r.pace.state === "over") over = [typicalPos, realEndPos];
     }
-    return { ...r, startPos, realEndPos, typicalPos, plannedPos: r.pace.plannedEnd ? pos(r.pace.plannedEnd) : null, remaining, over };
+    const plannedPos = r.pace.plannedEnd ? pos(r.pace.plannedEnd) : null;
+    // With nothing to compare against, the supplier's own estimate still shows the time that is left.
+    if (open && !remaining && !over && r.pace.state === "no_basis" && plannedPos !== null && plannedPos > realEndPos) remaining = [realEndPos, plannedPos];
+    return { ...r, startPos, realEndPos, typicalPos, plannedPos, remaining, over };
   });
   // Axis: a tick every week for a short span, every two weeks for a medium one, every month for a long one.
   const ticks: Tick[] = [];

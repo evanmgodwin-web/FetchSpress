@@ -1335,34 +1335,35 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .gk.plan{width:9px;height:9px;border-radius:2px;background:var(--ink);transform:rotate(45deg)}
 .gk.tick{width:2px;height:14px;border-radius:1px;background:var(--ink);opacity:.55}
 .gk.today{width:2px;height:12px;border-radius:0;background:var(--bad)}
-.gantt{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;scrollbar-width:thin}
+.gantt{overflow:auto;max-height:calc(100vh - 230px);min-height:260px;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--line);border-radius:14px;scrollbar-width:thin}
 .gwrap{min-width:880px;position:relative}
-.grow{display:grid;grid-template-columns:210px 1fr;align-items:stretch;border-bottom:1px solid var(--line);background:var(--surface)}
+.grow{display:grid;grid-template-columns:240px 1fr;align-items:stretch;border-bottom:1px solid var(--line);background:var(--surface)}
 .grow:last-child{border-bottom:0}
 .grow.on{background:var(--surface2)}
 .ghead{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--line)}
-.glabel{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:10px 12px;cursor:pointer;min-width:0;position:sticky;left:0;background:inherit;z-index:1}
+.glabel{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;padding:6px 12px;cursor:pointer;min-width:0;position:sticky;left:0;background:inherit;z-index:1}
 .ghead .glabel{cursor:default;justify-content:center}
 .glabel:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .glabel b{font-size:13px}
+.glabel .avatar{width:20px;height:20px;font-size:11px;border-radius:6px;flex:none}
 .gsup{display:flex;align-items:center;gap:6px;font-size:12px;min-width:0}
 .gsup span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .glabel small{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gtrack{position:relative;min-height:52px;cursor:pointer}
-.gtrack.axis{min-height:34px;cursor:default}
-.gtick{position:absolute;top:10px;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
+.gtrack{position:relative;min-height:46px;cursor:pointer}
+.gtrack.axis{min-height:32px;cursor:default}
+.gtick{position:absolute;top:8px;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
 .gbody{position:relative}
-.goverlay{position:absolute;inset:0 0 0 210px;pointer-events:none}
+.goverlay{position:absolute;inset:0 0 0 240px;pointer-events:none}
 .gline{position:absolute;top:0;bottom:0;width:1px;background:var(--line);opacity:.7}
 .gnow{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);z-index:1}
 .gnow b{position:absolute;top:2px;left:4px;font-size:10px;color:var(--bad)}
-.gbar{position:absolute;top:50%;height:16px;transform:translateY(-50%);border-radius:999px;min-width:6px}
+.gbar{position:absolute;top:50%;height:24px;transform:translateY(-50%);border-radius:999px;min-width:6px}
 .gbar.real{background:var(--accent)}
 .gbar.real.fast{background:var(--good)}
 .gbar.real.slow,.gbar.over{background:var(--bad)}
 .gbar.rest{background:repeating-linear-gradient(135deg,var(--accent) 0 4px,transparent 4px 8px);border:1.5px solid var(--accent);opacity:.7;border-radius:0 999px 999px 0}
 .gbar.over{border-radius:0 999px 999px 0}
 .gbar.pend{border:1.5px dashed var(--muted);background:transparent}
-.gend{position:absolute;top:50%;width:2px;height:24px;transform:translate(-1px,-50%);background:var(--ink);opacity:.55;border-radius:1px}
+.gend{position:absolute;top:50%;width:2px;height:32px;transform:translate(-1px,-50%);background:var(--ink);opacity:.55;border-radius:1px}
 .gplan{position:absolute;top:50%;width:10px;height:10px;transform:translate(-5px,-50%) rotate(45deg);background:var(--ink);border-radius:2px;z-index:1}
 .grow:hover .gbar.real{filter:brightness(1.06)}

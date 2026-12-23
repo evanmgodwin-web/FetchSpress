@@ -50,9 +50,11 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null):
   const start = o.cycle_started_on ?? o.order_date;
   const base: Pace = { state: "no_basis", elapsed: null, expected: null, basis: null, sample: 0, pct: 0, projectedEnd: null, plannedEnd: o.production_ends_on, delta: null };
   // The comparison: this supplier's real average, else the workspace's, else the supplier's own estimate (start to production end).
-  let expected: number | null = typical ? typical.days : null;
-  let basis: Pace["basis"] = typical ? typical.basis : null;
-  let sample = typical ? typical.orders : 0;
+  // A typical of zero days (orders delivered the day they were made) says nothing, so it is ignored.
+  const usable = typical && typical.days > 0 ? typical : null;
+  let expected: number | null = usable ? usable.days : null;
+  let basis: Pace["basis"] = usable ? usable.basis : null;
+  let sample = usable ? usable.orders : 0;
   if (expected === null && o.production_ends_on) {
     const planned = daysBetween(start, o.production_ends_on);
     if (planned > 0) { expected = planned; basis = "planned"; sample = 0; }

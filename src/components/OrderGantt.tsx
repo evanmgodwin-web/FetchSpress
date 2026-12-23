@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { OrderDrawer, type BoardOrder } from "@/components/OrderBoard";
 import { fmtDate } from "@/lib/format";
@@ -15,10 +15,17 @@ import { searchAttrs } from "@/lib/liveSearch";
  */
 export function OrderGantt({ orders, currency, today, query = "" }: { orders: BoardOrder[]; currency: string; today: string; query?: string }) {
   const [sel, setSel] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   const sorted = sortGantt(orders);
   const { rows, scale } = ganttRows(sorted.map((o) => ({ id: o.id, status: o.status, start: o.start, deliveredOn: o.deliveredOn, pace: o.pace })), today);
   const byId = new Map(orders.map((o) => [o.id, o]));
   const o = sel ? byId.get(sel) ?? null : null;
+  // The time line is wide enough to scroll sideways (about 16px a day); it opens with today in view.
+  const width = Math.max(880, 240 + Math.round(scale.days * 16));
+  useEffect(() => {
+    const el = box.current;
+    if (el) el.scrollLeft = Math.max(0, 240 + (scale.todayPos / 100) * (width - 240) - el.clientWidth * 0.4);
+  }, [scale.todayPos, width]);
 
   return (
     <>
@@ -30,8 +37,8 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
         <li><i className="gk plan" />Supplier estimate</li>
         <li><i className="gk today" />Today</li>
       </ul>
-      <div className="gantt" role="group" aria-label="Orders on a time line">
-        <div className="gwrap">
+      <div className="gantt" ref={box} role="group" aria-label="Orders on a time line" tabIndex={0}>
+        <div className="gwrap" style={{ width }}>
           <div className="grow ghead">
             <div className="glabel muted small">Order</div>
             <div className="gtrack axis">
@@ -51,8 +58,7 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
               return (
                 <div className={`grow${r.id === sel ? " on" : ""}`} key={r.id} {...searchAttrs(ord.hay, query)}>
                   <button type="button" className="glabel" onClick={() => setSel(r.id === sel ? null : r.id)} aria-pressed={r.id === sel}>
-                    <b className="mono">{ord.number}</b>
-                    <span className="gsup"><Avatar name={ord.supplier} /><span>{ord.supplier}</span></span>
+                    <span className="gsup"><Avatar name={ord.supplier} /><b className="mono">{ord.number}</b><span className="muted">{ord.supplier}</span></span>
                     <small className="muted">{open ? ord.status === "pending" ? "Pending" : paceLine(r.pace) : r.pace.elapsed !== null ? `${r.pace.elapsed} days · ${paceLine(r.pace)}` : "Delivered"}</small>
                   </button>
                   <div className="gtrack" onClick={() => setSel(r.id === sel ? null : r.id)} role="presentation"
