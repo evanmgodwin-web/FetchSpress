@@ -24,11 +24,11 @@ import { ArrowUpRight, Button } from "@/components/Button";
 
 export const dynamic = "force-dynamic";
 
-function Track({ url, number, small }: { url: string | null; number: string; small?: boolean }) {
+function Track({ url, number }: { url: string | null; number: string }) {
   // The secondary button with a trailing arrow; without a tracking link the same button is shown disabled, with the same arrow
   return url
-    ? <Button href={url} external size={small ? "sm" : "md"} icon={<ArrowUpRight />} aria-label={`Track ${number} (opens in a new tab)`}>Track</Button>
-    : <Button href="#" disabled size={small ? "sm" : "md"} icon={<ArrowUpRight />} tip="Add a tracking URL on the order page" aria-label={`Track ${number} (no tracking URL yet)`}>Track</Button>;
+    ? <Button href={url} external icon={<ArrowUpRight />} aria-label={`Track ${number} (opens in a new tab)`}>Track</Button>
+    : <Button href="#" disabled icon={<ArrowUpRight />} tip="Add a tracking URL on the order page" aria-label={`Track ${number} (no tracking URL yet)`}>Track</Button>;
 }
 
 /** The paperclip on an order: its document count, or a faint one when it has none (decision 147). */
@@ -163,7 +163,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                         )}
                       </td>
                       <td><Docs names={o.documents ?? []} /></td>
-                      <td><Track url={o.tracking_url} number={o.order_number} small /></td>
+                      <td><Track url={o.tracking_url} number={o.order_number} /></td>
                     </tr>
                   );
                 })}

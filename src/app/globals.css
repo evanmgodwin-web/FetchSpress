@@ -409,7 +409,6 @@ body{padding-block:0 96px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 16px;border-radius:8px;background:var(--surface);color:var(--accent);font-weight:600;font-size:14px;text-decoration:none;border:1px solid var(--accent);white-space:nowrap;cursor:pointer}
 .btn:hover{background:var(--accent-soft);color:var(--accent);text-decoration:none}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.btn.primary:hover{background:var(--accent-dk);border-color:var(--accent-dk);color:var(--accent-ink)}
-.btn.sm{min-height:30px;padding:0 12px;font-size:13px}
 .btn svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 /* Disabled: greyed out, not clickable, still hoverable so its note can say why */
 .btn[aria-disabled="true"],.btn.off{background:var(--surface2);border-color:var(--line);color:var(--muted);opacity:.8;cursor:not-allowed}
@@ -1161,7 +1160,7 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .rc-meta{margin-top:2px;min-width:0}
 .rc-meta a{position:relative;z-index:1}
 .rc-action{flex:none;width:116px;display:flex;position:relative;z-index:1}
-.rc-action .btn{width:100%;min-height:36px;padding:6px 12px;white-space:nowrap}
+.rc-action .btn{width:100%}
 @media(max-width:600px){.rowcard:has(.rc-action){flex-wrap:wrap}.rc-action{order:9;width:100%}}
 .rc-figure{flex:none;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 :where(html:not([data-look="classic"])) .rowcard{border:1px solid var(--line2);border-radius:16px;background:var(--surface);padding:12px 16px}

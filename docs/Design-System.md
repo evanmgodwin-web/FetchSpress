@@ -72,7 +72,7 @@ There is one button component, `Button` (`src/components/Button.tsx`), with two 
 
 Brown was tried for the repeated per-record action (decision 220) and dropped (decision 225): per-record buttons are secondary like all the others.
 
-Options: `icon` (a trailing icon after the label; for a link that opens in a new tab use `<ArrowUpRight />` with `external`), `size="sm"` (compact rows) and `disabled` (greyed out, not clickable, with `tip` saying why, for example Track without a tracking URL: the same button, same trailing arrow, `aria-disabled`). A button with `href` is a link; without it, a real `<button>` (`type`, `onClick`, `buttonRef`).
+There is one size (40px tall, 8px 16px padding) everywhere, including table rows and cards, so every button matches. Options: `icon` (a trailing icon after the label; for a link that opens in a new tab use `<ArrowUpRight />` with `external`), `disabled` (greyed out, not clickable, with `tip` saying why, for example Track without a tracking URL: the same button, same trailing arrow, `aria-disabled`). A button with `href` is a link; without it, a real `<button>` (`type`, `onClick`, `buttonRef`).
 
 Rows of a list share one fixed width for the action button so they line up down the list (`RowCard`'s `action` slot). Plain `<button>` elements not yet moved to `Button` still use the older grey default.
 

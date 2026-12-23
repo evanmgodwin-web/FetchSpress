@@ -13,7 +13,6 @@ export type ButtonVariant = "secondary" | "primary";
 
 type Props = {
   variant?: ButtonVariant;
-  size?: "md" | "sm";
   /** Trailing icon, after the label. */
   icon?: ReactNode;
   href?: string;
@@ -34,8 +33,8 @@ export function ArrowUpRight() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>;
 }
 
-export function Button({ variant = "secondary", size = "md", icon, href, external, disabled, tip, type = "button", onClick, buttonRef, className, children, ...rest }: Props) {
-  const cls = ["btn", variant === "secondary" ? "" : variant, size === "sm" ? "sm" : "", className ?? ""].filter(Boolean).join(" ");
+export function Button({ variant = "secondary", icon, href, external, disabled, tip, type = "button", onClick, buttonRef, className, children, ...rest }: Props) {
+  const cls = ["btn", variant === "secondary" ? "" : variant, className ?? ""].filter(Boolean).join(" ");
   const label = <>{children}{icon}</>;
   const aria = rest["aria-label"];
   if (href && disabled) {
