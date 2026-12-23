@@ -685,7 +685,7 @@ input.edited,select.edited{background:var(--warn-bg);border-color:var(--warn)}
   nav.tabs .navtoggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
   html[data-nav="collapsed"]{--side:76px}
   html[data-nav="collapsed"] nav.tabs{padding-left:10px;padding-right:10px}
-  html[data-nav="collapsed"] nav.tabs::after{display:none}
+  html[data-nav="collapsed"] nav.tabs::after{opacity:0;transform:translateX(-10px);transition-delay:0s}
   html[data-nav="collapsed"] nav.tabs a,html[data-nav="collapsed"] nav.tabs .navtoggle{justify-content:center;padding:0}
   html[data-nav="collapsed"] nav.tabs a span,html[data-nav="collapsed"] nav.tabs .navtoggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   html[data-nav="collapsed"] nav.tabs .navtoggle svg{transform:rotate(180deg)}
@@ -1405,3 +1405,31 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .amt>.frt[data-tip]{position:absolute;right:0;top:50%;transform:translateY(-50%);display:inline-grid;place-items:center;width:16px;height:16px;color:var(--warn);cursor:help;z-index:1}
 .frt svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ostats .amt{font-size:inherit;color:inherit;font-weight:inherit}.ostats .frt{color:var(--warn)}
+
+/* The wordmark slides and fades in and out as the side navigation expands and collapses (it is hidden, not removed, so it can animate). */
+@media(min-width:900px){
+  nav.tabs::after{opacity:1;transform:none;pointer-events:none;transition:opacity .22s ease .08s,transform .22s ease .08s}
+  html[data-nav="collapsed"] nav.tabs::after{transition:opacity .12s ease,transform .18s ease}
+}
+@media(prefers-reduced-motion:reduce){nav.tabs::after{transition:none!important}}
+
+/* The logo in the side navigation is a real element (not the old ::before image) so its tail can wag (decision 229). The tail is hidden at rest, so the mark matches the approved logo. */
+.navbrand{display:none}
+.logotail{opacity:0;transform-box:view-box;transform-origin:27px 70px}
+@media(min-width:900px){
+  nav.tabs::before{content:none}
+  .navbrand{display:block;position:fixed;left:24px;top:25px;width:26px;height:26px;z-index:16;color:var(--ink);line-height:0}
+  .navbrand svg{width:26px;height:26px;overflow:visible}
+  .navbrand.wag .logotail{animation:tailwag 1.2s ease-in-out both}
+}
+@keyframes tailwag{
+  0%{opacity:0;transform:rotate(0) scale(.3)}
+  10%{opacity:1;transform:rotate(-8deg) scale(1)}
+  24%{transform:rotate(-34deg)}
+  38%{transform:rotate(18deg)}
+  52%{transform:rotate(-34deg)}
+  66%{transform:rotate(18deg)}
+  80%{opacity:1;transform:rotate(-6deg) scale(1)}
+  100%{opacity:0;transform:rotate(0) scale(.3)}
+}
+@media(prefers-reduced-motion:reduce){.navbrand.wag .logotail{animation:none}}
