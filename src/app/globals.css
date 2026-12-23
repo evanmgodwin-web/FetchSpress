@@ -7,7 +7,7 @@
   --shadow:0 1px 0 rgba(36,48,42,.03);
   --accent:#588061; --accent-dk:#4a6c52; --accent-ink:#ffffff; --accent-soft:#e8f0e9; --sage:#869f77; --blush:#f9e0db; --rose:#e7b5ac;
   --warn-bg:#f8ecc9; --warn:#76550d; --bad-bg:#f8d7d1; --bad:#a23a2c; --good-bg:#dcebdd; --good:#2f6a45;
-  --brown:#7d5c44; --brown-dk:#664a36; /* record action buttons (decision 220) */
+ 
   --info-bg:#dce9f6; --info:#2a5d91; --violet-bg:#e9e1f4; --violet:#5b3f8a;
   color-scheme:light;
   --font:"Hanken Grotesk","Segoe UI",system-ui,-apple-system,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -405,13 +405,10 @@ body{padding-block:0 96px}
 .page{padding:4px 0 24px}
 .alert{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px;font-weight:600}
 .notice{background:var(--good-bg);color:var(--good);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px;font-weight:600}
-/* The one button (decision 222; component src/components/Button.tsx). Variants: secondary (the default: green stroke, white fill, green text), primary (green fill), action (brown fill, the main action on each record, decision 220). Optional trailing icon; a disabled version for each. */
+/* The one button (decision 222; component src/components/Button.tsx). Variants: secondary (the default: green stroke, white fill, green text), primary (green fill). Optional trailing icon; a disabled version for each. */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 16px;border-radius:8px;background:var(--surface);color:var(--accent);font-weight:600;font-size:14px;text-decoration:none;border:1px solid var(--accent);white-space:nowrap;cursor:pointer}
 .btn:hover{background:var(--accent-soft);color:var(--accent);text-decoration:none}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.btn.primary:hover{background:var(--accent-dk);border-color:var(--accent-dk);color:var(--accent-ink)}
-/* Record action (decision 220): the brown (--brown) button for the main action on each record of a list; the green primary stays for the page's own top-level action */
-.btn.action,button.action{background:var(--brown);border-color:var(--brown);color:#fffdf9}.btn.action:hover,button.action:hover{background:var(--brown-dk);border-color:var(--brown-dk);color:#fffdf9;text-decoration:none}
-.btn.sm{min-height:30px;padding:0 12px;font-size:13px}
 .btn svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 /* Disabled: greyed out, not clickable, still hoverable so its note can say why */
 .btn[aria-disabled="true"],.btn.off{background:var(--surface2);border-color:var(--line);color:var(--muted);opacity:.8;cursor:not-allowed}
@@ -471,6 +468,8 @@ tr.void td{opacity:.55;text-decoration:line-through}
 .otable tbody tr{position:relative}
 .otable a.rowlink::after{content:"";position:absolute;inset:0}
 .otable .btn,.ocfoot .btn{position:relative;z-index:1}
+/* The button keeps its full size in a table row but its height does not count toward the row, so a row is as tall as its other cells (decision 227). */
+td .btn,td button.btn{margin-block:-7px}
 .otable td [data-tip]{position:relative;z-index:1}
 .sheetlist a.sheetlink{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 10px;border-radius:12px;color:var(--ink);font-size:16px;font-weight:600;text-decoration:none}
 .sheetlist a.sheetlink:hover{background:var(--surface2)}
@@ -1163,7 +1162,7 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .rc-meta{margin-top:2px;min-width:0}
 .rc-meta a{position:relative;z-index:1}
 .rc-action{flex:none;width:116px;display:flex;position:relative;z-index:1}
-.rc-action .btn{width:100%;min-height:36px;padding:6px 12px;white-space:nowrap}
+.rc-action .btn{width:100%}
 @media(max-width:600px){.rowcard:has(.rc-action){flex-wrap:wrap}.rc-action{order:9;width:100%}}
 .rc-figure{flex:none;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 :where(html:not([data-look="classic"])) .rowcard{border:1px solid var(--line2);border-radius:16px;background:var(--surface);padding:12px 16px}
