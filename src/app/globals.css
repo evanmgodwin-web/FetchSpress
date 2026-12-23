@@ -1192,7 +1192,8 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .rc-meta a{position:relative;z-index:1}
 .rc-action{flex:none;width:116px;display:flex;position:relative;z-index:1}
 .rc-action .btn{width:100%}
-@media(max-width:600px){.rowcard:has(.rc-action){flex-wrap:wrap}.rc-action{order:9;width:100%}}
+.rc-action:has(>.btn~.btn){width:auto;gap:8px}.rc-action:has(>.btn~.btn) .btn{width:104px}
+@media(max-width:600px){.rowcard:has(.rc-action){flex-wrap:wrap}.rc-action,.rc-action:has(>.btn~.btn){order:9;width:100%}.rc-action:has(>.btn~.btn) .btn{flex:1;width:auto}}
 .rc-figure{flex:none;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 :where(html:not([data-look="classic"])) .rowcard{border:1px solid var(--line2);border-radius:16px;background:var(--surface);padding:12px 16px}
 :where(html:not([data-look="classic"])) .rowcard.linked:hover{border-color:var(--accent)}
