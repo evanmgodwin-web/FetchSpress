@@ -13,6 +13,7 @@ import { useToast } from "@/components/Toast";
 import { changeOrderStatus } from "@/app/(app)/orders/actions";
 import { searchAttrs } from "@/lib/liveSearch";
 import { basisNote, paceLine, type Pace } from "@/lib/orderBoard";
+import { orderTimeline } from "@/lib/orderTimeline";
 import type { OrderThumbs } from "@/lib/orderThumbTypes";
 import type { OrderStatus } from "@/lib/format";
 
@@ -46,8 +47,7 @@ export function PaceBar({ p, big }: { p: Pace; big?: boolean }) {
 function Card({ o, selected, onSelect, onDragStart, onDragEnd, dragging, cur, q }: {
   o: BoardOrder; selected: boolean; onSelect: () => void; onDragStart: () => void; onDragEnd: () => void; dragging: boolean; cur: string; q: string;
 }) {
-  const p = o.pace;
-  const open = o.status !== "delivered" && o.status !== "canceled";
+  const tl = orderTimeline(o.status, o.pace, o.deliveredOn);
   return (
     <div
       role="button" tabIndex={0} aria-pressed={selected} aria-label={`${o.number}, ${o.supplier}. Select for details, or drag to another column to change its status.`}
@@ -60,15 +60,17 @@ function Card({ o, selected, onSelect, onDragStart, onDragEnd, dragging, cur, q 
     >
       <span className="ktop">
         <b className="mono">{o.number}</b>
-        {p.elapsed !== null && <span className={`kday ${p.state}`}>{open ? `Day ${p.elapsed}` : `${p.elapsed} days`}</span>}
+        <span className="muted small">{fmtDate(o.orderDate)}</span>
       </span>
-      <span className="ksup"><Avatar name={o.supplier} /><span>{o.supplier}</span></span>
-      <PaceBar p={p} />
-      <span className="kline">{paceLine(p)}</span>
-      {open && p.projectedEnd && <span className="kend">Projected end <b>{fmtDate(p.projectedEnd)}</b></span>}
-      {open && !p.projectedEnd && p.plannedEnd && <span className="kend">Supplier estimate <b>{fmtDate(p.plannedEnd)}</b></span>}
-      {o.status === "delivered" && o.deliveredOn && <span className="kend">Delivered <b>{fmtDate(o.deliveredOn)}</b></span>}
-      <span className="kfoot"><span>{o.items.length} product{o.items.length === 1 ? "" : "s"}</span><b>{money(o.grand, cur)}</b></span>
+      <span className="ksup muted small">{o.supplier}</span>
+      <span className="otl">
+        <span className="small muted">{tl.label}</span>
+        <b className="otdate">{tl.date ? fmtDate(tl.date) : "—"}</b>
+        <span className={`otbar ${tl.tone}`} role="img" aria-label={`${tl.left}${tl.right ? ", " + tl.right : ""}`}>{tl.pct > 0 && <i style={{ width: `${tl.pct}%` }} />}{tl.marker !== null && <u style={{ left: `${tl.marker}%` }} />}</span>
+        <span className="otnote small muted"><span>{tl.left}</span><span>{tl.right}</span></span>
+      </span>
+      <OrderThumbStrip thumbs={o.thumbs ?? undefined} orderNumber={o.number} href={`/orders/${o.id}`} />
+      <span className="kfoot"><b>{money(o.grand, cur)}</b>{o.status === "canceled" ? null : o.net < 0 ? <span className="pass">{money(Math.abs(o.net), cur)} credit</span> : o.net === 0 ? <span>paid in full</span> : <span className="due">{money(o.net, cur)} due</span>}</span>
     </div>
   );
 }

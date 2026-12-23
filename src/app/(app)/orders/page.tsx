@@ -8,15 +8,17 @@ import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { StatusChip } from "@/components/Chip";
+import { CompletionDate } from "@/components/CompletionDate";
 import { OrderThumbStrip } from "@/components/OrderThumbStrip";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
-import { CompletionDate, completionLabel } from "@/components/CompletionDate";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
 import { PageInfo, Pagination } from "@/components/Pagination";
 import { pagingHref, parsePaging } from "@/lib/paging";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
+import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
+import { orderTimeline } from "@/lib/orderTimeline";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
 import { OrdersBoardView, OrdersGanttView } from "./OrdersBoard";
@@ -113,6 +115,9 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
     return p.toString() ? `/orders?${p.toString()}` : "/orders";
   };
   const thumbs = await loadOrderThumbs(supabase, workspace.id, orders.map((o) => o.id));
+  // Each supplier's real average cycle, for the progress line on every card (decision 242)
+  const history = await supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", workspace.id).eq("status", "delivered").not("delivered_on", "is", null).limit(2000);
+  const typical = typicalCycles((history.data ?? []) as CycleSource[]);
   const cardsOnly = view === "cards";
   const keep = { status: status === "all" ? undefined : status, view, q: search.trim() || undefined };
   const th = (label: React.ReactNode, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/orders", keep, sort, col, pageSize)} />;
@@ -182,21 +187,28 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
           <div className="cardgrid ocards">
             {orders.map((o) => {
               const t = o.totals;
+              const tl = orderTimeline(o.status, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.delivered_on);
               return (
                 <div className="ocwrap" key={o.id} {...searchAttrs(hay(o), search)}>
                   <Link className="ocard" href={`/orders/${o.id}`}>
                     <div className="otop">
-                      <div className="onum"><b className="mono">{o.order_number}</b><span className="small muted">{fmtDate(o.order_date)}</span></div>
+                      <div className="onum"><b className="mono">{o.order_number}</b></div>
                       <StatusChip status={o.status} />
-                      <div className="ocycle"><span>Cycle time</span><b>{cycleLabel(cycleDays(o, today))}</b></div>
+                      <span className="odate small muted">{fmtDate(o.order_date)}</span>
+                    </div>
+                    <div className="osup muted small">{o.supplier_name}</div>
+                    <div className="otl">
+                      <span className="small muted">{tl.label}</span>
+                      <b className="otdate">{tl.date ? fmtDate(tl.date) : "—"}</b>
+                      {tl.tone !== "none" || tl.pct > 0 ? (
+                        <div className={`otbar ${tl.tone}`} role="img" aria-label={`${tl.left}${tl.right ? ", " + tl.right : ""}`}><i style={{ width: `${tl.pct}%` }} />{tl.marker !== null && <u style={{ left: `${tl.marker}%` }} />}</div>
+                      ) : <div className="otbar none" aria-hidden="true" />}
+                      <div className="otnote small muted"><span>{tl.left}</span><span>{tl.right}</span></div>
                     </div>
                     <OrderThumbStrip thumbs={thumbs.get(o.id)} orderNumber={o.order_number} href={`/orders/${o.id}`} />
-                    <div className="osup">{o.supplier_name}</div>
-                    <div className="oest small muted"><span>{completionLabel(o.status, o.delivered_on)}</span><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} today={today} /></div>
-                    <div className="ostats">
-                      <div><span>Subtotal</span><b>{money(t.sub, cur)}</b></div>
-                      <div><span>Grand total</span><b><span className="amt">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && <FreightIcon />}</span></b></div>
-                      <div><span>{t.net < 0 ? "Credit" : "Balance"}</span><b className={t.net < 0 ? "pass" : undefined}>{o.status === "canceled" ? "—" : money(Math.abs(t.net), cur)}</b></div>
+                    <div className="ofoot">
+                      <div className="ototal"><span className="amt">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && <FreightIcon />}</span>{" "}
+                        {o.status === "canceled" ? null : t.net < 0 ? <span className="small pass">{money(Math.abs(t.net), cur)} credit</span> : t.net === 0 ? <span className="small muted">paid in full</span> : <span className="small due">{money(t.net, cur)} due</span>}</div>
                     </div>
                   </Link>
                   <div className="ocfoot"><Docs names={o.documents ?? []} /><Track url={o.tracking_url} number={o.order_number} /></div>

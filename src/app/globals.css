@@ -338,7 +338,7 @@ button.statbtn:hover{border-color:var(--accent)}button.statbtn:focus-visible{out
 @media (prefers-reduced-motion:reduce){.scrim{animation:none}}
 /* ---- order card footer, track button ---- */
 .ocwrap{position:relative;display:flex;flex-direction:column;min-width:0}
-.ocwrap>a.ocard{flex:1;padding-bottom:58px}
+.ocwrap>a.ocard{flex:1;padding-bottom:0}
 .ocfoot{position:absolute;left:14px;right:14px;bottom:12px;display:flex;justify-content:flex-end}
 a@media(max-width:1299px){.otable td.sup .avatar{display:none}}
 /* ---- mobile bottom navigation: three main tabs plus More, with a bottom sheet ---- */
@@ -1497,3 +1497,26 @@ body:has(.auth){padding:0}
 
 /* Every collapsible card's title row is as tall as one holding a view switch (34px buttons + 3px padding), so cards side by side line up row for row (decision 235). */
 .card.collapsible>.cardhead{min-height:40px}
+
+/* Order cards (decision 242): the Cards view and the Board share one look. The date is the headline, the line under it is progress against the
+   supplier's typical cycle, and the footer is the total with what is still due. */
+a.ocard,.kcard{gap:0}
+.otop{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.otop .odate{margin-left:auto}
+.osup,.ksup{margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;font-size:13px;min-width:0;display:block}
+.otl{display:flex;flex-direction:column;margin-top:16px}
+.otdate{font-family:var(--serif);font-weight:500;font-size:26px;line-height:1.1;letter-spacing:-.01em}
+.otbar{position:relative;display:block;height:6px;border-radius:3px;background:var(--sand);margin:12px 0 6px}
+.otbar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent)}
+.otbar.over i{background:var(--bad)}.otbar.done i{background:var(--good)}
+.otbar.none{background:repeating-linear-gradient(90deg,var(--sand) 0 6px,transparent 6px 10px)}
+.otbar u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-2px;background:var(--ink);opacity:.45}
+.otnote{display:flex;justify-content:space-between;gap:8px;min-height:1.3em}
+.ocard .oproducts,.kcard .oproducts{margin:14px 0 14px}
+.ofoot,.kfoot{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin-top:auto;padding:12px 0;border-top:1px solid var(--line);min-height:53px;font-size:13px;color:var(--muted)}
+.ofoot .ototal .amt,.kfoot b{font-family:var(--serif);font-weight:500;font-size:20px;color:var(--ink)}
+.ofoot .due,.kfoot .due{color:var(--bad);font-weight:600}.ofoot .pass,.kfoot .pass{color:var(--good);font-weight:600}
+.ocwrap>a.ocard{padding:18px 20px 0}.ocfoot{left:20px;right:20px;bottom:6px;gap:12px;align-items:center;justify-content:flex-end}
+.kcard{padding:16px 18px 0}
+:where(html:not([data-look="classic"])) .kcard{border:0;border-radius:16px;box-shadow:var(--shadow)}
+:where(html:not([data-look="classic"])) .kcard:hover{border:0;box-shadow:var(--shadow-lift)}
+.kcard.on{box-shadow:0 0 0 2px var(--accent)}
