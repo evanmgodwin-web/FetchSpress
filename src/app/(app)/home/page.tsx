@@ -18,6 +18,7 @@ import { SnoozeButton } from "@/components/SnoozeButton";
 import { Greeting } from "@/components/Greeting";
 import { ArrivingCard } from "@/components/ArrivingCard";
 import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
+import { orderTimeline, type OrderTimeline } from "@/lib/orderTimeline";
 import { CollapsibleCard } from "@/components/CollapsibleCard";
 import { HomeBoard, PanelActions, type BoardCard, type BoardTile } from "@/components/HomeBoard";
 import { summaryEnabled } from "@/lib/aiConfig";
@@ -138,6 +139,7 @@ async function HomePage() {
   // Estimated arrival of each shipped order: the "Typical end" the Orders Gantt draws (start of the cycle plus the supplier's typical cycle).
   const typical = typicalCycles((historyRes.data ?? []) as CycleSource[]);
   const arrivalOf = new Map<string, string | null>(shipped.map((o): [string, string | null] => [o.id, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace).projectedEnd]));
+  const timelineOf = new Map<string, OrderTimeline>(shipped.map((o): [string, OrderTimeline] => [o.id, orderTimeline(o.status, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.delivered_on)]));
   const orderById = new Map<string, (typeof shipped)[number]>(shipped.map((o): [string, (typeof shipped)[number]] => [o.id, o]));
   const arrivalLines = shippedLines.filter((l) => orderById.has(l.order_id)).sort((a, b) => (arrivalOf.get(a.order_id) ?? "9999").localeCompare(arrivalOf.get(b.order_id) ?? "9999") || (productName.get(a.product_id) ?? "").localeCompare(productName.get(b.product_id) ?? ""));
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -150,8 +152,6 @@ async function HomePage() {
     { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", tone: "good", panel: "home-cycle" },
     { id: "owed", label: "Still owed", value: fmt(owed), sub: "across active orders", tone: "warn", panel: "home-owed" },
     { id: "due30", label: "Due in 30 days", value: fmt(R.sum30), sub: "projected product balances", tone: "info", panel: "home-due30" },
-    // To-do has no card of its own to open: its tile takes the person down to the To-do card, which is always on Home (decision 193)
-    ...(tasks ? [{ id: "todo", label: "To-do", value: tasks.filter((t) => t.status === "open").length, sub: tasks.some((t) => t.status === "on_hold") ? `open tasks, ${tasks.filter((t) => t.status === "on_hold").length} on hold` : "open tasks", tone: "good", panel: "home-todo" }] : []),
   ];
 
   // A card for a plain list of orders: each row is the order, its supplier and a line of detail, with a figure at the right.
@@ -250,10 +250,21 @@ async function HomePage() {
               {arrivalLines.map((l) => {
                 const name = productName.get(l.product_id) ?? "A product";
                 const o = orderById.get(l.order_id)!;
-                const eta = arrivalOf.get(l.order_id);
                 return (
                   <RowCard key={`${l.order_id}:${l.product_id}`} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                    meta={<>{plural(l.quantity, "piece")} on its way · {eta ? (eta < today ? `typical arrival ${fmtDate(eta)} has passed` : `estimated arrival ${fmtDate(eta)}`) : "no estimate yet"}</>}
+                    meta={<>{plural(l.quantity, "piece")} on its way</>}
+                    figure={(() => {
+                      const tl = timelineOf.get(l.order_id);
+                      if (!tl) return null;
+                      return (
+                        <div className="arrfig">
+                          <span className="small muted">{tl.label}</span>
+                          <b className="arrdate">{tl.date ? fmtDate(tl.date) : "No estimate yet"}</b>
+                          <span className={`otbar${tl.tone === "over" ? " over" : tl.tone === "none" ? " none" : ""}`}><i style={{ width: `${tl.pct}%` }} />{tl.marker !== null && <u style={{ left: `${tl.marker}%` }} />}</span>
+                          <span className="otnote small muted"><span>{tl.left}</span><span>{tl.right}</span></span>
+                        </div>
+                      );
+                    })()}
                     action={<Button href={`/orders/${o.id}`}>View Order</Button>} />
                 );
               })}

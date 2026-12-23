@@ -406,6 +406,14 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
 }
 
 {
+  const cc = readFileSync(join(root, 'src', 'components', 'CollapsibleCard.tsx'), 'utf8');
+  const hb = readFileSync(join(root, 'src', 'components', 'HomeBoard.tsx'), 'utf8');
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(cc.includes('useStartsClosed(id)') && hb.includes('export function useStartsClosed') && hb.includes('fs:card:${id}'), 'a card pinned to Home starts folded to a row, and a card you just pinned stays open (decision 246)');
+  check(/\.home-cell>\.card\.closed\{flex:none\}/.test(css), 'a folded Home card does not stretch to match the card beside it');
+}
+
+{
   const sp = readFileSync("src/app/(app)/suppliers/page.tsx", "utf8");
   check(/wa\.me\//.test(sp) && /className="swa"/.test(sp) && sp.indexOf('className="swa"') > sp.indexOf("</Link>", sp.indexOf('className="scard"')), "supplier card links to WhatsApp via wa.me, outside the card link");
   check(!/<b className="mono">\{s\.phone/.test(sp), "supplier card does not show the phone number");
@@ -421,6 +429,12 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(/pointerType !== "touch"/.test(sw) && /touch-action:pan-y/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze swipe is touch-only and keeps vertical scrolling");
   check(/SwipeSnooze/.test(rc) && /rc-snooze/.test(rc), "RowCard supports the snooze slot and swipe");
   check(/className="snz"/.test(readFileSync("src/components/SnoozeButton.tsx", "utf8")) && /\.rowcard:hover \.snz/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze clock shows on row hover and focus");
+}
+{
+  const hb = readFileSync("src/components/HomeBoard.tsx", "utf8");
+  const hp = readFileSync("src/app/(app)/home/page.tsx", "utf8");
+  check(/className="hmetrics"/.test(hb) && /const MONEY = \["owed", "due30"\]/.test(hb), "Home metrics are one card with the money figures in a band");
+  check(!/id: "todo"/.test(hp), "the To-do metric tile is removed");
 }
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);

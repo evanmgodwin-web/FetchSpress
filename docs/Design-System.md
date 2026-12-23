@@ -37,7 +37,7 @@ One place that says which shared component to use for what. **If a screen needs 
 A card whose title row folds the body away. The chevron points down when open and right when closed; the whole title is the button. A closed card shows only its title row (and, if given, a short hint such as "3 open").
 
 - **Props:** `id` (stable, unique, `area-name` such as `home-todo`), `heading` (the title; not called `title` because screens may not use that word as an attribute, see `docs/Hover-States.md`), `aside` (a link or control at the right of the title row), `asideOpenOnly` (hide `aside` while closed; use it for controls, not for links), `hint` (muted text beside the title while closed), `className`, `style`, `label`, `children`.
-- **Remembered per browser** under `fs:card:<id>` (so a new device starts open). Open is the default; nothing is saved for an open card.
+- **Remembered per browser** under `fs:card:<id>` (so a new device starts open). Until a person chooses, a card starts open, except a card pinned to Home, which starts folded to its one-line row (decision 246); every choice is saved as "open" or "closed".
 - **The body stays mounted** while closed, so typed text, tabs and scroll inside it are kept.
 - **Accessibility:** the title is a real button with `aria-expanded` and `aria-controls`; closed bodies are `hidden`, so they leave the tab order.
 - **Where used:** Home (all in the sortable stack): Finishing soon (`home-finishing`), Due in 30 days (`home-due30`), Reorder soon (`home-reorder`, shows "N products" when closed), Daily summary (`home-summary`), To-do (`home-todo`). Cards on other screens stay as they are until asked.
