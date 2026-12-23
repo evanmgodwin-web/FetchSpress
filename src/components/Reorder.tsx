@@ -163,13 +163,13 @@ function applyDrop(rows: Rows, id: string, drop: Drop): Rows {
 const same = (a: Rows, b: Rows) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Home's stack of cards in an order each person chooses (decision 187), with side-by-side cards (decision 232). Each card is built
+ * Home's stack of cards in an order each person chooses (decision 187), with side-by-side cards (decision 232; a card that is only open for the moment is pinned when it is put beside another, decision 236). Each card is built
  * on the server and passed in; the layout (rows of one or two cards) lives in this browser, like whether a card is folded. Drag a card by its grip:
  * dropping it on the left or right edge of another optional card (`pairable`) puts the two side by side at the same height, dropping it
  * above or below any card makes it a full-width row. Arrow keys: up and down move it, left and right pair it with its neighbour or swap sides.
  * The Daily summary and To-do cards are never `pairable`.
  */
-export function ReorderStack({ storageKey, cards, pairable = [], noun = "card" }: { storageKey: string; cards: { id: string; label: string; node: ReactNode }[]; pairable?: string[]; noun?: string }) {
+export function ReorderStack({ storageKey, cards, pairable = [], noun = "card", peek }: { storageKey: string; cards: { id: string; label: string; node: ReactNode }[]; pairable?: string[]; noun?: string; peek?: { slot: string; id: string; pin: () => void } }) {
   const defaults = cards.map((c) => c.id);
   const can = new Set(pairable);
   const [saved, setSaved] = useState<Rows>([]);
@@ -190,6 +190,8 @@ export function ReorderStack({ storageKey, cards, pairable = [], noun = "card" }
   const [live, setLive] = useState("");
 
   const commit = (next: Rows, msg?: string) => {
+    // A card that is only open for the moment (the "peek" slot) that is put beside another card is pinned by that: it takes its own id in the layout (decision 236).
+    if (peek && next.some((r) => r.length === 2 && r.includes(peek.slot))) { next = next.map((r) => r.map((x) => (x === peek.slot ? peek.id : x))); peek.pin(); }
     setSaved(next);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* the layout just is not remembered */ }
     if (msg) setLive(msg);
