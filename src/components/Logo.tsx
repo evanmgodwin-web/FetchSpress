@@ -14,10 +14,10 @@ export function LogoMark({ size = 32, cut = "var(--surface)", title }: { size?: 
   );
 }
 
-export function Wordmark({ size = 36 }: { size?: number }) {
+export function Wordmark({ size = 36, mark = true }: { size?: number; mark?: boolean }) {
   return (
     <span className="wordmark">
-      <LogoMark size={size} cut="var(--surface)" />
+      {mark && <LogoMark size={size} cut="var(--surface)" />}
       <span>FetchSpress</span>
     </span>
   );
