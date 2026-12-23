@@ -393,7 +393,8 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
 {
   const page = readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8');
   const data = readFileSync(join(root, 'src', 'lib', 'orderData.ts'), 'utf8');
-  check(/<SortBar options=\{\[\["date"[^\n]*"est"[^\n]*"total"[^\n]*"products"/.test(page), 'the Orders cards offer sorting by order date, estimated delivery, value and product count (decision 243)');
+  check(page.includes('<SortSelect choices={sortChoices}') && ['date:desc','est:asc','total:desc','products:desc'].every((k) => page.includes(k)), 'the Orders search row has a Sort menu with order date, estimated delivery, value and product count, each both ways (decision 243)');
+  check(/\.listpage>\.pagehead\{margin:0;padding:18px 0 12px\}/.test(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8')), 'every list page title row has the same box, pinned or not, so titles never move between views (decision 244)');
   check(/date: "order_date"/.test(data) && /products: "product_count"/.test(data), 'Orders sort keys date and products map to database columns');
 }
 
