@@ -12,7 +12,7 @@ export function parseSort(sp: { sort?: string; dir?: string }, allowed: readonly
 }
 
 /** Columns where the useful first look is largest or newest first (dates): their first click sorts descending. */
-const DESC_FIRST = new Set(["activity"]);
+const DESC_FIRST = new Set(["activity", "date"]);
 
 /** What clicking a column title does: first click sorts that column A to Z (smallest first; newest first for a date column), the next reverses it, the next goes back to the normal order. */
 export function nextSort(cur: SortSel, key: string): SortSel {

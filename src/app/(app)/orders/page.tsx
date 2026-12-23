@@ -1,4 +1,4 @@
-import { SortTh } from "@/components/SortTh";
+import { SortBar, SortTh } from "@/components/SortTh";
 import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
@@ -57,7 +57,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   const sp = await searchParams;
   const { status = "all", view, q: search = "" } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
-  const sort = parseSort(sp, ["order", "supplier", "status", "cycle", "est", "total", "balance"]);
+  const sort = parseSort(sp, ["order", "date", "supplier", "status", "cycle", "est", "total", "balance", "products"]);
   const { supabase, workspace } = await requireWorkspace();
   const cur = workspace.currency;
   const today = todayIn(workspace.timezone);
@@ -151,9 +151,10 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
         <div className="empty">{allCount === 0 ? "No orders yet. Use New order to create your first one." : search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this status."}</div>
       ) : (
         <div id="viewroot" className={cardsOnly ? "cardsview" : undefined}>
+          <SortBar options={[["date", "Order date"], ["est", "Est. delivery"], ["total", "Order value"], ["products", "Products"]]} sel={sort} hrefFor={(k) => sortHref("/orders", keep, sort, k, pageSize)} />
           <DataTable kind="list">
               <thead>
-                <tr>{th("Order", "order")}{th("Supplier", "supplier")}<th>Products</th>{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
+                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Products", "products")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => {

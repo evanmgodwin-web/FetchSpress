@@ -390,6 +390,13 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(page.includes('orderTimeline(') && board.includes('orderTimeline('), 'Cards view and Board build their date line from orderTimeline (decision 242)');
 }
 
+{
+  const page = readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8');
+  const data = readFileSync(join(root, 'src', 'lib', 'orderData.ts'), 'utf8');
+  check(/<SortBar options=\{\[\["date"[^\n]*"est"[^\n]*"total"[^\n]*"products"/.test(page), 'the Orders cards offer sorting by order date, estimated delivery, value and product count (decision 243)');
+  check(/date: "order_date"/.test(data) && /products: "product_count"/.test(data), 'Orders sort keys date and products map to database columns');
+}
+
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 
