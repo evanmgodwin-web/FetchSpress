@@ -1456,3 +1456,6 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 @keyframes runwag{from{transform:rotate(-26deg)}to{transform:rotate(22deg)}}
 @media(prefers-reduced-motion:reduce){.dogscene .rbob.running,.dogscene .runner .logotail{animation:none}}
 body:has(.auth){padding:0}
+
+/* A quiet note under a field (decision 233): fainter and smaller than the label. */
+.fieldhint{font-size:12px;font-weight:400;color:var(--muted);opacity:.7;line-height:1.3}
