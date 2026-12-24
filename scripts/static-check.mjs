@@ -159,9 +159,8 @@ for (const f of srcFiles) {
   check(/\.dtable>tbody>tr:hover>td\{background:var\(--surface2\)\}/.test(cssAll) && !/\.otable tbody tr:hover/.test(cssAll), 'every table row uses the one DataTable hover state');
   check(/averageCycle\(/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8')) && /status === "delivered" && o\.delivered_on/.test(readFileSync(join(root, 'src', 'lib', 'forecast.ts'), 'utf8')), 'supplier average cycle time counts only Delivered orders');
   const supPage = readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8');
-  check(supPage.indexOf('<StatTiles') > supPage.indexOf('className="card supdetails"') && supPage.indexOf('id="order-history"') > supPage.indexOf('<StatTiles'), 'supplier page order: details, then metric tiles, then order history');
-  check(supPage.indexOf('className="card supdetails"') > 0 && supPage.indexOf('id="order-history"') > supPage.indexOf('className="card supdetails"') && !supPage.includes('className="cols rev"'), 'supplier page: details with the photo first, order history below');
-  check(supPage.includes('<StatTiles') && !supPage.includes('<h3>Summary</h3>'), 'supplier page shows its summary as metric tiles');
+  check(supPage.indexOf('<PaneStats') > supPage.indexOf('<PaneHero') && ['details', 'orders', 'prices', 'notes'].map((k) => supPage.indexOf(`id="${k}" anchor=`)).every((at, n, all) => at > (n ? all[n - 1] : supPage.indexOf('<SectionTabs'))), 'supplier record page: header, stats, tabs, then Details, Orders, Price book, Notes');
+  check(!/Balance owed/.test(supPage), 'the supplier header has no balance owed');
   check(readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'the carousel uses the shared CarouselNav');
   check(cat.includes('loadMarginPcts') && cat.includes('className="ptitlelink pnm"') && cat.includes('View details') && readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8').includes('View details'), 'product cards show margin, link the title, and the row menus include View details');
   check(!cat.includes('className="rowacts"><Link className="pcardopen"'), 'product cards have no footer links (the row menu has them)');
@@ -203,8 +202,9 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
 }
 
 // 9. Search (decision 102): every list screen searches the same way, through the shared LiveSearch box, and a paged list searches
-// everything after filtering the rows on screen (the `server` option). No screen makes its own search input.
-for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !x.endsWith('LiveSearch.tsx'))) {
+// everything after filtering the rows on screen (the `server` option). No screen makes its own search input. The one exception is
+// FoldList (decision 275), which searches a section of a record page so that two can sit on one page.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !x.endsWith('LiveSearch.tsx') && !x.endsWith('FoldList.tsx'))) {
   const t = readFileSync(f, 'utf8');
   check(!/type=["']search["']|name=["']q["']/.test(t), `${rel(f)} uses the shared LiveSearch box instead of its own search input`);
   if (/<Pagination\b/.test(t) && /<LiveSearch\b/.test(t)) check(/<LiveSearch\b[^>]*\sserver\b/.test(t), `${rel(f)} is paged, so its LiveSearch searches the whole list (server)`);
@@ -322,8 +322,8 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
 check(/<SortBar\b/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers/page.tsx'), 'utf8')), 'suppliers/page.tsx sorts with the sort chips (SortBar)');
 
 // Search placement (decision 132): every search box on a list screen is inside the shared SearchRow (the row under the title row),
-// never in the page header. The supplier page's order-history card is the one search that lives inside a card.
-for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/LiveSearch\.tsx$|SearchRow\.tsx$/.test(x) && !/suppliers[\\/]\[id\][\\/]page\.tsx$/.test(x))) {
+// never in the page header.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/LiveSearch\.tsx$|SearchRow\.tsx$/.test(x))) {
   const t = readFileSync(f, 'utf8');
   const all = (t.match(/<LiveSearch\b/g) || []).length;
   if (!all) continue;
@@ -516,6 +516,19 @@ check(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8').includes('.m
   check(page.indexOf('id="freight"') < page.indexOf('id="payments"'), 'Freight sits above Payments');
   check(rd('src/components/DatePicker.tsx').includes('closest("dialog")'), 'the date picker opens inside a pop-up form, not behind it');
 }
+// Show all N and search-to-pick (decision 276).
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/ShowAll\.tsx$|HoverCard|catalogue[\\/]page\.tsx$/.test(x))) {
+  check(!/[>`"](Show|View) all (\{|\$\{|\d)/.test(readFileSync(f, 'utf8')), `${rel(f)} uses the shared ShowAll for "Show all N"`);
+}
+for (const f of ['NewOrderForm.tsx', 'PriceBookPicker.tsx']) check(readFileSync(join(root, 'src', 'components', f), 'utf8').includes('<SearchField'), `${f} searches with SearchField, which can be closed`);
+
+// Switching what a graph shows leaves the page where it is (decision 277).
+for (const f of ['components/TrendsChart.tsx', 'app/(app)/catalogue/[id]/page.tsx', 'app/(app)/suppliers/[id]/page.tsx']) {
+  const src = readFileSync(join(root, 'src', f), 'utf8');
+  const toggles = src.match(/<Link[^\n]*href=\{(rangeHref|freight\.|href\()[^\n]*/g) ?? [];
+  check(toggles.length > 0 && toggles.every((l) => l.includes('replace scroll={false}')) && !src.includes('#trends'), `${f}: graph toggles do not move the page`);
+}
+
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);

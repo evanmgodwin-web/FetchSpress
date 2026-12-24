@@ -29,6 +29,7 @@ import { supplierPhotoUrls } from "@/lib/thumbs";
 import { UUID_RE, fmtDate, isStatus, money, type OrderStatus } from "@/lib/format";
 import { ms, todayIn } from "@/lib/forecast";
 import { MARGIN_TIP, type LatestOrderLine, type PriceIn } from "@/lib/margin";
+import { TrendsChart } from "@/components/TrendsChart";
 import { TREND_RANGES, trendWindow, unitBuckets, type TrendRow } from "@/lib/trends";
 import { orderTotals } from "@/lib/totals";
 import { requireWorkspace } from "@/lib/workspace";
@@ -157,7 +158,7 @@ async function ProductPage({ params, searchParams }: {
     const m = { chart: metric === "price" ? "price" : undefined, range: range === "12m" ? undefined : range, freight: withFreight ? "1" : undefined, ...over };
     for (const [k, v] of Object.entries(m)) if (v) q.set(k, v);
     const qs = q.toString();
-    return `/catalogue/${id}${qs ? `?${qs}#trends` : "#trends"}`;
+    return `/catalogue/${id}${qs ? `?${qs}` : ""}`;
   };
 
   let chart: ReactNode = null;
@@ -297,28 +298,14 @@ async function ProductPage({ params, searchParams }: {
 
           <PageSection kind="product" id="trends" anchor="trends" heading="Purchase trends" summary={foot || undefined} aside={
           <div className="seg" role="group" aria-label="Chart">
-            <Link href={href({ chart: undefined })} className={metric === "units" ? "on" : undefined}>Units purchased</Link>
-            <Link href={href({ chart: "price" })} className={metric === "price" ? "on" : undefined}>Unit price</Link>
+            <Link href={href({ chart: undefined })} replace scroll={false} className={metric === "units" ? "on" : undefined}>Units purchased</Link>
+            <Link href={href({ chart: "price" })} replace scroll={false} className={metric === "price" ? "on" : undefined}>Unit price</Link>
           </div>
           }>
-            <div className="chart">
-        <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-          <div className="seg scrollx" role="group" aria-label="Period">
-            {TREND_RANGES.map(([k, v]) => <Link key={k} href={href({ range: k === "12m" ? undefined : k })} className={range === k ? "on" : undefined}>{v}</Link>)}
-          </div>
-          {metric === "price" && (
-            <div className="seg" role="group" aria-label="Freight">
-              <Link href={href({ freight: undefined })} className={!withFreight ? "on" : undefined}>Without freight</Link>
-              <Link href={href({ freight: "1" })} className={withFreight ? "on" : undefined}>With freight</Link>
-            </div>
-          )}
-        </div>
-        {chart ? <>{chart}<div className="small muted" style={{ marginTop: 8 }}>{foot}</div></> : <div className="empty">No orders of this product {range === "all" ? "yet" : "in this period"}.</div>}
-        <p className="muted small" style={{ marginBottom: 0 }}>
-          Canceled orders are left out.{metric === "price" && " Each marker is one order at its unit cost."}
-          {metric === "price" && withFreight && " Freight per unit is the order's total freight, express and ocean together, divided by all units on that order."}
-        </p>
-            </div>
+            <TrendsChart range={range} rangeHref={(k) => href({ range: k === "12m" ? undefined : k })}
+              freight={metric === "price" ? { on: withFreight, without: href({ freight: undefined }), with: href({ freight: "1" }) } : undefined}
+              chart={chart} foot={foot} empty={`No orders of this product ${range === "all" ? "yet" : "in this period"}.`}
+              note={`Canceled orders are left out.${metric === "price" ? " Each marker is one order at its unit cost." : ""}${metric === "price" && withFreight ? " Freight per unit is the order's total freight, express and ocean together, divided by all units on that order." : ""}`} />
           </PageSection>
 
           <PageSection kind="product" id="notes" anchor="sec-notes" heading="Notes" summary={product.notes ? "1 note" : "None"}>

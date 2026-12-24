@@ -192,3 +192,25 @@ Rows of a list share one fixed width for the action button so they line up down 
 
 ### SnoozeButton (decision 248)
 `src/components/SnoozeButton.tsx`. A quiet clock icon (`.snz`, shown on row hover/focus, before the row's button via `QvRow`'s `slot`) that opens the app-drawn `.rowmenu` of snooze lengths (last used first, remembered in `fs:snooze-days`); in its snoozed form it is an Unsnooze `Button`. On touch, `QvRow`'s `swipe` prop (`SwipeSnooze`) makes the row swipe left to snooze with the last length. `useToast` accepts an `action` (Undo). Used on Home's Reorder soon rows.
+
+## Lists inside a record page (decision 275)
+
+A section that needs search, sorting or a short preview uses `FoldList` (`src/components/FoldList.tsx`) around `QvRow`. It has its own search box, so two can sit on one page; the list screens still use `LiveSearch`.
+
+## Show all N (decision 276)
+
+A list that is shortened on purpose (the orders on a supplier page) ends with `ShowAll` (`src/components/ShowAll.tsx`):
+
+- A text link under the list, left aligned: "Show all 7 orders". Always the total, then a plural noun.
+- Opened, it reads "Show fewer". The page does not change; the list grows in place.
+- Show the newest or most relevant 3. Nothing appears when everything already fits.
+- Search and sorting, where the section has them, appear only once the list is open (a list that is never shortened shows them straight away).
+- Do not write a "View all" button or link of your own.
+
+## Search to pick (decision 276)
+
+A box that searches as you type and lists results to tick uses `SearchField` (`src/components/SearchField.tsx`), which adds the close button and Esc.
+
+## Switches that change one part of a page
+
+A segmented switch for a graph (metric, period, freight) updates it in place: `<Link replace scroll={false}>`, with no `#anchor` in the address (decision 277).

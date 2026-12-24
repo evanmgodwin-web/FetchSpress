@@ -8,7 +8,7 @@ import { timedPage } from "@/lib/timingPage";
 
 export const dynamic = "force-dynamic";
 
-async function NewOrderPage({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
+async function NewOrderPage({ searchParams }: { searchParams: Promise<{ product?: string; supplier?: string }> }) {
   const sp = await searchParams;
   const { supabase, workspace } = await requireWorkspace();
   const ws = workspace.id;
@@ -35,6 +35,9 @@ async function NewOrderPage({ searchParams }: { searchParams: Promise<{ product?
     }
   }
 
+  // Started from a supplier's page: that supplier is already chosen.
+  const from = suppliers.find((s) => s.id === sp.supplier)?.id ?? "";
+
   return (
     <>
       <div className="pagehead">
@@ -46,7 +49,7 @@ async function NewOrderPage({ searchParams }: { searchParams: Promise<{ product?
         <div className="empty">Add a supplier first, then you can create orders from them.</div>
       ) : (
         <NewOrderForm
-          workspaceId={ws} currency={workspace.currency} today={todayIn(workspace.timezone)} suppliers={suppliers} start={start}
+          workspaceId={ws} currency={workspace.currency} today={todayIn(workspace.timezone)} suppliers={suppliers} start={start} supplier={from}
           statuses={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))}
         />
       )}
