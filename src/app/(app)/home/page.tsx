@@ -8,14 +8,14 @@ import { SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Pro
 import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
-import { RowCard, RowCardList } from "@/components/RowCard";
+import { QvList, QvRow, type RowCell, type RowCol } from "@/components/QvList";
 import { Button } from "@/components/Button";
 import { Avatar } from "@/components/Avatar";
-import { OrderFigure } from "@/components/OrderFigure";
 import { productImageUrls } from "@/lib/thumbs";
 import { isCovered, loadOnOrder, onOrderNote } from "@/lib/onOrder";
 import { loadSnoozes, snoozeActive } from "@/lib/snooze";
 import { SnoozeButton } from "@/components/SnoozeButton";
+import { stockLabel } from "@/lib/stock";
 import { Greeting } from "@/components/Greeting";
 import { ArrivingCard } from "@/components/ArrivingCard";
 import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
@@ -45,7 +45,7 @@ async function HomePage() {
     supabase.from("projected_payments").select("order_id, order_number, supplier_id, due_on, balance_due").eq("workspace_id", ws),
     supabase.from("inventory_levels").select("product_id, cartons_on_hand, stock_status").eq("workspace_id", ws),
     supabase.from("inventory_receipt_summaries").select("order_id").eq("workspace_id", ws),
-    supabase.from("products").select("id, name, primary_image_file_id").eq("workspace_id", ws).limit(2000),
+    supabase.from("products").select("id, name, sku, primary_image_file_id").eq("workspace_id", ws).limit(2000),
     supabase.from("tasks").select("id, title, due_on, status, completed_at, created_at, sort_order").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(500),
     aiOn ? supabase.from("daily_summaries").select("insights, generated_at").eq("workspace_id", ws).eq("summary_date", today).maybeSingle() : Promise.resolve(null),
     supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", ws).eq("status", "delivered").not("delivered_on", "is", null).limit(2000),
@@ -143,6 +143,22 @@ async function HomePage() {
   const timelineOf = new Map<string, OrderTimeline>(open.map((o): [string, OrderTimeline] => [o.id, orderTimeline(o.status, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.delivered_on)]));
   const orderById = new Map<string, (typeof shipped)[number]>(shipped.map((o): [string, (typeof shipped)[number]] => [o.id, o]));
   const arrivalLines = shippedLines.filter((l) => orderById.has(l.order_id)).sort((a, b) => (arrivalOf.get(a.order_id) ?? "9999").localeCompare(arrivalOf.get(b.order_id) ?? "9999") || (productName.get(a.product_id) ?? "").localeCompare(productName.get(b.product_id) ?? ""));
+  const sku = new Map(((productsRes.data ?? []) as { id: string; sku: string | null }[]).map((p): [string, string] => [p.id, p.sku ?? ""]));
+  // The suppliers of the low products, for the Supplier column of Reorder soon
+  const supplierOf = new Map<string, string[]>();
+  if (reorderIds.length) {
+    const [prices, names] = await Promise.all([
+      supabase.from("supplier_products").select("product_id, supplier_id, created_at").eq("workspace_id", ws).is("archived_at", null).in("product_id", reorderIds.slice(0, 200)).order("created_at"),
+      supabase.from("suppliers").select("id, name").eq("workspace_id", ws),
+    ]);
+    const nameOf = new Map(((names.data ?? []) as { id: string; name: string }[]).map((x): [string, string] => [x.id, x.name]));
+    for (const r of (prices.data ?? []) as { product_id: string; supplier_id: string }[]) {
+      const n = nameOf.get(r.supplier_id);
+      const list = supplierOf.get(r.product_id) ?? [];
+      if (n && !list.includes(n)) supplierOf.set(r.product_id, [...list, n]);
+    }
+  }
+  const supplierText = (id: string) => { const [first, ...more] = supplierOf.get(id) ?? []; return first ? (more.length ? `${first} +${more.length}` : first) : "—"; };
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const tiles: BoardTile[] = [
     { id: "open", label: "Open orders", value: open.length, sub: "pending, in production or shipped", tone: "info", panel: "home-open" },
@@ -155,20 +171,27 @@ async function HomePage() {
     { id: "due30", label: "Due in 30 days", value: fmt(R.sum30), sub: "projected product balances", tone: "info", panel: "home-due30" },
   ];
 
-  // A card for a plain list of orders: each row is the order, its supplier and a line of detail, with a figure at the right.
+  // Every list on a Home card is the app's list row (decision 270): the full row where the card is wide, the summary row where it is narrow.
   const LIMIT = 10;
-  const orderList = (rows: { o: { id: string; order_number: string; supplier_name: string; status: "pending" | "in_production" | "shipped" | "delivered" | "canceled" }; detail: ReactNode; right?: ReactNode; action?: ReactNode }[], empty: string) => rows.length ? (
+  type Order = (typeof orders)[number];
+  type Line = { sub?: ReactNode; cells?: RowCell[]; figure: ReactNode; low?: boolean; action?: ReactNode };
+  const SUPPLIER: RowCol = { head: "Supplier", w: 140 };
+  const orderList = (os: Order[], { head, cols, action, empty, line }: { head: string; cols: RowCol[]; action?: boolean; empty: string; line: (o: Order) => Line }) => os.length ? (
     <>
-      <RowCardList>
-        {rows.slice(0, LIMIT).map(({ o, detail, right, action }) => (
-          <RowCard key={o.id} href={`/orders/${o.id}`} leading={<Avatar name={o.supplier_name} />} mono lead={o.order_number} badge={<StatusChip status={o.status} />} meta={<>{o.supplier_name} · {detail}</>} figure={right} action={action} />
-        ))}
-      </RowCardList>
-      {rows.length > LIMIT && <p className="muted small" style={{ marginTop: 8 }}>and {rows.length - LIMIT} more. <Link href="/orders">Open Orders</Link></p>}
+      <QvList label={`Orders, ${head}`} head={["Order", head]} fit={{ cols, action }}>
+        {os.slice(0, LIMIT).map((o) => {
+          const l = line(o);
+          return <QvRow key={o.id} fit id={o.id} label={o.order_number} href={`/orders/${o.id}`} leading={<Avatar name={o.supplier_name} />} name={o.order_number}
+            aside={<span className="qvshort">{fmtDate(o.order_date)}</span>} sub={l.sub ?? o.supplier_name} fullSub={fmtDate(o.order_date)}
+            cols={cols} cells={l.cells} figure={l.figure} low={l.low} chip={<StatusChip status={o.status} />} action={l.action} />;
+        })}
+      </QvList>
+      {os.length > LIMIT && <p className="muted small" style={{ marginTop: 8 }}>and {os.length - LIMIT} more. <Link href="/orders">Open Orders</Link></p>}
     </>
   ) : <p className="muted">{empty}</p>;
-  // The balance on an order row: what is still owed, of the total, with a paid-so-far line (decision 254, shared by Open orders and Still owed)
-  const balanceFigure = (o: { totals: { grand: number; net: number } }) => o.totals.grand > 0 ? (o.totals.net > 0 ? <OrderFigure big={fmt(o.totals.net)} label={o.totals.net < o.totals.grand ? `owed of ${fmt(o.totals.grand)}` : "still owed"} pct={Math.round(((o.totals.grand - o.totals.net) / o.totals.grand) * 100)} /> : <OrderFigure big={fmt(o.totals.grand)} label="paid in full" tone="good" pct={100} />) : undefined;
+  const balance = (o: Order) => o.totals.net < 0 ? `${fmt(-o.totals.net)} credit` : o.totals.grand > 0 ? fmt(o.totals.net) : "—";
+  const picture = (id: string, name: string) => images.get(id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />;
+  const stock = (cartons: number) => stockLabel(cartons);
   const pin = (id: string, extra?: ReactNode) => <span className="cc-actions">{extra}<PanelActions id={id} /></span>;
   const orderOf = new Map(orders.map((o) => [o.id, o]));
   const recent = delivered.slice().sort((a, b) => (b.delivered_on ?? "").localeCompare(a.delivered_on ?? ""));
@@ -176,112 +199,113 @@ async function HomePage() {
   const panels: BoardCard[] = [
     { id: "home-open", label: "Open orders", node: (
       <CollapsibleCard id="home-open" heading="Open orders" hint={plural(open.length, "order")} aside={pin("home-open", <Link href="/orders">Orders</Link>)}>
-        {orderList(open.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: balanceFigure(o) })), "Nothing in the pipeline.")}
+        {orderList(open, { head: "Balance", cols: [SUPPLIER], empty: "Nothing in the pipeline.", line: (o) => ({ cells: [{ v: o.supplier_name }], figure: balance(o) }) })}
       </CollapsibleCard>
     ) },
     { id: "home-reorder", label: "Reorder soon", node: (
       <CollapsibleCard id="home-reorder" heading="Reorder soon" aside={pin("home-reorder", <Link href="/inventory">Inventory</Link>)} hint={[plural(needs.length, "product"), onOrderNow.length ? `${onOrderNow.length} on order` : "", snoozedNow.length ? `${snoozedNow.length} snoozed` : ""].filter(Boolean).join(" · ")}>
         {needs.length ? (
-          <RowCardList>
+          <QvList label="Needs an order" head={["Product", "On hand"]} fit={{ cols: [SUPPLIER], slot: true, action: true }}>
             {needs.map((l) => {
               const name = productName.get(l.product_id) ?? "A product";
               const pend = oo.pending.get(l.product_id);
               return (
-                <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                  meta={pend ? <>In a Pending order, not started yet: <Link className="mono" href={`/orders/${pend.order_id}`}>{pend.number}</Link></> : undefined}
-                  figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>}
+                <QvRow key={l.product_id} fit id={l.product_id} label={name} href={`/catalogue/${l.product_id}`} leading={picture(l.product_id, name)} name={name}
+                  sub={pend ? <>{sku.get(l.product_id)} · in pending <Link className="mono" href={`/orders/${pend.order_id}`}>{pend.number}</Link></> : sku.get(l.product_id)}
+                  cols={[SUPPLIER]} cells={[{ v: supplierText(l.product_id) }]} figure={stock(l.cartons_on_hand)} low flag chip={<Chip tone="bad">{l.cartons_on_hand <= 0 ? "Out of stock" : "Reorder"}</Chip>}
                   action={pend ? <Button href={`/orders/${pend.order_id}`}>View Order</Button> : <Button href={`/orders/new?product=${l.product_id}`}>New Order</Button>}
                   slot={<SnoozeButton productId={l.product_id} cartons={l.cartons_on_hand} />} swipe={{ productId: l.product_id, cartons: l.cartons_on_hand, name }} />
               );
             })}
-          </RowCardList>
+          </QvList>
         ) : <p className="muted">{onOrderNow.length ? "Nothing needs a new order. What is low is already on order." : snoozedNow.length ? "Nothing needs reordering right now. The rest is snoozed." : "Nothing needs reordering."}</p>}
         {onOrderNow.length > 0 && (
           <>
             <p className="small" style={{ margin: "16px 0 8px", fontWeight: 600 }}>On order ({onOrderNow.length}) <span className="muted" style={{ fontWeight: 400 }}>still low, waiting for the order to arrive{lateCount ? `. ${lateCount} ${lateCount === 1 ? "is" : "are"} late: follow up with the supplier` : ""}</span></p>
-            <RowCardList>
+            <QvList label="On order" head={["Product", "On hand"]} fit={{ cols: [{ head: "Order", w: 140 }], action: true }}>
               {onOrderNow.map((l) => {
                 const name = productName.get(l.product_id) ?? "A product";
                 const o = oo.covered.get(l.product_id)!;
                 return (
-                  <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                    meta={<><Link className="mono" href={`/orders/${o.order_id}`}>{o.number}</Link> · {onOrderNote(o, fmtDate)}</>}
-                    figure={<Chip tone={l.cartons_on_hand <= 0 || o.late ? "bad" : "info"}>{l.cartons_on_hand <= 0 ? (o.late ? "Out of stock · late" : "Out of stock · on order") : o.status === "shipped" ? "Arriving" : o.late ? "Late" : "On order"}</Chip>}
+                  <QvRow key={l.product_id} fit id={l.product_id} label={name} href={`/catalogue/${l.product_id}`} leading={picture(l.product_id, name)} name={name} sub={sku.get(l.product_id)}
+                    cols={[{ head: "Order", w: 140 }]} cells={[{ v: <Link className="mono" href={`/orders/${o.order_id}`} data-tip={onOrderNote(o, fmtDate)}>{o.number}</Link> }]}
+                    figure={stock(l.cartons_on_hand)} low flag chip={<Chip tone={o.late ? "bad" : "info"}>{o.late ? "Late" : o.status === "shipped" ? "Arriving" : "On order"}</Chip>}
                     action={<Button href={`/orders/${o.order_id}`}>View Order</Button>} />
                 );
               })}
-            </RowCardList>
+            </QvList>
           </>
         )}
         {snoozedNow.length > 0 && (
           <details className="snzgroup">
             <summary><span><b>Snoozed ({snoozedNow.length})</b> <span className="muted">hidden from the list until the date, or until the product runs out</span></span></summary>
-            <RowCardList>
+            <QvList label="Snoozed" head={["Product", "On hand"]} fit={{ cols: [{ head: "Snoozed until", w: 140 }], action: true }}>
               {snoozedNow.map((l) => {
                 const name = productName.get(l.product_id) ?? "A product";
                 const z = snoozes.get(l.product_id)!;
                 return (
-                  <RowCard key={l.product_id} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                    meta={<>Snoozed until {fmtDate(z.until)}{z.by ? ` by ${z.by}` : ""}</>}
-                    figure={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>{l.cartons_on_hand <= 0 ? "Out of stock" : "1 carton left"}</Chip>}
+                  <QvRow key={l.product_id} fit id={l.product_id} label={name} href={`/catalogue/${l.product_id}`} leading={picture(l.product_id, name)} name={name}
+                    sub={<>Snoozed until {fmtDate(z.until)}</>} fullSub={<>{sku.get(l.product_id)}{z.by ? ` · by ${z.by}` : ""}</>}
+                    cols={[{ head: "Snoozed until", w: 140 }]} cells={[{ v: fmtDate(z.until) }]} figure={stock(l.cartons_on_hand)} low chip={<Chip tone={l.cartons_on_hand <= 0 ? "bad" : "warn"}>Snoozed</Chip>}
                     action={<SnoozeButton productId={l.product_id} cartons={l.cartons_on_hand} snoozed />} />
                 );
               })}
-            </RowCardList>
+            </QvList>
           </details>
         )}
       </CollapsibleCard>
     ) },
     { id: "home-finishing", label: "Finishing soon", node: (
       <CollapsibleCard id="home-finishing" heading="Finishing soon" hint={plural(soon.length, "order")} aside={pin("home-finishing", <Link href="/orders">Orders</Link>)}>
-        {soon.length ? (
-          <RowCardList>
-            {soon.map(({ o, r }) => (
-              <RowCard key={o.id} href={`/orders/${o.id}`} leading={<Avatar name={o.supplier_name} />} mono lead={o.order_number} badge={<StatusChip status={o.status} />} meta={<>{o.supplier_name} · {readyText(r!)}</>}
-                figure={r!.state === "overdue" ? <OrderFigure tone="bad" big={`${plural(r!.late, "day")} over`} label={`was ${fmtDate(r!.end)}`} pct={100} /> : <OrderFigure big={r!.left === 0 ? "Today" : plural(r!.left, "day")} label={`ready ${fmtDate(r!.end)}`} pct={timelineOf.get(o.id)?.pct} />} />
-            ))}
-          </RowCardList>
-        ) : <p className="muted">Nothing finishing in the next {SOON_DAYS} business days.</p>}
+        {orderList(soon.map((x) => x.o), { head: "Ready", cols: [SUPPLIER], empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
+          const r = soon.find((x) => x.o.id === o.id)!.r!;
+          return { cells: [{ v: o.supplier_name }], figure: r.state === "overdue" ? `${plural(r.late, "day")} over` : r.left === 0 ? "Today" : fmtDate(r.end), low: r.state === "overdue" };
+        } })}
       </CollapsibleCard>
     ) },
     { id: "home-arriving", label: "Arriving soon", node: (
       <ArrivingCard hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Orders</Link>)}
-          orders={orderList(shipped.map((o) => {
+          orders={orderList(shipped, { head: "Est. arrival", cols: [SUPPLIER, { head: "Pieces", w: 80 }], empty: "Nothing has shipped yet.", line: (o) => {
             const a = arriving.get(o.id) ?? { products: 0, units: 0 };
             const tl = timelineOf.get(o.id);
-            const n = tl?.date ? daysBetween(today, tl.date) : null;
-            const figure = tl?.date && n !== null ? <OrderFigure tone={n < 0 || tl.tone === "over" ? "bad" : undefined} big={n < 0 ? `${plural(-n, "day")} late` : n === 0 ? "Today" : plural(n, "day")} label={`est. ${fmtDate(tl.date)}`} pct={tl.pct} /> : undefined;
-            return { o, detail: <>{plural(a.products, "product")}, {plural(a.units, "piece")}{o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : ""}</>, right: figure };
-          }), "Nothing has shipped yet.")}
+            const late = !!tl?.date && (daysBetween(today, tl.date) < 0 || tl.tone === "over");
+            const track = o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : null;
+            return { sub: <>{o.supplier_name}{track}</>, cells: [{ v: <>{o.supplier_name}{track}</> }, { v: a.units, num: true }], figure: tl?.date ? fmtDate(tl.date) : "—", low: late };
+          } })}
           products={arrivalLines.length ? (
-            <RowCardList>
+            <QvList label="Arriving products" head={["Product", "Est. arrival"]} fit={{ cols: [{ head: "Order", w: 100 }, { head: "Pieces", w: 80 }], action: true }}>
               {arrivalLines.map((l) => {
                 const name = productName.get(l.product_id) ?? "A product";
                 const o = orderById.get(l.order_id)!;
+                const tl = timelineOf.get(l.order_id);
+                const late = tl?.tone === "over";
                 return (
-                  <RowCard key={`${l.order_id}:${l.product_id}`} leading={images.get(l.product_id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(l.product_id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />} lead={name}
-                    meta={<>{plural(l.quantity, "piece")} on its way{timelineOf.get(l.order_id)?.date ? ` · est. ${fmtDate(timelineOf.get(l.order_id)!.date!)}` : ""}</>}
-                    figure={<Chip tone={timelineOf.get(l.order_id)?.tone === "over" ? "bad" : "info"}>{timelineOf.get(l.order_id)?.tone === "over" ? "Late" : "Arriving"}</Chip>}
+                  <QvRow key={`${l.order_id}:${l.product_id}`} fit id={l.product_id} label={name} href={`/catalogue/${l.product_id}`} leading={picture(l.product_id, name)} name={name}
+                    sub={<><Link className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link> · {plural(l.quantity, "piece")}</>} fullSub={sku.get(l.product_id)}
+                    cols={[{ head: "Order", w: 100 }, { head: "Pieces", w: 80 }]} cells={[{ v: <Link className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link> }, { v: l.quantity, num: true }]}
+                    figure={tl?.date ? fmtDate(tl.date) : "—"} low={late} chip={<Chip tone={late ? "bad" : "info"}>{late ? "Late" : "Arriving"}</Chip>}
                     action={<Button href={`/orders/${o.id}`}>View Order</Button>} />
                 );
               })}
-            </RowCardList>
+            </QvList>
           ) : <p className="muted">Nothing has shipped yet.</p>}
       />
     ) },
     { id: "home-freight", label: "Freight to record", node: (
       <CollapsibleCard id="home-freight" heading="Freight to record" hint={plural(noFreight.length, "order")} aside={pin("home-freight", <Link href="/orders">Orders</Link>)}>
-        {orderList(noFreight.map((o) => ({ o, detail: <>{o.totals.grand > 0 ? `total so far ${fmt(o.totals.grand)}` : "no total yet"}</>, right: undefined, action: <Button href={`/orders/${o.id}`}>Add freight</Button> })), "Freight is recorded on every active order.")}
+        {orderList(noFreight, { head: "Total", cols: [SUPPLIER], action: true, empty: "Freight is recorded on every active order.", line: (o) => ({ cells: [{ v: o.supplier_name }], figure: o.totals.grand > 0 ? fmt(o.totals.grand) : "—", action: <Button href={`/orders/${o.id}`}>Add freight</Button> }) })}
       </CollapsibleCard>
     ) },
     { id: "home-cycle", label: "Average cycle time", node: (
       <CollapsibleCard id="home-cycle" heading="Average cycle time" hint={avgCycle === null ? undefined : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`} aside={pin("home-cycle", <Link href="/orders">Orders</Link>)}>
-        {orderList(recent.map((o) => ({ o, detail: <>delivered {fmtDate(o.delivered_on!)}</>, right: <OrderFigure big={plural(cycle(o), "day")} label={avgCycle === null || cycle(o) === avgCycle ? "on the average" : `${plural(Math.abs(cycle(o) - avgCycle), "day")} ${cycle(o) < avgCycle ? "under" : "over"} avg`} pct={Math.round((cycle(o) / Math.max(1, ...recent.map(cycle))) * 100)} /> })), "No deliveries yet, so there is no average.")}
+        {orderList(recent, { head: "Cycle", cols: [SUPPLIER, { head: "Delivered", w: 100 }, { head: "vs average", w: 100 }], empty: "No deliveries yet, so there is no average.", line: (o) => ({
+          cells: [{ v: o.supplier_name }, { v: fmtDate(o.delivered_on!) }, { v: avgCycle === null || cycle(o) === avgCycle ? "On average" : `${plural(Math.abs(cycle(o) - avgCycle), "day")} ${cycle(o) < avgCycle ? "under" : "over"}` }],
+          figure: plural(cycle(o), "day") }) })}
       </CollapsibleCard>
     ) },
     { id: "home-owed", label: "Still owed", node: (
       <CollapsibleCard id="home-owed" heading="Still owed" hint={fmt(owed)} aside={pin("home-owed", <Link href="/finances">Finances</Link>)}>
-        {orderList(owing.map((o) => ({ o, detail: <>ordered {fmtDate(o.order_date)}</>, right: balanceFigure(o) })), "Every active order is paid in full.")}
+        {orderList(owing, { head: "Balance", cols: [SUPPLIER, { head: "Total", w: 100 }], empty: "Every active order is paid in full.", line: (o) => ({ cells: [{ v: o.supplier_name }, { v: fmt(o.totals.grand), num: true }], figure: balance(o) }) })}
       </CollapsibleCard>
     ) },
     { id: "home-due30", label: "Due in 30 days", node: (
@@ -289,16 +313,18 @@ async function HomePage() {
         {R.past.length + R.n30.length ? (
           <>
             <p className="muted small" style={{ marginBottom: 8 }}>{fmt(R.sum30)} across {plural(R.n30.length, "order")}{R.past.length ? ` · ${fmt(R.sumPast)} already past due` : ""}</p>
-            <RowCardList>
+            <QvList label="Balances due" head={["Order", "Due"]} fit={{ cols: [SUPPLIER, { head: "Due date", w: 100 }] }}>
               {[...R.past, ...R.n30].map((d) => {
                 const o = orderOf.get(d.order_id);
-                const pct = o && o.totals.grand > 0 ? Math.round(((o.totals.grand - o.totals.net) / o.totals.grand) * 100) : undefined;
+                const past = d.due_on < today;
                 return (
-                  <RowCard key={d.order_id} href={`/orders/${d.order_id}`} leading={<Avatar name={o?.supplier_name ?? d.order_number} />} mono lead={d.order_number} badge={o ? <StatusChip status={o.status} /> : undefined} meta={o ? <>{o.supplier_name} · ordered {fmtDate(o.order_date)}</> : undefined}
-                    figure={<OrderFigure tone={d.due_on < today ? "bad" : undefined} big={fmt(d.due)} label={`${d.due_on < today ? "was due" : "due"} ${fmtDate(d.due_on)}`} pct={pct} />} />
+                  <QvRow key={d.order_id} fit id={d.order_id} label={d.order_number} href={`/orders/${d.order_id}`} leading={<Avatar name={o?.supplier_name ?? d.order_number} />} name={d.order_number}
+                    aside={o ? <span className="qvshort">{fmtDate(o.order_date)}</span> : undefined}
+                    sub={<>{o?.supplier_name}{o ? " · " : ""}<span className={past ? "lowstock" : undefined}>{past ? "was due" : "due"} {fmtDate(d.due_on)}</span></>} fullSub={o ? fmtDate(o.order_date) : ""}
+                    cols={[SUPPLIER, { head: "Due date", w: 100 }]} cells={[{ v: o?.supplier_name }, { v: fmtDate(d.due_on), red: past }]} figure={fmt(d.due)} chip={o ? <StatusChip status={o.status} /> : undefined} />
                 );
               })}
-            </RowCardList>
+            </QvList>
           </>
         ) : <p className="muted">No product balances are due in the next 30 days.</p>}
       </CollapsibleCard>

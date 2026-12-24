@@ -185,7 +185,7 @@ check(/20261222000200_working_capital_approach/.test(readdirSync(join(root, 'sup
   check(strayTables.length === 0, 'every table renders through DataTable (stray <table>: ' + strayTables.join(', ') + ')');
   const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
   check(!/\.otable(?:\.[\w-]+)* (?:th|td)\b[^{]*\{[^}]*padding/.test(css), 'table cell padding is set only in the .dtable block');
-  check(home.includes('<RowCardList>') && !home.includes('className="plain"'), 'Home lists use the row card');
+  check(home.includes('<QvList ') && !home.includes('className="plain"'), 'Home lists use the shared list row (decision 270)');
   check(/tone: needs\.length \? "alert"/.test(home), 'Reorder soon is red only when something needs reordering');
   check(!/id: "freight"[^\n]*tone: "(violet|alert)"/.test(home), 'Freight to record is not red');
   check(todo.includes('<ReorderList'), 'Open and On hold tasks can be rearranged');
@@ -425,10 +425,10 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
 }
 {
   const sw = readFileSync("src/components/SwipeSnooze.tsx", "utf8");
-  const rc = readFileSync("src/components/RowCard.tsx", "utf8");
+  const rc = readFileSync("src/components/QvList.tsx", "utf8");
   check(/pointerType !== "touch"/.test(sw) && /touch-action:pan-y/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze swipe is touch-only and keeps vertical scrolling");
-  check(/SwipeSnooze/.test(rc) && /rc-snooze/.test(rc), "RowCard supports the snooze slot and swipe");
-  check(/className="snz"/.test(readFileSync("src/components/SnoozeButton.tsx", "utf8")) && /\.rowcard:hover \.snz/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze clock shows on row hover and focus");
+  check(/SwipeSnooze/.test(rc) && /qvslot/.test(rc), "the list row supports the snooze slot and swipe");
+  check(/className="snz"/.test(readFileSync("src/components/SnoozeButton.tsx", "utf8")) && /\.qvitem:hover \.snz/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze clock shows on row hover and focus");
 }
 {
   const hb = readFileSync("src/components/HomeBoard.tsx", "utf8");
@@ -443,8 +443,8 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
 {
   const rd = (f) => readFileSync(join(root, f), 'utf8');
   const home = rd('src/app/(app)/home/page.tsx');
-  check(home.includes('OrderFigure') && home.includes('Add freight') && home.includes('est. ${fmtDate(tl.date)}'), 'Home order rows use the OrderFigure key figure (decision 254)');
-  check(rd('src/app/globals.css').includes('.ofig-big') && rd('src/components/OrderFigure.tsx').includes('ofig-bar'), 'OrderFigure styles exist');
+  check(home.includes('fit={{ cols, action }}') && home.includes('Add freight') && home.includes('head: "Est. arrival"'), 'Home order rows show their key figure under a column heading (decision 270)');
+  check(rd('src/app/globals.css').includes('.qvlist.fit{display:block;container-type:inline-size') && /@container \(min-width:760px\)/.test(rd('src/app/globals.css')), 'a list in a card shows the full row only when the card is wide (decision 270)');
 }
 {
   const rd = (f) => readFileSync(join(root, f), 'utf8');

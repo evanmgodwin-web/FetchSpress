@@ -9,10 +9,8 @@ One place that says which shared component to use for what. **If a screen needs 
 | `CollapsibleCard` (`src/components/CollapsibleCard.tsx`) | Any card on a page of several cards that people may want to fold away | See below. Decision 186. The title row is always at least 40px tall (decision 235) so cards side by side line up, with or without a `center` view switch. |
 | `Sortable` (`src/components/Sortable.tsx`) | A short settings-style list with a grip and up and down buttons on every row, saved straight away with a toast on failure | Used for Categories. For re-ordering in place (rows, cards) use `ReorderList` instead. |
 | `ReorderList`, `ReorderStack` (`src/components/Reorder.tsx`) | Anything people may put in their own order: a list of rows, or a stack of cards | See below. Decision 187. |
-| `OrderFigure` (`src/components/OrderFigure.tsx`) | The key figure at the right of an order row on Home: a big serif number or phrase, a label and an optional thin bar; `tone="bad"` for late or past due | Pass it as a row card's `figure`. Decision 254. |
-| `QvList`, `QvRow` (`src/components/QvList.tsx`) | The short list beside a preview | See Lists and previews below. |
+| `QvList`, `QvRow` (`src/components/QvList.tsx`) | The app's list row: beside a preview, and in Home cards | See Lists and previews, and List rows in a card, below. |
 | `SidePane` (`src/components/SidePane.tsx`) with `PreviewHost` (`src/components/PreviewHost.tsx`) | The preview beside any list: hero, stat band, sections, notes | A page passes a `PaneModel`; see `ProductQuickView.tsx` and Lists and previews below. Decision 257. |
-| `RowCard`, `RowCardList` (`src/components/RowCard.tsx`) | Any list of items inside a card: each row is a small card with a name, a chip, a muted line and one figure at the right | See below. Decision 191. |
 | `LocalPager` (`src/components/LocalPager.tsx`) | The page buttons for a list inside a card, where the page is not kept in the address | The page buttons only (no range or Per page), below the list. The caller owns `page` and `pageSize` and slices its rows. Decision 195. |
 | `OrderThumbStrip` (`src/components/OrderThumbStrip.tsx`) | The products of an order on its card: pictures, "N products", a hover card (mouse) and a press-and-hold bottom sheet (phone) listing each product's picture and name | Built on `Sheet` and `useCardPlacement`. It draws both on the page, not inside the card's link, and stops their clicks reaching the link. Decision 196. |
 | `DataTable` (`src/components/DataTable.tsx`) | The one table layout: box, header and cell padding for every table; kinds `list`, `page` and `inline` | Never write a raw `<table>` or set cell padding elsewhere; add classes through `className` and change spacing with the `--dt-*` tokens. Decision 200. |
@@ -115,9 +113,16 @@ A card whose title row folds the body away. The chevron points down when open an
 
 Write a stock count with its unit through `stockLabel()` (`src/lib/stock.ts`): "1 ctn". The column is headed **In stock**. Today the unit is always cartons; a product may later be counted in units, so never print a bare number and never hard-code "ctn" in a screen.
 
-## Row card
+## List rows in a card (decision 270)
 
-`RowCardList` holds `RowCard`s. Each row is a small card of its own: `lead` (the name; `mono` for order numbers), `badge` (a Chip or StatusChip), `meta` (one muted line), `figure` (the one amount, count or Chip at the right, centred on the row), `action` (the record action button, a `btn action` Link, at the far right after the figure; all share one fixed width so they line up down the list, and on a phone it drops to its own full-width line) and `href` (makes the whole card a link) and `leading` (a product picture or Avatar at the far left). Use it for every list of things inside a card, such as the orders behind a Home tile, products to reorder and orders finishing soon, instead of a bare `ul.plain`. The rows are white with a thin border and no fill, in both looks (rounder in Studio); a linked row's border turns green on hover. Do not put a second link around the lead: links inside `meta` stay clickable on their own. Rows that people can reorder still use `ReorderList`.
+A list of records inside a card uses the same `QvList` and `QvRow` as the list beside a preview, with `fit`. Do not build another row.
+
+- **One type** for the title, the line beneath it and every figure, as in Lists and previews.
+- **Two widths, by the list's own width:** 760px and up shows the full row (extra `cols`, then the figure, then Status); narrower shows the summary row (figure with its status under it). Under 440px the button takes its own line.
+- **Headings always:** they name the columns, so rows carry values only ("$640.00", not "$640.00 total").
+- **One button** at the end of the row where the list has an action, in both widths. `slot` holds the snooze clock; `swipe` swipes to snooze on touch.
+- **Links:** `href` makes the whole row follow the name. The name takes the link color in the full row only.
+- **Red** (`low`, or a cell's `red`): stock at or under the safety level, or a date that has passed. Never money.
 
 ## Home board: tiles that open cards, and pinning
 
@@ -148,7 +153,7 @@ Brown was tried for the repeated per-record action (decision 220) and dropped (d
 
 There is one size (40px tall, 8px 16px padding) everywhere, including table rows and cards, so every button matches. Options: `icon` (a trailing icon after the label; for a link that opens in a new tab use `<ArrowUpRight />` with `external`), `disabled` (greyed out, not clickable, with `tip` saying why, for example Track without a tracking URL: the same button, same trailing arrow, `aria-disabled`). A button with `href` is a link; without it, a real `<button>` (`type`, `onClick`, `buttonRef`).
 
-Rows of a list share one fixed width for the action button so they line up down the list (`RowCard`'s `action` slot). Plain `<button>` elements not yet moved to `Button` still use the older grey default.
+Rows of a list share one fixed width for the action button so they line up down the list (`QvRow`'s `action`). Plain `<button>` elements not yet moved to `Button` still use the older grey default.
 
 ## Colour and containers (the Studio skin, decisions 188 and 189)
 
@@ -162,4 +167,4 @@ Rows of a list share one fixed width for the action button so they line up down 
 - Navigation: a pill-shaped current item on a sand fill beside the page (wide screens), a floating pill tab bar (phones).
 
 ### SnoozeButton (decision 248)
-`src/components/SnoozeButton.tsx`. A quiet clock icon (`.snz`, shown on row hover/focus, at the row edge via `RowCard`'s `slot`, the figure and button sliding left on hover) that opens the app-drawn `.rowmenu` of snooze lengths (last used first, remembered in `fs:snooze-days`); in its snoozed form it is an Unsnooze `Button`. On touch, `RowCard`'s `swipe` prop (`SwipeSnooze`) makes the row swipe left to snooze with the last length. `useToast` accepts an `action` (Undo). Used on Home's Reorder soon rows.
+`src/components/SnoozeButton.tsx`. A quiet clock icon (`.snz`, shown on row hover/focus, before the row's button via `QvRow`'s `slot`) that opens the app-drawn `.rowmenu` of snooze lengths (last used first, remembered in `fs:snooze-days`); in its snoozed form it is an Unsnooze `Button`. On touch, `QvRow`'s `swipe` prop (`SwipeSnooze`) makes the row swipe left to snooze with the last length. `useToast` accepts an `action` (Undo). Used on Home's Reorder soon rows.
