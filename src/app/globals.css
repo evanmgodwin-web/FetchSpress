@@ -1380,8 +1380,8 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .grow{display:grid;grid-template-columns:240px 1fr;align-items:stretch;border-bottom:1px solid var(--line);background:var(--surface)}
 .grow:last-child{border-bottom:0}
 .grow.on{background:var(--surface2)}
-.ghead{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--line)}
-.glabel{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;padding:6px 12px;cursor:pointer;min-width:0;position:sticky;left:0;background:inherit;z-index:1}
+.ghead{position:sticky;top:0;z-index:4;background:var(--surface);border-bottom:1px solid var(--line)}
+.glabel{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;padding:6px 12px;cursor:pointer;min-width:0;position:sticky;left:0;background:inherit;z-index:3}
 .ghead .glabel{cursor:default;justify-content:center}
 .glabel:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .glabel b{font-size:13px}
