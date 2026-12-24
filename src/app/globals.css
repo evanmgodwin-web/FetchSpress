@@ -1216,7 +1216,7 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .otable .oproducts .othumbs .thumb{width:28px;height:28px;border-radius:7px}.otable .oproducts .thumbmore{min-width:28px;height:28px;padding:0 6px;border-radius:7px;font-size:11.5px}
 
 /* Inventory rows (decision 198): the product name link covers the row, so a click anywhere opens the product; the carton count and the buttons stay on top of it */
-.invtable a.rowlink{color:inherit;text-decoration:none}.invtable a.rowlink::after{content:"";position:absolute;inset:0}
+.invtable a.rowlink{text-decoration:none}.invtable a.rowlink::after{content:"";position:absolute;inset:0}
 .invtable td.num{position:relative;z-index:1}
 .invtable .rowacts{flex-wrap:nowrap;gap:8px}.invtable .rowacts button{white-space:nowrap}
 .invwrap{display:block;max-height:none}
@@ -1755,33 +1755,26 @@ a.scard{gap:0;padding:16px 18px 0}
 .qvlist .qvitem:last-child{border-bottom:0}
 .qvlist .qvitem:hover{background:color-mix(in srgb,var(--sand) 30%,var(--surface))}
 .qvlist .qvitem[data-qv-on]{background:color-mix(in srgb,var(--sand) 60%,var(--surface))}
-.qvlist .qvtext b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;font-size:14px}
-.qvlist .qvtext.code b{font-family:var(--mono)}
-.qvlist .qvsub{flex-wrap:nowrap;gap:4px;margin-top:1px;font-size:12px;color:var(--muted)}
+.qvlist .qvtext b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.qvlist .qvsub{flex-wrap:nowrap;gap:4px;margin-top:1px}
 .qvlist .qvsub>*{white-space:nowrap}
 .qvlist .qvsub>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .qvlist .qvsub>:last-child:not(:first-child){flex:none;margin-left:0}
 .qvfig{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
-.qvfig>b{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.qvfig>b.bad{color:var(--bad)}.qvfig>b.good{color:var(--good)}
-.qvfig .lbl{font-size:11px;padding:1px 8px}
+.qvfig>b{white-space:nowrap}
 .listpage.qvsplit>.chips[aria-label="Inventory view"]{display:none}
-/* The side list is set exactly as the table is (decision 267) */
+/* One type for every list row, full size or beside a preview (decision 268): title, line beneath, figure. Only a linked title takes the link color. */
 .qvhead{font-size:11.5px;font-weight:600;letter-spacing:.06em}
-.qvlist .qvitem{font-size:13.5px}
 .qvlist .qvitem .thumb,.qvlist .qvitem .avatar{width:34px;height:34px;font-size:13px}
 .qvlist .qvitem.flag{background:#fdf6f4}
 .qvlist .qvitem.flag:hover{background:color-mix(in srgb,var(--sand) 30%,var(--surface))}
 .qvlist .qvitem.flag[data-qv-on],.qvlist .qvitem[data-qv-on]{background:color-mix(in srgb,var(--sand) 60%,var(--surface))}
-.qvlist .qvtext b{font-size:13.5px;font-weight:600}
-.qvlist[data-links] .qvtext b{color:var(--accent)}
-.qvlist .qvtext.code b{font-size:13px}
 .qvline{display:flex;align-items:baseline;gap:8px;min-width:0}.qvline>b{min-width:0}
-.qvaside{flex:none;font-size:13px;color:var(--muted);white-space:nowrap}
-.qvlist .qvsub{font-size:13px;font-weight:600}
-.qvlist .qvsub .mono{font-weight:600}
-.qvlist .qvsup{font-size:13.5px;color:var(--ink)}
-.qvfig>b{font-size:13.5px;font-weight:400;color:var(--ink)}
-.qvfig>b.good{color:var(--good);font-weight:700}
-.qvlist[aria-label="Orders"] .qvfig>b{font-weight:700}
-.qvlist[aria-label="Products"] .qvfig>b.stock{font-weight:600}
+.qvaside{flex:none;white-space:nowrap}
 .qvfig .lbl{font-size:12px;padding:3px 11px}
+:is(.qvtable,.invtable,.qvrows) :is(.who b,.who b a,a.ono),.qvlist .qvtext b{font-family:var(--font);font-size:13.5px;font-weight:600;line-height:1.4;letter-spacing:normal}
+.qvlist .qvtext b{color:var(--ink)}
+:is(.qvtable,.invtable,.qvrows) :is(.who b a,a.ono){color:var(--accent)}
+:is(.qvtable,.invtable,.qvrows) td :is(.who .small,a.ono+div),.qvlist :is(.qvsub,.qvsub>*,.qvaside){font-family:var(--font);font-size:13px;font-weight:400;line-height:1.4;color:var(--muted)}
+:is(.qvtable,.invtable,.qvrows) td.num,:is(.qvtable,.invtable,.qvrows) td.num :is(b,.amt,.stockn,.pass),.qvlist .qvfig>b{font-family:var(--font);font-size:13.5px;font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums;color:var(--ink)}
+:is(.qvtable,.invtable,.qvrows) td.sup,:is(.qvtable,.invtable,.qvrows) td.sup .who>span>b:only-child{font-weight:400}

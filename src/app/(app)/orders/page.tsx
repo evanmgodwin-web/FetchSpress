@@ -230,9 +230,9 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
               const canceled = o.status === "canceled";
               return (
                 <QvRow key={o.id} id={o.id} label={`Preview ${o.order_number}`} attrs={searchAttrs(hay(o), search)}
-                  leading={<Avatar name={o.supplier_name} />} name={o.order_number} mono
+                  leading={<Avatar name={o.supplier_name} />} name={o.order_number}
                   aside={fmtDate(o.order_date)} sub={<ClampName tag="span" className="qvsup" name={o.supplier_name} />}
-                  figure={canceled ? "—" : `${money(Math.abs(net), cur)}${net < 0 ? " credit" : ""}`} tone={!canceled && net < 0 ? "good" : undefined}
+                  figure={canceled ? "—" : `${money(Math.abs(net), cur)}${net < 0 ? " credit" : ""}`}
                   chip={<StatusChip status={o.status} />} />
               );
             })}
