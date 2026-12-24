@@ -16,7 +16,6 @@ import { ImportUndoBanner } from "@/components/ImportUndoBanner";
 import { Avatar, productPalette } from "@/components/Avatar";
 import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
-import { ClampName } from "@/components/ClampName";
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { HoverCard } from "@/components/HoverCard";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
@@ -33,6 +32,7 @@ import { BulkBar } from "@/components/ProductSelection";
 import { RowSelect, SelectAll, SelectionProvider } from "@/components/TableSelection";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
+import { QvList, QvRow } from "@/components/QvList";
 
 type Product = { archived_at?: string | null; id: string; name: string; sku: string; gtin: string | null; msrp: number | null; category_id: string | null; subcategory_id: string | null; primary_image_file_id: string | null };
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
@@ -242,19 +242,19 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
             })}
           </div>
           {/* Shown instead of the table or cards while a product is open on a wide screen (decision 155): compact preview rows. */}
-          <div className="qvlist" aria-label="Products">
+          <QvList label="Products" head={["Product", "MSRP"]}>
             {products.map((p) => {
               const lv = levels.get(p.id);
+              const low = !!lv && (lv.stock_status === "reorder" || lv.stock_status === "out");
               return (
-                <div key={p.id} className={`qvitem${p.archived_at ? " archived" : ""}`} data-qv={p.id} tabIndex={0} aria-label={`Preview ${p.name}`} {...searchAttrs(hay(p), q)}>
-                  {images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}
-                  <span className="qvtext"><ClampName name={p.name} />
-                    <span className="qvsub"><span className="mono muted small">{p.sku}{lv ? " · " : ""}{lv && <span className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "qvlow" : undefined}>{lv.cartons_on_hand} on hand</span>}</span>{p.archived_at ? <Chip>Archived</Chip> : lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? <StockTag lv={lv} on={oo.covered.get(p.id)} bare /> : null}</span>
-                  </span>
-                </div>
+                <QvRow key={p.id} id={p.id} label={`Preview ${p.name}`} archived={!!p.archived_at} attrs={searchAttrs(hay(p), q)}
+                  leading={images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}
+                  name={p.name} sub={<span className="mono">{p.sku}</span>}
+                  figure={p.msrp == null ? "—" : money.format(Number(p.msrp))}
+                  chip={p.archived_at ? <Chip>Archived</Chip> : low ? (isCovered(oo.covered.get(p.id)) ? <OnOrderChip o={oo.covered.get(p.id)!} bare /> : <Chip tone="bad">Reorder</Chip>) : null} />
               );
             })}
-          </div>
+          </QvList>
         </div>
       )}
       {totalAll > 0 && all.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}

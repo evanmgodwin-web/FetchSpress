@@ -924,7 +924,7 @@ tr.archived>td,.pcard.archived .pbody,.pcard.archived .pimg{opacity:.6}
   .listpage.qvsplit>*:not(.qvpanel){width:100%;max-width:400px;align-self:flex-start;box-sizing:border-box}
   .listpage.qvsplit>.pagehead .row>*:not(.primary){display:none}
   .listpage.qvsplit #viewroot .otablewrap,.listpage.qvsplit #viewroot .ocards{display:none!important}
-  .listpage.qvsplit #viewroot .qvlist{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+  .listpage.qvsplit #viewroot .qvlist{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
   .listpage.qvsplit #viewroot .qvlist::-webkit-scrollbar{display:none}
   /* in the narrow column the page size drops under the search box */
   .listpage.qvsplit .pageinfo{margin-left:0;flex:0 0 100%}
@@ -1748,3 +1748,20 @@ a.scard{gap:0;padding:16px 18px 0}
 .sortbtn.splitonly{display:none}.sortbtn.splitonly+.pageinfo{margin-left:auto}
 .listpage.qvsplit .sortbtn.splitonly{display:inline-flex}
 .listpage.qvsplit .toolrow .pageinfo,.listpage.qvsplit #viewroot>.sortbar{display:none}
+/* The list beside a preview is a small table (decision 266): one card, column headings, rows with dividers */
+.listpage.qvsplit #viewroot .qvlist{background:var(--surface);border:1px solid var(--line2);border-radius:16px}
+.qvhead{position:sticky;top:0;z-index:1;flex:none;display:flex;justify-content:space-between;gap:10px;padding:10px 12px 8px;background:var(--surface);border-bottom:1px solid var(--line2);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.qvlist .qvitem{flex:none;gap:10px;height:66px;padding:0 12px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;scroll-margin-top:36px}
+.qvlist .qvitem:last-child{border-bottom:0}
+.qvlist .qvitem:hover{background:color-mix(in srgb,var(--sand) 30%,var(--surface))}
+.qvlist .qvitem[data-qv-on]{background:color-mix(in srgb,var(--sand) 60%,var(--surface))}
+.qvlist .qvtext b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;font-size:14px}
+.qvlist .qvtext.code b{font-family:var(--mono)}
+.qvlist .qvsub{flex-wrap:nowrap;gap:4px;margin-top:1px;font-size:12px;color:var(--muted)}
+.qvlist .qvsub>*{white-space:nowrap}
+.qvlist .qvsub>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.qvlist .qvsub>:last-child:not(:first-child){flex:none;margin-left:0}
+.qvfig{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
+.qvfig>b{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.qvfig>b.bad{color:var(--bad)}.qvfig>b.good{color:var(--good)}
+.qvfig .lbl{font-size:11px;padding:1px 8px}
+.listpage.qvsplit>.chips[aria-label="Inventory view"]{display:none}

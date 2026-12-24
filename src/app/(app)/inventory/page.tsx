@@ -20,10 +20,11 @@ import { timedPage } from "@/lib/timingPage";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { DataTable } from "@/components/DataTable";
+import { QvList, QvRow } from "@/components/QvList";
 import { StatTile, StatTiles } from "@/components/StatTile";
 import { isCovered, loadOnOrder } from "@/lib/onOrder";
+import { stockLabel } from "@/lib/stock";
 import { OnOrderChip } from "@/components/OnOrderChip";
-import { ClampName } from "@/components/ClampName";
 import { InventoryQuickView } from "@/components/InventoryQuickView";
 import { todayIn } from "@/lib/forecast";
 
@@ -163,21 +164,20 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
             </tbody>
           </DataTable>
           {/* Shown instead of the table while a product is open on a wide screen (decision 264): compact preview rows. */}
-          <div className="qvlist" aria-label="Products">
+          <QvList label="Products" head={["Product", "On hand"]}>
             {products.map((p) => {
               const lv = levels.get(p.id);
               const low = lv?.stock_status === "reorder" || lv?.stock_status === "out";
               const on = oo.covered.get(p.id);
               return (
-                <div key={p.id} className="qvitem" data-qv={p.id} tabIndex={0} aria-label={`Preview ${p.name}`} {...searchAttrs(searchText(p.name, p.sku), q)}>
-                  {images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}
-                  <span className="qvtext"><ClampName name={p.name} />
-                    <span className="qvsub"><span className="mono muted small">{p.sku} · <span className={low ? "qvlow" : undefined}>{lv?.cartons_on_hand ?? 0} on hand</span></span>{low && lv ? (isCovered(on) ? <OnOrderChip o={on} out={lv.stock_status === "out"} bare /> : <Chip tone="bad">{lv.stock_status === "out" ? "Out of stock · reorder" : "Reorder"}</Chip>) : null}</span>
-                  </span>
-                </div>
+                <QvRow key={p.id} id={p.id} label={`Preview ${p.name}`} attrs={searchAttrs(searchText(p.name, p.sku), q)}
+                  leading={images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}
+                  name={p.name} sub={<span className="mono">{p.sku}</span>}
+                  figure={stockLabel(lv?.cartons_on_hand ?? 0)} tone={low ? "bad" : undefined}
+                  chip={low ? (isCovered(on) ? <OnOrderChip o={on} bare /> : <Chip tone="bad">Reorder</Chip>) : null} />
               );
             })}
-          </div>
+          </QvList>
         </div>
       )}
       {totalAll > 0 && products.length === 0 && <div className="empty">{q.trim() ? `No products match “${q.trim()}”.` : "No products with this stock status."}</div>}

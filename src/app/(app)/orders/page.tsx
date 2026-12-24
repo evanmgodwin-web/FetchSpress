@@ -19,12 +19,13 @@ import { requireWorkspace } from "@/lib/workspace";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
 import { PageInfo, Pagination } from "@/components/Pagination";
 import { pagingHref, parsePaging } from "@/lib/paging";
-import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
+import { STATUS_LABEL, fmtDate, fmtDayShort, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
 import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { orderTimeline } from "@/lib/orderTimeline";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
+import { QvList, QvRow } from "@/components/QvList";
 import { OrdersBoardView, OrdersGanttView } from "./OrdersBoard";
 import { ArrowUpRight, Button } from "@/components/Button";
 
@@ -223,16 +224,19 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
             })}
           </div>
           {/* Shown instead of the table or cards while an order is open on a wide screen (decision 258): compact preview rows. */}
-          <div className="qvlist" aria-label="Orders">
-            {orders.map((o) => (
-              <div key={o.id} className="qvitem" data-qv={o.id} tabIndex={0} aria-label={`Preview ${o.order_number}`} {...searchAttrs(hay(o), search)}>
-                <Avatar name={o.supplier_name} />
-                <span className="qvtext"><span className="qvtop"><b className="mono">{o.order_number}</b><span className="muted small">{fmtDate(o.order_date)}</span></span>
-                  <span className="qvsub one"><ClampName tag="span" className="muted small" name={o.supplier_name} /><StatusChip status={o.status} /></span>
-                </span>
-              </div>
-            ))}
-          </div>
+          <QvList label="Orders" head={["Order", "Balance"]}>
+            {orders.map((o) => {
+              const net = o.totals.net;
+              const canceled = o.status === "canceled";
+              return (
+                <QvRow key={o.id} id={o.id} label={`Preview ${o.order_number}`} attrs={searchAttrs(hay(o), search)}
+                  leading={<Avatar name={o.supplier_name} />} name={o.order_number} mono
+                  sub={<><ClampName tag="span" name={o.supplier_name} /><span>· {fmtDayShort(o.order_date, today)}</span></>}
+                  figure={canceled ? "—" : net < 0 ? `${money(-net, cur)} credit` : net === 0 ? "Paid" : money(net, cur)} tone={canceled ? undefined : net > 0 ? "bad" : "good"}
+                  chip={<StatusChip status={o.status} />} />
+              );
+            })}
+          </QvList>
         </div>
       )}
       <div className="empty" data-live-empty data-hide />
