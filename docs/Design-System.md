@@ -58,7 +58,7 @@ The pattern for any page that lists things: a full table, and on a wide screen (
 | Other text columns | 13.5px regular | Category, Supplier |
 | Column headings | 11.5px semibold, capitals, muted | |
 
-These are set once, in the "One type for every list row" block at the end of `globals.css`, for the tables and `QvList` together. A new list adds its table class to those selectors. No typewriter font for codes, and no color on figures: state is shown by a chip and the low-stock row tint. A figure's words carry its meaning ("$12.00 credit").
+These are set once, in the "One type for every list row" block at the end of `globals.css`, for the tables and `QvList` together. A new list adds its table class to those selectors. No typewriter font for codes. Figures are ink, with one exception: a stock count at or under the safety level (today 1 carton or less) is red, in the full tables and the side list alike (`.lowstock` on a `QvRow` is set by its `low` prop). Money is never colored in a list; a figure's words carry its meaning ("$12.00 credit").
 
 ### Side list rows
 

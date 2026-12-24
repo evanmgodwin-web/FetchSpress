@@ -16,15 +16,15 @@ export function QvList({ label, head, children }: { label: string; head: [string
   );
 }
 
-export function QvRow({ id, label, leading, name, aside, sub, figure, chip, flag = false, archived = false, attrs }: {
+export function QvRow({ id, label, leading, name, aside, sub, figure, chip, flag = false, low = false, archived = false, attrs }: {
   id: string; label: string; leading: ReactNode; name: string; /** Beside the name, such as an order's date. */ aside?: ReactNode; sub: ReactNode;
-  figure: ReactNode; chip?: ReactNode; /** Tinted like a flagged table row. */ flag?: boolean; archived?: boolean; attrs?: Record<string, unknown>;
+  figure: ReactNode; chip?: ReactNode; /** Tinted like a flagged table row. */ flag?: boolean; /** The figure is stock at or under the safety level: shown in red. */ low?: boolean; archived?: boolean; attrs?: Record<string, unknown>;
 }) {
   return (
     <div className={`qvitem${flag ? " flag" : ""}${archived ? " archived" : ""}`} data-qv={id} tabIndex={0} aria-label={label} {...attrs}>
       {leading}
       <span className="qvtext">{aside ? <span className="qvline"><ClampName name={name} /><span className="qvaside">{aside}</span></span> : <ClampName name={name} />}<span className="qvsub">{sub}</span></span>
-      <span className="qvfig"><b>{figure}</b>{chip}</span>
+      <span className="qvfig"><b className={low ? "lowstock" : undefined}>{figure}</b>{chip}</span>
     </div>
   );
 }
