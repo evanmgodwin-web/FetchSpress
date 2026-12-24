@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { LocalPager } from "@/components/LocalPager";
 import { useRouter } from "next/navigation";
 import { Chip } from "@/components/Chip";
+import { SwipeActions, type SwipeAction } from "@/components/SwipeActions";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DatePicker } from "@/components/DatePicker";
 import { FieldError } from "@/components/FieldError";
@@ -165,8 +166,13 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
                   </div>
       );
     }
+    const swipe: SwipeAction[] = [
+      ...(tab === "open" ? [{ label: "Hold", icon: ICON.hold, onClick: () => move(t, "on_hold") }] : []),
+      ...(tab !== "completed" ? [{ label: "Edit", icon: ICON.edit, onClick: () => startEdit(t) }] : []),
+      { label: "Delete", icon: ICON.trash, onClick: () => setAsking(t), tone: "danger" as const },
+    ];
     return (
-      <>
+      <SwipeActions actions={swipe}>
         {handle}
                 <button
                   type="button" className={`tdcheck${tab === "completed" || pend.has(t.id) ? " on" : ""}`}
@@ -187,7 +193,7 @@ export function TodoList({ tasks, today }: { tasks: TaskRow[]; today: string }) 
                   {tab !== "completed" && <button type="button" className="tdico" data-tip="Edit" aria-label={`Edit "${t.title}"`} onClick={() => startEdit(t)}>{ICON.edit}</button>}
                   <button type="button" className="tdico danger" data-tip="Delete" aria-label={`Delete "${t.title}"`} onClick={() => setAsking(t)}>{ICON.trash}</button>
                 </span>
-      </>
+      </SwipeActions>
     );
   };
 

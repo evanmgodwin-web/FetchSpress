@@ -1893,3 +1893,15 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 @media(hover:none){.filedrop .fdor{display:none}}
 .ch-paid{fill:var(--accent);pointer-events:none}
 .filedrop>.fun{align-self:stretch;margin:0}
+/* Swipe-to-reveal actions on touch screens (decision 255): to-do rows */
+.tdrow:has(.swx){padding:0}
+.swx{position:relative;flex:1;min-width:0;overflow:hidden}
+.swx-slide{display:flex;align-items:center;gap:12px;padding:10px 4px;background:var(--surface);position:relative;touch-action:pan-y}
+.swx-acts{display:none;position:absolute;top:0;right:0;bottom:0}
+.swx-btn{flex:1;min-height:0;height:auto;padding:0;border:0;border-radius:0;background:var(--sand);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600}
+.swx-btn svg{width:20px;height:20px}
+.swx-btn.danger{background:var(--bad);color:#fff}
+@media(hover:none) and (pointer:coarse){
+  .swx-acts{display:flex}
+  .tdact button.tdico{display:none}
+}
