@@ -319,6 +319,18 @@ export async function saveInvoice(formData: FormData): Promise<void> {
   return redirect(here);
 }
 
+export async function saveOrderNotes(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const notes = text(formData, "notes");
+  if (notes.length > 5000) return failFields(here, { notes: "Notes are too long (5,000 characters at most)." });
+  const supabase = await createClient();
+  const { error } = await supabase.from("orders").update({ notes: notes || null }).eq("id", id);
+  if (error) return failTo(here, friendlyDbError(error, "The notes"));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
 function revalidateOrder(id: string): void {
   revalidatePath(`/orders/${id}`);
   revalidatePath("/orders");
