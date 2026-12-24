@@ -11,7 +11,7 @@ export function completionLabel(status: string, deliveredOn: string | null): str
   return status === "delivered" && deliveredOn ? "Delivered on" : "Est. completion";
 }
 
-export function CompletionDate({ status, estimated, deliveredOn, today }: { status: string; estimated: string | null; deliveredOn: string | null; today: string }) {
+export function CompletionDate({ status, estimated, deliveredOn, today, arrival = false }: { status: string; estimated: string | null; deliveredOn: string | null; today: string; /** The estimate is when a shipped order arrives, not when it is ready. */ arrival?: boolean }) {
   if (status === "canceled" || status === "pending") return <span className="muted">—</span>; // no estimate until production starts (decision 178)
   if (status === "delivered" && deliveredOn) {
     return (
@@ -21,6 +21,7 @@ export function CompletionDate({ status, estimated, deliveredOn, today }: { stat
     );
   }
   if (!estimated) return <span className="muted">—</span>;
+  if (arrival) return <span className="cdate" data-tip="Estimated arrival" tabIndex={0}>{fmtDate(estimated)}</span>;
   const ready = readyInfo(status, estimated, today);
   if (ready?.state === "overdue" || ready?.state === "soon") {
     const late = ready.state === "overdue";

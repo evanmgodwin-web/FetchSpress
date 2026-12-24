@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -109,6 +109,13 @@ eq([ov({},[pay(100,"2026-11-03","shipping")],false).open,ov({},[pay(100,"2026-11
 const vb=tr.sumBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"},{date:"2026-12-10",value:200,label:"PO-2"}],Date.UTC(2026,11,10),Date.UTC(2026,11,10),String);
 eq([vb[0].value,vb[0].open],[1200,400],"a bar carries its unpaid part");
 eq(tr.valueBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"}],Date.UTC(2026,11,10),Date.UTC(2026,11,10),String)[0].tip.endsWith(": Paid 600 · Outstanding 400"),true,"hover gives paid and outstanding, no order numbers");
+
+// Est. delivery sort (decision 282)
+{ const ot = await import(pathToFileURL(path.join(tmp,"orderTimeline.mjs")).href);
+  const o=(n,status,date,delivered_on=null)=>({order_number:n,status,date,delivered_on});
+  const list=[o("1","delivered","2026-12-01","2026-12-01"),o("2","in_production","2027-01-06"),o("3","shipped","2027-02-04"),o("4","delivered","2026-12-21","2026-12-21"),o("5","pending",null),o("6","in_production","2026-12-31"),o("7","canceled",null)];
+  eq(ot.sortByEstimate(list,(x)=>x.date,"asc").map((x)=>x.order_number),["6","2","3","5","4","1","7"],"soonest first: open by date, then delivered newest first, canceled last");
+  eq(ot.sortByEstimate(list,(x)=>x.date,"desc").map((x)=>x.order_number),["3","2","6","5","4","1","7"],"latest first keeps delivered at the end"); }
 
 // Supabase settings: bad values give a plain-words reason instead of a crash
 const setEnv=(u,k)=>{process.env.NEXT_PUBLIC_SUPABASE_URL=u;process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY=k;delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY};

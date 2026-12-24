@@ -22,7 +22,7 @@ import { pagingHref, parsePaging } from "@/lib/paging";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
 import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
-import { orderTimeline } from "@/lib/orderTimeline";
+import { orderTimeline, sortByEstimate } from "@/lib/orderTimeline";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
 import { QvList, QvRow } from "@/components/QvList";
@@ -94,13 +94,21 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   }
   const filters: [string, string][] = [["all", "All"], ["in_production", "In production"], ["shipped", "Shipped"], ["delivered", "Delivered"], ["pending", "Pending"], ["canceled", "Canceled"]];
   // One page of orders (the status and search are applied in the database, so they cover every order, decision 100), and the count behind each status chip.
-  const [{ orders, total }, ...counts] = await Promise.all([
-    loadOrdersPage(supabase, workspace.id, { status, search: search.trim(), limit: pageSize, offset, sort, withProducts: true }),
+  // The estimated date is worked out here, not held in the database, so that sort reads every matching order and pages them itself (decision 282).
+  const byEstimate = sort?.key === "est";
+  const [loaded, history, ...counts] = await Promise.all([
+    loadOrdersPage(supabase, workspace.id, { status, search: search.trim(), limit: byEstimate ? 1000 : pageSize, offset: byEstimate ? 0 : offset, sort: byEstimate ? null : sort, withProducts: true }),
+    // Each supplier's real average cycle, for the progress line on every card (decision 242)
+    supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", workspace.id).eq("status", "delivered").not("delivered_on", "is", null).limit(2000),
     ...filters.map(([k]) => {
       const c = supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id);
       return k === "all" ? c : c.eq("status", k);
     }),
   ]);
+  const typical = typicalCycles((history.data ?? []) as CycleSource[]);
+  const timeline = (o: OrderFinance) => orderTimeline(o.status, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.delivered_on);
+  const { total } = loaded;
+  const orders = byEstimate && sort ? sortByEstimate(loaded.orders, (o) => timeline(o).date, sort.dir).slice(offset, offset + pageSize) : loaded.orders;
   if (orders.length === 0 && pageNo > 1) redirect(pagingHref("/orders", { status: status === "all" ? undefined : status, view, q: search.trim() || undefined, ...sortParams(sort) }, 1, pageSize));
   const countOf = new Map<string, number>(filters.map(([k], i): [string, number] => [k, counts[i].count ?? 0]));
   const allCount = countOf.get("all") ?? 0;
@@ -112,9 +120,6 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
     return p.toString() ? `/orders?${p.toString()}` : "/orders";
   };
   const thumbs = await loadOrderThumbs(supabase, workspace.id, orders.map((o) => o.id));
-  // Each supplier's real average cycle, for the progress line on every card (decision 242)
-  const history = await supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", workspace.id).eq("status", "delivered").not("delivered_on", "is", null).limit(2000);
-  const typical = typicalCycles((history.data ?? []) as CycleSource[]);
   const cardsOnly = view === "cards";
   const keep = { status: status === "all" ? undefined : status, view, q: search.trim() || undefined };
   const sortChoices = ([
@@ -160,7 +165,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
         <div id="viewroot" className={cardsOnly ? "cardsview" : undefined}>
           <DataTable kind="list" className="qvrows">
               <thead>
-                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Products", "products")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
+                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Products", "products")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Ready date while in production, arrival date once shipped. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated date." tabIndex={0}>Est. date</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => {
@@ -175,7 +180,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                         <StatusChip status={o.status} />
                       </td>
                       <td><span className="cyc">{cycleLabel(cycleDays(o, today))}</span></td>
-                      <td><CompletionDate status={o.status} estimated={o.production_ends_on} deliveredOn={o.delivered_on} today={today} /></td>
+                      <td><CompletionDate status={o.status} estimated={o.status === "shipped" ? timeline(o).date : o.production_ends_on} arrival={o.status === "shipped"} deliveredOn={o.delivered_on} today={today} /></td>
                       <td className="num"><span className="amt">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && (
                         <FreightIcon />
                       )}</span></td>
@@ -194,7 +199,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
           <div className="cardgrid ocards">
             {orders.map((o) => {
               const t = o.totals;
-              const tl = orderTimeline(o.status, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.delivered_on);
+              const tl = timeline(o);
               return (
                 <div className="ocwrap" key={o.id} {...searchAttrs(hay(o), search)}>
                   <Link className="ocard" href={`/orders/${o.id}`}>
