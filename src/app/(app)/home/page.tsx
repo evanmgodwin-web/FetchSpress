@@ -205,7 +205,7 @@ async function HomePage() {
     { id: "home-reorder", label: "Reorder soon", node: (
       <CollapsibleCard id="home-reorder" heading="Reorder soon" aside={pin("home-reorder", <Link href="/inventory">Inventory</Link>)} hint={[plural(needs.length, "product"), onOrderNow.length ? `${onOrderNow.length} on order` : "", snoozedNow.length ? `${snoozedNow.length} snoozed` : ""].filter(Boolean).join(" · ")}>
         {needs.length ? (
-          <QvList label="Needs an order" head={["Product", "On hand"]} fit={{ cols: [SUPPLIER], slot: true, action: true }}>
+          <QvList label="Needs an order" head={["Product", "On hand"]} fit={{ cols: [SUPPLIER], action: true }}>
             {needs.map((l) => {
               const name = productName.get(l.product_id) ?? "A product";
               const pend = oo.pending.get(l.product_id);

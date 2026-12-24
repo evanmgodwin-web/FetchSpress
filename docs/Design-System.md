@@ -120,7 +120,7 @@ A list of records inside a card uses the same `QvList` and `QvRow` as the list b
 - **One type** for the title, the line beneath it and every figure, as in Lists and previews.
 - **Two widths, by the list's own width:** 760px and up shows the full row (extra `cols`, then the figure, then Status); narrower shows the summary row (figure with its status under it). Under 440px the button takes its own line.
 - **Headings always:** they name the columns, so rows carry values only ("$640.00", not "$640.00 total").
-- **One button** at the end of the row where the list has an action, in both widths. `slot` holds the snooze clock; `swipe` swipes to snooze on touch.
+- **One button** at the end of the row where the list has an action, in both widths. `slot` holds the snooze clock, which takes no room until the row is hovered or focused, then slides in from the right edge as the figure and button ease left; `swipe` swipes to snooze on touch.
 - **Links:** `href` makes the whole row follow the name. The name takes the link color in the full row only.
 - **Red** (`low`, or a cell's `red`): stock at or under the safety level, or a date that has passed. Never money.
 

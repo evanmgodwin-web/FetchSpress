@@ -16,8 +16,8 @@ export type RowCell = { v: ReactNode; /** A number, set like the figure. */ num?
 
 export function QvList({ label, head, fit, children }: {
   label: string; head: [string, string];
-  /** A list in a card: the extra columns of the full row, and the room each row keeps for a small control and a button. */
-  fit?: { cols?: RowCol[]; slot?: boolean; action?: boolean };
+  /** A list in a card: the extra columns of the full row, and the room each row keeps for a button. */
+  fit?: { cols?: RowCol[]; action?: boolean };
   children: ReactNode;
 }) {
   return (
@@ -27,7 +27,6 @@ export function QvList({ label, head, fit, children }: {
         {fit?.cols?.map((c) => <span key={c.head} className="qvcol" style={{ width: c.w }}>{c.head}</span>)}
         <span className="qvhfig">{head[1]}</span>
         {fit && <span className="qvhstat">Status</span>}
-        {fit?.slot && <span className="qvslot" />}
         {fit?.action && <span className="qvact" />}
       </div>
       {children}
@@ -56,8 +55,8 @@ export function QvRow({ id, label, leading, name, aside, sub, fullSub, cols, cel
       </span>
       {cols?.map((c, i) => <span key={c.head} className={`qvcol${cells?.[i]?.num ? " num" : ""}${cells?.[i]?.red ? " lowstock" : ""}`} style={{ width: c.w }}>{cells?.[i]?.v}</span>)}
       <span className="qvfig"><b className={low ? "lowstock" : undefined}>{figure}</b>{fit ? <span className="qvchip">{chip}</span> : chip}</span>
-      {slot !== undefined && <span className="qvslot">{slot}</span>}
       {action !== undefined && <span className="qvact">{action}</span>}
+      {slot !== undefined && <span className="qvslot">{slot}</span>}
     </>
   );
   const cls = `qvitem${flag ? " flag" : ""}${archived ? " archived" : ""}${href && fit ? " linked" : ""}`;
