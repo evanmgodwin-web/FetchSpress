@@ -4,9 +4,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { Chip, StatusChip, type ChipTone } from "@/components/Chip";
 import { PreviewHost } from "@/components/PreviewHost";
-import type { PaneModel } from "@/components/SidePane";
-import { RowCard, RowCardList } from "@/components/RowCard";
-import { OrderFigure } from "@/components/OrderFigure";
+import { PaneName, PaneTable, type PaneModel } from "@/components/SidePane";
 import { quickViewProduct } from "@/app/(app)/catalogue/quick-view-actions";
 import { fmtDate, type OrderStatus } from "@/lib/format";
 import type { QuickViewData } from "@/lib/quickView";
@@ -52,30 +50,34 @@ function buildProduct(d: QuickViewData, id: string): PaneModel {
     sections: [
       {
         title: "Supplier prices",
-        empty: { text: "No supplier prices yet.", action: <Link className="btn" href={`/catalogue/${id}`}>Add a price</Link> },
+        empty: { text: "No supplier prices yet." },
         children: d.prices.length === 0 ? undefined : (
-          <RowCardList>
-            {d.prices.map((x, i) => (
-              <RowCard key={i} leading={<Avatar name={x.supplier} />} lead={x.supplier} badge={x.margin ? <Chip tone="good">Used for margin</Chip> : undefined}
-                meta={d.msrp && d.msrp > 0 ? <>margin {(((d.msrp - x.cost) / d.msrp) * 100).toFixed(1)}% at {money(d.msrp)}</> : undefined}
-                figure={<OrderFigure big={money(x.cost, x.cost * 100 === Math.round(x.cost * 100) ? 2 : 4)} label="unit cost" />} />
-            ))}
-          </RowCardList>
+          <PaneTable cols={[{ label: "Supplier" }, { label: "Cost", num: true, width: "84px" }, { label: "Margin", num: true, width: "64px" }]}
+            rows={d.prices.map((x, i) => ({
+              key: String(i),
+              cells: [
+                <PaneName key="n" name={<>{x.supplier}{x.margin && <> <Chip tone="good">Used for margin</Chip></>}</>} />,
+                <span key="c" className="mono">{money(x.cost, x.cost * 100 === Math.round(x.cost * 100) ? 2 : 4)}</span>,
+                d.msrp && d.msrp > 0 ? `${(((d.msrp - x.cost) / d.msrp) * 100).toFixed(1)}%` : "—",
+              ],
+            }))} />
         ),
       },
       {
         title: "Recent orders",
-        empty: { text: "This product has not been ordered yet.", action: <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link> },
+        aside: d.orderCount > d.orders.length ? <span className="muted small">latest {d.orders.length} of {d.orderCount}</span> : undefined,
+        empty: { text: "This product has not been ordered yet." },
         children: d.orders.length === 0 ? undefined : (
-          <>
-            <RowCardList>
-              {d.orders.map((o) => (
-                <RowCard key={o.id} href={`/orders/${o.id}`} leading={<Avatar name={o.supplier} />} mono lead={o.number} badge={<StatusChip status={o.status as OrderStatus} />} meta={<>{o.supplier} · {fmtDate(o.date)} · {money(o.unitCost, 4)} each</>}
-                  figure={<OrderFigure big={o.qty.toLocaleString("en-US")} label="QTY" />} />
-              ))}
-            </RowCardList>
-            {d.orderCount > d.orders.length && <p className="muted small" style={{ margin: "6px 0 0" }}>Showing the latest {d.orders.length} of {d.orderCount} orders.</p>}
-          </>
+          <PaneTable leading cols={[{ label: "Order" }, { label: "Status" }, { label: "Qty", num: true, width: "56px" }]}
+            rows={d.orders.map((o) => ({
+              key: o.id,
+              leading: <Avatar name={o.supplier} />,
+              cells: [
+                <PaneName key="n" mono name={o.number} sub={<>{o.supplier} · {fmtDate(o.date)} · {money(o.unitCost, 4)} each</>} />,
+                <StatusChip key="s" status={o.status as OrderStatus} />,
+                o.qty.toLocaleString("en-US"),
+              ],
+            }))} />
         ),
       },
     ],

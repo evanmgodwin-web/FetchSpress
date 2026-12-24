@@ -7,7 +7,8 @@ import type { ReactNode } from "react";
  *
  * The parts, top to bottom: a breadcrumb with a close button; a hero (picture, one status chip, a serif title, a small mono line, the
  * buttons); optional tags; the stat band (3 to 5 figures that matter for this kind of thing, red when they need action); then sections,
- * each with a serif heading and either its content or a dashed placeholder with the action that fills it; then optional notes.
+ * each with a serif heading and either a quiet read-only table or one plain line saying it is empty; then optional notes. A preview is read only
+ * (decision 259): no cards, hover states or links inside it; the buttons in the hero are the only way out.
  */
 export type PaneStat = { label: string; value: ReactNode; tone?: "bad" | "good" };
 export type PaneSectionModel = {
@@ -16,8 +17,8 @@ export type PaneSectionModel = {
   aside?: ReactNode;
   /** The section's content. Leave it out to show the dashed placeholder instead. */
   children?: ReactNode;
-  /** The placeholder's words and, optionally, the button that fills the section. */
-  empty?: { text: string; action?: ReactNode };
+  /** What an empty section says (plain text; the place to add things is the full page). */
+  empty?: { text: string };
 };
 export type PaneModel = {
   /** Breadcrumb after the list's own name, before the code ("NES", "Yageli Acrylic Co"). */
@@ -54,7 +55,7 @@ export function PaneSection({ title, aside, children, empty }: PaneSectionModel)
   return (
     <section className="sp-sec">
       <div className="sp-sh"><h4>{title}</h4>{aside && <span className="sp-aside">{aside}</span>}</div>
-      {filled ? children : <div className="sp-empty"><span>{empty?.text ?? "Nothing here yet."}</span>{empty?.action}</div>}
+      {filled ? children : <div className="sp-none">{empty?.text ?? "Nothing here yet."}</div>}
     </section>
   );
 }
@@ -82,6 +83,34 @@ export function PaneHero({ model }: { model: PaneModel }) {
         {model.meta && <span className="mono muted small">{model.meta}</span>}
         <div className="sp-acts">{model.actions}</div>
       </div>
+    </div>
+  );
+}
+
+/** A name over a small muted line: the first cell of most table rows. */
+export function PaneName({ name, sub, mono }: { name: ReactNode; sub?: ReactNode; mono?: boolean }) {
+  return <div className="sp-nm"><div className={`sp-n1${mono ? " mono" : ""}`}>{name}</div>{sub && <div className="sp-n2">{sub}</div>}</div>;
+}
+
+export type PaneCol = { label: string; /** right-aligned figure column */ num?: boolean; /** a width for a column that is not the first ("64px"); the first takes the rest */ width?: string };
+/**
+ * A quiet read-only table for a section: small uppercase column titles, thin dividers, no borders around rows. The first column takes the
+ * remaining width; `leading` is an optional picture or initial before it.
+ */
+export function PaneTable({ cols, rows, leading = false }: { cols: PaneCol[]; leading?: boolean; rows: { key: string; leading?: ReactNode; cells: ReactNode[] }[] }) {
+  const tpl = [...(leading ? ["32px"] : []), ...cols.map((c, i) => (i === 0 ? "minmax(0,1fr)" : c.width ?? "auto"))].join(" ");
+  return (
+    <div className="sp-tbl" role="table">
+      <div className="sp-th" role="row" style={{ gridTemplateColumns: tpl }}>
+        {leading && <span />}
+        {cols.map((c) => <span key={c.label} className={c.num ? "num" : undefined} role="columnheader">{c.label}</span>)}
+      </div>
+      {rows.map((r) => (
+        <div key={r.key} className="sp-tr" role="row" style={{ gridTemplateColumns: tpl }}>
+          {leading && <span className="sp-lead">{r.leading}</span>}
+          {r.cells.map((cell, i) => <div key={i} className={cols[i]?.num ? "num" : undefined} role="cell">{cell}</div>)}
+        </div>
+      ))}
     </div>
   );
 }
