@@ -192,3 +192,7 @@ Rows of a list share one fixed width for the action button so they line up down 
 
 ### SnoozeButton (decision 248)
 `src/components/SnoozeButton.tsx`. A quiet clock icon (`.snz`, shown on row hover/focus, before the row's button via `QvRow`'s `slot`) that opens the app-drawn `.rowmenu` of snooze lengths (last used first, remembered in `fs:snooze-days`); in its snoozed form it is an Unsnooze `Button`. On touch, `QvRow`'s `swipe` prop (`SwipeSnooze`) makes the row swipe left to snooze with the last length. `useToast` accepts an `action` (Undo). Used on Home's Reorder soon rows.
+
+## Lists inside a record page (decision 275)
+
+A section that needs search, sorting or a short preview uses `FoldList` (`src/components/FoldList.tsx`) around `QvRow`. It has its own search box, so two can sit on one page; the list screens still use `LiveSearch`.

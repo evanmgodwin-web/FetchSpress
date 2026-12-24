@@ -38,6 +38,27 @@ export async function saveSupplier(formData: FormData): Promise<void> {
   return redirect(`/suppliers/${(data as { id: string }).id}`);
 }
 
+const DETAIL_FIELDS = ["contact_name", "email", "phone", "whatsapp", "address", "notes", "default_production_days"] as const;
+
+/** Saves one line of the supplier's details, edited in place (decision 127). */
+export async function setSupplierDetail(formData: FormData): Promise<void> {
+  const id = text(formData, "id");
+  const field = text(formData, "field") as (typeof DETAIL_FIELDS)[number];
+  if (!UUID_RE.test(id) || !DETAIL_FIELDS.includes(field)) return redirect("/suppliers");
+  const here = `/suppliers/${id}`;
+  const value = textOrNull(formData, field);
+  const c = new Check();
+  if (field === "email" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) c.add(field, "Enter a valid email address.");
+  if (field === "default_production_days" && value && (!/^\d{1,3}$/.test(value) || Number(value) < 1 || Number(value) > 365)) c.add(field, "Enter whole business days from 1 to 365, or leave it empty.");
+  c.failIfAny(here);
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.from("suppliers").update({ [field]: field === "default_production_days" && value ? Number(value) : value }).eq("workspace_id", workspace.id).eq("id", id);
+  if (error) return failTo(here, friendlyDbError(error, "This supplier"));
+  revalidatePath("/suppliers");
+  revalidatePath(here);
+  return redirect(here);
+}
+
 /** Suppliers are archived, never deleted, so order history stays readable. */
 export async function setSupplierArchived(formData: FormData): Promise<void> {
   const id = text(formData, "id");

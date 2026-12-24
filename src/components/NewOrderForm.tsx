@@ -27,6 +27,8 @@ type Props = {
   statuses: { value: string; label: string }[];
   /** Set when the order is started from a product: that product is already a line, and its supplier (if it has one) is already chosen. */
   start?: { product: { id: string; name: string; sku: string }; supplierId: string; cost: number | null } | null;
+  /** The supplier chosen on arrival, when the order is started from their page. */
+  supplier?: string;
 };
 type Staged = { file: File; type: string; docType: string };
 
@@ -34,16 +36,17 @@ const moneyFmt = (n: number, cur: string) => new Intl.NumberFormat("en-US", { st
 const costFmt = fmtCost;
 const fmtDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses, start = null }: Props) {
+export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses, start = null, supplier = "" }: Props) {
+  const firstSupplier = start?.supplierId || supplier;
   const router = useRouter();
-  const [supplierId, setSupplierId] = useState(start?.supplierId ?? "");
+  const [supplierId, setSupplierId] = useState(firstSupplier);
   const [pendingSupplier, setPendingSupplier] = useState<string | null>(null);
   const [date, setDate] = useState(today);
   const [invoice, setInvoice] = useState("");
   const [status, setStatus] = useState("pending");
   // Production days start from the chosen supplier's default (decision 145) until the person types their own number.
   const defaultDaysOf = (id: string) => suppliers.find((x) => x.id === id)?.default_production_days ?? null;
-  const [days, setDays] = useState(() => { const d = start?.supplierId ? defaultDaysOf(start.supplierId) : null; return d ? String(d) : ""; });
+  const [days, setDays] = useState(() => { const d = firstSupplier ? defaultDaysOf(firstSupplier) : null; return d ? String(d) : ""; });
   const [daysTyped, setDaysTyped] = useState(false);
   const [lines, setLines] = useState<DraftLine[]>(() => start ? [{ productId: start.product.id, qty: "", cost: start.cost === null ? "" : costFmt(start.cost), defaultCost: start.cost, update: start.cost === null }] : []);
   const [q, setQ] = useState("");
@@ -58,7 +61,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   const inv = (k: string) => (fe[k] ? "invalid" : undefined);
   const [busy, setBusy] = useState(false);
   // Anything typed or chosen beyond how the screen opened counts as unsaved work (decision 118). A product line that came with "New order" from a product does not.
-  const dirty = supplierId !== (start?.supplierId ?? "") || date !== today || invoice !== "" || status !== "pending" || daysTyped || staged.length > 0
+  const dirty = supplierId !== firstSupplier || date !== today || invoice !== "" || status !== "pending" || daysTyped || staged.length > 0
     || lines.length !== (start ? 1 : 0) || lines.some((l) => l.qty !== "" || l.cost !== (l.defaultCost === null ? "" : costFmt(l.defaultCost)));
   const [wait, setWait] = useState<{ label: string; done?: number; total?: number }>({ label: "Saving your order…" });
   const key = useRef(crypto.randomUUID());

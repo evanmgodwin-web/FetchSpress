@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/ActionForm";
 import { SupplierForm, type SupplierValues } from "@/components/SupplierForm";
 import { UUID_RE } from "@/lib/format";
+import { ImageUpload } from "@/components/ImageUpload";
+import { Avatar } from "@/components/Avatar";
+import { supplierPhotoUrls } from "@/lib/thumbs";
+import { setSupplierPhoto } from "../../photo-actions";
 import { requireWorkspace } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
@@ -12,9 +16,10 @@ export default async function EditSupplierPage({ params, searchParams }: { param
   const { error } = await searchParams;
   if (!UUID_RE.test(id)) notFound();
   const { supabase, workspace } = await requireWorkspace();
-  const { data } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, whatsapp, address, notes, default_production_days, archived_at").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
-  const supplier = data as (SupplierValues & { id: string; name: string; archived_at: string | null }) | null;
+  const { data } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, whatsapp, address, notes, default_production_days, archived_at, contact_photo_file_id").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const supplier = data as (SupplierValues & { id: string; name: string; archived_at: string | null; contact_photo_file_id: string | null }) | null;
   if (!supplier) notFound();
+  const photoUrl = (await supplierPhotoUrls(supabase, workspace.id, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }])).get(supplier.id) ?? null;
   return (
     <>
       <div className="pagehead">
@@ -23,6 +28,12 @@ export default async function EditSupplierPage({ params, searchParams }: { param
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="card narrow stack">
+        <div className="row">
+          {photoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb round" src={photoUrl} alt={`Contact photo for ${supplier.name}`} /> : <Avatar name={supplier.name} round />}
+          <ImageUpload allowPaste workspaceId={workspace.id} onUploaded={setSupplierPhoto.bind(null, id)} label={photoUrl ? "Replace photo" : "Add photo"} />
+          {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove photo</button></ActionForm>}
+        </div>
+        <hr />
         <SupplierForm name="suppliers.saveSupplier" supplier={supplier} submitLabel="Save changes" />
         <hr />
         <ActionForm name="suppliers.setSupplierArchived" success="Saved" className="row spread">

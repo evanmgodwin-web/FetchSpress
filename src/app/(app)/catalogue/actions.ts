@@ -112,12 +112,43 @@ export async function addSupplierPrice(formData: FormData): Promise<void> {
   return redirect(here);
 }
 
+/** Where a price action returns to: the product, or the supplier's price book it was used from. Nothing else is accepted. */
+function priceReturn(formData: FormData, productId: string): string {
+  const supplier = text(formData, "from_supplier");
+  return UUID_RE.test(supplier) ? `/suppliers/${supplier}` : `/catalogue/${productId}`;
+}
+
+/** Adds a product to a supplier's price book, from the supplier's side. A price archived earlier comes back with the new cost. */
+export async function addPriceBookEntry(formData: FormData): Promise<void> {
+  const supplierId = text(formData, "from_supplier");
+  if (!UUID_RE.test(supplierId)) return redirect("/suppliers");
+  const here = `/suppliers/${supplierId}`;
+  const productId = text(formData, "product_id");
+  const c = new Check();
+  if (!UUID_RE.test(productId)) c.add("product_id", "Choose a product.");
+  const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
+  c.addIf("unit_cost", cost.error);
+  if (!cost.error && cost.value === null) c.add("unit_cost", "Enter the unit cost.");
+  c.failIfAny(here);
+  const { supabase, workspace } = await requireWorkspace();
+  const old = await supabase.from("supplier_products").select("id, archived_at").eq("workspace_id", workspace.id).eq("supplier_id", supplierId).eq("product_id", productId).maybeSingle();
+  const had = old.data as { id: string; archived_at: string | null } | null;
+  if (had && !had.archived_at) return failFields(here, { product_id: "That product is already in the price book." });
+  const { error } = had
+    ? await supabase.from("supplier_products").update({ archived_at: null, current_unit_cost: cost.value }).eq("id", had.id)
+    : await supabase.from("supplier_products").insert({ workspace_id: workspace.id, product_id: productId, supplier_id: supplierId, current_unit_cost: cost.value });
+  if (error) return failTo(here, friendlyDbError(error, "This price"));
+  revalidatePath(here);
+  revalidatePath(`/catalogue/${productId}`);
+  return redirect(here);
+}
+
 /** Saves a supplier price's current cost and, when ticked, makes it the one margin uses. */
 export async function saveSupplierPrice(formData: FormData): Promise<void> {
   const productId = text(formData, "product_id");
   const priceId = text(formData, "price_id");
   if (!UUID_RE.test(productId) || !UUID_RE.test(priceId)) return redirect("/catalogue");
-  const here = `/catalogue/${productId}`;
+  const here = priceReturn(formData, productId);
   const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
   const c = new Check();
   c.addIf("unit_cost", cost.error);
@@ -165,7 +196,7 @@ export async function archiveSupplierPrice(formData: FormData): Promise<void> {
   const productId = text(formData, "product_id");
   const priceId = text(formData, "price_id");
   if (!UUID_RE.test(productId) || !UUID_RE.test(priceId)) return redirect("/catalogue");
-  const here = `/catalogue/${productId}`;
+  const here = priceReturn(formData, productId);
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.from("supplier_products").update({ archived_at: new Date().toISOString() }).eq("id", priceId);
   if (error) return failTo(here, friendlyDbError(error, "This price"));

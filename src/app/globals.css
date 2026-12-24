@@ -1861,3 +1861,10 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 .qvlist.menus .moremenu-list,.doclist .moremenu-list{left:auto;right:0}
 .qvact dialog.formdialog{text-align:left;white-space:normal}.qvact dialog .btn{width:auto}
 @container (max-width:420px){.qvlist.fit.menus .qvitem{flex-wrap:nowrap}.qvlist.fit.menus .qvact{width:36px}}
+/* Record page sections with their own search (decision 275: the supplier's orders and price book) */
+.foldtools{display:flex;gap:8px;margin-bottom:10px}
+.foldtools input{flex:1;min-width:0}.foldtools select{width:auto}
+.foldmore{display:block;margin-top:10px}
+.moremenu-list>a.mitem{display:flex;align-items:center;gap:10px;min-height:40px;padding:9px 12px;border-radius:8px;color:var(--ink);font-weight:600;font-size:14px;white-space:nowrap;text-decoration:none}
+.moremenu-list>a.mitem:hover,.moremenu-list>a.mitem:focus-visible{background:var(--accent-soft);text-decoration:none}
+@media(max-width:500px){.pricebook .qvlist .qvtext b{white-space:normal;overflow-wrap:anywhere}}
