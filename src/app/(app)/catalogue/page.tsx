@@ -247,9 +247,9 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
               const lv = levels.get(p.id);
               const low = !!lv && (lv.stock_status === "reorder" || lv.stock_status === "out");
               return (
-                <QvRow key={p.id} id={p.id} label={`Preview ${p.name}`} archived={!!p.archived_at} attrs={searchAttrs(hay(p), q)}
+                <QvRow key={p.id} id={p.id} label={`Preview ${p.name}`} archived={!!p.archived_at} attrs={searchAttrs(hay(p), q)} flag={low}
                   leading={images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}
-                  name={p.name} sub={<span className="mono">{p.sku}</span>}
+                  name={p.name} sub={<span>{p.sku}</span>}
                   figure={p.msrp == null ? "—" : money.format(Number(p.msrp))}
                   chip={p.archived_at ? <Chip>Archived</Chip> : low ? (isCovered(oo.covered.get(p.id)) ? <OnOrderChip o={oo.covered.get(p.id)!} bare /> : <Chip tone="bad">Reorder</Chip>) : null} />
               );

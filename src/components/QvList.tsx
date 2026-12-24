@@ -4,6 +4,7 @@ import { ClampName } from "@/components/ClampName";
 /**
  * The list beside a preview (decision 266): a small version of the page's table, the same on Catalogue, Inventory and Orders.
  * Column headings, then one row per item: picture, name with a detail line, and one figure with its status chip under it.
+ * It is a summary of the table row, and both use one type for the title, the line beneath it and the figure (decision 268).
  * Shown only while a preview is open on a wide screen; `.qvlist` and `.qvitem` are what the preview host and its arrow keys look for.
  */
 export function QvList({ label, head, children }: { label: string; head: [string, string]; children: ReactNode }) {
@@ -15,15 +16,15 @@ export function QvList({ label, head, children }: { label: string; head: [string
   );
 }
 
-export function QvRow({ id, label, leading, name, mono = false, sub, figure, tone, chip, archived = false, attrs }: {
-  id: string; label: string; leading: ReactNode; name: string; /** The name is a code such as a PO number. */ mono?: boolean; sub: ReactNode;
-  figure: ReactNode; tone?: "bad" | "good"; chip?: ReactNode; archived?: boolean; attrs?: Record<string, unknown>;
+export function QvRow({ id, label, leading, name, aside, sub, figure, chip, flag = false, archived = false, attrs }: {
+  id: string; label: string; leading: ReactNode; name: string; /** Beside the name, such as an order's date. */ aside?: ReactNode; sub: ReactNode;
+  figure: ReactNode; chip?: ReactNode; /** Tinted like a flagged table row. */ flag?: boolean; archived?: boolean; attrs?: Record<string, unknown>;
 }) {
   return (
-    <div className={`qvitem${archived ? " archived" : ""}`} data-qv={id} tabIndex={0} aria-label={label} {...attrs}>
+    <div className={`qvitem${flag ? " flag" : ""}${archived ? " archived" : ""}`} data-qv={id} tabIndex={0} aria-label={label} {...attrs}>
       {leading}
-      <span className={`qvtext${mono ? " code" : ""}`}><ClampName name={name} /><span className="qvsub">{sub}</span></span>
-      <span className="qvfig"><b className={tone}>{figure}</b>{chip}</span>
+      <span className="qvtext">{aside ? <span className="qvline"><ClampName name={name} /><span className="qvaside">{aside}</span></span> : <ClampName name={name} />}<span className="qvsub">{sub}</span></span>
+      <span className="qvfig"><b>{figure}</b>{chip}</span>
     </div>
   );
 }
