@@ -4,6 +4,12 @@ export function money(amount: number | string | null | undefined, currency: stri
 }
 
 /** Dates arrive as YYYY-MM-DD (or ISO timestamps); show them without time zone shifting. */
+/** "Dec 23", with the year only when it is not the current one. `today` is the workspace's date (yyyy-mm-dd). */
+export function fmtDayShort(d: string | null | undefined, today: string): string {
+  const full = fmtDate(d);
+  return d && d.slice(0, 4) === today.slice(0, 4) ? full.replace(/, \d{4}$/, "") : full;
+}
+
 export function fmtDate(d: string | null | undefined): string {
   if (!d) return "—";
   const [y, m, day] = d.slice(0, 10).split("-").map(Number);

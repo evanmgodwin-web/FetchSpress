@@ -446,6 +446,18 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(home.includes('OrderFigure') && home.includes('Add freight') && home.includes('est. ${fmtDate(tl.date)}'), 'Home order rows use the OrderFigure key figure (decision 254)');
   check(rd('src/app/globals.css').includes('.ofig-big') && rd('src/components/OrderFigure.tsx').includes('ofig-bar'), 'OrderFigure styles exist');
 }
+{
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  check(/PreviewHost root="Inventory"/.test(rd('src/components/InventoryQuickView.tsx')) && /<InventoryQuickView version=/.test(rd('src/app/(app)/inventory/page.tsx')), 'Inventory uses the shared side pane and refreshes it when stock changes (decision 264)');
+}
+{
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  check(['orders', 'catalogue', 'inventory'].every((n) => /SortSelect className="statusbtn"/.test(rd(`src/app/(app)/${n}/page.tsx`))), 'every list with a preview has a filter dropdown beside it (decision 265)');
+}
+{
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  check(['orders', 'catalogue', 'inventory'].every((n) => /<QvList /.test(rd(`src/app/(app)/${n}/page.tsx`))), 'every list beside a preview uses the shared small table (decision 266)');
+}
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 

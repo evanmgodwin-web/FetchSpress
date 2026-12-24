@@ -2,25 +2,13 @@
 
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
-import { Chip, StatusChip, type ChipTone } from "@/components/Chip";
+import { Chip, StatusChip } from "@/components/Chip";
 import { PreviewHost } from "@/components/PreviewHost";
 import { PaneName, PaneTable, type PaneModel } from "@/components/SidePane";
 import { quickViewProduct } from "@/app/(app)/catalogue/quick-view-actions";
 import { fmtDate, type OrderStatus } from "@/lib/format";
 import type { QuickViewData } from "@/lib/quickView";
-
-const STOCK: Record<string, { label: string; tone: ChipTone }> = {
-  none: { label: "No stock recorded", tone: "neutral" }, out: { label: "Out of stock · reorder", tone: "bad" },
-  reorder: { label: "Reorder", tone: "bad" }, ok: { label: "In stock", tone: "good" },
-};
-/** The stock chip: a low product that is already on an order reads "On order" or "Arriving" and links to that order (no number on the chip). */
-function stockChip(st: NonNullable<QuickViewData["stock"]>): { label: string; tone: ChipTone; href?: string } {
-  const base = STOCK[st.status] ?? STOCK.none;
-  if (!st.onOrder) return base;
-  const word = st.onOrder.shipped ? "Arriving" : st.onOrder.late ? "On order, late" : "On order";
-  const href = `/orders/${st.onOrder.orderId}`;
-  return st.status === "out" ? { label: `Out of stock · ${word.toLowerCase()}`, tone: "bad", href } : { label: word, tone: st.onOrder.late ? "bad" : "info", href };
-}
+import { stockChip } from "@/lib/stockChip";
 
 /** The Catalogue's preview (decisions 89, 155, 257): describes a product to the shared side pane. */
 function buildProduct(d: QuickViewData, id: string): PaneModel {
@@ -68,7 +56,7 @@ function buildProduct(d: QuickViewData, id: string): PaneModel {
         aside: d.orderCount > d.orders.length ? <span className="muted small">latest {d.orders.length} of {d.orderCount}</span> : undefined,
         empty: { text: "This product has not been ordered yet." },
         children: d.orders.length === 0 ? undefined : (
-          <PaneTable leading cols={[{ label: "Order" }, { label: "Status" }, { label: "Qty", num: true, width: "56px" }]}
+          <PaneTable leading cols={[{ label: "Order" }, { label: "Status", width: "112px" }, { label: "Qty", num: true, width: "56px" }]}
             rows={d.orders.map((o) => ({
               key: o.id,
               leading: <Avatar name={o.supplier} />,

@@ -15,7 +15,7 @@ const IGNORE = "a, button, input, select, textarea, label, summary, [data-qv-ign
  */
 export type PaneLoad<T> = (id: string) => Promise<{ ok: true; data: T } | { ok: false; error: string }>;
 const WIDE = "(min-width:1100px)";
-export function PreviewHost<T>({ root, noun, load, build }: { root: string; noun: string; load: PaneLoad<T>; build: (data: T, id: string) => PaneModel }) {
+export function PreviewHost<T>({ root, noun, load, build, version }: { root: string; noun: string; load: PaneLoad<T>; build: (data: T, id: string) => PaneModel; /** Changes when the data on the page changes: what is open is read again, and nothing older is shown. */ version?: string }) {
   const [id, setId] = useState<string | null>(null);
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +52,17 @@ export function PreviewHost<T>({ root, noun, load, build }: { root: string; noun
     }).catch(() => { if (mine === seq.current) setError("This could not be loaded. Check your connection and try again."); });
   }, [load]);
 
+  const seen = useRef(version);
+  useEffect(() => {
+    if (seen.current === version) return;
+    seen.current = version;
+    cache.current.clear();
+    const cur = idRef.current;
+    if (!cur) return;
+    const mine = ++seq.current;
+    load(cur).then((res) => { if (mine === seq.current && res.ok) { cache.current.set(cur, res.data); setData(res.data); } }).catch(() => { /* what is on screen stays */ });
+  }, [version, load]);
+
   const finish = useCallback(() => {
     seq.current++;
     setLeaving(false); setId(null); setData(null); setError(null);
@@ -84,7 +95,7 @@ export function PreviewHost<T>({ root, noun, load, build }: { root: string; noun
         open(e.target.dataset.qv, e.target);
         return;
       }
-      if (!idRef.current || !wideRef.current || leavingRef.current || document.querySelector("dialog[open]")) return;
+      if (!idRef.current || !wideRef.current || leavingRef.current || document.querySelector("dialog[open], .cutbox")) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.closest("input, textarea, select") || t.isContentEditable)) return;
       if (e.key === "Escape") { close(); return; }

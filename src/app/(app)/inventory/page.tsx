@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { RowMenu } from "@/components/RowMenu";
 import { SortTh } from "@/components/SortTh";
-import { parseSort, sortHref, sortParams } from "@/lib/sort";
+import { parseSort, sortChoicesFor, sortHref, sortParams } from "@/lib/sort";
+import { SortSelect } from "@/components/SortSelect";
 import { SearchRow } from "@/components/SearchRow";
 import { redirect } from "next/navigation";
 import { Chip } from "@/components/Chip";
@@ -19,9 +20,12 @@ import { timedPage } from "@/lib/timingPage";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { DataTable } from "@/components/DataTable";
+import { QvList, QvRow } from "@/components/QvList";
 import { StatTile, StatTiles } from "@/components/StatTile";
 import { isCovered, loadOnOrder } from "@/lib/onOrder";
+import { stockLabel } from "@/lib/stock";
 import { OnOrderChip } from "@/components/OnOrderChip";
+import { InventoryQuickView } from "@/components/InventoryQuickView";
 import { todayIn } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
@@ -29,19 +33,33 @@ export const dynamic = "force-dynamic";
 type Level = { product_id: string; cartons_on_hand: number; needs_reorder: boolean; stock_status: "none" | "out" | "reorder" | "ok" };
 type ProductRow = { id: string; name: string; sku: string; primary_image_file_id: string | null };
 
-async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: string; note?: string; undo?: string; error?: string; page?: string; pp?: string; sort?: string; dir?: string }> }) {
+async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: string; note?: string; undo?: string; error?: string; page?: string; pp?: string; sort?: string; dir?: string; stock?: string }> }) {
   const sp = await searchParams;
   const { q = "", note, undo, error } = sp;
   const { page: pageNo, pageSize, offset } = parsePaging(sp);
   const sort = parseSort(sp, ["name", "cartons"]);
-  const keep = { q: q.trim() || undefined };
+  // The stock filter (decision 265): the same words as the chips in the Status column.
+  const stock = (["reorder", "onorder", "out", "ok", "none"] as const).find((k) => k === sp.stock) ?? "all";
+  const keep = { q: q.trim() || undefined, stock: stock === "all" ? undefined : stock };
   const th = (label: string, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/inventory", keep, sort, col, pageSize)} />;
   const { supabase, workspace } = await requireWorkspace();
   const ws = workspace.id;
 
+  const search = (limit: number, from: number) => supabase.rpc("search_products", { p_workspace: ws, p_query: q.trim(), p_limit: limit, p_offset: from, p_archived: "all", ...(sort ? { p_sort: sort.key, p_dir: sort.dir } : {}) });
+  const searchEvery = async () => {
+    const out: unknown[] = [];
+    for (let from = 0; ; from += 500) {
+      const r = await search(500, from);
+      if (r.error) return r;
+      out.push(...(r.data ?? []));
+      if ((r.data ?? []).length < 500) return { data: out, error: null };
+    }
+  };
+
   // One page of products (a search looks through every product, decision 99), plus the totals across the whole workspace.
   const [pageRes, countRes, allLevels] = await Promise.all([
-    supabase.rpc("search_products", { p_workspace: ws, p_query: q.trim(), p_limit: pageSize, p_offset: offset, p_archived: "all", ...(sort ? { p_sort: sort.key, p_dir: sort.dir } : {}) }),
+    // With a stock filter every match is read (500 at a time, the most one call returns) and then narrowed and paged here.
+    stock === "all" ? search(pageSize, offset) : searchEvery(),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("workspace_id", ws),
     allRows<Level>(supabase, "inventory_levels", ws, "product_id, cartons_on_hand, needs_reorder, stock_status", "product_id"),
   ]);
@@ -49,18 +67,29 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
   if (allLevels === null) throw new Error("Inventory is not set up in the database yet. Apply the inventory migration.");
 
   const levels = new Map<string, Level>(allLevels.map((l): [string, Level] => [l.product_id, l]));
-  const rows = (pageRes.data ?? []) as (ProductRow & { total: number | string })[];
-  const matching = rows.length > 0 ? Number(rows[0].total) : 0;
-  if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/inventory", { ...keep, ...sortParams(sort) }, 1, pageSize));
-  const totalAll = countRes.count ?? matching;
-  const products = rows; // the search box filters the rows on screen at once, then searches every product
-  const images = await productImageUrls(supabase, ws, products);
-  const totalCartons = allLevels.reduce((n, l) => n + l.cartons_on_hand, 0);
   // Low products already covered by an In production or Shipped order are "on order", not to-do (decision 218).
   const flagged = allLevels.filter((l) => l.needs_reorder).map((l) => l.product_id);
   const oo = await loadOnOrder(supabase, ws, flagged, todayIn(workspace.timezone));
   const onOrderCount = flagged.filter((id) => isCovered(oo.covered.get(id))).length;
   const reorder = flagged.length - onOrderCount;
+  const inStockFilter = (id: string, key: typeof stock) => {
+    const st = levels.get(id)?.stock_status ?? "none";
+    const low = st === "reorder" || st === "out";
+    const covered = isCovered(oo.covered.get(id));
+    return key === "all" || (key === "reorder" ? low && !covered : key === "onorder" ? low && covered : st === key);
+  };
+  const filters = ([["all", "All"], ["reorder", "Reorder soon"], ["onorder", "On order"], ["out", "Out of stock"], ["ok", "In stock"], ["none", "No stock recorded"]] as const)
+    .map(([key, label]) => ({ key, label, count: allLevels.filter((l) => inStockFilter(l.product_id, key)).length, href: pagingHref("/inventory", { ...keep, ...sortParams(sort), stock: key === "all" ? undefined : key }, 1, pageSize) }));
+
+  const found = (pageRes.data ?? []) as (ProductRow & { total: number | string })[];
+  const narrowed = stock === "all" ? found : found.filter((p) => inStockFilter(p.id, stock));
+  const rows = stock === "all" ? found : narrowed.slice(offset, offset + pageSize);
+  const matching = stock !== "all" ? narrowed.length : found.length > 0 ? Number(found[0].total) : 0;
+  if (rows.length === 0 && pageNo > 1) redirect(pagingHref("/inventory", { ...keep, ...sortParams(sort) }, 1, pageSize));
+  const totalAll = countRes.count ?? matching;
+  const products = rows; // the search box filters the rows on screen at once, then searches every product
+  const images = await productImageUrls(supabase, ws, products);
+  const totalCartons = allLevels.reduce((n, l) => n + l.cartons_on_hand, 0);
 
   return (
     <div className="listpage">
@@ -72,9 +101,19 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
       </div>
       <SearchRow>
         <LiveSearch initial={q} server placeholder="Search name, SKU, barcode, category or supplier" label="Search products" emptyText="No products match" />
+        <SortSelect className="statusbtn" label="Stock" menuLabel="Filter by stock" value={stock} choices={filters.map((f) => ({ value: f.key, label: `${f.label} ${f.count}`, short: `${f.label} (${f.count})`, href: f.href }))} />
+        <SortSelect className="splitonly" value={sort ? `${sort.key}:${sort.dir}` : ""} choices={sortChoicesFor("/inventory", keep, pageSize, [
+          ["name", "Name", ["asc", "A to Z"], ["desc", "Z to A"]],
+          ["cartons", "In stock", ["asc", "Fewest first"], ["desc", "Most first"]],
+        ])} />
         <PageInfo base="/inventory" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />
       </SearchRow>
       <InventoryTabs active="onhand" />
+      <div className="chips scroll" data-has-select role="group" aria-label="Filter by stock">
+        {filters.map((f) => (
+          <Link key={f.key} data-keep-q href={f.href} className={`chip${stock === f.key ? " on" : ""}`} aria-current={stock === f.key ? "true" : undefined}>{f.label}<small>{f.count}</small></Link>
+        ))}
+      </div>
       {error && <p className="alert" role="alert">{error}</p>}
       {note && (
         <div className="notice row spread" role="status">
@@ -95,7 +134,8 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
       {totalAll === 0 ? (
         <div className="empty">No products yet.</div>
       ) : (
-        <DataTable kind="list" id="invlist" wrapClassName="invwrap" className="invtable">
+        <div id="viewroot">
+        <DataTable kind="list" id="invlist" wrapClassName="invwrap" className="invtable qvrows">
             <thead><tr>{th("Product", "name")}{th("In stock", "cartons", "num")}<th>Status</th><th className="num"><span className="sr">Actions</span></th></tr></thead>
             <tbody>
               {products.map((p) => {
@@ -103,9 +143,9 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
                 const n = lv?.cartons_on_hand ?? 0;
                 const flag = lv?.stock_status === "reorder" || lv?.stock_status === "out";
                 return (
-                  <tr key={p.id} className={flag ? "flag" : undefined} {...searchAttrs(searchText(p.name, p.sku), q)}>
+                  <tr key={p.id} className={flag ? "flag" : undefined} data-qv={p.id} tabIndex={0} aria-label={`Preview ${p.name}`} {...searchAttrs(searchText(p.name, p.sku), q)}>
                     <td><div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><b><Link href={`/catalogue/${p.id}`} className="rowlink">{p.name}</Link></b><span className="mono muted small">{p.sku}</span></span></div></td>
-                    <td className="num"><CartonCount productId={p.id} productName={p.name} cartons={n} hasHistory={!!lv && lv.stock_status !== "none"} /></td>
+                    <td className="num"><div data-qv-ignore><CartonCount productId={p.id} productName={p.name} cartons={n} hasHistory={!!lv && lv.stock_status !== "none"} /></div></td>
                     <td>
                       {!lv || lv.stock_status === "none" ? <Chip>No stock recorded</Chip>
                         : lv.stock_status === "out" ? (isCovered(oo.covered.get(p.id)) ? <OnOrderChip o={oo.covered.get(p.id)!} out /> : <Chip tone="bad">Out of stock · reorder</Chip>)
@@ -123,10 +163,27 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
               })}
             </tbody>
           </DataTable>
+          {/* Shown instead of the table while a product is open on a wide screen (decision 264): compact preview rows. */}
+          <QvList label="Products" head={["Product", "On hand"]}>
+            {products.map((p) => {
+              const lv = levels.get(p.id);
+              const low = lv?.stock_status === "reorder" || lv?.stock_status === "out";
+              const on = oo.covered.get(p.id);
+              return (
+                <QvRow key={p.id} id={p.id} label={`Preview ${p.name}`} attrs={searchAttrs(searchText(p.name, p.sku), q)}
+                  leading={images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}
+                  name={p.name} sub={<span className="mono">{p.sku}</span>}
+                  figure={stockLabel(lv?.cartons_on_hand ?? 0)} tone={low ? "bad" : undefined}
+                  chip={low ? (isCovered(on) ? <OnOrderChip o={on} bare /> : <Chip tone="bad">Reorder</Chip>) : null} />
+              );
+            })}
+          </QvList>
+        </div>
       )}
-      {totalAll > 0 && products.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
+      {totalAll > 0 && products.length === 0 && <div className="empty">{q.trim() ? `No products match “${q.trim()}”.` : "No products with this stock status."}</div>}
       <div className="empty" data-live-empty data-hide />
       {totalAll > 0 && <Pagination base="/inventory" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" info={false} />}
+      <InventoryQuickView version={products.map((p) => `${levels.get(p.id)?.cartons_on_hand ?? 0}${levels.get(p.id)?.stock_status ?? ""}`).join()} />
     </div>
   );
 }
