@@ -28,6 +28,8 @@ import { OrderStatusSelect } from "@/components/OrderStatusSelect";
 import { RemoveDocumentButton } from "@/components/RemoveDocumentButton";
 import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
 import { addOrderDocument } from "../document-actions";
+import { NotesSection } from "@/components/NotesSection";
+import { loadNoteExtras } from "@/lib/noteData";
 import { loadCycleHistory } from "@/lib/orderData";
 import { orderPace, typicalCycles } from "@/lib/orderBoard";
 import { cycleDays, cycleLabel, productionDays, readyInfo, readyText, todayIn } from "@/lib/forecast";
@@ -105,6 +107,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   // Read on its own, so the order page still opens if the notes column has not been added to the database yet.
   const notesRes = await supabase.from("orders").select("notes").eq("workspace_id", ws).eq("id", order.id).maybeSingle();
   const notes = (notesRes.data as { notes: string | null } | null)?.notes ?? null;
+  const noteExtras = await loadNoteExtras(supabase, ws, "orders", order.id, notes);
   const today = todayIn(workspace.timezone);
   const ready = readyInfo(order.status, order.production_ends_on, today);
   const cycle = cycleDays({ order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status }, today);
@@ -156,7 +159,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
       {receipt && <Chip tone="good">Inventory received</Chip>}
     </>,
   };
-  const TABS = [["details", "Details"], ["products", "Products"], ["freight", "Freight"], ["payments", "Payments"], ["revenue", "Revenue"], ["files", "Files"], ["history", "History"], ["notes", "Notes"]].map(([t, label]) => ({ id: t, anchor: `sec-${t}`, label }));
+  const TABS = [["details", "Details"], ["products", "Products"], ["freight", "Freight"], ["payments", "Payments"], ["revenue", "Revenue"], ["files", "Files"], ["history", "History"], ["notes", "Notes"]].map(([t, label]) => ({ id: t, anchor: `sec-${t}`, label, flag: t === "notes" && noteExtras.important }));
   const QTY: RowCol = { head: "Qty", w: 80 };
   const UNIT: RowCol = { head: "Unit cost", w: 100 };
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -337,13 +340,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
           )}
         </PageSection>
 
-        <PageSection kind="order" id="notes" anchor="sec-notes" heading="Notes" summary={notes ? "1 note" : "None"}>
-          <dl className="kv ie-kv one">
-            <InlineEdit label="Notes" hideLabel action="orders.saveOrderNotes" success="Notes saved" hidden={{ order_id: order.id }} canEdit={!notesRes.error} field={<textarea name="notes" rows={5} maxLength={5000} defaultValue={notes ?? ""} aria-label="Notes" />}>
-              {notes ? <span className="notetext">{notes}</span> : <span className="muted">{notesRes.error ? "Notes are not available yet." : "No notes yet. Use the pencil to add one."}</span>}
-            </InlineEdit>
-          </dl>
-        </PageSection>
+        <NotesSection kind="order" notes={notes} {...noteExtras} selfId={order.id} canEdit={!notesRes.error} action="orders.saveOrderNotes" hidden={{ order_id: order.id }} />
       </div>
 
       <RecordPaymentForm dialogId="pay" orderId={order.id} orderNumber={order.order_number} status={order.status}>

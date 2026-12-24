@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline","noteRefs"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -111,6 +111,10 @@ eq([vb[0].value,vb[0].open],[1200,400],"a bar carries its unpaid part");
 eq(tr.valueBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"}],Date.UTC(2026,11,10),Date.UTC(2026,11,10),String)[0].tip.endsWith(": Paid 600 · Outstanding 400"),true,"hover gives paid and outstanding, no order numbers");
 
 // Est. delivery sort (decisions 282, 283)
+{ const n = await import(pathToFileURL(path.join(tmp,"noteRefs.mjs")).href);
+  eq(n.orderRefs("See PO-00009 and PO-00012, then PO-00009"), ["PO-00009","PO-00012"], "notes: order numbers mentioned, once each");
+  eq(n.noteParts("Ship with PO-00009 not PO-99999.", { "PO-00009": "a" }), [{ text: "Ship with " }, { text: "PO-00009", orderId: "a" }, { text: " not PO-99999." }], "notes: only real orders link");
+  eq([n.pickerQuery("see \\000", 4, 8), n.pickerQuery("see \\ then", 4, 10), n.pickerQuery("see x", 4, 5)], ["000", null, null], "notes: the picker follows the text after the backslash"); }
 { const ot = await import(pathToFileURL(path.join(tmp,"orderTimeline.mjs")).href);
   const o=(n,status,left,delivered_on=null)=>({order_number:n,status,left,delivered_on});
   const list=[o("1","delivered",null,"2026-12-01"),o("2","in_production",55),o("3","shipped",42),o("4","delivered",null,"2026-12-21"),o("5","pending",null),o("6","in_production",-3),o("7","canceled",null),o("8","in_production",9)];

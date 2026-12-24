@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { setSectionOpen } from "@/components/PageSection";
 
 /** Tabs across a detail page that jump to its sections and stay in view (decision 271). Choosing one opens that section if it is closed. */
-export function SectionTabs({ kind, tabs }: { kind: string; tabs: { id: string; anchor: string; label: string }[] }) {
+export function SectionTabs({ kind, tabs }: { kind: string; tabs: { id: string; anchor: string; label: string; /** Marked with a red dot, for a note flagged Important (decision 289). */ flag?: boolean }[] }) {
   const [active, setActive] = useState(tabs[0]?.id);
   useEffect(() => {
     let frame = 0;
@@ -28,7 +28,7 @@ export function SectionTabs({ kind, tabs }: { kind: string; tabs: { id: string; 
   };
   return (
     <nav className="sectabs" aria-label="Sections of this page">
-      {tabs.map((t) => <button key={t.id} type="button" aria-current={active === t.id ? "true" : undefined} onClick={() => go(t)}>{t.label}</button>)}
+      {tabs.map((t) => <button key={t.id} type="button" aria-current={active === t.id ? "true" : undefined} onClick={() => go(t)}>{t.label}{t.flag && <><i className="tabdot" aria-hidden="true" /><span className="sr"> (important)</span></>}</button>)}
     </nav>
   );
 }

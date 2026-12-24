@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { UUID_RE, isStatus } from "@/lib/format";
 import { Check, failFields, failTo, friendlyDbError, parseMoney, text, textOrNull } from "@/lib/forms";
+import { importance } from "@/lib/noteFlag";
 import { requireWorkspace } from "@/lib/workspace";
 import { parseIso } from "@/lib/calendar";
 import { queueCapitalRefresh } from "@/lib/capitalHook";
@@ -325,7 +326,7 @@ export async function saveOrderNotes(formData: FormData): Promise<void> {
   const notes = text(formData, "notes");
   if (notes.length > 5000) return failFields(here, { notes: "Notes are too long (5,000 characters at most)." });
   const supabase = await createClient();
-  const { error } = await supabase.from("orders").update({ notes: notes || null }).eq("id", id);
+  const { error } = await supabase.from("orders").update({ notes: notes || null, ...importance(formData, notes) }).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "The notes"));
   revalidateOrder(id);
   return redirect(here);
