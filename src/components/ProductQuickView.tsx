@@ -55,7 +55,9 @@ function buildProduct(d: QuickViewData, id: string): PaneModel {
         children: d.prices.length === 0 ? undefined : (
           <RowCardList>
             {d.prices.map((x, i) => (
-              <RowCard key={i} leading={<Avatar name={x.supplier} />} lead={x.supplier} badge={x.margin ? <Chip tone="good">Used for margin</Chip> : undefined} figure={<span className="mono" style={{ fontSize: 16 }}>{money(x.cost, 4)}</span>} />
+              <RowCard key={i} leading={<Avatar name={x.supplier} />} lead={x.supplier} badge={x.margin ? <Chip tone="good">Used for margin</Chip> : undefined}
+                meta={d.msrp && d.msrp > 0 ? <>margin {(((d.msrp - x.cost) / d.msrp) * 100).toFixed(1)}% at {money(d.msrp)}</> : undefined}
+                figure={<OrderFigure big={money(x.cost, x.cost * 100 === Math.round(x.cost * 100) ? 2 : 4)} label="unit cost" />} />
             ))}
           </RowCardList>
         ),
@@ -67,8 +69,8 @@ function buildProduct(d: QuickViewData, id: string): PaneModel {
           <>
             <RowCardList>
               {d.orders.map((o) => (
-                <RowCard key={o.id} href={`/orders/${o.id}`} leading={<Avatar name={o.supplier} />} mono lead={o.number} badge={<StatusChip status={o.status as OrderStatus} />} meta={<>{o.supplier} · {fmtDate(o.date)}</>}
-                  figure={<OrderFigure big={o.qty.toLocaleString("en-US")} label={`at ${money(o.unitCost, 4)}`} />} />
+                <RowCard key={o.id} href={`/orders/${o.id}`} leading={<Avatar name={o.supplier} />} mono lead={o.number} badge={<StatusChip status={o.status as OrderStatus} />} meta={<>{o.supplier} · {fmtDate(o.date)} · {money(o.unitCost, 4)} each</>}
+                  figure={<OrderFigure big={o.qty.toLocaleString("en-US")} label="QTY" />} />
               ))}
             </RowCardList>
             {d.orderCount > d.orders.length && <p className="muted small" style={{ margin: "6px 0 0" }}>Showing the latest {d.orders.length} of {d.orderCount} orders.</p>}
