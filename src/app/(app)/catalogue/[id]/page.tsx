@@ -4,7 +4,6 @@ import { fmtCost } from "@/lib/costInput";
 import { CostInput } from "@/components/CostInput";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { InlineEdit } from "@/components/InlineEdit";
 import { ProductActions } from "@/components/ProductSelection";
 import { ButtonIcon } from "@/components/ButtonIcon";
 import { DuplicateProduct } from "@/components/DuplicateProduct";
@@ -16,6 +15,8 @@ import { MarginProvider, MarginStat } from "@/components/MarginPricing";
 import { SupplierPriceCard } from "@/components/SupplierPriceCard";
 import { QvList, QvRow, type RowCol } from "@/components/QvList";
 import { PageSection } from "@/components/PageSection";
+import { NotesSection } from "@/components/NotesSection";
+import { loadNoteExtras } from "@/lib/noteData";
 import { SectionTabs } from "@/components/SectionTabs";
 import { MoreMenu } from "@/components/MoreMenu";
 import { PaneCrumbs, PaneHero, PaneStats, type PaneModel } from "@/components/SidePane";
@@ -210,7 +211,8 @@ async function ProductPage({ params, searchParams }: {
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const QTY: RowCol = { head: "Qty", w: 70 };
   const SUP: RowCol = { head: "Supplier", w: 160 };
-  const TABS = [["details", "Details"], ["prices", "Supplier prices"], ["orders", "Order history"], ["trends", "Trends"], ["notes", "Notes"], ["files", "Files"]].map(([t, label]) => ({ id: t, anchor: t === "trends" ? "trends" : `sec-${t}`, label }));
+  const noteExtras = await loadNoteExtras(supabase, ws, "products", product.id, product.notes);
+  const TABS = [["details", "Details"], ["prices", "Supplier prices"], ["orders", "Order history"], ["trends", "Trends"], ["notes", "Notes"], ["files", "Files"]].map(([t, label]) => ({ id: t, anchor: t === "trends" ? "trends" : `sec-${t}`, label, flag: t === "notes" && noteExtras.important }));
 
   return (
     <MarginProvider prices={priceIn} latest={latest} names={Object.fromEntries(supplierName)} msrp={msrp} currency={cur}>
@@ -308,13 +310,7 @@ async function ProductPage({ params, searchParams }: {
               note={`Canceled orders are left out.${metric === "price" ? " Each marker is one order at its unit cost." : ""}${metric === "price" && withFreight ? " Freight per unit is the order's total freight, express and ocean together, divided by all units on that order." : ""}`} />
           </PageSection>
 
-          <PageSection kind="product" id="notes" anchor="sec-notes" heading="Notes" summary={product.notes ? "1 note" : "None"}>
-            <dl className="kv ie-kv one">
-              <InlineEdit label="Notes" hideLabel action="catalogue.setNotes" success="Notes saved" hidden={{ id }} field={<textarea name="notes" rows={5} maxLength={5000} defaultValue={product.notes ?? ""} aria-label="Notes" />}>
-                {product.notes ? <span className="notetext">{product.notes}</span> : <span className="muted">No notes yet. Use the pencil to add one.</span>}
-              </InlineEdit>
-            </dl>
-          </PageSection>
+          <NotesSection kind="product" notes={product.notes} {...noteExtras} action="catalogue.setNotes" hidden={{ id }} />
 
           <PageSection kind="product" id="files" anchor="sec-files" heading="Files" summary={plural(attachments.length, "file")}>
             {attachments.length === 0 ? <p className="muted" style={{ marginTop: 0 }}>No attachments yet.</p> : (

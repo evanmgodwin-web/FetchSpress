@@ -47,7 +47,7 @@ export async function loadOnOrder(supabase: SupabaseClient, ws: string, productI
   return { covered, pending };
 }
 
-/** "In production · ready Jan 5" style line for a product that is on order. */
+/** "In production · ships Jan 5" style line for a product that is on order. */
 export function onOrderNote(o: OnOrder, fmtDate: (iso: string) => string): string {
   if (o.status === "shipped") return "Shipped, on its way";
   if (o.late) return `Late, was due ${o.endsOn ? fmtDate(o.endsOn) : "earlier"}`;

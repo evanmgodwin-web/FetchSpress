@@ -13,6 +13,8 @@ import { MoreMenu } from "@/components/MoreMenu";
 import { PageSection } from "@/components/PageSection";
 import { PriceBookPicker } from "@/components/PriceBookPicker";
 import { QvRow, type RowCol } from "@/components/QvList";
+import { NotesSection } from "@/components/NotesSection";
+import { loadNoteExtras } from "@/lib/noteData";
 import { SectionTabs } from "@/components/SectionTabs";
 import { PaneCrumbs, PaneHero, PaneStats, type PaneModel } from "@/components/SidePane";
 import { TrendsChart } from "@/components/TrendsChart";
@@ -157,7 +159,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
 
   const orderRows: FoldRow[] = history.orders.map((o) => {
     const balance = o.status === "canceled" ? "—" : `${money(Math.abs(o.totals.net), cur)}${o.totals.net < 0 ? " credit" : ""}`;
-    const when = o.status === "delivered" && o.delivered_on ? `delivered ${fmtDate(o.delivered_on)}` : o.production_ends_on && o.status !== "pending" && o.status !== "canceled" ? `ready ${fmtDate(o.production_ends_on)}` : null;
+    const when = o.status === "delivered" && o.delivered_on ? `delivered ${fmtDate(o.delivered_on)}` : o.production_ends_on && o.status !== "pending" && o.status !== "canceled" ? `ships ${fmtDate(o.production_ends_on)}` : null;
     return {
       id: o.id,
       search: searchText(o.order_number, o.status.replace(/_/g, " "), o.order_date, fmtDate(o.order_date)),
@@ -245,7 +247,8 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
       </MoreMenu>
     </>,
   };
-  const TABS = [["details", "Details"], ["orders", "Orders"], ["prices", "Price book"], ["trends", "Trends"], ["notes", "Notes"]].map(([t, label]) => ({ id: t, anchor: t === "trends" ? "trends" : `sec-${t}`, label }));
+  const noteExtras = await loadNoteExtras(supabase, ws, "suppliers", supplier.id, supplier.notes);
+  const TABS = [["details", "Details"], ["orders", "Orders"], ["prices", "Price book"], ["trends", "Trends"], ["notes", "Notes"]].map(([t, label]) => ({ id: t, anchor: t === "trends" ? "trends" : `sec-${t}`, label, flag: t === "notes" && noteExtras.important }));
   const detail = (field: string, label: string, value: string | number | null, input: React.ReactNode, shown?: React.ReactNode) => (
     <div><InlineEdit label={label} action="suppliers.setDetail" success={`${label} saved`} hidden={{ id, field }} field={input}>{shown ?? value}</InlineEdit></div>
   );
@@ -295,13 +298,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
             chart={chart} foot={foot} empty={`No orders with this supplier ${range === "all" ? "yet" : "in this period"}.`} note={note} />
         </PageSection>
 
-        <PageSection kind="supplier" id="notes" anchor="sec-notes" heading="Notes" summary={supplier.notes ? "1 note" : "None"}>
-          <dl className="kv ie-kv one">
-            <InlineEdit label="Notes" hideLabel action="suppliers.setDetail" success="Notes saved" hidden={{ id, field: "notes" }} field={<textarea name="notes" rows={5} maxLength={5000} defaultValue={supplier.notes ?? ""} aria-label="Notes" />}>
-              {supplier.notes ? <span className="notetext">{supplier.notes}</span> : <span className="muted">No notes yet. Use the pencil to add one.</span>}
-            </InlineEdit>
-          </dl>
-        </PageSection>
+        <NotesSection kind="supplier" notes={supplier.notes} {...noteExtras} action="suppliers.setDetail" hidden={{ id, field: "notes" }} />
       </div>
 
       <FormDialog id="price-add" heading="Add to price book">

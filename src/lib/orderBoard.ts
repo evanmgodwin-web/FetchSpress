@@ -31,24 +31,26 @@ export type Pace = {
   elapsed: number | null;
   /** The typical total, in days, this order is judged against; null when there is nothing to compare with. */
   expected: number | null;
-  basis: Typical["basis"] | "planned" | null;
+  basis: Typical["basis"] | "planned" | "ship" | "set" | null;
   /** How many orders the typical figure is the average of (0 for the supplier's own estimate). */
   sample: number;
   /** 0 to 100: how far through the expected time the order is (100 when it has gone over). */
   pct: number;
   /** The projected end date: start of the cycle plus the expected total. Null when unknown or already delivered. */
   projectedEnd: string | null;
+  /** Estimated arrival (decision 287): the date the user set, else start plus the typical time, never before the ship date. */
+  arrival: string | null;
   /** The supplier's own estimated production end, when entered. */
   plannedEnd: string | null;
   /** Days over (positive) or under (negative) the expected total. */
   delta: number | null;
 };
 
-type PaceOrder = { status: string; order_date: string; cycle_started_on: string | null; delivered_on: string | null; production_ends_on: string | null };
+type PaceOrder = { status: string; order_date: string; cycle_started_on: string | null; delivered_on: string | null; production_ends_on: string | null; production_done_on?: string | null; arrival_set_on?: string | null };
 
 export function orderPace(o: PaceOrder, today: string, typical: Typical | null): Pace {
   const start = o.cycle_started_on ?? o.order_date;
-  const base: Pace = { state: "no_basis", elapsed: null, expected: null, basis: null, sample: 0, pct: 0, projectedEnd: null, plannedEnd: o.production_ends_on, delta: null };
+  const base: Pace = { state: "no_basis", elapsed: null, expected: null, basis: null, sample: 0, pct: 0, projectedEnd: null, arrival: null, plannedEnd: o.production_ends_on, delta: null };
   // The comparison: this supplier's real average, else the workspace's, else the supplier's own estimate (start to production end).
   // A typical of zero days (orders delivered the day they were made) says nothing, so it is ignored.
   const usable = typical && typical.days > 0 ? typical : null;
@@ -59,6 +61,17 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null):
     const planned = daysBetween(start, o.production_ends_on);
     if (planned > 0) { expected = planned; basis = "planned"; sample = 0; }
   }
+  // The arrival estimate replaces the typical time when the user has set a date, or when the order ships later than that.
+  let arrival: string | null = null;
+  if (o.status !== "pending" && !o.delivered_on) {
+    const shipOn = o.production_done_on ?? o.production_ends_on;
+    if (o.arrival_set_on) { arrival = o.arrival_set_on; basis = "set"; }
+    else if (usable) {
+      arrival = isoAdd(start, usable.days);
+      if (shipOn && shipOn > arrival) { arrival = shipOn; basis = "ship"; }
+    }
+    if (basis === "set" || basis === "ship") { expected = Math.max(0, daysBetween(start, arrival as string)); sample = 0; }
+  }
   if (o.delivered_on) {
     const taken = Math.max(0, daysBetween(start, o.delivered_on));
     const delta = expected === null ? null : taken - expected;
@@ -66,15 +79,15 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null):
   }
   if (o.status === "pending") return { ...base, state: "not_started", expected, basis, sample };
   const elapsed = Math.max(0, daysBetween(start, today));
-  if (expected === null || expected <= 0) return { ...base, state: "no_basis", elapsed };
+  if (expected === null || expected <= 0) return { ...base, state: "no_basis", elapsed, arrival };
   return {
     ...base, state: elapsed > expected ? "over" : "on_track", elapsed, expected, basis, sample,
-    pct: Math.min(100, Math.round((elapsed / expected) * 100)), projectedEnd: isoAdd(start, expected), delta: elapsed - expected,
+    pct: Math.min(100, Math.round((elapsed / expected) * 100)), projectedEnd: isoAdd(start, expected), arrival, delta: elapsed - expected,
   };
 }
 
 const d = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
-const word = (p: Pace) => (p.basis === "planned" ? "estimated" : "typical");
+const word = (p: Pace) => (p.basis === "planned" || p.basis === "ship" || p.basis === "set" ? "estimated" : "typical");
 
 /** The one line under the bar: what the pace means in words. */
 export function paceLine(p: Pace): string {
@@ -91,7 +104,9 @@ export function paceLine(p: Pace): string {
 export const basisNote = (p: Pace): string =>
   p.basis === "supplier" ? `Typical = this supplier's average over ${p.sample} delivered order${p.sample === 1 ? "" : "s"}`
     : p.basis === "workspace" ? `No delivered orders from this supplier yet, so the average of all ${p.sample} delivered orders is used`
-      : p.basis === "planned" ? "No delivered orders yet, so the supplier's own estimate is used" : "";
+      : p.basis === "planned" ? "No delivered orders yet, so the supplier's own estimate is used"
+        : p.basis === "ship" ? "This order ships later than the typical time, so its ship date is used"
+          : p.basis === "set" ? "Measured against the arrival date you set" : "";
 
 /** The order cards in a column, most in need of a look first. */
 export function sortForColumn<T extends { pace: Pace; orderDate: string; deliveredOn: string | null }>(status: string, list: T[]): T[] {

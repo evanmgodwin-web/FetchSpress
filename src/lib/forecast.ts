@@ -23,7 +23,7 @@ export const todayIn = (tz: string): string => new Date().toLocaleDateString("en
 export const fmtShort = (t: number): string => `${MON_NAMES[new Date(t).getUTCMonth()]} ${new Date(t).getUTCDate()}`;
 
 export type Ready = { end: string; state: "done" | "overdue" | "soon" | "ok"; left: number; late: number };
-/** Pending and In production orders signal when their estimated ready date is near or past. */
+/** Pending and In production orders signal when their estimated ship date is near or past. */
 export function readyInfo(status: string, end: string | null, today: string): Ready | null {
   if (!end || status === "pending") return null; // a Pending order has no estimated completion yet (decision 178)
   if (status !== "pending" && status !== "in_production") return { end, state: "done", left: 0, late: 0 };
@@ -32,8 +32,8 @@ export function readyInfo(status: string, end: string | null, today: string): Re
   return { end, state: left <= SOON_DAYS ? "soon" : "ok", left, late: 0 };
 }
 export function readyText(r: Ready): string {
-  if (r.state === "overdue") return `Past estimated ready date by ${r.late} business day${r.late === 1 ? "" : "s"}`;
-  return r.left === 0 ? "Ready today" : `Ready in ${r.left} business day${r.left === 1 ? "" : "s"}`;
+  if (r.state === "overdue") return `Past estimated ship date by ${r.late} business day${r.late === 1 ? "" : "s"}`;
+  return r.left === 0 ? "Ships today" : `Ships in ${r.left} business day${r.left === 1 ? "" : "s"}`;
 }
 
 export type Projected = { order_id: string; order_number: string; supplier_id: string; due_on: string; balance_due: number | string };
@@ -110,12 +110,12 @@ export function historyBuckets(pays: Paid[], today: string, span: number, group:
 }
 
 type CycleOrder = { order_date: string; cycle_started_on?: string | null; production_done_on?: string | null; delivered_on: string | null; status: string };
-/** The day an order's cycle ended: production complete (the first shipping payment), or delivery where there is none (decision 280). */
-export const cycleEnd = (o: { production_done_on?: string | null; delivered_on: string | null }): string | null => o.production_done_on ?? o.delivered_on;
+/** The day an order's cycle ended: delivery (decision 287). */
+export const cycleEnd = (o: { delivered_on: string | null }): string | null => o.delivered_on;
 
 /**
- * Cycle time: days from the start of production to its end (cycleEnd); counts up to today until then; null when canceled and while
- * Pending (decision 177). The database sets the start and the end from the status and the payments (decision 280).
+ * Cycle time: days from the start of production to delivery, counting up to today until then; null when canceled and while
+ * Pending (decision 177). The database sets the start from the deposit or the status, or from the date the user entered (decision 287).
  */
 export function cycleDays(o: CycleOrder, today: string): number | null {
   if (o.status === "canceled" || o.status === "pending") return null;
@@ -124,13 +124,25 @@ export function cycleDays(o: CycleOrder, today: string): number | null {
 export const cycleLabel = (n: number | null): string => (n === null ? "—" : `${n} day${n === 1 ? "" : "s"}`);
 
 /**
- * Average cycle time of a supplier's FINISHED orders (decisions 203 and 280): those with production complete (shipping paid) or
- * delivered. An order still running does not move the figure. Returns null when there is nothing to average.
+ * Production time: days from the start of production until the order was ready to ship (the first shipping payment, or the date
+ * entered). An order still in production counts up to today; one past that stage with no ready date has none.
+ */
+export function productionDays(o: CycleOrder, today: string): number | null {
+  if (o.status === "canceled" || o.status === "pending") return null;
+  let end = o.production_done_on ?? (o.status === "in_production" ? today : null);
+  if (end === null) return null;
+  if (o.delivered_on && end > o.delivered_on) end = o.delivered_on;
+  return Math.max(0, daysBetween(o.cycle_started_on ?? o.order_date, end));
+}
+
+/**
+ * Average cycle time of a supplier's DELIVERED orders (decisions 203 and 287). An order still on its way does not move the
+ * figure. Returns null when there is nothing to average.
  */
 export function averageCycle(orders: CycleOrder[]): { days: number; orders: number } | null {
-  const done = orders.filter((o) => o.status !== "canceled" && o.status !== "pending" && (o.production_done_on || (o.status === "delivered" && o.delivered_on)));
+  const done = orders.filter((o) => o.status === "delivered" && o.delivered_on);
   if (done.length === 0) return null;
-  const total = done.reduce((sum, o) => sum + (cycleDays(o, cycleEnd(o) as string) ?? 0), 0);
+  const total = done.reduce((sum, o) => sum + (cycleDays(o, o.delivered_on as string) ?? 0), 0);
   return { days: Math.round((total / done.length) * 10) / 10, orders: done.length };
 }
 export const averageCycleLabel = (a: { days: number; orders: number } | null): string => (a === null ? "—" : `${a.days} day${a.days === 1 ? "" : "s"}`);

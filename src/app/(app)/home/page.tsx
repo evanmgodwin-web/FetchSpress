@@ -71,8 +71,8 @@ async function HomePage() {
   const delivered = orders.filter((o) => o.delivered_on);
   // Cycle time counts from the day an order starts (decision 177); a Pending order has none yet
   const cycle = (o: { order_date: string; cycle_started_on: string | null; delivered_on: string | null }) => daysBetween(o.cycle_started_on ?? o.order_date, o.delivered_on ?? today);
-  // The average is of finished production: shipping paid, or delivered (decision 280). `cycle` above is how long an order has been open.
-  const finished = active.filter((o) => o.status !== "pending" && (o.production_done_on || o.delivered_on));
+  // The average is of delivered orders (decision 287). `cycle` above is how long an order has been open.
+  const finished = active.filter((o) => o.status !== "pending" && o.delivered_on);
   const cycleOf = (o: (typeof finished)[number]) => cycleDays(o, today) ?? 0;
   const avgCycle = finished.length ? Math.round(finished.reduce((n, o) => n + cycleOf(o), 0) / finished.length) : null;
   const reorder = levels.filter((l) => l.stock_status === "reorder" || l.stock_status === "out");
@@ -121,7 +121,7 @@ async function HomePage() {
     if (levels.some((l) => l.stock_status !== "none")) insights.push(`${cartons} carton${cartons === 1 ? "" : "s"} on hand across ${stocked} product${stocked === 1 ? "" : "s"}.`);
     const unreceived = orders.filter((o) => o.status === "delivered" && !received.has(o.id));
     if (unreceived.length) insights.push(<>{links(unreceived)} {unreceived.length === 1 ? "is" : "are"} delivered but not yet received into inventory.</>);
-    insights.push(finished.length ? `${finished.length} order${finished.length === 1 ? " has" : "s have"} finished production, averaging ${avgCycle} days.` : "No orders have finished production yet, so there is no average cycle time.");
+    insights.push(finished.length ? `${finished.length} order${finished.length === 1 ? " has" : "s have"} been delivered, averaging ${avgCycle} days.` : "No orders have been delivered yet, so there is no average cycle time.");
   }
 
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: workspace.timezone })) % 24;
@@ -142,7 +142,7 @@ async function HomePage() {
   const images = await productImageUrls(supabase, ws, wantImages.map((id) => ({ id, primary_image_file_id: fileOf.get(id) ?? null })));
   // Estimated arrival of each shipped order: the "Typical end" the Orders Gantt draws (start of the cycle plus the supplier's typical cycle).
   const typical = typicalCycles((historyRes.data ?? []) as CycleSource[]);
-  const arrivalOf = new Map<string, string | null>(shipped.map((o): [string, string | null] => [o.id, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace).projectedEnd]));
+  const arrivalOf = new Map<string, string | null>(shipped.map((o): [string, string | null] => [o.id, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace).arrival]));
   const timelineOf = new Map<string, OrderTimeline>(open.map((o): [string, OrderTimeline] => [o.id, orderTimeline(o.status, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.delivered_on)]));
   const orderById = new Map<string, (typeof shipped)[number]>(shipped.map((o): [string, (typeof shipped)[number]] => [o.id, o]));
   const arrivalLines = shippedLines.filter((l) => orderById.has(l.order_id)).sort((a, b) => (arrivalOf.get(a.order_id) ?? "9999").localeCompare(arrivalOf.get(b.order_id) ?? "9999") || (productName.get(a.product_id) ?? "").localeCompare(productName.get(b.product_id) ?? ""));
@@ -166,7 +166,7 @@ async function HomePage() {
   const tiles: BoardTile[] = [
     { id: "open", label: "Open orders", value: open.length, sub: "pending, in production or shipped", tone: "info", panel: "home-open" },
     { id: "reorder", label: "Reorder soon", value: needs.length, sub: `products down to their last carton or out${onOrderNow.length ? ` · +${onOrderNow.length} on order${lateCount ? ` (${lateCount} late)` : ""}` : ""}${snoozedNow.length ? ` · ${snoozedNow.length} snoozed` : ""}`, tone: needs.length ? "alert" : "warn", panel: "home-reorder" },
-    { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the ready date`, tone: "warn", panel: "home-finishing" },
+    { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the estimated ship date`, tone: "warn", panel: "home-finishing" },
     { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving" },
     { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "warn", panel: "home-freight" },
     { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: finished.length ? `${finished.length} finished (running orders excluded)` : "none finished yet", tone: "good", panel: "home-cycle" },
@@ -259,7 +259,7 @@ async function HomePage() {
     ) },
     { id: "home-finishing", label: "Finishing soon", node: (
       <CollapsibleCard id="home-finishing" heading="Finishing soon" hint={plural(soon.length, "order")} aside={pin("home-finishing", <Link href="/orders">Orders</Link>)}>
-        {orderList(soon.map((x) => x.o), { head: "Ready", cols: [SUPPLIER], empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
+        {orderList(soon.map((x) => x.o), { head: "Ship date", cols: [SUPPLIER], empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
           const r = soon.find((x) => x.o.id === o.id)!.r!;
           return { cells: [{ v: o.supplier_name }], figure: r.state === "overdue" ? `${plural(r.late, "day")} over` : r.left === 0 ? "Today" : fmtDate(r.end), low: r.state === "overdue" };
         } })}

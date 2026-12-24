@@ -5,7 +5,7 @@ import type { Pace } from "@/lib/orderBoard";
  * the supplier's typical cycle, and two words under it. Pure, so the Cards view and the Board use the same words.
  */
 export type OrderTimeline = {
-  /** "Est. completion", "Est. arrival", "Delivered", "Not started", "Canceled". */
+  /** "Est. arrival", "Delivered", "Not started", "Canceled". */
   label: string;
   /** The date under the label (ISO), or null when there is none. */
   date: string | null;
@@ -31,15 +31,15 @@ export function orderTimeline(status: string, p: Pace, deliveredOn: string | nul
     };
   }
   if (status === "pending" || p.state === "not_started") return { label: "Not started", date: null, pct: 0, marker: null, tone: "none", left: "Waiting to start", right: "" };
-  const shipped = status === "shipped";
-  const date = shipped ? (p.projectedEnd ?? p.plannedEnd) : (p.plannedEnd ?? p.projectedEnd);
+  const date = p.arrival;
+  const word = p.basis === "set" || p.basis === "ship" || p.basis === "planned" ? "estimate" : "typical";
   const e = p.elapsed ?? 0;
   const over = p.state === "over" && p.expected !== null;
   return {
-    label: shipped ? "Est. arrival" : "Est. completion", date,
+    label: "Est. arrival", date,
     pct: p.expected ? Math.max(2, p.pct) : 0, marker: p.expected ? 100 : null, tone: over ? "over" : p.expected ? "open" : "none",
     left: `${d(e)} in`,
-    right: p.expected === null ? "" : over ? `${d(e - p.expected)} over typical` : `${d(p.expected - e)} left`,
+    right: p.expected === null ? "" : over ? `${d(e - p.expected)} over ${word}` : `${d(p.expected - e)} left`,
   };
 }
 

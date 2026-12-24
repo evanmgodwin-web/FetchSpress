@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline","csv","etsySales","listingMatch","salesDraft"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline","csv","etsySales","listingMatch","salesDraft","noteRefs"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -113,6 +113,10 @@ eq([vb[0].value,vb[0].open],[1200,400],"a bar carries its unpaid part");
 eq(tr.valueBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"}],Date.UTC(2026,11,10),Date.UTC(2026,11,10),String)[0].tip.endsWith(": Paid 600 · Outstanding 400"),true,"hover gives paid and outstanding, no order numbers");
 
 // Est. delivery sort (decisions 282, 283)
+{ const n = await import(pathToFileURL(path.join(tmp,"noteRefs.mjs")).href);
+  eq(n.orderRefs("See PO-00009 and PO-00012, then PO-00009"), ["PO-00009","PO-00012"], "notes: order numbers mentioned, once each");
+  eq(n.noteParts("Ship with PO-00009 not PO-99999.", { "PO-00009": "a" }), [{ text: "Ship with " }, { text: "PO-00009", orderId: "a" }, { text: " not PO-99999." }], "notes: only real orders link");
+  eq([n.pickerQuery("see \\000", 4, 8), n.pickerQuery("see \\ then", 4, 10), n.pickerQuery("see x", 4, 5)], ["000", null, null], "notes: the picker follows the text after the backslash"); }
 { const ot = await import(pathToFileURL(path.join(tmp,"orderTimeline.mjs")).href);
   const o=(n,status,left,delivered_on=null)=>({order_number:n,status,left,delivered_on});
   const list=[o("1","delivered",null,"2026-12-01"),o("2","in_production",55),o("3","shipped",42),o("4","delivered",null,"2026-12-21"),o("5","pending",null),o("6","in_production",-3),o("7","canceled",null),o("8","in_production",9)];
@@ -596,9 +600,13 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   eq(f.cycleDays({ ...base, cycle_started_on: "2026-12-15", status: "pending" }, "2026-12-20"), null, "cycle: back in Pending hides the cycle time again");
   eq(f.cycleDays({ ...base, cycle_started_on: "2026-12-15", delivered_on: "2026-12-18", status: "delivered" }, "2026-12-20"), 3, "cycle: a delivered order is frozen from its start day to delivery");
   eq(f.cycleDays({ ...base, status: "canceled" }, "2026-12-20"), null, "cycle: a canceled order has none");
-  eq(f.cycleDays({ ...base, cycle_started_on: "2026-11-29", production_done_on: "2026-12-13", status: "shipped" }, "2026-12-24"), 14, "cycle: ends when shipping is paid (decision 280)");
-  eq(f.cycleDays({ ...base, cycle_started_on: "2026-11-29", production_done_on: "2026-12-13", delivered_on: "2026-12-24", status: "delivered" }, "2026-12-24"), 14, "cycle: the shipping payment counts before the delivery date");
-  eq(f.averageCycle([{ ...base, cycle_started_on: "2026-11-29", production_done_on: "2026-12-13", status: "shipped" }, { ...base, status: "in_production" }]), { days: 14, orders: 1 }, "cycle: the average takes finished orders only");
+  const shipped = { ...base, cycle_started_on: "2026-11-16", production_done_on: "2026-11-26", status: "shipped" };
+  eq(f.cycleDays(shipped, "2026-12-24"), 38, "cycle: keeps counting after shipping is paid (decision 287)");
+  eq(f.productionDays(shipped, "2026-12-24"), 10, "production time: first payment to shipping payment");
+  eq(f.productionDays({ ...shipped, production_done_on: null, status: "in_production" }, "2026-12-24"), 38, "production time: counts while in production");
+  eq(f.productionDays({ ...shipped, production_done_on: null }, "2026-12-24"), null, "production time: unknown once shipped with no ready date");
+  eq(f.cycleDays({ ...shipped, delivered_on: "2026-12-20", status: "delivered" }, "2026-12-24"), 34, "cycle: ends at delivery");
+  eq(f.averageCycle([shipped, { ...shipped, delivered_on: "2026-12-20", status: "delivered" }]), { days: 34, orders: 1 }, "cycle: the average takes delivered orders only");
 }
 
 // ---- no estimated completion while Pending (decision 178) ----

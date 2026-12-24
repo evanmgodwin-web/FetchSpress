@@ -354,6 +354,13 @@ select tap.affects($q$update public.orders set status = 'shipped' where id = cur
 select tap.ok((select delivered_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.a_order')::uuid), 'leaving Delivered clears the delivery date and cycle time');
 select tap.affects($q$update public.orders set status = 'delivered', order_date = (now() at time zone 'America/Chicago')::date where id = current_setting('tap.a_order')::uuid$q$, 1, 'order delivered on its order date');
 select tap.ok((select cycle_time_days = 0 from public.orders where id = current_setting('tap.a_order')::uuid), 'same-day delivery has a cycle time of 0 days');
+\echo '== order notes (decision 288)'
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.affects($q$update public.orders set notes = 'Call before shipping' where id = current_setting('tap.a_order')::uuid$q$, 1, 'the owner adds a note to an order');
+select tap.affects($q$update public.orders set notes_important = true where id = current_setting('tap.a_order')::uuid$q$, 1, 'the owner flags the note as important');
+select tap.ok((select bool_and(not notes_important) from public.suppliers) and (select bool_and(not notes_important) from public.products), 'supplier and product notes start unflagged');
+select tap.throws($q$update public.orders set notes = repeat('x', 5001) where id = current_setting('tap.a_order')::uuid$q$, '23514', 'order notes are limited to 5,000 characters');
+select tap.logout();
 \echo '== cycle time from payments (decision 280)'
 select tap.login('11111111-1111-4111-8111-111111111111');
 select set_config('tap.hist', public.create_order((select supplier_id from public.orders where id = current_setting('tap.a_order')::uuid), date '2026-11-29', 10,
@@ -363,10 +370,16 @@ select tap.ok((select cycle_started_on is null and production_done_on is null fr
 select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.hist')::uuid$q$, 1, 'the historic order is marked shipped');
 select tap.ok((select cycle_started_on = date '2026-11-29' from public.orders where id = current_setting('tap.hist')::uuid), 'production starts on the first payment, not the day it was typed in');
 select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (current_setting('tap.ws_a')::uuid, current_setting('tap.hist')::uuid, 'shipping', 5, date '2026-12-13', 'express')$q$, 1, 'shipping paid');
-select tap.ok((select production_done_on = date '2026-12-13' and cycle_time_days = 14 from public.orders where id = current_setting('tap.hist')::uuid), 'cycle time runs to the shipping payment');
-select tap.ok((select cycle_days = 14 from public.orders_list where id = current_setting('tap.hist')::uuid), 'the Orders list agrees');
+select tap.ok((select production_done_on = date '2026-12-13' and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'the shipping payment ends production, not the cycle');
+select tap.ok((select cycle_days = current_date - date '2026-11-29' from public.orders_list where id = current_setting('tap.hist')::uuid), 'the Orders list keeps counting until delivery');
+select tap.affects($q$update public.orders set started_set_on = date '2026-11-30', ready_set_on = date '2026-12-10', arrival_set_on = date '2027-01-05' where id = current_setting('tap.hist')::uuid$q$, 1, 'the dates are corrected by hand');
+select tap.ok((select cycle_started_on = date '2026-11-30' and production_done_on = date '2026-12-10' from public.orders where id = current_setting('tap.hist')::uuid), 'entered dates win over the payments');
+select tap.ok((select arrival_set_on = date '2027-01-05' from public.orders_list where id = current_setting('tap.hist')::uuid), 'the Orders list carries the arrival date');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.hist')::uuid and action = 'cycle_dates_change'), 'the date correction is audited');
+select tap.affects($q$update public.orders set started_set_on = null, ready_set_on = null, arrival_set_on = null where id = current_setting('tap.hist')::uuid$q$, 1, 'the entered dates are cleared');
+select tap.ok((select cycle_started_on = date '2026-11-29' and production_done_on = date '2026-12-13' from public.orders where id = current_setting('tap.hist')::uuid), 'the worked-out dates return');
 select tap.affects($q$update public.payments set void_reason = 'typo' where order_id = current_setting('tap.hist')::uuid and type = 'shipping'$q$, 1, 'the shipping payment is voided');
-select tap.ok((select production_done_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'voiding it reopens the cycle');
+select tap.ok((select production_done_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'voiding it reopens production');
 select tap.logout();
 
 select tap.throws($q$update public.audit_events set action = 'edited'$q$, '23001', 'audit events cannot be edited');
@@ -425,13 +438,13 @@ begin
   insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (ws, o, 'shipping', 40.00, date '2026-11-14', 'express');
   perform set_config('tap.proj_order', o::text, false);
 end $$;
-select tap.ok((select production_ends_on = date '2026-12-10' from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date is derived from order date and production days');
-select tap.ok((select balance_due = 750.00 and due_on = date '2026-12-10' and product_subtotal = 1000.00 and product_paid = 250.00 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projection: product subtotal minus deposit, shipping payment excluded, due at production end');
+select tap.ok((select production_ends_on = date '2026-12-11' from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date is counted in production days from the deposit (decision 287)');
+select tap.ok((select balance_due = 750.00 and due_on = date '2026-12-11' and product_subtotal = 1000.00 and product_paid = 250.00 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projection: product subtotal minus deposit, shipping payment excluded, due at production end');
 select tap.login('11111111-1111-4111-8111-111111111111');
 select tap.affects($q$update public.orders set production_days = 25 where id = current_setting('tap.proj_order')::uuid$q$, 1, 'owner can change production days');
-select tap.ok((select production_ends_on = public.add_business_days(order_date, 25) from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date follows the new production days');
+select tap.ok((select production_ends_on = public.add_business_days(date '2026-11-13', 25) from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date follows the new production days');
 select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'production_days_change'), 'production day change is audited');
-select tap.ok((select due_on = public.add_business_days(order_date, 25) from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projected due date moves with it');
+select tap.ok((select due_on = public.add_business_days(date '2026-11-13', 25) from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projected due date moves with it');
 -- Order date changes are audited (backlog 50, decision 143). The date is put back afterwards so the checks below see what they expect.
 select set_config('tap.proj_odate', (select order_date::text from public.orders where id = current_setting('tap.proj_order')::uuid), false);
 select tap.affects($q$update public.orders set order_date = date '2026-11-02' where id = current_setting('tap.proj_order')::uuid$q$, 1, 'owner can change the order date');

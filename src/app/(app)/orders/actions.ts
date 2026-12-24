@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { UUID_RE, isStatus } from "@/lib/format";
 import { Check, failFields, failTo, friendlyDbError, parseMoney, text, textOrNull } from "@/lib/forms";
+import { importance } from "@/lib/noteFlag";
 import { requireWorkspace } from "@/lib/workspace";
 import { parseIso } from "@/lib/calendar";
 import { queueCapitalRefresh } from "@/lib/capitalHook";
@@ -257,6 +258,38 @@ export async function setOrderDate(formData: FormData): Promise<void> {
   return redirect(here);
 }
 
+const DATE_FIELDS = { started: "started_set_on", ready: "ready_set_on", arrival: "arrival_set_on" } as const;
+
+/**
+ * Sets or clears a date the user knows better than the system: production started, ready to ship, or estimated arrival
+ * (decision 287). An empty value goes back to the worked-out date.
+ */
+export async function setCycleDate(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const kind = text(formData, "kind") as keyof typeof DATE_FIELDS;
+  if (!Object.hasOwn(DATE_FIELDS, kind)) return redirect(here);
+  const date = text(formData, "date");
+  if (date && !parseIso(date)) return failFields(here, { date: "Choose a date." });
+  // Saving the date already shown, without changing it, must not pin it.
+  if (date && date === text(formData, "was")) return redirect(here);
+  const { supabase, workspace } = await requireWorkspace();
+  const { data: order } = await supabase.from("orders").select("status, cycle_started_on, production_done_on, delivered_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  if (!order) return failTo(here, "That order could not be found.");
+  if (order.status === "pending" || order.status === "canceled") return failTo(here, "Move the order into production first.");
+  if (date) {
+    const today = todayIn(workspace.timezone);
+    if (kind !== "arrival" && date > today) return failFields(here, { date: "This date cannot be in the future." });
+    if (kind === "started" && order.production_done_on && date > order.production_done_on) return failFields(here, { date: "Production cannot start after the order was ready to ship." });
+    if (kind !== "arrival" && order.delivered_on && date > order.delivered_on) return failFields(here, { date: "This date cannot be after the delivery date." });
+    if (kind !== "started" && order.cycle_started_on && date < order.cycle_started_on) return failFields(here, { date: "This date cannot be before production started." });
+  }
+  const { error } = await supabase.from("orders").update({ [DATE_FIELDS[kind]]: date || null }).eq("workspace_id", workspace.id).eq("id", id);
+  if (error) return failTo(here, friendlyDbError(error, "The date"));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
 /** Corrects the day a delivered order arrived (decision 281). It starts as the day the order was marked Delivered. */
 export async function setDeliveredDate(formData: FormData): Promise<void> {
   const id = orderId(formData);
@@ -283,6 +316,18 @@ export async function saveInvoice(formData: FormData): Promise<void> {
   const supabase = await createClient();
   const { error } = await supabase.from("orders").update({ supplier_invoice_number: invoice || null }).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "The invoice number"));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
+export async function saveOrderNotes(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const notes = text(formData, "notes");
+  if (notes.length > 5000) return failFields(here, { notes: "Notes are too long (5,000 characters at most)." });
+  const supabase = await createClient();
+  const { error } = await supabase.from("orders").update({ notes: notes || null, ...importance(formData, notes) }).eq("id", id);
+  if (error) return failTo(here, friendlyDbError(error, "The notes"));
   revalidateOrder(id);
   return redirect(here);
 }

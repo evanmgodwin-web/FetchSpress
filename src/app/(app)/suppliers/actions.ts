@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { importance } from "@/lib/noteFlag";
 import { createClient } from "@/lib/supabase/server";
 import { UUID_RE } from "@/lib/format";
 import { failTo, friendlyDbError, text, textOrNull, Check } from "@/lib/forms";
@@ -52,7 +53,7 @@ export async function setSupplierDetail(formData: FormData): Promise<void> {
   if (field === "default_production_days" && value && (!/^\d{1,3}$/.test(value) || Number(value) < 1 || Number(value) > 365)) c.add(field, "Enter whole business days from 1 to 365, or leave it empty.");
   c.failIfAny(here);
   const { supabase, workspace } = await requireWorkspace();
-  const { error } = await supabase.from("suppliers").update({ [field]: field === "default_production_days" && value ? Number(value) : value }).eq("workspace_id", workspace.id).eq("id", id);
+  const { error } = await supabase.from("suppliers").update({ [field]: field === "default_production_days" && value ? Number(value) : value, ...(field === "notes" ? importance(formData, value) : {}) }).eq("workspace_id", workspace.id).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "This supplier"));
   revalidatePath("/suppliers");
   revalidatePath(here);

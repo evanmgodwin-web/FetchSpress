@@ -166,7 +166,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
         <div id="viewroot" className={cardsOnly ? "cardsview" : undefined}>
           <DataTable kind="list" className="qvrows">
               <thead>
-                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Products", "products")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Ready date while in production, arrival date once shipped. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated date." tabIndex={0}>Est. date</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
+                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Products", "products")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated arrival, or the delivery date once delivered. Green dot: delivered. Amber dot: due within 5 business days. Red dot: past the estimate." tabIndex={0}>Est. arrival</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => {
@@ -181,7 +181,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                         <StatusChip status={o.status} />
                       </td>
                       <td><span className="cyc">{cycleLabel(cycleDays(o, today))}</span></td>
-                      <td><CompletionDate status={o.status} estimated={o.status === "shipped" ? timeline(o).date : o.production_ends_on} arrival={o.status === "shipped"} deliveredOn={o.delivered_on} today={today} /></td>
+                      <td><CompletionDate status={o.status} arrival={pace(o).arrival} deliveredOn={o.delivered_on} today={today} /></td>
                       <td className="num"><span className="amt">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && (
                         <FreightIcon />
                       )}</span></td>

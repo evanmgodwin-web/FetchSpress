@@ -1,3 +1,4 @@
+import type { CycleSource } from "@/lib/orderBoard";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { orderTotals, type OrderTotals } from "@/lib/totals";
 import { STATUS_LABEL, type OrderStatus } from "@/lib/format";
@@ -5,7 +6,7 @@ import { chunk, searchWords } from "@/lib/paging";
 
 export type OrderFinance = {
   id: string; order_number: string; order_date: string; status: OrderStatus; supplier_id: string; supplier_name: string;
-  tracking_url: string | null; production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null; production_done_on: string | null; totals: OrderTotals;
+  tracking_url: string | null; production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null; production_done_on: string | null; arrival_set_on: string | null; totals: OrderTotals;
   /** Names of the documents attached to the order (backlog 61), newest first. Only the Orders list loads them. */
   documents?: string[];
   /** The names and SKUs of the products on the order, lower case, so the Orders list can filter by product as you type (decision 212). Only the Orders list loads it. */
@@ -110,7 +111,7 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
 
   // A sorted list reads the orders_list view (it carries the supplier name, totals and cycle days to sort by); the normal order reads the table.
   const sortCol = opts.sort ? ORDER_SORT_COLUMN[opts.sort.key] : undefined;
-  let query = supabase.from(sortCol ? "orders_list" : "orders").select("id, order_number, order_date, status, supplier_id, tracking_url, production_ends_on, delivered_on, cycle_started_on, production_done_on", { count: "exact" }).eq("workspace_id", ws);
+  let query = supabase.from(sortCol ? "orders_list" : "orders").select("id, order_number, order_date, status, supplier_id, tracking_url, production_ends_on, delivered_on, cycle_started_on, production_done_on, arrival_set_on", { count: "exact" }).eq("workspace_id", ws);
   if (opts.status && opts.status !== "all") query = query.eq("status", opts.status);
   if (opts.supplierId) query = query.eq("supplier_id", opts.supplierId); // one supplier's order history (decision 121)
   for (const w of searchWords(opts.search ?? "")) {
@@ -153,4 +154,10 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
 /** The newest orders with their totals, for the home page. */
 export async function loadOrders(supabase: SupabaseClient, ws: string): Promise<OrderFinance[]> {
   return (await loadOrdersPage(supabase, ws)).orders;
+}
+
+/** Delivered orders, for each supplier's typical cycle (decision 242): what an arrival estimate is worked out from. */
+export async function loadCycleHistory(supabase: SupabaseClient, ws: string): Promise<CycleSource[]> {
+  const res = await supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", ws).eq("status", "delivered").not("delivered_on", "is", null).limit(2000);
+  return (res.data ?? []) as CycleSource[];
 }
