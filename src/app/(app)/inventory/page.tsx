@@ -173,7 +173,7 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
                 <QvRow key={p.id} id={p.id} label={`Preview ${p.name}`} attrs={searchAttrs(searchText(p.name, p.sku), q)} flag={low}
                   leading={images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}
                   name={p.name} sub={<span>{p.sku}</span>}
-                  figure={stockLabel(lv?.cartons_on_hand ?? 0)}
+                  figure={stockLabel(lv?.cartons_on_hand ?? 0)} low={low}
                   chip={low ? (isCovered(on) ? <OnOrderChip o={on} bare /> : <Chip tone="bad">Reorder</Chip>) : null} />
               );
             })}
