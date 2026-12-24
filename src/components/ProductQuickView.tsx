@@ -15,12 +15,13 @@ const STOCK: Record<string, { label: string; tone: ChipTone }> = {
   none: { label: "No stock recorded", tone: "neutral" }, out: { label: "Out of stock · reorder", tone: "bad" },
   reorder: { label: "Reorder", tone: "bad" }, ok: { label: "In stock", tone: "good" },
 };
-/** The stock chip: a low product that is already on an order reads "On order · PO-…" instead of Reorder. */
-function stockChip(st: NonNullable<QuickViewData["stock"]>): { label: string; tone: ChipTone } {
+/** The stock chip: a low product that is already on an order reads "On order" or "Arriving" and links to that order (no number on the chip). */
+function stockChip(st: NonNullable<QuickViewData["stock"]>): { label: string; tone: ChipTone; href?: string } {
   const base = STOCK[st.status] ?? STOCK.none;
   if (!st.onOrder) return base;
-  const word = st.onOrder.shipped ? "arriving" : st.onOrder.late ? "on order, late" : "on order";
-  return st.status === "out" ? { label: `Out of stock · ${word} · ${st.onOrder.number}`, tone: "bad" } : { label: `${word[0].toUpperCase()}${word.slice(1)} · ${st.onOrder.number}`, tone: st.onOrder.late ? "bad" : "info" };
+  const word = st.onOrder.shipped ? "Arriving" : st.onOrder.late ? "On order, late" : "On order";
+  const href = `/orders/${st.onOrder.orderId}`;
+  return st.status === "out" ? { label: `Out of stock · ${word.toLowerCase()}`, tone: "bad", href } : { label: word, tone: st.onOrder.late ? "bad" : "info", href };
 }
 
 /** The Catalogue's preview (decisions 89, 155, 257): describes a product to the shared side pane. */
@@ -33,7 +34,7 @@ function buildProduct(d: QuickViewData, id: string): PaneModel {
     code: d.sku,
     // eslint-disable-next-line @next/next/no-img-element
     image: d.imageUrl ? <img src={d.imageUrl} alt={d.name} /> : <Avatar name={d.name} />,
-    chip: chip ? <Chip tone={chip.tone}>{chip.label}</Chip> : undefined,
+    chip: chip ? (chip.href ? <Link href={chip.href} className="onorderchip"><Chip tone={chip.tone}>{chip.label}</Chip></Link> : <Chip tone={chip.tone}>{chip.label}</Chip>) : undefined,
     title: d.name,
     meta: <>{d.sku}{d.gtin ? ` · ${d.gtin}` : ""}</>,
     actions: <>

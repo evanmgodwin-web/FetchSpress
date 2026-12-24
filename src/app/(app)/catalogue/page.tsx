@@ -238,7 +238,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                 <div key={p.id} className={`qvitem${p.archived_at ? " archived" : ""}`} data-qv={p.id} tabIndex={0} aria-label={`Preview ${p.name}`} {...searchAttrs(hay(p), q)}>
                   {images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}
                   <span className="qvtext"><b data-tip={p.name}>{p.name}</b>
-                    <span className="qvsub"><span className="mono muted small">{p.sku}{lv ? " · " : ""}{lv && <span className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "qvlow" : undefined}>{lv.cartons_on_hand} on hand</span>}</span>{p.archived_at ? <Chip>Archived</Chip> : lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? <StockTag lv={lv} on={oo.covered.get(p.id)} /> : null}</span>
+                    <span className="qvsub"><span className="mono muted small">{p.sku}{lv ? " · " : ""}{lv && <span className={lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? "qvlow" : undefined}>{lv.cartons_on_hand} on hand</span>}</span>{p.archived_at ? <Chip>Archived</Chip> : lv && (lv.stock_status === "reorder" || lv.stock_status === "out") ? <StockTag lv={lv} on={oo.covered.get(p.id)} bare /> : null}</span>
                   </span>
                 </div>
               );
