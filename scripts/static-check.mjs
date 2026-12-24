@@ -458,6 +458,19 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   const rd = (f) => readFileSync(join(root, f), 'utf8');
   check(['orders', 'catalogue', 'inventory'].every((n) => /<QvList /.test(rd(`src/app/(app)/${n}/page.tsx`))), 'every list beside a preview uses the shared small table (decision 266)');
 }
+{
+  // Lists and previews (docs/Design-System.md): the shared parts, and one row type for the table and the side list.
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  const css = rd('src/app/globals.css');
+  const rowType = css.slice(css.indexOf('/* One type for every list row'));
+  check(/## Lists and previews/.test(rd('docs/Design-System.md')), 'the design system records the lists and previews pattern');
+  for (const n of ['orders', 'catalogue', 'inventory']) {
+    const page = rd(`src/app/(app)/${n}/page.tsx`);
+    const cls = (page.match(/(qvtable|invtable|qvrows)\b"/) || [])[1];
+    check(!!cls && rowType.includes(`.${cls}`), `${n}: the table is included in the shared row type (decision 268)`);
+    check(!/className="qvitem/.test(page), `${n}: the side list is built with QvList, not by hand`);
+  }
+}
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 

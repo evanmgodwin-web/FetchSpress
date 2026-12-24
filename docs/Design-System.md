@@ -10,7 +10,8 @@ One place that says which shared component to use for what. **If a screen needs 
 | `Sortable` (`src/components/Sortable.tsx`) | A short settings-style list with a grip and up and down buttons on every row, saved straight away with a toast on failure | Used for Categories. For re-ordering in place (rows, cards) use `ReorderList` instead. |
 | `ReorderList`, `ReorderStack` (`src/components/Reorder.tsx`) | Anything people may put in their own order: a list of rows, or a stack of cards | See below. Decision 187. |
 | `OrderFigure` (`src/components/OrderFigure.tsx`) | The key figure at the right of an order row on Home: a big serif number or phrase, a label and an optional thin bar; `tone="bad"` for late or past due | Pass it as a row card's `figure`. Decision 254. |
-| `SidePane` (`src/components/SidePane.tsx`) with `PreviewHost` (`src/components/PreviewHost.tsx`) | The preview beside any list: hero, stat band, sections, notes | A page passes a `PaneModel`; see `ProductQuickView.tsx`. Decision 257. |
+| `QvList`, `QvRow` (`src/components/QvList.tsx`) | The short list beside a preview | See Lists and previews below. |
+| `SidePane` (`src/components/SidePane.tsx`) with `PreviewHost` (`src/components/PreviewHost.tsx`) | The preview beside any list: hero, stat band, sections, notes | A page passes a `PaneModel`; see `ProductQuickView.tsx` and Lists and previews below. Decision 257. |
 | `RowCard`, `RowCardList` (`src/components/RowCard.tsx`) | Any list of items inside a card: each row is a small card with a name, a chip, a muted line and one figure at the right | See below. Decision 191. |
 | `LocalPager` (`src/components/LocalPager.tsx`) | The page buttons for a list inside a card, where the page is not kept in the address | The page buttons only (no range or Per page), below the list. The caller owns `page` and `pageSize` and slices its rows. Decision 195. |
 | `OrderThumbStrip` (`src/components/OrderThumbStrip.tsx`) | The products of an order on its card: pictures, "N products", a hover card (mouse) and a press-and-hold bottom sheet (phone) listing each product's picture and name | Built on `Sheet` and `useCardPlacement`. It draws both on the page, not inside the card's link, and stops their clicks reaching the link. Decision 196. |
@@ -33,6 +34,71 @@ One place that says which shared component to use for what. **If a screen needs 
 | `data-tip` | Hover help | Never `title=`; registry in `docs/Hover-States.md`. |
 | Charts (`BarChart`, `LineChart`) | Any chart | Draw at real width with `useWidth`; place value labels with `placeLabels` (decisions 172, 173). |
 | `UnsavedGuard` | Forms with several fields | Asks before leaving with typed changes. |
+
+## Lists and previews (decisions 257 to 268)
+
+The pattern for any page that lists things: a full table, and on a wide screen (1100px and up) a preview that docks beside a short version of that table. Catalogue, Inventory and Orders use it. **Consistency comes first: a new list copies this pattern; it does not get its own version of any part.**
+
+### Parts
+
+| Part | Use | Never |
+|---|---|---|
+| Full table | `DataTable kind="list"`; each row carries `data-qv={id}` and `tabIndex={0}` | A hand-built table |
+| Side list | `QvList` with `QvRow` (`src/components/QvList.tsx`), inside `#viewroot` beside the table | Separate cards, or a second list component |
+| Preview | `PreviewHost` with a `build` function that returns a `PaneModel` for `SidePane` | A page's own panel, drawer or layout |
+| Filter and sort | Two `SortSelect`s under the search box, half the width each | Filter chips or column headings as the only control beside a preview |
+
+### Row type (the same in the full table and the side list)
+
+| Element | Style | Examples |
+|---|---|---|
+| Title | `--font`, 13.5px, semibold, ink. A linked title takes the link color, and that is the only difference | Product name, PO number |
+| Line beneath, and anything beside the title | `--font`, 13px, regular, muted | SKU, supplier, date |
+| Figure (every number column) | `--font`, 13.5px, semibold, ink, tabular numbers | MSRP, cartons, total, balance |
+| Other text columns | 13.5px regular | Category, Supplier |
+| Column headings | 11.5px semibold, capitals, muted | |
+
+These are set once, in the "One type for every list row" block at the end of `globals.css`, for the tables and `QvList` together. A new list adds its table class to those selectors. No typewriter font for codes, and no color on figures: state is shown by a chip and the low-stock row tint. A figure's words carry its meaning ("$12.00 credit").
+
+### Side list rows
+
+One card with column headings and divided rows, all one height: a 34px picture, the title on one line (full name on hover only when cut), the line beneath, then the figure with its status chip under it.
+
+| Page | Beside the title | Line beneath | Figure | Chip |
+|---|---|---|---|---|
+| Catalogue | | SKU | MSRP | Only Reorder, On order, Arriving or Archived |
+| Inventory | | SKU | Cartons on hand | Only Reorder, On order or Arriving |
+| Orders | Order date | Supplier | Balance | The order status |
+
+Chips here are the short forms. The selected row has the sand tint; a low-stock row has the table's pink tint. No left bar or colored outline.
+
+### Toolbar and paging beside a preview
+
+- Search takes its own full-width row; filter and Sort share the row below.
+- "Showing N of N" and "Per page" are hidden; the page buttons stay at the bottom.
+- Page tabs and summary tiles that would push the list down are hidden.
+- A filter offered beside a preview is also offered on the full view (chips), so closing the preview never leaves a hidden filter.
+
+### The pane, top to bottom
+
+1. Breadcrumb (page, then code) and close.
+2. Hero, exactly 150px tall: picture if the thing has one, status chip, title on one line, a meta line (with category chips for products), and two buttons on the bottom edge: **View full details** (primary), then the one likely next action (New order, Track, Break carton). A next action that is not possible yet stays, disabled, with a tip saying why.
+3. Stat band: four figures. It sits at the same height on every page.
+4. Sections: a heading and a `PaneTable`. The first column heading starts above the row picture. An empty section says so in one line.
+
+The pane is **read only**: no cards, hover actions or links in its rows. The ways out are the two buttons and a linked status chip. The same fact is always shown the same way everywhere (freight not recorded is the icon beside the order total, never a chip).
+
+### Behavior
+
+Click a row, or Enter or Space on it, to open; up and down arrows move through the side list; Escape closes (not while a dialog is open). A name link and the row's own buttons still do their own thing. Below 1100px the pane is the shared bottom `Sheet`. Data that changes while open (a carton opened) is read again: pass `version` to `PreviewHost`.
+
+### Adding a list to this pattern
+
+1. Table rows: `data-qv`, `tabIndex`, `aria-label`.
+2. A `quickViewX` action and a `buildX` returning a `PaneModel`.
+3. `QvList` / `QvRow` for the side list, with the same search attributes as the table rows.
+4. Filter and Sort `SortSelect`s; add the table class to the row type selectors.
+5. Run `node scripts/static-check.mjs`.
 
 ## Collapsible card
 
@@ -97,7 +163,3 @@ Rows of a list share one fixed width for the action button so they line up down 
 
 ### SnoozeButton (decision 248)
 `src/components/SnoozeButton.tsx`. A quiet clock icon (`.snz`, shown on row hover/focus, at the row edge via `RowCard`'s `slot`, the figure and button sliding left on hover) that opens the app-drawn `.rowmenu` of snooze lengths (last used first, remembered in `fs:snooze-days`); in its snoozed form it is an Unsnooze `Button`. On touch, `RowCard`'s `swipe` prop (`SwipeSnooze`) makes the row swipe left to snooze with the last length. `useToast` accepts an `action` (Undo). Used on Home's Reorder soon rows.
-
-**QvList / QvRow** (`src/components/QvList.tsx`, decision 266): the list beside a side pane, on every page that has one. Two headings, then rows of picture, name and detail line, figure and chip. Do not build another list for a pane.
-
-**List row type** (decision 268, end of `globals.css`): title, line beneath and figure are set once for the table rows and the side list together. Add a new list to those selectors; do not restyle one of them on its own.
