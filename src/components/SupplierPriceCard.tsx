@@ -6,7 +6,6 @@ import { ActionForm } from "@/components/ActionForm";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
 import { ButtonIcon } from "@/components/ButtonIcon";
-import { Chip } from "@/components/Chip";
 import { CostInput } from "@/components/CostInput";
 import { useMargin } from "@/components/MarginPricing";
 import { MoreMenu } from "@/components/MoreMenu";
@@ -25,7 +24,7 @@ type Props = {
 /**
  * One supplier price on the product page (decisions 171, 271 and 272): the supplier card from the supplier list, holding only what matters
  * for a price. Unit cost is the big figure, with the margin at that price and the margin choice underneath. The supplier used for margin
- * carries that label; the others have a "Use for margin" button, which saves by itself. Edit cost and Archive are in the overflow menu.
+ * has that button greyed out and labelled "Used for margin"; the others have a "Use for margin" button, which saves by itself. Edit cost and Archive are in the overflow menu.
  */
 export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, name, cost, updated }: Props) {
   const { basis, hint, choose, revert, msrp, currency } = useMargin();
@@ -76,7 +75,7 @@ export function SupplierPriceCard({ productId, priceId, supplierId, photoUrl, na
             <input type="hidden" name="product_id" value={productId} />
             <input type="hidden" name="price_id" value={priceId} />
             {used ? (
-              <Chip tone="good"><span tabIndex={0} data-tip={hint(priceId)}>Used for margin</span></Chip>
+              <Button disabled tip={hint(priceId)}>Used for margin</Button>
             ) : (
               // The margin and the marker change now; the save follows. The card shows what the server says, so it cannot drift.
               <Button disabled={saving} tip={hint(priceId)} onClick={() => { choose(priceId); setSaving(true); marginForm.current?.requestSubmit(); }}>{saving ? "Saving…" : "Use for margin"}</Button>

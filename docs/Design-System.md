@@ -142,7 +142,7 @@ Use `MoreMenu` (records and cards) or `RowMenu` (table rows). Do not build anoth
 
 - The trigger is three horizontal dots (`OverflowDots`, class `ovbtn`): no outline, no fill until hovered or open.
 - Every item is an icon (`ButtonIcon`) and a label, with no fill. A destructive item is red text and icon, still with no fill.
-- Supplier prices on the product page are the supplier card (`SupplierPriceCard`): unit cost large, margin and the margin choice below.
+- Supplier prices on the product page are the supplier card (`SupplierPriceCard`): unit cost large, margin and the margin choice below. The choice is always a secondary button: "Use for margin", or the same button disabled and labelled "Used for margin", never a chip.
 
 ## Home board: tiles that open cards, and pinning
 
