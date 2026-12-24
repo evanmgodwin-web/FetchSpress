@@ -214,3 +214,7 @@ A box that searches as you type and lists results to tick uses `SearchField` (`s
 ## Switches that change one part of a page
 
 A segmented switch for a graph (metric, period, freight) updates it in place: `<Link replace scroll={false}>`, with no `#anchor` in the address (decision 277).
+
+## Dropdown menus stay on screen
+
+The Sort menu lines up with its button's right edge, or with its left edge when that would run off the screen, and scrolls if it is taller than the screen.
