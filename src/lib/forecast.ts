@@ -109,27 +109,28 @@ export function historyBuckets(pays: Paid[], today: string, span: number, group:
   return { buckets, shown: inR.length, outsideCount: outside.length, outsideSum: outside.reduce((n, x) => n + x.amt, 0), oldest: rows.length ? Math.max(...rows.map((x) => x.age)) : 0 };
 }
 
+type CycleOrder = { order_date: string; cycle_started_on?: string | null; production_done_on?: string | null; delivered_on: string | null; status: string };
+/** The day an order's cycle ended: production complete (the first shipping payment), or delivery where there is none (decision 280). */
+export const cycleEnd = (o: { production_done_on?: string | null; delivered_on: string | null }): string | null => o.production_done_on ?? o.delivered_on;
+
 /**
- * Days from the start of the cycle to delivery; counts up to today while the order is open; null when canceled and while Pending
- * (decision 177). The cycle starts on the order date, or, for an order that began Pending, on the day it first left Pending.
+ * Cycle time: days from the start of production to its end (cycleEnd); counts up to today until then; null when canceled and while
+ * Pending (decision 177). The database sets the start and the end from the status and the payments (decision 280).
  */
-export function cycleDays(o: { order_date: string; cycle_started_on?: string | null; delivered_on: string | null; status: string }, today: string): number | null {
-  const start = o.cycle_started_on ?? o.order_date;
-  if (o.delivered_on) return daysBetween(start, o.delivered_on);
+export function cycleDays(o: CycleOrder, today: string): number | null {
   if (o.status === "canceled" || o.status === "pending") return null;
-  return Math.max(0, daysBetween(start, today));
+  return Math.max(0, daysBetween(o.cycle_started_on ?? o.order_date, cycleEnd(o) ?? today));
 }
 export const cycleLabel = (n: number | null): string => (n === null ? "—" : `${n} day${n === 1 ? "" : "s"}`);
 
 /**
- * Average cycle time of a supplier's DELIVERED orders (decision 203). Only orders whose status is Delivered and that have a
- * delivered date count, so the figure does not move until an order is marked delivered; each order's cycle time is its
- * frozen one (start to delivered date). Returns null when there is nothing to average.
+ * Average cycle time of a supplier's FINISHED orders (decisions 203 and 280): those with production complete (shipping paid) or
+ * delivered. An order still running does not move the figure. Returns null when there is nothing to average.
  */
-export function averageCycle(orders: { order_date: string; cycle_started_on?: string | null; delivered_on: string | null; status: string }[]): { days: number; orders: number } | null {
-  const done = orders.filter((o) => o.status === "delivered" && o.delivered_on);
+export function averageCycle(orders: CycleOrder[]): { days: number; orders: number } | null {
+  const done = orders.filter((o) => o.status !== "canceled" && o.status !== "pending" && (o.production_done_on || (o.status === "delivered" && o.delivered_on)));
   if (done.length === 0) return null;
-  const total = done.reduce((sum, o) => sum + (cycleDays(o, o.delivered_on as string) ?? 0), 0);
+  const total = done.reduce((sum, o) => sum + (cycleDays(o, cycleEnd(o) as string) ?? 0), 0);
   return { days: Math.round((total / done.length) * 10) / 10, orders: done.length };
 }
 export const averageCycleLabel = (a: { days: number; orders: number } | null): string => (a === null ? "—" : `${a.days} day${a.days === 1 ? "" : "s"}`);

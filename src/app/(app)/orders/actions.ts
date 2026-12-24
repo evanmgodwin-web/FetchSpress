@@ -1,5 +1,6 @@
 "use server";
 
+import { todayIn } from "@/lib/forecast";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -252,6 +253,24 @@ export async function setOrderDate(formData: FormData): Promise<void> {
   if (order.delivered_on && date > order.delivered_on) return failFields(here, { order_date: "The order date cannot be after the delivery date." });
   const { error } = await supabase.from("orders").update({ order_date: date }).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "The order date"));
+  revalidateOrder(id);
+  return redirect(here);
+}
+
+/** Corrects the day a delivered order arrived (decision 281). It starts as the day the order was marked Delivered. */
+export async function setDeliveredDate(formData: FormData): Promise<void> {
+  const id = orderId(formData);
+  const here = `/orders/${id}`;
+  const date = text(formData, "delivered_on");
+  if (!parseIso(date)) return failFields(here, { delivered_on: "Choose the delivery date." });
+  const { supabase, workspace } = await requireWorkspace();
+  const { data: order } = await supabase.from("orders").select("order_date, status").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  if (!order) return failTo(here, "That order could not be found.");
+  if (order.status !== "delivered") return failTo(here, "Mark the order Delivered first.");
+  if (date > todayIn(workspace.timezone)) return failFields(here, { delivered_on: "The delivery date cannot be in the future." });
+  if (date < order.order_date) return failFields(here, { delivered_on: "The delivery date cannot be before the order date." });
+  const { error } = await supabase.from("orders").update({ delivered_on: date }).eq("id", id);
+  if (error) return failTo(here, friendlyDbError(error, "The delivery date"));
   revalidateOrder(id);
   return redirect(here);
 }

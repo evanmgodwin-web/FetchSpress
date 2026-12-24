@@ -64,12 +64,12 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
   const [photos, history, deliveredRes, spendRes, pricesRes] = await Promise.all([
     supplierPhotoUrls(supabase, ws, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }]),
     loadOrdersPage(supabase, ws, { supplierId: id, limit: ORDER_LIMIT }),
-    supabase.from("orders").select("order_date, cycle_started_on, delivered_on, status").eq("workspace_id", ws).eq("supplier_id", id).eq("status", "delivered").not("delivered_on", "is", null).limit(5000),
+    supabase.from("orders").select("order_date, cycle_started_on, production_done_on, delivered_on, status").eq("workspace_id", ws).eq("supplier_id", id).or("status.eq.delivered,production_done_on.not.is.null").limit(5000),
     supabase.rpc("supplier_spend", { p_workspace: ws, p_supplier_ids: [id] }),
     supabase.from("supplier_products").select("id, product_id, current_unit_cost").eq("workspace_id", ws).eq("supplier_id", id).is("archived_at", null).limit(1000),
   ]);
   const photoUrl = photos.get(supplier.id) ?? null;
-  const avgCycle = averageCycle((deliveredRes.data ?? []) as { order_date: string; cycle_started_on: string | null; delivered_on: string | null; status: string }[]);
+  const avgCycle = averageCycle((deliveredRes.data ?? []) as { order_date: string; cycle_started_on: string | null; production_done_on: string | null; delivered_on: string | null; status: string }[]);
   const spent = spendRes.error ? null : Number(((spendRes.data ?? []) as { spend: number | string }[])[0]?.spend ?? 0);
 
   // The price book: this supplier's current prices, with each product, when it was last ordered from them and anyone cheaper.

@@ -37,7 +37,7 @@ export const dynamic = "force-dynamic";
 
 type OrderRow = {
   id: string; order_number: string; order_date: string; status: OrderStatus; supplier_id: string; tracking_url: string | null;
-  supplier_invoice_number: string | null; production_days: number; production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null; cycle_time_days: number | null;
+  supplier_invoice_number: string | null; production_days: number; production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null; production_done_on: string | null; cycle_time_days: number | null;
 };
 type LineRow = { id: string; product_id: string; product_name_snapshot: string; sku_snapshot: string; quantity: number; unit_cost: number | string };
 type PaymentRow = { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null; void_reason: string | null; confirmation_number: string | null };
@@ -45,7 +45,7 @@ type FreightRow = { id: string; method: string | null; amount: number | string }
 type DocRow = { id: string; storage_path: string; original_name: string; size_bytes: number; created_at: string; document_type: string | null };
 type AuditRow = { id: string; action: string; occurred_at: string; previous_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null };
 const AUDIT_LABEL: Record<string, string> = {
-  production_days_change: "Production days changed", order_date_change: "Order date changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
+  production_days_change: "Production days changed", order_date_change: "Order date changed", delivery_date_change: "Delivery date changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
   order_line_changed: "Line changed", freight_adjustment: "Freight adjusted", payment_void: "Payment voided", order_line_added: "Line added", order_line_removed: "Line removed",
 };
 const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
@@ -58,7 +58,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const ws = workspace.id;
   const cur = workspace.currency;
 
-  const orderRes = await supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, supplier_invoice_number, production_days, production_ends_on, delivered_on, cycle_started_on, cycle_time_days").eq("workspace_id", ws).eq("id", id).maybeSingle();
+  const orderRes = await supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, supplier_invoice_number, production_days, production_ends_on, delivered_on, cycle_started_on, production_done_on, cycle_time_days").eq("workspace_id", ws).eq("id", id).maybeSingle();
   if (orderRes.error) throw new Error(orderRes.error.message);
   const order = orderRes.data as OrderRow | null;
   if (!order) notFound();
@@ -102,7 +102,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const history = (auditRes.error ? [] : (auditRes.data ?? [])) as AuditRow[];
   const today = todayIn(workspace.timezone);
   const ready = readyInfo(order.status, order.production_ends_on, today);
-  const cycle = cycleDays({ order_date: order.order_date, cycle_started_on: order.cycle_started_on, delivered_on: order.delivered_on, status: order.status }, today);
+  const cycle = cycleDays({ order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status }, today);
   const locked = payments.some((p) => !p.voided_at);
 
   const totals = orderTotals(lines, freight, payments);
@@ -170,6 +170,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
         <PageSection kind="order" id="details" anchor="sec-details" heading="Details" summary={ready?.state === "overdue" || ready?.state === "soon" ? readyText(ready) : "Dates, invoice, tracking"}>
           <dl className="factgrid ie-kv">
             <div><InlineEdit label="Order date" action="orders.setOrderDate" success="Order date saved" hidden={{ order_id: order.id }} field={<DatePicker name="order_date" defaultValue={order.order_date} today={today} />}>{fmtDate(order.order_date)}</InlineEdit></div>
+            {order.status === "delivered" && order.delivered_on && <div><InlineEdit label="Delivered on" action="orders.setDeliveredDate" success="Delivery date saved" hidden={{ order_id: order.id }} field={<DatePicker name="delivered_on" defaultValue={order.delivered_on} today={today} />}>{fmtDate(order.delivered_on)}</InlineEdit></div>}
             <div><InlineEdit label="Production days" action="orders.setProductionDays" success="Production days saved" hidden={{ order_id: order.id }} canEdit={editable} field={<input name="production_days" inputMode="numeric" defaultValue={order.production_days} aria-label="Production days" />}>{order.production_days}</InlineEdit></div>
             <div>
               <dt>Estimated ready</dt>
@@ -183,7 +184,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
             <div><InlineEdit label="Supplier invoice number" action="orders.saveInvoice" success="Invoice number saved" hidden={{ order_id: order.id }} field={<input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} aria-label="Supplier invoice number" />}>{order.supplier_invoice_number}</InlineEdit></div>
             <div><InlineEdit label="Tracking URL" action="orders.setTracking" success="Tracking link saved" hidden={{ order_id: order.id }} field={<input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" aria-label="Tracking URL" />}>{order.tracking_url ? <a href={order.tracking_url} target="_blank" rel="noopener noreferrer">{order.tracking_url}</a> : null}</InlineEdit></div>
           </dl>
-          <p className="muted small" style={{ margin: "10px 0 0" }}>{order.delivered_on ? `Cycle time ${cycleLabel(cycle)}, frozen at delivery. ` : cycle !== null ? "Cycle time counts daily until delivered. " : ""}Weekends are skipped; holidays are not. The balance due is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
+          <p className="muted small" style={{ margin: "10px 0 0" }}>{cycle === null ? "" : order.production_done_on ? `Cycle time ${cycleLabel(cycle)}, to the shipping payment on ${fmtDate(order.production_done_on)}. ` : order.delivered_on ? `Cycle time ${cycleLabel(cycle)}, frozen at delivery. ` : "Cycle time counts daily until shipping is paid. "}Weekends are skipped; holidays are not. The balance due is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
         </PageSection>
 
         <PageSection kind="order" id="products" anchor="sec-products" heading="Products" summary={plural(lines.length, "product")}
