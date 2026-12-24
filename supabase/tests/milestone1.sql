@@ -352,6 +352,7 @@ select tap.ok((select delivered_on is null and cycle_time_days is null from publ
 select tap.affects($q$update public.orders set status = 'delivered', order_date = (now() at time zone 'America/Chicago')::date where id = current_setting('tap.a_order')::uuid$q$, 1, 'order delivered on its order date');
 select tap.ok((select cycle_time_days = 0 from public.orders where id = current_setting('tap.a_order')::uuid), 'same-day delivery has a cycle time of 0 days');
 \echo '== cycle time from payments (decision 280)'
+select tap.login('11111111-1111-4111-8111-111111111111');
 select set_config('tap.hist', public.create_order((select supplier_id from public.orders where id = current_setting('tap.a_order')::uuid), date '2026-11-29', 10,
   jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.a_p_gen'), 'quantity', 1, 'unit_cost', '8.00')), '[]'::jsonb, null, null, 'pending')::text, false);
 select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (current_setting('tap.ws_a')::uuid, current_setting('tap.hist')::uuid, 'deposit', 4, date '2026-11-29')$q$, 1, 'a backdated deposit');
@@ -363,6 +364,7 @@ select tap.ok((select production_done_on = date '2026-12-13' and cycle_time_days
 select tap.ok((select cycle_days = 14 from public.orders_list where id = current_setting('tap.hist')::uuid), 'the Orders list agrees');
 select tap.affects($q$update public.payments set void_reason = 'typo' where order_id = current_setting('tap.hist')::uuid and type = 'shipping'$q$, 1, 'the shipping payment is voided');
 select tap.ok((select production_done_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'voiding it reopens the cycle');
+select tap.logout();
 
 select tap.throws($q$update public.audit_events set action = 'edited'$q$, '23001', 'audit events cannot be edited');
 select tap.throws($q$delete from public.audit_events$q$, '23001', 'audit events cannot be deleted');
