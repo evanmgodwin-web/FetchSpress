@@ -1892,3 +1892,4 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 .filedrop p{margin:0}
 @media(hover:none){.filedrop .fdor{display:none}}
 .ch-paid{fill:var(--accent);pointer-events:none}
+.filedrop>.fun{align-self:stretch;margin:0}

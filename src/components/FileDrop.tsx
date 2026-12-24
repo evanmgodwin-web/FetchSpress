@@ -6,7 +6,8 @@ import { useRef, useState, type DragEvent, type ReactNode } from "react";
  * Add documents by dragging them in or with the file browser (decision 279; registered in docs/Design-System.md). The caller checks
  * each file's type and size, so a dropped file and a browsed one follow the same rules.
  */
-export function FileDrop({ accept, label, hint, disabled, onFiles }: { accept: string; label: ReactNode; hint: ReactNode; disabled?: boolean; onFiles: (files: File[]) => void }) {
+export function FileDrop({ accept, label, hint, busy, onFiles }: { accept: string; label: ReactNode; hint: ReactNode; /** The loading animation while files upload; it takes the place of the button and text, inside the area. */ busy?: ReactNode; onFiles: (files: File[]) => void }) {
+  const disabled = !!busy; // nothing more is taken while uploading
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
@@ -23,9 +24,11 @@ export function FileDrop({ accept, label, hint, disabled, onFiles }: { accept: s
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={(e) => { if (!carriesFiles(e)) return; e.preventDefault(); setOver(false); give(e.dataTransfer.files); }}>
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => give(e.target.files)} />
-      <button type="button" disabled={disabled} onClick={() => input.current?.click()}>{label}</button>
-      <span className="muted small fdor">{over ? "Drop to add" : "or drag files here"}</span>
-      <p className="muted small">{hint}</p>
+      {busy ?? (<>
+        <button type="button" onClick={() => input.current?.click()}>{label}</button>
+        <span className="muted small fdor">{over ? "Drop to add" : "or drag files here"}</span>
+        <p className="muted small">{hint}</p>
+      </>)}
     </div>
   );
 }
