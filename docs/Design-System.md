@@ -221,4 +221,4 @@ The Sort menu lines up with its button's right edge, or with its left edge when 
 
 ## Adding documents
 
-Use `FileDrop` (`src/components/FileDrop.tsx`): a dashed area with three centred rows: the button, then "or drag files here" (hidden on touch screens), then the allowed types (decision 279).
+Use `FileDrop` (`src/components/FileDrop.tsx`): a dashed area with three centred rows: the button, then "or drag files here" (hidden on touch screens), then the allowed types (decision 279). While files upload, the loading animation takes the place of those rows inside the area (`busy`).

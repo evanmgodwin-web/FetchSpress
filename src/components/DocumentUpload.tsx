@@ -69,8 +69,7 @@ export function DocumentUpload({ workspaceId, onUploaded, withType = true, butto
           {DOCUMENT_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
         </select>
       </label>}
-      <FileDrop accept={DOC_ACCEPT} disabled={busy} label={busy ? "Uploading…" : buttonLabel} hint="PDF, image, spreadsheet, Word or text file, up to 25 MB." onFiles={add} />
-      {busy && <FunLoader kind="upload" label={stage} compact />}
+      <FileDrop accept={DOC_ACCEPT} busy={busy ? <FunLoader kind="upload" label={stage} compact /> : undefined} label={buttonLabel} hint="PDF, image, spreadsheet, Word or text file, up to 25 MB." onFiles={add} />
       {message && <p className="alert" role="alert" style={{ margin: "8px 0 0" }}>{message}</p>}
     </div>
   );
