@@ -22,6 +22,8 @@ import { DataTable } from "@/components/DataTable";
 import { StatTile, StatTiles } from "@/components/StatTile";
 import { isCovered, loadOnOrder } from "@/lib/onOrder";
 import { OnOrderChip } from "@/components/OnOrderChip";
+import { ClampName } from "@/components/ClampName";
+import { InventoryQuickView } from "@/components/InventoryQuickView";
 import { todayIn } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
@@ -95,7 +97,8 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
       {totalAll === 0 ? (
         <div className="empty">No products yet.</div>
       ) : (
-        <DataTable kind="list" id="invlist" wrapClassName="invwrap" className="invtable">
+        <div id="viewroot">
+        <DataTable kind="list" id="invlist" wrapClassName="invwrap" className="invtable qvrows">
             <thead><tr>{th("Product", "name")}{th("In stock", "cartons", "num")}<th>Status</th><th className="num"><span className="sr">Actions</span></th></tr></thead>
             <tbody>
               {products.map((p) => {
@@ -103,9 +106,9 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
                 const n = lv?.cartons_on_hand ?? 0;
                 const flag = lv?.stock_status === "reorder" || lv?.stock_status === "out";
                 return (
-                  <tr key={p.id} className={flag ? "flag" : undefined} {...searchAttrs(searchText(p.name, p.sku), q)}>
+                  <tr key={p.id} className={flag ? "flag" : undefined} data-qv={p.id} tabIndex={0} aria-label={`Preview ${p.name}`} {...searchAttrs(searchText(p.name, p.sku), q)}>
                     <td><div className="who">{images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}<span><b><Link href={`/catalogue/${p.id}`} className="rowlink">{p.name}</Link></b><span className="mono muted small">{p.sku}</span></span></div></td>
-                    <td className="num"><CartonCount productId={p.id} productName={p.name} cartons={n} hasHistory={!!lv && lv.stock_status !== "none"} /></td>
+                    <td className="num"><div data-qv-ignore><CartonCount productId={p.id} productName={p.name} cartons={n} hasHistory={!!lv && lv.stock_status !== "none"} /></div></td>
                     <td>
                       {!lv || lv.stock_status === "none" ? <Chip>No stock recorded</Chip>
                         : lv.stock_status === "out" ? (isCovered(oo.covered.get(p.id)) ? <OnOrderChip o={oo.covered.get(p.id)!} out /> : <Chip tone="bad">Out of stock · reorder</Chip>)
@@ -123,10 +126,28 @@ async function InventoryPage({ searchParams }: { searchParams: Promise<{ q?: str
               })}
             </tbody>
           </DataTable>
+          {/* Shown instead of the table while a product is open on a wide screen (decision 264): compact preview rows. */}
+          <div className="qvlist" aria-label="Products">
+            {products.map((p) => {
+              const lv = levels.get(p.id);
+              const low = lv?.stock_status === "reorder" || lv?.stock_status === "out";
+              const on = oo.covered.get(p.id);
+              return (
+                <div key={p.id} className="qvitem" data-qv={p.id} tabIndex={0} aria-label={`Preview ${p.name}`} {...searchAttrs(searchText(p.name, p.sku), q)}>
+                  {images.get(p.id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(p.id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={p.name} />}
+                  <span className="qvtext"><ClampName name={p.name} />
+                    <span className="qvsub"><span className="mono muted small">{p.sku} · <span className={low ? "qvlow" : undefined}>{lv?.cartons_on_hand ?? 0} on hand</span></span>{low && lv ? (isCovered(on) ? <OnOrderChip o={on} out={lv.stock_status === "out"} bare /> : <Chip tone="bad">{lv.stock_status === "out" ? "Out of stock · reorder" : "Reorder"}</Chip>) : null}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
       {totalAll > 0 && products.length === 0 && <div className="empty">No products match “{q.trim()}”.</div>}
       <div className="empty" data-live-empty data-hide />
       {totalAll > 0 && <Pagination base="/inventory" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" info={false} />}
+      <InventoryQuickView version={products.map((p) => `${levels.get(p.id)?.cartons_on_hand ?? 0}${levels.get(p.id)?.stock_status ?? ""}`).join()} />
     </div>
   );
 }

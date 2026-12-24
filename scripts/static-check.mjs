@@ -446,6 +446,10 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(home.includes('OrderFigure') && home.includes('Add freight') && home.includes('est. ${fmtDate(tl.date)}'), 'Home order rows use the OrderFigure key figure (decision 254)');
   check(rd('src/app/globals.css').includes('.ofig-big') && rd('src/components/OrderFigure.tsx').includes('ofig-bar'), 'OrderFigure styles exist');
 }
+{
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  check(/PreviewHost root="Inventory"/.test(rd('src/components/InventoryQuickView.tsx')) && /<InventoryQuickView version=/.test(rd('src/app/(app)/inventory/page.tsx')), 'Inventory uses the shared side pane and refreshes it when stock changes (decision 264)');
+}
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 
