@@ -1698,11 +1698,11 @@ a.scard{gap:0;padding:16px 18px 0}
 @media(max-width:600px){.ofig{width:auto;min-width:96px}}
 
 /* The side pane (decision 257): hero, stat band, sections */
-.sp-hero{display:flex;gap:20px;align-items:flex-start;margin:14px 0 18px}
+.sp-hero{display:flex;gap:20px;align-items:flex-start;margin:14px 0 18px;min-height:190px}
 .sp-img{width:150px;height:150px;flex:none;border-radius:18px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center}
 .sp-img img{width:100%;height:100%;object-fit:cover;display:block}.sp-img .avatar{width:64px;height:64px;font-size:26px}
 .sp-ht{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1;align-items:flex-start}
-.sp-ht h2{margin:0;font-family:var(--serif);font-weight:600;font-size:28px;line-height:1.1;overflow-wrap:anywhere}
+.sp-ht h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;font-family:var(--serif);font-weight:600;font-size:28px;line-height:1.1;overflow-wrap:anywhere}
 .sp-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
 .sp-body{display:flex;flex-direction:column;gap:18px}
 .sp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));background:var(--sand);border-radius:16px;overflow:hidden}
@@ -1734,3 +1734,5 @@ a.scard{gap:0;padding:16px 18px 0}
 .statusbtn+.sortbtn{margin-left:0}
 .listpage.qvsplit .statusbtn{display:inline-flex;margin-left:0}
 .listpage.qvsplit .chips[data-has-select]{display:none}
+.listpage.qvsplit .statusbtn,.listpage.qvsplit .sortbtn{flex:1 1 0;min-width:0;justify-content:flex-start}
+.listpage.qvsplit .statusbtn svg,.listpage.qvsplit .sortbtn svg{margin-left:auto}

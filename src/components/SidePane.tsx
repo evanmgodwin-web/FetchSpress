@@ -102,8 +102,7 @@ export function PaneTable({ cols, rows, leading = false }: { cols: PaneCol[]; le
   return (
     <div className="sp-tbl" role="table">
       <div className="sp-th" role="row" style={{ gridTemplateColumns: tpl }}>
-        {leading && <span />}
-        {cols.map((c) => <span key={c.label} className={c.num ? "num" : undefined} role="columnheader">{c.label}</span>)}
+        {cols.map((c, i) => <span key={c.label} className={c.num ? "num" : undefined} role="columnheader" style={leading && i === 0 ? { gridColumn: "1 / span 2" } : undefined}>{c.label}</span>)}
       </div>
       {rows.map((r) => (
         <div key={r.key} className="sp-tr" role="row" style={{ gridTemplateColumns: tpl }}>
