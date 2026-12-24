@@ -354,6 +354,11 @@ select tap.affects($q$update public.orders set status = 'shipped' where id = cur
 select tap.ok((select delivered_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.a_order')::uuid), 'leaving Delivered clears the delivery date and cycle time');
 select tap.affects($q$update public.orders set status = 'delivered', order_date = (now() at time zone 'America/Chicago')::date where id = current_setting('tap.a_order')::uuid$q$, 1, 'order delivered on its order date');
 select tap.ok((select cycle_time_days = 0 from public.orders where id = current_setting('tap.a_order')::uuid), 'same-day delivery has a cycle time of 0 days');
+\echo '== order notes (decision 288)'
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.affects($q$update public.orders set notes = 'Call before shipping' where id = current_setting('tap.a_order')::uuid$q$, 1, 'the owner adds a note to an order');
+select tap.throws($q$update public.orders set notes = repeat('x', 5001) where id = current_setting('tap.a_order')::uuid$q$, '23514', 'order notes are limited to 5,000 characters');
+select tap.logout();
 \echo '== cycle time from payments (decision 280)'
 select tap.login('11111111-1111-4111-8111-111111111111');
 select set_config('tap.hist', public.create_order((select supplier_id from public.orders where id = current_setting('tap.a_order')::uuid), date '2026-11-29', 10,
