@@ -47,7 +47,7 @@ function buildInventory(d: InventoryQuickViewData, id: string): PaneModel {
               key: o.id,
               leading: <Avatar name={o.supplier} />,
               cells: [
-                <PaneName key="n" mono name={o.number} sub={<>{o.supplier}{o.endsOn ? ` · ready ${fmtDate(o.endsOn)}` : ""}</>} />,
+                <PaneName key="n" mono name={o.number} sub={<>{o.supplier}{o.endsOn ? ` · ships ${fmtDate(o.endsOn)}` : ""}</>} />,
                 <StatusChip key="s" status={o.status as OrderStatus} />,
                 o.qty.toLocaleString("en-US"),
               ],

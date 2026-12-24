@@ -28,7 +28,9 @@ import { OrderStatusSelect } from "@/components/OrderStatusSelect";
 import { RemoveDocumentButton } from "@/components/RemoveDocumentButton";
 import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
 import { addOrderDocument } from "../document-actions";
-import { cycleDays, cycleLabel, readyInfo, readyText, todayIn } from "@/lib/forecast";
+import { loadCycleHistory } from "@/lib/orderData";
+import { orderPace, typicalCycles } from "@/lib/orderBoard";
+import { cycleDays, cycleLabel, productionDays, readyInfo, readyText, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { ArrowUpRight, Button } from "@/components/Button";
 import { RecordPaymentForm } from "./RecordPaymentForm";
@@ -37,7 +39,7 @@ export const dynamic = "force-dynamic";
 
 type OrderRow = {
   id: string; order_number: string; order_date: string; status: OrderStatus; supplier_id: string; tracking_url: string | null;
-  supplier_invoice_number: string | null; production_days: number; production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null; production_done_on: string | null; cycle_time_days: number | null;
+  supplier_invoice_number: string | null; production_days: number; production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null; started_set_on: string | null; ready_set_on: string | null; arrival_set_on: string | null; production_done_on: string | null; cycle_time_days: number | null;
 };
 type LineRow = { id: string; product_id: string; product_name_snapshot: string; sku_snapshot: string; quantity: number; unit_cost: number | string };
 type PaymentRow = { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null; void_reason: string | null; confirmation_number: string | null };
@@ -45,7 +47,7 @@ type FreightRow = { id: string; method: string | null; amount: number | string }
 type DocRow = { id: string; storage_path: string; original_name: string; size_bytes: number; created_at: string; document_type: string | null };
 type AuditRow = { id: string; action: string; occurred_at: string; previous_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null };
 const AUDIT_LABEL: Record<string, string> = {
-  production_days_change: "Production days changed", order_date_change: "Order date changed", delivery_date_change: "Delivery date changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
+  production_days_change: "Production days changed", order_date_change: "Order date changed", delivery_date_change: "Delivery date changed", cycle_dates_change: "Order dates changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
   order_line_changed: "Line changed", freight_adjustment: "Freight adjusted", payment_void: "Payment voided", order_line_added: "Line added", order_line_removed: "Line removed",
 };
 const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
@@ -58,7 +60,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const ws = workspace.id;
   const cur = workspace.currency;
 
-  const orderRes = await supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, supplier_invoice_number, production_days, production_ends_on, delivered_on, cycle_started_on, production_done_on, cycle_time_days").eq("workspace_id", ws).eq("id", id).maybeSingle();
+  const orderRes = await supabase.from("orders").select("id, order_number, order_date, status, supplier_id, tracking_url, supplier_invoice_number, production_days, production_ends_on, delivered_on, cycle_started_on, production_done_on, cycle_time_days, started_set_on, ready_set_on, arrival_set_on").eq("workspace_id", ws).eq("id", id).maybeSingle();
   if (orderRes.error) throw new Error(orderRes.error.message);
   const order = orderRes.data as OrderRow | null;
   if (!order) notFound();
@@ -103,6 +105,16 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const today = todayIn(workspace.timezone);
   const ready = readyInfo(order.status, order.production_ends_on, today);
   const cycle = cycleDays({ order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status }, today);
+  const dates = { order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status };
+  const made = productionDays(dates, today);
+  const typical = typicalCycles(await loadCycleHistory(supabase, ws));
+  const arrival = orderPace(order, today, typical.bySupplier.get(order.supplier_id) ?? typical.workspace).arrival;
+  const started = !["pending", "canceled"].includes(order.status);
+  /** A date the user can correct; clearing it goes back to the worked-out one (decision 287). */
+  const cycleDate = (label: string, kind: "started" | "ready" | "arrival", value: string | null, entered: string | null) => (
+    <div><InlineEdit label={label} action="orders.setCycleDate" success={`${label} saved`} hidden={{ order_id: order.id, kind, was: value ?? "" }} canEdit={started}
+      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}</> : null}</InlineEdit></div>
+  );
   const locked = payments.some((p) => !p.voided_at);
 
   const totals = orderTotals(lines, freight, payments);
@@ -119,7 +131,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
 
   const head = orderHeader({
     number: order.order_number, status: order.status, currency: cur0, total: totals.grand, balance: totals.net,
-    freightRecorded: totals.basis !== "unrecorded", estimatedOn: order.status === "pending" ? null : order.production_ends_on, deliveredOn: order.delivered_on, lineCount: lines.length,
+    freightRecorded: totals.basis !== "unrecorded", estimatedOn: arrival, deliveredOn: order.delivered_on, lineCount: lines.length,
   });
   const canceled = order.status === "canceled";
   const toReceive = order.status === "delivered" && !receipt;
@@ -127,7 +139,9 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const model: PaneModel = {
     ...head,
     meta: <><Link href={`/suppliers/${order.supplier_id}`}>{supplierName}</Link> · ordered {fmtDate(order.order_date)}</>,
-    stats: [...head.stats, { label: "Cycle time", value: cycle === null ? "—" : <span style={{ fontSize: 17 }}>{cycleLabel(cycle)}</span> }],
+    stats: [...head.stats,
+      { label: "Production time", value: <span style={{ fontSize: 17 }}>{cycleLabel(made)}</span> },
+      { label: "Cycle time", value: <span style={{ fontSize: 17 }}>{cycleLabel(cycle)}</span> }],
     actions: <>
       {toReceive ? <Link className="btn primary" href={`/orders/${order.id}/receive`}><ButtonIcon name="receive" />Receive Inventory</Link>
         : owes ? <OpenDialogButton dialog="pay" variant="primary">Record payment</OpenDialogButton> : null}
@@ -170,21 +184,24 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
         <PageSection kind="order" id="details" anchor="sec-details" heading="Details" summary={ready?.state === "overdue" || ready?.state === "soon" ? readyText(ready) : "Dates, invoice, tracking"}>
           <dl className="factgrid ie-kv">
             <div><InlineEdit label="Order date" action="orders.setOrderDate" success="Order date saved" hidden={{ order_id: order.id }} field={<DatePicker name="order_date" defaultValue={order.order_date} today={today} />}>{fmtDate(order.order_date)}</InlineEdit></div>
-            {order.status === "delivered" && order.delivered_on && <div><InlineEdit label="Delivered on" action="orders.setDeliveredDate" success="Delivery date saved" hidden={{ order_id: order.id }} field={<DatePicker name="delivered_on" defaultValue={order.delivered_on} today={today} />}>{fmtDate(order.delivered_on)}</InlineEdit></div>}
+            {cycleDate("Production started", "started", started ? order.cycle_started_on : null, order.started_set_on)}
             <div><InlineEdit label="Production days" action="orders.setProductionDays" success="Production days saved" hidden={{ order_id: order.id }} canEdit={editable} field={<input name="production_days" inputMode="numeric" defaultValue={order.production_days} aria-label="Production days" />}>{order.production_days}</InlineEdit></div>
             <div>
-              <dt>Estimated ready</dt>
+              <dt>Estimated ship date</dt>
               <dd>{order.status === "pending" ? <span className="muted">Set when the order leaves Pending</span> : fmtDate(order.production_ends_on)}
-                {ready && <div>{ready.state === "overdue" ? <Chip tone="bad">{readyText(ready)}</Chip> : ready.state === "soon" ? <Chip tone="warn">{readyText(ready)}</Chip> : ready.state === "ok" ? <Chip tone="info">{ready.left} business days left</Chip> : null}</div>}
+                {ready && !order.production_done_on && <div>{ready.state === "overdue" ? <Chip tone="bad">{readyText(ready)}</Chip> : ready.state === "soon" ? <Chip tone="warn">{readyText(ready)}</Chip> : ready.state === "ok" ? <Chip tone="info">{ready.left} business days left</Chip> : null}</div>}
               </dd>
             </div>
+            {cycleDate("Ready to ship", "ready", started ? order.production_done_on : null, order.ready_set_on)}
+            {cycleDate("Estimated arrival", "arrival", started ? (order.arrival_set_on ?? arrival) : null, order.arrival_set_on)}
+            {order.status === "delivered" && order.delivered_on && <div><InlineEdit label="Delivered on" action="orders.setDeliveredDate" success="Delivery date saved" hidden={{ order_id: order.id }} field={<DatePicker name="delivered_on" defaultValue={order.delivered_on} today={today} />}>{fmtDate(order.delivered_on)}</InlineEdit></div>}
             <div>
               <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? (order.status === "pending" ? <><b>{money(dueLeft, cur0)}</b> <span className="muted">(date set when the order leaves Pending)</span></> : <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</>) : "No product balance outstanding"}</dd>
             </div>
             <div><InlineEdit label="Supplier invoice number" action="orders.saveInvoice" success="Invoice number saved" hidden={{ order_id: order.id }} field={<input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} aria-label="Supplier invoice number" />}>{order.supplier_invoice_number}</InlineEdit></div>
             <div><InlineEdit label="Tracking URL" action="orders.setTracking" success="Tracking link saved" hidden={{ order_id: order.id }} field={<input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" aria-label="Tracking URL" />}>{order.tracking_url ? <a href={order.tracking_url} target="_blank" rel="noopener noreferrer">{order.tracking_url}</a> : null}</InlineEdit></div>
           </dl>
-          <p className="muted small" style={{ margin: "10px 0 0" }}>{cycle === null ? "" : order.production_done_on ? `Cycle time ${cycleLabel(cycle)}, to the shipping payment on ${fmtDate(order.production_done_on)}. ` : order.delivered_on ? `Cycle time ${cycleLabel(cycle)}, frozen at delivery. ` : "Cycle time counts daily until shipping is paid. "}Weekends are skipped; holidays are not. The balance due is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
+          <p className="muted small" style={{ margin: "10px 0 0" }}>Production time runs from the deposit (or the day the order went into production) until the order is ready to ship (the shipping payment). Cycle time runs from the same start to delivery. Weekends are skipped in business-day estimates; holidays are not. The balance due is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
         </PageSection>
 
         <PageSection kind="order" id="products" anchor="sec-products" heading="Products" summary={plural(lines.length, "product")}

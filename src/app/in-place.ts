@@ -22,7 +22,7 @@ const REGISTRY: Record<string, Act> = {
   "orders.setTracking": orders.setTracking, "orders.recordPayment": orders.recordPayment, "orders.voidPayment": orders.voidPayment,
   "orders.addFreight": orders.addFreight, "orders.setProductionDays": orders.setProductionDays,
   "orders.saveCharge": orders.saveCharge,
-  "orders.removeCharge": orders.removeCharge, "orders.saveInvoice": orders.saveInvoice, "orders.setOrderDate": orders.setOrderDate, "orders.setDeliveredDate": orders.setDeliveredDate, "orders.receiveInventory": orders.receiveInventory,
+  "orders.removeCharge": orders.removeCharge, "orders.saveInvoice": orders.saveInvoice, "orders.setOrderDate": orders.setOrderDate, "orders.setDeliveredDate": orders.setDeliveredDate, "orders.setCycleDate": orders.setCycleDate, "orders.receiveInventory": orders.receiveInventory,
   "catalogue.addSupplierPrice": catalogue.addSupplierPrice, "catalogue.addPriceBookEntry": catalogue.addPriceBookEntry, "catalogue.saveSupplierPrice": catalogue.saveSupplierPrice,
   "catalogue.setSupplierMargin": catalogue.setSupplierMargin, "catalogue.reactivateSupplierPrice": catalogue.reactivateSupplierPrice,
   "catalogue.archiveSupplierPrice": catalogue.archiveSupplierPrice,

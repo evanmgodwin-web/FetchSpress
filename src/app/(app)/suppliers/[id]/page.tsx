@@ -157,7 +157,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
 
   const orderRows: FoldRow[] = history.orders.map((o) => {
     const balance = o.status === "canceled" ? "—" : `${money(Math.abs(o.totals.net), cur)}${o.totals.net < 0 ? " credit" : ""}`;
-    const when = o.status === "delivered" && o.delivered_on ? `delivered ${fmtDate(o.delivered_on)}` : o.production_ends_on && o.status !== "pending" && o.status !== "canceled" ? `ready ${fmtDate(o.production_ends_on)}` : null;
+    const when = o.status === "delivered" && o.delivered_on ? `delivered ${fmtDate(o.delivered_on)}` : o.production_ends_on && o.status !== "pending" && o.status !== "canceled" ? `ships ${fmtDate(o.production_ends_on)}` : null;
     return {
       id: o.id,
       search: searchText(o.order_number, o.status.replace(/_/g, " "), o.order_date, fmtDate(o.order_date)),
