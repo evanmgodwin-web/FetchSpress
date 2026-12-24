@@ -27,8 +27,9 @@ export function draftListings(rows: SaleRow[], saved: Listing[], products: { id:
       l = {
         id: old?.id ?? key, listing_id: r.listing_id, variation: r.variation, title: r.title || old?.title || "", sku,
         product_id: old?.product_id ?? found, matched_by: found ? "sku" : old?.matched_by ?? null,
-        pieces_per_sale: old?.pieces_per_sale ?? 1, ignored: old?.ignored ?? false, sold: 0, revenue: 0, ...choices[key],
+        pieces_per_sale: old?.pieces_per_sale ?? 1, ignored: old?.ignored ?? false, sold: 0, revenue: 0,
       };
+      Object.assign(l, choices[key]);
       out.set(key, l);
     }
     l.sold += r.quantity;
