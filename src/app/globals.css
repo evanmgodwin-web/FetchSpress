@@ -1808,6 +1808,7 @@ a.scard{gap:0;padding:16px 18px 0}
 .moremenu{position:relative}
 .moremenu-list{position:absolute;left:0;top:100%;margin-top:6px;z-index:20;min-width:180px;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:0 8px 24px rgba(36,48,42,.14)}
 .moremenu-list>button{width:100%;justify-content:flex-start}
+.moremenu-list[hidden]{display:none}
 /* Supplier prices as list rows: the chip column holds the margin label or its button, the last column the menu */
 .qvlist.pricelist .qvfig button{position:relative;z-index:1}
 .qvlist.pricelist .qvfig>b{display:inline-flex;align-items:center;gap:4px}
