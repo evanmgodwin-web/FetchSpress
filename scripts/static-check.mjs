@@ -259,7 +259,7 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   // supplier price card (its Cancel leaves the typed value in the box) are left out on purpose.
   const guardedForms = [
     ['src/components/SupplierForm.tsx', 1], ['src/app/(app)/orders/[id]/receive/page.tsx', 1], ['src/components/InlineEdit.tsx', 1], ['src/components/CartonCount.tsx', 1],
-    ['src/app/(app)/catalogue/[id]/page.tsx', 1], ['src/app/(app)/catalogue/categories/page.tsx', 4], ['src/app/(app)/orders/[id]/page.tsx', 3], ['src/app/(app)/orders/[id]/RecordPaymentForm.tsx', 1], ['src/app/(app)/workspace/page.tsx', 2],
+    ['src/app/(app)/catalogue/[id]/page.tsx', 1], ['src/app/(app)/catalogue/categories/page.tsx', 4], ['src/app/(app)/orders/[id]/page.tsx', 2], ['src/app/(app)/orders/[id]/RecordPaymentForm.tsx', 1], ['src/app/(app)/workspace/page.tsx', 2],
   ];
   for (const [f, n] of guardedForms) {
     check((src(f).match(/<ActionForm[^>]*\bguard\b/g) || []).length >= n, `${f} has ${n} ActionForm${n > 1 ? 's' : ''} with the unsaved-changes guard on`);
@@ -277,8 +277,8 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   }
   check(!/className="note">Changing supplier/.test(src('src/components/NewOrderForm.tsx')), 'New order does not show the supplier-change notice inline');
   check(!/Remove this document from the order\?<\/span>/.test(src('src/components/RemoveDocumentButton.tsx')), 'Remove document does not ask inline');
-  // Only the shared pieces draw their own <dialog>: the confirmation, the unsaved-changes warning, and the add-a-supplier-price form.
-  const dialogOwners = new Set(['src/components/ConfirmDialog.tsx', 'src/components/UnsavedGuard.tsx', 'src/components/AddSupplierPriceDialog.tsx']);
+  // Only the shared pieces draw their own <dialog>: the confirmation, the unsaved-changes warning, the add-a-supplier-price form and FormDialog (decision 274).
+  const dialogOwners = new Set(['src/components/ConfirmDialog.tsx', 'src/components/UnsavedGuard.tsx', 'src/components/AddSupplierPriceDialog.tsx', 'src/components/FormDialog.tsx']);
   const stray = [];
   const walk = (d) => { for (const e of readdirSync(join(root, d), { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk(p); else if (/\.tsx$/.test(e.name) && /<dialog\b/.test(src(p)) && !dialogOwners.has(p)) stray.push(p); } };
   walk('src');
@@ -507,6 +507,15 @@ check(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8').includes('.m
   check(css.includes('.moremenu-list>button.danger{background:transparent'), 'overflow menu items have no fill, delete included');
 }
 
+{
+  // The order page is a record page like the product page (docs/Design-System.md, decision 274).
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  const page = rd('src/app/(app)/orders/[id]/page.tsx');
+  check(['<PaneHero', '<PaneStats', '<PaneCrumbs', '<SectionTabs', '<PageSection', '<QvList '].every((x) => page.includes(x)), 'the order page is built from the pane parts, tabs, sections and list rows');
+  check(page.includes('orderHeader(') && rd('src/components/OrderQuickView.tsx').includes('orderHeader('), 'the order page and preview share one header');
+  check(page.indexOf('id="freight"') < page.indexOf('id="payments"'), 'Freight sits above Payments');
+  check(rd('src/components/DatePicker.tsx').includes('closest("dialog")'), 'the date picker opens inside a pop-up form, not behind it');
+}
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);

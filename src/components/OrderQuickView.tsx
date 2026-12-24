@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { ArrowUpRight, Button } from "@/components/Button";
-import { StatusChip } from "@/components/Chip";
-import { FreightIcon } from "@/components/FreightIcon";
 import { PreviewHost } from "@/components/PreviewHost";
 import { PaneName, PaneTable, type PaneModel } from "@/components/SidePane";
 import { quickViewOrder } from "@/app/(app)/orders/quick-view-actions";
-import { fmtDate, money, type OrderStatus } from "@/lib/format";
+import { fmtDate, money } from "@/lib/format";
+import { orderHeader } from "@/components/orderHeader";
 import type { OrderQuickViewData } from "@/lib/orderQuickView";
 
 const PAY_LABEL: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
@@ -16,13 +15,8 @@ const PAY_LABEL: Record<string, string> = { deposit: "Deposit", balance: "Balanc
 /** The Orders preview (decision 258): describes an order to the shared side pane. */
 function buildOrder(d: OrderQuickViewData, id: string): PaneModel {
   const cur = (n: number) => money(n, d.currency);
-  const canceled = d.status === "canceled";
-  const done = d.status === "delivered";
   return {
-    code: d.number,
-    chip: <StatusChip status={d.status as OrderStatus} />,
-    kind: "order",
-    title: d.number,
+    ...orderHeader({ number: d.number, status: d.status, currency: d.currency, total: d.total, balance: d.balance, freightRecorded: d.freight !== "unrecorded", estimatedOn: d.estimatedOn, deliveredOn: d.deliveredOn, lineCount: d.lineCount }),
     meta: <>{d.supplier} · ordered {fmtDate(d.orderDate)}</>,
     actions: <>
       <Link className="btn primary" href={`/orders/${id}`}>View full details</Link>
@@ -30,12 +24,6 @@ function buildOrder(d: OrderQuickViewData, id: string): PaneModel {
         ? <Button href={d.trackingUrl} external icon={<ArrowUpRight />} aria-label={`Track ${d.number} (opens in a new tab)`}>Track</Button>
         : <Button href="#" disabled icon={<ArrowUpRight />} tip="Add a tracking URL on the order page" aria-label={`Track ${d.number} (no tracking URL yet)`}>Track</Button>}
     </>,
-    stats: [
-      { label: "Total", value: <span className="amt">{cur(d.total)}{d.freight === "unrecorded" && !canceled && <FreightIcon />}</span> },
-      { label: "Balance", value: canceled ? "—" : d.balance < 0 ? `${cur(-d.balance)} credit` : d.balance === 0 ? "Paid in full" : cur(d.balance), tone: canceled ? undefined : d.balance > 0 ? "bad" : "good" },
-      { label: done ? "Delivered" : "Est. completion", value: <span style={{ fontSize: 17 }}>{done ? (d.deliveredOn ? fmtDate(d.deliveredOn) : "—") : d.estimatedOn ? fmtDate(d.estimatedOn) : "—"}</span> },
-      { label: "Products", value: d.lineCount },
-    ],
     sections: [
       {
         id: "products",

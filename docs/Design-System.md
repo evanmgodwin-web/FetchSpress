@@ -138,6 +138,8 @@ A record's own page is the side pane, grown. Build it from the same parts, never
 
 On a record page, sections are separated by a faint line (`--line` at half opacity) with 28px above it and 24px below (decision 273). The side pane keeps its tighter spacing.
 
+The order page (decision 274) follows the same shape without a picture. Forms that add or change a row open in a pop-up (`FormDialog`), never inline, and a row's other actions are under its ellipsis. Keep dialogs outside collapsible sections.
+
 ## Overflow menus (decision 272)
 
 Use `MoreMenu` (records and cards) or `RowMenu` (table rows). Do not build another.
