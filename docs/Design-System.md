@@ -136,7 +136,7 @@ A record's own page is the side pane, grown. Build it from the same parts, never
 - **Buttons:** one primary, the next ones secondary, the rest under `MoreMenu` (see Overflow menus).
 - **Image controls** (add, replace, remove, paste) live on the Edit page only.
 
-On a record page, sections are separated by a faint line (`--line`) with 28px above it and 24px below (decision 273). The side pane keeps its tighter spacing.
+On a record page, sections are separated by a faint line (`--line` at half opacity) with 28px above it and 24px below (decision 273). The side pane keeps its tighter spacing.
 
 ## Overflow menus (decision 272)
 

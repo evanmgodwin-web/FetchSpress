@@ -1843,4 +1843,4 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 .scard.pcost:has(.moremenu-list:not([hidden])){z-index:5}
 /* Record pages: a faint line and more room between sections (decision 273) */
 .ppage .sp-body{gap:0}
-.ppage .sp-sec + .sp-sec{margin-top:28px;border-top:1px solid var(--line);padding-top:24px}
+.ppage .sp-sec + .sp-sec{margin-top:28px;border-top:1px solid color-mix(in srgb,var(--line) 50%,transparent);padding-top:24px}
