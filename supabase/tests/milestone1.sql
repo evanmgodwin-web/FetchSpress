@@ -357,6 +357,8 @@ select tap.ok((select cycle_time_days = 0 from public.orders where id = current_
 \echo '== order notes (decision 288)'
 select tap.login('11111111-1111-4111-8111-111111111111');
 select tap.affects($q$update public.orders set notes = 'Call before shipping' where id = current_setting('tap.a_order')::uuid$q$, 1, 'the owner adds a note to an order');
+select tap.affects($q$update public.orders set notes_important = true where id = current_setting('tap.a_order')::uuid$q$, 1, 'the owner flags the note as important');
+select tap.ok((select bool_and(not notes_important) from public.suppliers) and (select bool_and(not notes_important) from public.products), 'supplier and product notes start unflagged');
 select tap.throws($q$update public.orders set notes = repeat('x', 5001) where id = current_setting('tap.a_order')::uuid$q$, '23514', 'order notes are limited to 5,000 characters');
 select tap.logout();
 \echo '== cycle time from payments (decision 280)'

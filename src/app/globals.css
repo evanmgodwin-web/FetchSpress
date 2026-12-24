@@ -1908,3 +1908,17 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
   .swx-acts{display:flex}
   .tdact button.tdico{display:none}
 }
+
+/* Notes (decision 289): the Important dot on a tab, the editor's tools and the order picker */
+.sectabs .tabdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-left:5px;vertical-align:top}
+.notetools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:6px}
+.noteflag{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer}
+.iefield .noteflag input{width:16px;height:16px;margin:0;accent-color:var(--bad)}
+.sp-badge{display:inline-flex;font-family:var(--font)}
+.notetext a{color:var(--accent);font-weight:600;text-decoration:underline}
+.notepick{position:fixed;z-index:80;overflow-y:auto;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:4px}
+.notepick p{margin:0;padding:10px}
+.notepick button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:auto 1fr;column-gap:8px;width:100%;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13px}
+.notepick button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notepick button small{grid-column:1/-1;color:var(--muted)}
+.notepick button[aria-selected="true"]{background:var(--surface2)}

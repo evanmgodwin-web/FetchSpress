@@ -20,9 +20,9 @@ export function setSectionOpen(kind: string, id: string, open: boolean) {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: { kind, id, open } }));
 }
 
-export function PageSection({ kind, id, anchor, heading, summary, aside, children }: {
+export function PageSection({ kind, id, anchor, heading, badge, summary, aside, children }: {
   kind: string; id: string; /** The element id, when tabs or a link jump to it. */ anchor?: string;
-  heading: string; /** A short note beside the title while closed. */ summary?: ReactNode; aside?: ReactNode; children: ReactNode;
+  heading: string; /** A label right after the title, open or closed. */ badge?: ReactNode; /** A short note beside the title while closed. */ summary?: ReactNode; aside?: ReactNode; children: ReactNode;
 }) {
   const [open, setOpen] = useState(true);
   const body = useId();
@@ -40,6 +40,7 @@ export function PageSection({ kind, id, anchor, heading, summary, aside, childre
             <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
             <span>{heading}</span>
           </button>
+          {badge && <span className="sp-badge">{badge}</span>}
           {!open && summary && <span className="sp-sum">{summary}</span>}
         </h4>
         {open && aside && <span className="sp-aside">{aside}</span>}
