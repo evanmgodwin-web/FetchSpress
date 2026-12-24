@@ -1833,3 +1833,14 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 .scard.pcost .sfoot form{margin:0}
 .scard.pcost .sfoot .btn,.scard.pcost .sfoot button{align-self:flex-start;white-space:nowrap}
 .scard.pcost .spedit{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.scard.pcost .spedit input{flex:1 1 90px;min-width:0}
+/* Supplier price cards hover and open the supplier like the cards on the Suppliers tab; the menu and margin choice stay above that link */
+.scard.pcost{position:relative;transition:border-color .12s,box-shadow .15s,transform .12s}
+.scard.pcost:hover{border-color:var(--accent)}
+:where(html:not([data-look="classic"])) .scard.pcost:hover{box-shadow:var(--shadow-lift);transform:translateY(-1px)}
+.scard.pcost a.snm::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.scard.pcost .moremenu{z-index:2}
+.scard.pcost .sfoot form,.scard.pcost .spedit{position:relative;z-index:1}
+.scard.pcost:has(.moremenu-list:not([hidden])){z-index:5}
+/* Record pages: a faint line and more room between sections (decision 273) */
+.ppage .sp-body{gap:0}
+.ppage .sp-sec + .sp-sec{margin-top:28px;border-top:1px solid color-mix(in srgb,var(--line) 50%,transparent);padding-top:24px}

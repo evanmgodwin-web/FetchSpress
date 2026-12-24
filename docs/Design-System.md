@@ -136,13 +136,15 @@ A record's own page is the side pane, grown. Build it from the same parts, never
 - **Buttons:** one primary, the next ones secondary, the rest under `MoreMenu` (see Overflow menus).
 - **Image controls** (add, replace, remove, paste) live on the Edit page only.
 
+On a record page, sections are separated by a faint line (`--line` at half opacity) with 28px above it and 24px below (decision 273). The side pane keeps its tighter spacing.
+
 ## Overflow menus (decision 272)
 
 Use `MoreMenu` (records and cards) or `RowMenu` (table rows). Do not build another.
 
 - The trigger is three horizontal dots (`OverflowDots`, class `ovbtn`): no outline, no fill until hovered or open.
 - Every item is an icon (`ButtonIcon`) and a label, with no fill. A destructive item is red text and icon, still with no fill.
-- Supplier prices on the product page are the supplier card (`SupplierPriceCard`): unit cost large, margin and the margin choice below.
+- Supplier prices on the product page are the supplier card (`SupplierPriceCard`): unit cost large, margin and the margin choice below. Like that card, it lifts on hover and opens the supplier from anywhere outside its menu and button. The choice is always a secondary button: "Use for margin", or the same button disabled and labelled "Used for margin", never a chip.
 
 ## Home board: tiles that open cards, and pinning
 

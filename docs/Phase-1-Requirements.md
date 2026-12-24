@@ -530,3 +530,4 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 
 271. **Product page built from the side pane (Dec 23, 2026).** Shared header, sticky tabs and collapsible sections remembered per kind of page, also in the preview. Order: Details, Supplier prices, Order history, Purchase trends, Notes, Files. Supplier price cards become list rows; the Margin card becomes a hover note on the Margin figure; image controls move to Edit product.
 272. **Plain overflow menus and supplier price cards (2026-12-23).** Every overflow menu opens from a horizontal ellipsis with no outline; its items have icons and no fill. Supplier prices on the product page use the supplier card with only unit cost, margin and the margin choice, replacing the list rows from 271.
+273. **Section dividers on record pages (2026-12-23).** Sections on the product page are separated by a faint line and more space. Sections themselves are unchanged.
