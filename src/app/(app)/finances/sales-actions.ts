@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import type { SaleRow } from "@/lib/etsySales";
 import { UUID_RE } from "@/lib/format";
+import { allRows } from "@/lib/pagedProducts";
+import { listingKey, type Choice } from "@/lib/salesDraft";
 import { friendlyDbError } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -31,6 +33,28 @@ export async function setListing(id: string, change: { productId?: string | null
   const { supabase, workspace } = await requireWorkspace();
   const { data, error } = await supabase.from("channel_listings").update(set).eq("workspace_id", workspace.id).eq("id", id).select("id");
   if (error || !data?.length) return { ok: false, error: error ? friendlyDbError(error, "The listing") : "That listing could not be found." };
+  revalidatePath("/finances");
+  return { ok: true };
+}
+
+/** Writes what a person chose for listings while their file was unsaved (decision 286), once its sales are in. */
+export async function saveChoices(choices: (Choice & { key: string })[]): Promise<{ ok: boolean; error?: string }> {
+  if (!Array.isArray(choices) || choices.length > 1000 || choices.some((c) => c.product_id && !UUID_RE.test(c.product_id))) return { ok: false, error: "Those choices could not be saved." };
+  const { supabase, workspace } = await requireWorkspace();
+  const listings = await allRows<{ id: string; listing_id: string; variation: string; channel: string }>(supabase, "channel_listings", workspace.id, "id, listing_id, variation, channel");
+  if (!listings) return { ok: false, error: "Those choices could not be saved." };
+  const ids = new Map(listings.filter((l) => l.channel === "etsy").map((l) => [listingKey(l), l.id]));
+  for (let i = 0; i < choices.length; i += 10) {
+    const done = await Promise.all(choices.slice(i, i + 10).map(async (c) => {
+      const id = ids.get(c.key);
+      if (!id) return false;
+      const { error } = await supabase.from("channel_listings")
+        .update({ product_id: c.ignored ? null : c.product_id, ignored: c.ignored, pieces_per_sale: c.pieces_per_sale, matched_by: c.matched_by })
+        .eq("workspace_id", workspace.id).eq("id", id);
+      return !error;
+    }));
+    if (done.includes(false)) return { ok: false, error: "Some choices could not be saved. Save the import again." };
+  }
   revalidatePath("/finances");
   return { ok: true };
 }

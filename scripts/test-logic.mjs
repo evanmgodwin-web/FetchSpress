@@ -4,11 +4,12 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline","csv","etsySales","listingMatch"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline","csv","etsySales","listingMatch","salesDraft"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
 fs.writeFileSync(path.join(tmp, "etsySales.mjs"), fs.readFileSync(path.join(tmp, "etsySales.mjs"), "utf8").replace(/from "@\/lib\/csv"/g, 'from "./csv.mjs"'));
+fs.writeFileSync(path.join(tmp, "salesDraft.mjs"), fs.readFileSync(path.join(tmp, "salesDraft.mjs"), "utf8").replace(/from "@\/lib\/listingMatch"/g, 'from "./listingMatch.mjs"'));
 // sort imports paging under the alias path
 fs.writeFileSync(path.join(tmp, "sort.mjs"), fs.readFileSync(path.join(tmp, "sort.mjs"), "utf8").replace(/from "@\/lib\/paging"/g, 'from "./paging.mjs"'));
 fs.writeFileSync(path.join(tmp, "aiSummary.mjs"), fs.readFileSync(path.join(tmp, "aiSummary.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
@@ -139,6 +140,18 @@ eq(tr.valueBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"}],Date.U
   eq(find("Display Stand", "").band, "Low", "matching: words several products share give low confidence");
   eq(find("Game Boy Advance SP Display Stand", "").confidence <= 95, true, "matching: never claims certainty");
   eq(find("Wooden Coffee Table", ""), null, "matching: nothing is recommended when nothing is shared"); }
+
+// An unsaved sales file (decision 286)
+{ const sd = await import(pathToFileURL(path.join(tmp,"salesDraft.mjs")).href);
+  const row=(line_id,listing_id,sku,quantity=1,revenue=5)=>({line_id,listing_id,variation:"",sku,quantity,revenue,title:listing_id,sold_on:"2026-01-01",currency:"USD",order_ref:""});
+  const prods=[{id:"p",sku:"AB-1",archived:false},{id:"q",sku:"CD-2",archived:true}];
+  const rows=sd.mergeRows([row("1","L1","ab-1",2,10)],[row("1","L1","ab-1",2,10),row("2","L1","ab-1"),row("3","L2","cd-2")]);
+  const d=sd.draftListings(rows,[],prods,{});
+  eq(d.map((l)=>[l.listing_id,l.product_id,l.matched_by,l.sold,l.revenue]),[["L1","p","sku",3,15],["L2",null,null,1,5]],"unsaved file: lines counted once, SKU linked, archived products left alone");
+  const off=sd.applyChange(d[0],{productId:null});
+  eq(sd.draftListings(rows,[],prods,{[sd.listingKey(d[0])]:off})[0].matched_by,"you","unsaved file: an unlink holds and is not re-matched");
+  const kept={...d[1],id:"x",product_id:"p",matched_by:"you"};
+  eq(sd.draftListings(rows,[kept],prods,{})[1].product_id,"p","unsaved file: a saved choice carries over"); }
 
 // Supabase settings: bad values give a plain-words reason instead of a crash
 const setEnv=(u,k)=>{process.env.NEXT_PUBLIC_SUPABASE_URL=u;process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY=k;delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY};

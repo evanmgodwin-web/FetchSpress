@@ -83,3 +83,11 @@ export function matcher(products: MatchProduct[]) {
     return { id: first.id, confidence, band: band(confidence) };
   };
 }
+
+/** The one active product with this SKU, capitals and spaces aside (the same rule the database applies on saving). */
+export function skuMatch(sku: string, products: { id: string; sku: string; archived: boolean }[]): string | null {
+  const key = (v: string) => v.replace(/\s/g, "").toLowerCase();
+  if (!key(sku)) return null;
+  const hit = products.filter((p) => !p.archived && key(p.sku) === key(sku));
+  return hit.length === 1 ? hit[0].id : null;
+}
