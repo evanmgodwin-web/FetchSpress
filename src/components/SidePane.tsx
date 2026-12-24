@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ClampName } from "@/components/ClampName";
 
 /**
  * The side pane (decision 257): ONE layout for the preview of anything in a list: a product, an order, an inventory item, a supplier.
@@ -79,7 +80,7 @@ export function PaneHero({ model }: { model: PaneModel }) {
       {model.image && <div className="sp-img">{model.image}</div>}
       <div className="sp-ht">
         {model.chip && <div>{model.chip}</div>}
-        <h2>{model.title}</h2>
+        <ClampName name={model.title} tag="h2" />
         {(model.meta || model.tags) && <div className="sp-metarow">{model.meta && <span className="mono muted small">{model.meta}</span>}{model.tags && <span className="tags">{model.tags}</span>}</div>}
         <div className="sp-acts">{model.actions}</div>
       </div>
