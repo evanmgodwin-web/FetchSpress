@@ -12,6 +12,7 @@ import { addOrderDocument } from "@/app/(app)/orders/document-actions";
 import { productThumbnails } from "@/app/(app)/orders/thumb-actions";
 import { Avatar } from "@/components/Avatar";
 import { FieldError } from "@/components/FieldError";
+import { FileDrop } from "@/components/FileDrop";
 import { FunLoader } from "@/components/FunLoader";
 import { SearchField } from "@/components/SearchField";
 import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } from "@/lib/files";
@@ -66,7 +67,6 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
     || lines.length !== (start ? 1 : 0) || lines.some((l) => l.qty !== "" || l.cost !== (l.defaultCost === null ? "" : costFmt(l.defaultCost)));
   const [wait, setWait] = useState<{ label: string; done?: number; total?: number }>({ label: "Saving your order…" });
   const key = useRef(crypto.randomUUID());
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const taken = useMemo(() => new Set(lines.map((l) => l.productId)), [lines]);
   // Products are searched in the database after a short pause in typing (decision 111). `known` remembers every product seen, so a
@@ -178,14 +178,17 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
     }
   }
 
-  function stage(file: File | undefined) {
-    if (!file) return;
-    setDocMsg(null);
-    const type = docMimeType(file.name, file.type);
-    if (fileInput.current) fileInput.current.value = "";
-    if (!type) return setDocMsg("That file type is not supported. Use a PDF, image, spreadsheet (xlsx or csv), Word file or text file.");
-    if (file.size > MAX_FILE_BYTES) return setDocMsg("That file is larger than 25 MB.");
-    setStaged((s) => [...s, { file, type, docType }]);
+  function stage(files: File[]) {
+    let problem: string | null = null;
+    const add: Staged[] = [];
+    for (const file of files) {
+      const type = docMimeType(file.name, file.type);
+      if (!type) problem = `${file.name} is not a supported file type. Use a PDF, image, spreadsheet (xlsx or csv), Word file or text file.`;
+      else if (file.size > MAX_FILE_BYTES) problem = `${file.name} is larger than 25 MB.`;
+      else add.push({ file, type, docType });
+    }
+    setDocMsg(problem);
+    if (add.length) setStaged((x) => [...x, ...add]);
   }
 
   async function save() {
@@ -358,9 +361,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
           )}
           <label className="field"><span>Kind of document</span>
             <select value={docType} onChange={(e) => setDocType(e.target.value)}>{DOCUMENT_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}</select></label>
-          <input ref={fileInput} type="file" accept={DOC_ACCEPT} hidden onChange={(e) => stage(e.target.files?.[0])} />
-          <button type="button" onClick={() => fileInput.current?.click()}>Add a file</button>
-          <p className="muted small" style={{ margin: "8px 0 0" }}>PDF, image, spreadsheet, Word or text file, up to 25 MB. Attached when the order is saved.</p>
+          <FileDrop accept={DOC_ACCEPT} label="Add a file" hint="PDF, image, spreadsheet, Word or text file, up to 25 MB. Attached when the order is saved." onFiles={stage} />
           {docMsg && <p className="alert" role="alert" style={{ margin: "8px 0 0" }}>{docMsg}</p>}
         </section>
       </div>

@@ -218,3 +218,7 @@ A segmented switch for a graph (metric, period, freight) updates it in place: `<
 ## Dropdown menus stay on screen
 
 The Sort menu lines up with its button's right edge, or with its left edge when that would run off the screen, and scrolls if it is taller than the screen.
+
+## Adding documents
+
+Use `FileDrop` (`src/components/FileDrop.tsx`): a dashed area with the button, "or drag files here" (hidden on touch screens) and the allowed types (decision 279).

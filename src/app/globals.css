@@ -1885,3 +1885,9 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 .chartkey i{display:inline-block;width:14px;height:14px;border-radius:3px}
 .chartkey i.paid{background:var(--accent)}
 .chartkey i.unpaid{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,transparent 3px 6px);border:1.5px solid var(--accent);opacity:.7}
+/* Drag files in, or browse (decision 279) */
+.filedrop{justify-self:stretch;width:100%;margin-top:12px;padding:16px;border:1.5px dashed var(--line2);border-radius:14px}
+.filedrop.over{border-color:var(--accent);border-style:solid;background:var(--accent-soft)}
+.filedrop .fdrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.filedrop p{margin:8px 0 0}
+@media(hover:none){.filedrop .fdor{display:none}}

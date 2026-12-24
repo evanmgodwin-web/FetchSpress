@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } from "@/lib/files";
 import { createBrowserSupabase } from "@/lib/supabase/client";
+import { FileDrop } from "@/components/FileDrop";
 import { FunLoader } from "@/components/FunLoader";
 import { holdRemaining } from "@/lib/fun";
 import { useToast } from "@/components/Toast";
@@ -17,46 +18,47 @@ type Props = {
 };
 
 export function DocumentUpload({ workspaceId, onUploaded, withType = true, buttonLabel = "Add document" }: Props) {
-  const input = useRef<HTMLInputElement>(null);
   const [docType, setDocType] = useState<string>("invoice");
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("Uploading your file…");
   const [message, setMessage] = useState<string | null>(null);
 
-  async function pick(file: File | undefined) {
-    if (!file) return;
-    setMessage(null);
+  /** Uploads one file; gives back what went wrong, or null. */
+  async function upload(file: File): Promise<string | null> {
     const type = docMimeType(file.name, file.type);
-    if (!type) {
-      if (input.current) input.current.value = "";
-      return setMessage("That file type is not supported. Use a PDF, image, spreadsheet (xlsx or csv), Word file or text file.");
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      if (input.current) input.current.value = "";
-      return setMessage("That file is larger than 25 MB.");
-    }
-    setBusy(true);
-    const startedAt = Date.now();
-    setStage("Uploading your file…");
+    if (!type) return `${file.name} is not a supported file type. Use a PDF, image, spreadsheet (xlsx or csv), Word file or text file.`;
+    if (file.size > MAX_FILE_BYTES) return `${file.name} is larger than 25 MB.`;
+    const id = crypto.randomUUID();
+    const path = storagePath(workspaceId, id, file.name);
     try {
-      const id = crypto.randomUUID();
-      const path = storagePath(workspaceId, id, file.name);
       const supabase = createBrowserSupabase();
       const up = await supabase.storage.from("workspace-files").upload(path, file, { contentType: type, upsert: false });
-      if (up.error) return setMessage("The upload did not work. Check your connection and try again.");
+      if (up.error) return `${file.name} did not upload. Check your connection and try again.`;
       setStage("Saving it…");
-      const problem = await onUploaded(withType ? docType : "", { id, path, name: file.name, type, size: file.size });
-      if (problem) setMessage(problem); else toast("File added");
+      return await onUploaded(withType ? docType : "", { id, path, name: file.name, type, size: file.size });
     } catch {
-      setMessage("The upload did not work. Try again.");
-    } finally {
-      // a very quick upload still shows the animation long enough to see
-      const wait = holdRemaining(startedAt, Date.now());
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      setBusy(false);
-      if (input.current) input.current.value = "";
+      return `${file.name} did not upload. Try again.`;
     }
+  }
+
+  async function add(files: File[]) {
+    setMessage(null);
+    setBusy(true);
+    const startedAt = Date.now();
+    let added = 0;
+    const problems: string[] = [];
+    for (const [n, file] of files.entries()) {
+      setStage(files.length > 1 ? `Uploading file ${n + 1} of ${files.length}…` : "Uploading your file…");
+      const problem = await upload(file);
+      if (problem) problems.push(problem); else added++;
+    }
+    if (problems.length) setMessage(problems.join(" "));
+    if (added) toast(added === 1 ? "File added" : `${added} files added`);
+    // a very quick upload still shows the animation long enough to see
+    const wait = holdRemaining(startedAt, Date.now());
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    setBusy(false);
   }
 
   return (
@@ -67,9 +69,7 @@ export function DocumentUpload({ workspaceId, onUploaded, withType = true, butto
           {DOCUMENT_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
         </select>
       </label>}
-      <input ref={input} type="file" accept={DOC_ACCEPT} hidden onChange={(e) => pick(e.target.files?.[0])} />
-      <button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Uploading…" : buttonLabel}</button>
-      <p className="muted small" style={{ margin: "8px 0 0" }}>PDF, image, spreadsheet, Word or text file, up to 25 MB.</p>
+      <FileDrop accept={DOC_ACCEPT} disabled={busy} label={busy ? "Uploading…" : buttonLabel} hint="PDF, image, spreadsheet, Word or text file, up to 25 MB." onFiles={add} />
       {busy && <FunLoader kind="upload" label={stage} compact />}
       {message && <p className="alert" role="alert" style={{ margin: "8px 0 0" }}>{message}</p>}
     </div>
