@@ -10,6 +10,7 @@ import { FormDialog, OpenDialogButton, OpenDialogItem } from "@/components/FormD
 import { InlineEdit } from "@/components/InlineEdit";
 import { MoreMenu } from "@/components/MoreMenu";
 import { PageSection } from "@/components/PageSection";
+import { PriceBookPicker } from "@/components/PriceBookPicker";
 import { QvRow, type RowCol } from "@/components/QvList";
 import { SectionTabs } from "@/components/SectionTabs";
 import { PaneCrumbs, PaneHero, PaneStats, type PaneModel } from "@/components/SidePane";
@@ -56,14 +57,12 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
   if (!supplier) notFound();
   const today = todayIn(workspace.timezone);
 
-  const [photos, history, deliveredRes, spendRes, pricesRes, productsRes] = await Promise.all([
+  const [photos, history, deliveredRes, spendRes, pricesRes] = await Promise.all([
     supplierPhotoUrls(supabase, ws, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }]),
     loadOrdersPage(supabase, ws, { supplierId: id, limit: ORDER_LIMIT }),
     supabase.from("orders").select("order_date, cycle_started_on, delivered_on, status").eq("workspace_id", ws).eq("supplier_id", id).eq("status", "delivered").not("delivered_on", "is", null).limit(5000),
     supabase.rpc("supplier_spend", { p_workspace: ws, p_supplier_ids: [id] }),
     supabase.from("supplier_products").select("id, product_id, current_unit_cost").eq("workspace_id", ws).eq("supplier_id", id).is("archived_at", null).limit(1000),
-    // The catalogue, for the "Add price" picker.
-    supabase.from("products").select("id, name, sku").eq("workspace_id", ws).is("archived_at", null).order("name").limit(1000),
   ]);
   const photoUrl = photos.get(supplier.id) ?? null;
   const avgCycle = averageCycle((deliveredRes.data ?? []) as { order_date: string; cycle_started_on: string | null; delivered_on: string | null; status: string }[]);
@@ -165,8 +164,6 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
     };
   });
 
-  const inBook = new Set(productIds);
-  const addable = ((productsRes.data ?? []) as { id: string; name: string; sku: string }[]).filter((p) => !inBook.has(p.id));
   const digits = (supplier.whatsapp ?? "").replace(/\D/g, "");
   const lastOrder = history.orders.map((o) => o.order_date).sort().pop() ?? null;
   const ago = lastOrder ? daysBetween(lastOrder, today) : null;
@@ -250,14 +247,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
       <FormDialog id="price-add" heading="Add to price book">
         <ActionForm name="catalogue.addPriceBookEntry" success="Price added" reset guard className="stack">
           <input type="hidden" name="from_supplier" value={id} />
-          <label className="field"><span>Product</span>
-            <select name="product_id" defaultValue="">
-              <option value="">Choose product</option>
-              {addable.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}
-            </select>
-          </label>
-          <label className="field"><span>Unit cost</span><CostInput name="unit_cost" placeholder="e.g. 8.40" required className="mono" /></label>
-          <button type="submit" className="primary">Add price</button>
+          <PriceBookPicker supplierId={id} />
         </ActionForm>
       </FormDialog>
     </div>

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 
 /** One way to sort. `label` is the full wording shown on the button ("Est. delivery, soonest first"); `group` and `short` are how the menu lists it (under "Est. delivery", "Soonest first"). */
-export type SortChoice = { value: string; label: string; href: string; group?: string; short?: string };
+export type SortChoice = { value: string; label: string; href?: string; group?: string; short?: string };
 
 /**
  * The Sort menu at the right of a list's search row (decision 243). A button in the search box's own style opens a short menu, drawn by the
@@ -14,7 +14,7 @@ export type SortChoice = { value: string; label: string; href: string; group?: s
  * search box carried along. `value` is the current choice; a sort set another way (a column title) shows as "Column title". Registered in docs/Design-System.md.
  * Closes on Escape, a click elsewhere, scrolling or choosing; arrow keys move through the choices.
  */
-export function SortSelect({ choices, value, label = "Sort", menuLabel = "Sort by", className = "" }: { choices: SortChoice[]; value: string; label?: string; menuLabel?: string; className?: string }) {
+export function SortSelect({ choices, value, label = "Sort", menuLabel = "Sort by", className = "", onPick }: { choices: SortChoice[]; value: string; label?: string; menuLabel?: string; className?: string; /** For a list sorted on the screen: told the choice, and nothing is navigated. */ onPick?: (value: string) => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ right: number; top: number } | null>(null);
@@ -53,6 +53,8 @@ export function SortSelect({ choices, value, label = "Sort", menuLabel = "Sort b
     setOpen(false);
     btn.current?.focus();
     if (c.value === value) return;
+    if (onPick) { onPick(c.value); return; }
+    if (!c.href) return;
     const u = new URL(c.href, window.location.origin);
     const typed = document.querySelector<HTMLInputElement>("#live-search")?.value.trim() ?? "";
     if (typed) u.searchParams.set("q", typed); else u.searchParams.delete("q");

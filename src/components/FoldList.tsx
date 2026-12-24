@@ -3,6 +3,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { LocalPager } from "@/components/LocalPager";
 import { QvList, type RowCol } from "@/components/QvList";
+import { SortSelect } from "@/components/SortSelect";
 import { matchesSearch } from "@/lib/liveSearch";
 
 export type FoldRow = {
@@ -51,11 +52,7 @@ export function FoldList({ label, head, fit, rows, placeholder, sorts, preview, 
       {all && (
         <div className="foldtools">
           <input type="search" value={q} placeholder={placeholder} aria-label={placeholder} autoComplete="off" onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-          {sorts && (
-            <select value={sort} aria-label="Sort by" onChange={(e) => { setSort(e.target.value); setPage(1); }}>
-              {sorts.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-          )}
+          {sorts && <SortSelect choices={sorts} value={sort} onPick={(v) => { setSort(v); setPage(1); }} />}
         </div>
       )}
       {shown.length === 0 ? <p className="sp-none">No {noun} match “{q.trim()}”.</p> : <QvList label={label} head={head} fit={fit}>{shown.map((r) => <Fragment key={r.id}>{r.node}</Fragment>)}</QvList>}

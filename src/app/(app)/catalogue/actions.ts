@@ -118,28 +118,35 @@ function priceReturn(formData: FormData, productId: string): string {
   return UUID_RE.test(supplier) ? `/suppliers/${supplier}` : `/catalogue/${productId}`;
 }
 
-/** Adds a product to a supplier's price book, from the supplier's side. A price archived earlier comes back with the new cost. */
+/** Adds products to a supplier's price book, from the supplier's side, each with its cost. A price archived earlier comes back with the new cost. */
 export async function addPriceBookEntry(formData: FormData): Promise<void> {
   const supplierId = text(formData, "from_supplier");
   if (!UUID_RE.test(supplierId)) return redirect("/suppliers");
   const here = `/suppliers/${supplierId}`;
-  const productId = text(formData, "product_id");
+  const ids = [...new Set(formData.getAll("product_id").map(String))].filter((id) => UUID_RE.test(id)).slice(0, 100);
   const c = new Check();
-  if (!UUID_RE.test(productId)) c.add("product_id", "Choose a product.");
-  const cost = parseMoney(text(formData, "unit_cost"), 4, "Unit cost");
-  c.addIf("unit_cost", cost.error);
-  if (!cost.error && cost.value === null) c.add("unit_cost", "Enter the unit cost.");
+  if (ids.length === 0) c.add("product_search", "Choose at least one product.");
+  const costs = new Map<string, number>();
+  for (const id of ids) {
+    const cost = parseMoney(text(formData, `cost_${id}`), 4, "Unit cost");
+    c.addIf(`cost_${id}`, cost.error);
+    if (!cost.error && cost.value === null) c.add(`cost_${id}`, "Enter the unit cost.");
+    if (cost.value !== null && cost.value !== undefined) costs.set(id, cost.value);
+  }
   c.failIfAny(here);
   const { supabase, workspace } = await requireWorkspace();
-  const old = await supabase.from("supplier_products").select("id, archived_at").eq("workspace_id", workspace.id).eq("supplier_id", supplierId).eq("product_id", productId).maybeSingle();
-  const had = old.data as { id: string; archived_at: string | null } | null;
-  if (had && !had.archived_at) return failFields(here, { product_id: "That product is already in the price book." });
-  const { error } = had
-    ? await supabase.from("supplier_products").update({ archived_at: null, current_unit_cost: cost.value }).eq("id", had.id)
-    : await supabase.from("supplier_products").insert({ workspace_id: workspace.id, product_id: productId, supplier_id: supplierId, current_unit_cost: cost.value });
-  if (error) return failTo(here, friendlyDbError(error, "This price"));
+  const old = await supabase.from("supplier_products").select("id, product_id, archived_at").eq("workspace_id", workspace.id).eq("supplier_id", supplierId).in("product_id", ids);
+  const had = new Map(((old.data ?? []) as { id: string; product_id: string; archived_at: string | null }[]).map((r) => [r.product_id, r]));
+  for (const id of ids) {
+    const was = had.get(id);
+    if (was && !was.archived_at) continue; // already in the book, for example added in another tab
+    const { error } = was
+      ? await supabase.from("supplier_products").update({ archived_at: null, current_unit_cost: costs.get(id) }).eq("id", was.id)
+      : await supabase.from("supplier_products").insert({ workspace_id: workspace.id, product_id: id, supplier_id: supplierId, current_unit_cost: costs.get(id) });
+    if (error) return failTo(here, friendlyDbError(error, "This price"));
+    revalidatePath(`/catalogue/${id}`);
+  }
   revalidatePath(here);
-  revalidatePath(`/catalogue/${productId}`);
   return redirect(here);
 }
 
