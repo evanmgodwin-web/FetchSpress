@@ -3,6 +3,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { LocalPager } from "@/components/LocalPager";
 import { QvList, type RowCol } from "@/components/QvList";
+import { ShowAll } from "@/components/ShowAll";
 import { SortSelect } from "@/components/SortSelect";
 import { matchesSearch } from "@/lib/liveSearch";
 
@@ -57,9 +58,7 @@ export function FoldList({ label, head, fit, rows, placeholder, sorts, preview, 
       )}
       {shown.length === 0 ? <p className="sp-none">No {noun} match “{q.trim()}”.</p> : <QvList label={label} head={head} fit={fit}>{shown.map((r) => <Fragment key={r.id}>{r.node}</Fragment>)}</QvList>}
       {all && <LocalPager page={at} pageSize={PAGE} total={found.length} sizes={[PAGE]} onPage={setPage} />}
-      {preview && rows.length > preview && (
-        <button type="button" className="linkbtn foldmore" onClick={() => { setAll(!all); setQ(""); setPage(1); }}>{all ? "Show fewer" : `Show all ${rows.length} ${noun}`}</button>
-      )}
+      {preview && <ShowAll total={rows.length} preview={preview} noun={noun} open={all} onToggle={() => { setAll(!all); setQ(""); setPage(1); }} />}
     </>
   );
 }

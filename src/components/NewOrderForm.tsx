@@ -13,6 +13,7 @@ import { productThumbnails } from "@/app/(app)/orders/thumb-actions";
 import { Avatar } from "@/components/Avatar";
 import { FieldError } from "@/components/FieldError";
 import { FunLoader } from "@/components/FunLoader";
+import { SearchField } from "@/components/SearchField";
 import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } from "@/lib/files";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { addBizDays } from "@/lib/forecast";
@@ -274,7 +275,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
         <section className="card">
           <header><h3>Products</h3></header>
           <label className="field"><span>Search the catalogue by name, SKU or GTIN</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} disabled={!supplierId} placeholder={supplierId ? "Start typing…" : "Choose a supplier first"} /></label>
+            <SearchField value={q} onChange={setQ} disabled={!supplierId} placeholder={supplierId ? "Start typing…" : "Choose a supplier first"} /></label>
           <div className="picklist">
             {searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
             {searchError && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{searchError}</div>}

@@ -516,6 +516,12 @@ check(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8').includes('.m
   check(page.indexOf('id="freight"') < page.indexOf('id="payments"'), 'Freight sits above Payments');
   check(rd('src/components/DatePicker.tsx').includes('closest("dialog")'), 'the date picker opens inside a pop-up form, not behind it');
 }
+// Show all N and search-to-pick (decision 276).
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/ShowAll\.tsx$|HoverCard|catalogue[\\/]page\.tsx$/.test(x))) {
+  check(!/[>`"](Show|View) all (\{|\$\{|\d)/.test(readFileSync(f, 'utf8')), `${rel(f)} uses the shared ShowAll for "Show all N"`);
+}
+for (const f of ['NewOrderForm.tsx', 'PriceBookPicker.tsx']) check(readFileSync(join(root, 'src', 'components', f), 'utf8').includes('<SearchField'), `${f} searches with SearchField, which can be closed`);
+
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);

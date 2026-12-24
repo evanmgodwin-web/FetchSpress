@@ -6,6 +6,7 @@ import { productThumbnails } from "@/app/(app)/orders/thumb-actions";
 import { Avatar } from "@/components/Avatar";
 import { CostInput } from "@/components/CostInput";
 import { FunLoader } from "@/components/FunLoader";
+import { SearchField } from "@/components/SearchField";
 import type { OrderHit } from "@/lib/orderDraft";
 
 /**
@@ -62,7 +63,7 @@ export function PriceBookPicker({ supplierId }: { supplierId: string }) {
   return (
     <div ref={box} className="stack">
       <label className="field"><span>Search the catalogue by name, SKU or GTIN</span>
-        <input name="product_search" value={q} placeholder="Start typing…" autoComplete="off" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} /></label>
+        <SearchField name="product_search" value={q} onChange={setQ} placeholder="Start typing…" /></label>
       {q.trim() && (
         <div className="picklist">
           {searching && <FunLoader kind="search" label="Searching the catalogue" compact />}

@@ -196,3 +196,18 @@ Rows of a list share one fixed width for the action button so they line up down 
 ## Lists inside a record page (decision 275)
 
 A section that needs search, sorting or a short preview uses `FoldList` (`src/components/FoldList.tsx`) around `QvRow`. It has its own search box, so two can sit on one page; the list screens still use `LiveSearch`.
+
+## Show all N (decision 276)
+
+A list that is shortened on purpose (the orders on a supplier page) ends with `ShowAll` (`src/components/ShowAll.tsx`):
+
+- A text link under the list, left aligned: "Show all 7 orders". Always the total, then a plural noun.
+- Opened, it reads "Show fewer". The page does not change; the list grows in place.
+- Show the newest or most relevant 3. Nothing appears when everything already fits.
+- Search and sorting, where the section has them, appear only once the list is open (a list that is never shortened shows them straight away).
+- Do not write a "View all" button or link of your own.
+
+## Search to pick (decision 276)
+
+A box that searches as you type and lists results to tick uses `SearchField` (`src/components/SearchField.tsx`), which adds the close button and Esc.
+
