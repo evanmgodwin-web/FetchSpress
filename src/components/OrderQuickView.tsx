@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
-import { Chip, StatusChip } from "@/components/Chip";
+import { StatusChip } from "@/components/Chip";
+import { FreightIcon } from "@/components/FreightIcon";
 import { PreviewHost } from "@/components/PreviewHost";
 import { PaneName, PaneTable, type PaneModel } from "@/components/SidePane";
 import { quickViewOrder } from "@/app/(app)/orders/quick-view-actions";
@@ -18,7 +19,6 @@ function buildOrder(d: OrderQuickViewData, id: string): PaneModel {
   const done = d.status === "delivered";
   return {
     code: d.number,
-    image: <Avatar name={d.supplier} />,
     chip: <StatusChip status={d.status as OrderStatus} />,
     title: d.number,
     meta: <>{d.supplier} · ordered {fmtDate(d.orderDate)}</>,
@@ -27,12 +27,11 @@ function buildOrder(d: OrderQuickViewData, id: string): PaneModel {
       {d.trackingUrl && <a className="btn" href={d.trackingUrl} target="_blank" rel="noopener noreferrer">Track shipment</a>}
     </>,
     stats: [
-      { label: "Total", value: <>{cur(d.total)}</>, },
+      { label: "Total", value: <span className="amt">{cur(d.total)}{d.freight === "unrecorded" && !canceled && <FreightIcon />}</span> },
       { label: "Balance", value: canceled ? "—" : d.balance < 0 ? `${cur(-d.balance)} credit` : d.balance === 0 ? "Paid in full" : cur(d.balance), tone: canceled ? undefined : d.balance > 0 ? "bad" : "good" },
       { label: done ? "Delivered" : "Est. completion", value: <span style={{ fontSize: 17 }}>{done ? (d.deliveredOn ? fmtDate(d.deliveredOn) : "—") : d.estimatedOn ? fmtDate(d.estimatedOn) : "—"}</span> },
       { label: "Products", value: d.lineCount },
     ],
-    tags: d.freight === "unrecorded" && !canceled ? <Chip tone="warn">Freight not recorded: total is too low</Chip> : undefined,
     sections: [
       {
         title: "Products",

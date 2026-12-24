@@ -1699,10 +1699,10 @@ a.scard{gap:0;padding:16px 18px 0}
 
 /* The side pane (decision 257): hero, stat band, sections */
 .sp-hero{display:flex;gap:20px;align-items:flex-start;margin:14px 0 18px}
-.sp-img{width:104px;height:104px;flex:none;border-radius:18px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center}
+.sp-img{width:150px;height:150px;flex:none;border-radius:18px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center}
 .sp-img img{width:100%;height:100%;object-fit:cover;display:block}.sp-img .avatar{width:64px;height:64px;font-size:26px}
 .sp-ht{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1;align-items:flex-start}
-.sp-ht h2{margin:0;font-family:var(--serif);font-weight:600;font-size:26px;line-height:1.1;overflow-wrap:anywhere}
+.sp-ht h2{margin:0;font-family:var(--serif);font-weight:600;font-size:28px;line-height:1.1;overflow-wrap:anywhere}
 .sp-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
 .sp-body{display:flex;flex-direction:column;gap:18px}
 .sp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));background:var(--sand);border-radius:16px;overflow:hidden}
@@ -1727,3 +1727,6 @@ a.scard{gap:0;padding:16px 18px 0}
 .sp-notes{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:1099px){.sp-body{gap:16px}}
 .sp-sheetimg img{width:100%;height:100%;object-fit:cover;display:block}.sp-sheetimg .avatar{width:64px;height:64px;font-size:26px}
+.sp-metarow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+/* in the narrow split the status filters wrap instead of running under the pane */
+.listpage.qvsplit .chips.scroll{flex-wrap:wrap;overflow:visible;margin:6px 0 10px;padding:0}

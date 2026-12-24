@@ -34,6 +34,7 @@ export type PaneModel = {
   meta?: ReactNode;
   /** The buttons: first the main one (`btn primary`), then the rest. */
   actions: ReactNode;
+  /** Category chips; drawn to the right of the small line under the title. */
   tags?: ReactNode;
   stats?: PaneStat[];
   sections?: PaneSectionModel[];
@@ -64,7 +65,6 @@ export function PaneSection({ title, aside, children, empty }: PaneSectionModel)
 export function PaneBody({ model }: { model: PaneModel }) {
   return (
     <div className="sp-body">
-      {model.tags && <div className="tags">{model.tags}</div>}
       {model.stats && model.stats.length > 0 && <PaneStats stats={model.stats} />}
       {model.sections?.map((s) => <PaneSection key={s.title} {...s} />)}
       {model.notes && <section className="sp-sec"><div className="sp-sh"><h4>Notes</h4></div><div className="sp-notes">{model.notes}</div></section>}
@@ -80,7 +80,7 @@ export function PaneHero({ model }: { model: PaneModel }) {
       <div className="sp-ht">
         {model.chip && <div>{model.chip}</div>}
         <h2>{model.title}</h2>
-        {model.meta && <span className="mono muted small">{model.meta}</span>}
+        {(model.meta || model.tags) && <div className="sp-metarow">{model.meta && <span className="mono muted small">{model.meta}</span>}{model.tags && <span className="tags">{model.tags}</span>}</div>}
         <div className="sp-acts">{model.actions}</div>
       </div>
     </div>

@@ -10,6 +10,7 @@ import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { StatusChip } from "@/components/Chip";
 import { OrderQuickView } from "@/components/OrderQuickView";
+import { FreightIcon } from "@/components/FreightIcon";
 import { CompletionDate } from "@/components/CompletionDate";
 import { OrderThumbStrip } from "@/components/OrderThumbStrip";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
@@ -27,14 +28,6 @@ import { OrdersBoardView, OrdersGanttView } from "./OrdersBoard";
 import { ArrowUpRight, Button } from "@/components/Button";
 
 export const dynamic = "force-dynamic";
-
-const FREIGHT_NOTE = "Freight is not recorded yet, so this total is too low";
-/** The small box beside a total when freight is missing (decision 228). Reserves its space only inside `.amt`, so amounts stay aligned. */
-function FreightIcon() {
-  return (
-    <span className="frt" data-tip={FREIGHT_NOTE} role="img" aria-label={FREIGHT_NOTE} tabIndex={0}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8l8.5-4 8.5 4v9l-8.5 4-8.5-4z" /><path d="M3.5 8l8.5 4 8.5-4M12 12v9" /></svg></span>
-  );
-}
 
 function Track({ url, number }: { url: string | null; number: string }) {
   // The secondary button with a trailing arrow; without a tracking link the same button is shown disabled, with the same arrow
