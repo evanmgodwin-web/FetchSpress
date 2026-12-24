@@ -550,7 +550,8 @@ tr[data-qv],.pcard[data-qv]{cursor:pointer}
 tr[data-qv]:focus-visible,.pcard[data-qv]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 div.pcard{cursor:pointer}
 .pcardopen{margin-left:auto;font-size:13px;font-weight:600;white-space:nowrap}
-.otable.qvtable a.rowlink::after{content:none}
+.otable.qvtable a.rowlink::after,.otable.qvrows a.rowlink::after{content:none}
+.otable.qvrows tbody tr[data-qv]{cursor:pointer}
 /* loading skeleton (decision 90) */
 .skel{background:linear-gradient(90deg,var(--surface2) 25%,var(--line) 37%,var(--surface2) 63%);background-size:400% 100%;border-radius:6px;animation:skelmove 1.4s ease infinite}
 @keyframes skelmove{0%{background-position:100% 50%}100%{background-position:0 50%}}
@@ -1697,12 +1698,12 @@ a.scard{gap:0;padding:16px 18px 0}
 @media(max-width:600px){.ofig{width:auto;min-width:96px}}
 
 /* The side pane (decision 257): hero, stat band, sections */
-.sp-hero{display:flex;gap:20px;align-items:flex-start;margin:14px 0 18px}
+.sp-hero{display:flex;gap:20px;align-items:flex-start;margin:14px 0 18px;height:150px}
 .sp-img{width:150px;height:150px;flex:none;border-radius:18px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center}
 .sp-img img{width:100%;height:100%;object-fit:cover;display:block}.sp-img .avatar{width:64px;height:64px;font-size:26px}
-.sp-ht{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1;align-items:flex-start}
-.sp-ht h2{margin:0;font-family:var(--serif);font-weight:600;font-size:28px;line-height:1.1;overflow-wrap:anywhere}
-.sp-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.sp-ht{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;align-items:flex-start;align-self:stretch}
+.sp-ht h2{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:0;font-family:var(--serif);font-weight:600;font-size:28px;line-height:1.1;overflow-wrap:anywhere}
+.sp-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto}
 .sp-body{display:flex;flex-direction:column;gap:18px}
 .sp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));background:var(--sand);border-radius:16px;overflow:hidden}
 .sp-stat{display:flex;flex-direction:column;gap:3px;padding:12px 14px;min-width:0;border-left:1px solid var(--surface)}.sp-stat:first-child{border-left:0}
@@ -1713,7 +1714,27 @@ a.scard{gap:0;padding:16px 18px 0}
 .sp-sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
 .sp-sh h4{margin:0;font-family:var(--serif);font-weight:600;font-size:18px}
 .sp-aside{font-size:13px;font-weight:600}
-.sp-empty{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px dashed var(--line2);border-radius:16px;padding:14px 16px;color:var(--muted)}
+.sp-none{color:var(--muted);padding:2px 0}
+.sp-tbl{display:flex;flex-direction:column}
+.sp-th,.sp-tr{display:grid;align-items:center;column-gap:12px}
+.sp-th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:0 0 6px}
+.sp-tr{padding:9px 0;border-top:1px solid var(--line)}
+.sp-th .num,.sp-tr .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sp-tr>div{min-width:0}
+.sp-lead{display:flex}.sp-lead .thumb,.sp-lead .avatar{width:32px;height:32px;border-radius:9px;font-size:13px;object-fit:cover}
+.sp-n1{font-weight:600;overflow-wrap:anywhere}.sp-n1.mono{color:var(--accent)}
+.sp-n2{font-size:12px;color:var(--muted);margin-top:1px;overflow-wrap:anywhere}
 .sp-notes{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:1099px){.sp-body{gap:16px}}
 .sp-sheetimg img{width:100%;height:100%;object-fit:cover;display:block}.sp-sheetimg .avatar{width:64px;height:64px;font-size:26px}
+.sp-metarow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+/* in the narrow split the status filters wrap instead of running under the pane */
+.listpage.qvsplit .chips.scroll{flex-wrap:wrap;overflow:visible;margin:6px 0 10px;padding:0}
+.statusbtn{display:none}
+.statusbtn+.sortbtn{margin-left:0}
+.listpage.qvsplit .statusbtn{display:inline-flex;margin-left:0}
+.listpage.qvsplit .chips[data-has-select]{display:none}
+.listpage.qvsplit .toolrow{column-gap:10px}
+.listpage.qvsplit .toolrow>.search{flex:1 1 100%}
+.listpage.qvsplit .statusbtn,.listpage.qvsplit .sortbtn{flex:1 1 calc(50% - 5px);min-width:0;margin-left:0;justify-content:flex-start}
+.listpage.qvsplit .statusbtn svg,.listpage.qvsplit .sortbtn svg{margin-left:auto}
