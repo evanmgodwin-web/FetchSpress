@@ -70,7 +70,7 @@ export async function quickViewProduct(id: string): Promise<{ ok: true; data: Qu
       msrp, currency: workspace.currency, imageUrl: images.get(p.id) ?? null,
       size: sizeLabel(p.length_value, p.width_value, p.height_value, p.dimension_unit),
       notes: p.notes && p.notes.trim() ? p.notes.trim().slice(0, 600) : null,
-      stock: level ? { cartons: level.cartons_on_hand, status: level.stock_status, ...(isCovered(onNow) ? { onOrder: { number: onNow.number, shipped: onNow.status === "shipped", late: onNow.late } } : {}) } : null,
+      stock: level ? { cartons: level.cartons_on_hand, status: level.stock_status, ...(isCovered(onNow) ? { onOrder: { orderId: onNow.order_id, number: onNow.number, shipped: onNow.status === "shipped", late: onNow.late } } : {}) } : null,
       prices: priceIn.map((x) => ({ supplier: names.get(x.supplier_id) ?? "Supplier", cost: x.cost, margin: basis.flagId === x.id })),
       margin: { pct: marginPct(msrp, basis.cost), cost: basis.cost, source: basis.source, orderNumber: basis.order?.order_number ?? null },
       orders: history.slice(0, 3).map((h) => ({ id: h.o.id, number: h.o.order_number, date: h.o.order_date, status: h.o.status, supplier: names.get(h.o.supplier_id) ?? "Supplier", qty: h.qty, unitCost: h.unitCost })),

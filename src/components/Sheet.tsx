@@ -23,7 +23,7 @@ export function Sheet({ open, onClose, heading, subtitle, side = "right", footer
   useEffect(() => {
     if (!open) return;
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) closeRef.current(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open], .cutbox")) closeRef.current(); };
     document.addEventListener("keydown", key);
     const phone = window.matchMedia("(max-width: 899px)").matches;
     const before = document.body.style.overflow;

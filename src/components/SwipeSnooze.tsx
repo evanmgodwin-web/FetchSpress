@@ -13,7 +13,7 @@ const COMMIT = 190; // swiping past this commits the snooze
  * length last used; tapping it snoozes, and swiping on past the panel snoozes straight away. A toast offers Undo. Only touch input swipes, so a
  * mouse still uses the clock icon. Taps on the row's own buttons and links are untouched.
  */
-export function SwipeSnooze({ productId, cartons, name, children }: { productId: string; cartons: number; name: string; children: ReactNode }) {
+export function SwipeSnooze({ productId, cartons, name, className, children }: { productId: string; cartons: number; name: string; className: string; children: ReactNode }) {
   const { toast } = useToast();
   const [dx, setDx] = useState(0);
   const [drag, setDrag] = useState(false);
@@ -52,12 +52,12 @@ export function SwipeSnooze({ productId, cartons, name, children }: { productId:
   };
 
   return (
-    <li className="rowcard rc-swipe" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div className={`${className} rc-swipe`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <button type="button" className="rc-swact" tabIndex={dx === -OPEN ? 0 : -1} aria-hidden={dx !== -OPEN} onClick={() => void snooze()}>
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" /></svg>
         <span>Snooze</span><span className="small">{lengthLabel(days)}</span>
       </button>
       <div className="rc-slide" style={{ transform: `translateX(${dx}px)`, transition: drag ? "none" : "transform .2s ease" }}>{children}</div>
-    </li>
+    </div>
   );
 }

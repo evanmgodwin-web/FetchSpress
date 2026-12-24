@@ -12,7 +12,9 @@ import { addOrderDocument } from "@/app/(app)/orders/document-actions";
 import { productThumbnails } from "@/app/(app)/orders/thumb-actions";
 import { Avatar } from "@/components/Avatar";
 import { FieldError } from "@/components/FieldError";
+import { FileDrop } from "@/components/FileDrop";
 import { FunLoader } from "@/components/FunLoader";
+import { SearchField } from "@/components/SearchField";
 import { DOCUMENT_TYPES, DOC_ACCEPT, MAX_FILE_BYTES, docMimeType, storagePath } from "@/lib/files";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { addBizDays } from "@/lib/forecast";
@@ -27,6 +29,8 @@ type Props = {
   statuses: { value: string; label: string }[];
   /** Set when the order is started from a product: that product is already a line, and its supplier (if it has one) is already chosen. */
   start?: { product: { id: string; name: string; sku: string }; supplierId: string; cost: number | null } | null;
+  /** The supplier chosen on arrival, when the order is started from their page. */
+  supplier?: string;
 };
 type Staged = { file: File; type: string; docType: string };
 
@@ -34,16 +38,17 @@ const moneyFmt = (n: number, cur: string) => new Intl.NumberFormat("en-US", { st
 const costFmt = fmtCost;
 const fmtDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses, start = null }: Props) {
+export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses, start = null, supplier = "" }: Props) {
+  const firstSupplier = start?.supplierId || supplier;
   const router = useRouter();
-  const [supplierId, setSupplierId] = useState(start?.supplierId ?? "");
+  const [supplierId, setSupplierId] = useState(firstSupplier);
   const [pendingSupplier, setPendingSupplier] = useState<string | null>(null);
   const [date, setDate] = useState(today);
   const [invoice, setInvoice] = useState("");
   const [status, setStatus] = useState("pending");
   // Production days start from the chosen supplier's default (decision 145) until the person types their own number.
   const defaultDaysOf = (id: string) => suppliers.find((x) => x.id === id)?.default_production_days ?? null;
-  const [days, setDays] = useState(() => { const d = start?.supplierId ? defaultDaysOf(start.supplierId) : null; return d ? String(d) : ""; });
+  const [days, setDays] = useState(() => { const d = firstSupplier ? defaultDaysOf(firstSupplier) : null; return d ? String(d) : ""; });
   const [daysTyped, setDaysTyped] = useState(false);
   const [lines, setLines] = useState<DraftLine[]>(() => start ? [{ productId: start.product.id, qty: "", cost: start.cost === null ? "" : costFmt(start.cost), defaultCost: start.cost, update: start.cost === null }] : []);
   const [q, setQ] = useState("");
@@ -58,11 +63,10 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
   const inv = (k: string) => (fe[k] ? "invalid" : undefined);
   const [busy, setBusy] = useState(false);
   // Anything typed or chosen beyond how the screen opened counts as unsaved work (decision 118). A product line that came with "New order" from a product does not.
-  const dirty = supplierId !== (start?.supplierId ?? "") || date !== today || invoice !== "" || status !== "pending" || daysTyped || staged.length > 0
+  const dirty = supplierId !== firstSupplier || date !== today || invoice !== "" || status !== "pending" || daysTyped || staged.length > 0
     || lines.length !== (start ? 1 : 0) || lines.some((l) => l.qty !== "" || l.cost !== (l.defaultCost === null ? "" : costFmt(l.defaultCost)));
   const [wait, setWait] = useState<{ label: string; done?: number; total?: number }>({ label: "Saving your order…" });
   const key = useRef(crypto.randomUUID());
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const taken = useMemo(() => new Set(lines.map((l) => l.productId)), [lines]);
   // Products are searched in the database after a short pause in typing (decision 111). `known` remembers every product seen, so a
@@ -174,14 +178,17 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
     }
   }
 
-  function stage(file: File | undefined) {
-    if (!file) return;
-    setDocMsg(null);
-    const type = docMimeType(file.name, file.type);
-    if (fileInput.current) fileInput.current.value = "";
-    if (!type) return setDocMsg("That file type is not supported. Use a PDF, image, spreadsheet (xlsx or csv), Word file or text file.");
-    if (file.size > MAX_FILE_BYTES) return setDocMsg("That file is larger than 25 MB.");
-    setStaged((s) => [...s, { file, type, docType }]);
+  function stage(files: File[]) {
+    let problem: string | null = null;
+    const add: Staged[] = [];
+    for (const file of files) {
+      const type = docMimeType(file.name, file.type);
+      if (!type) problem = `${file.name} is not a supported file type. Use a PDF, image, spreadsheet (xlsx or csv), Word file or text file.`;
+      else if (file.size > MAX_FILE_BYTES) problem = `${file.name} is larger than 25 MB.`;
+      else add.push({ file, type, docType });
+    }
+    setDocMsg(problem);
+    if (add.length) setStaged((x) => [...x, ...add]);
   }
 
   async function save() {
@@ -271,7 +278,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
         <section className="card">
           <header><h3>Products</h3></header>
           <label className="field"><span>Search the catalogue by name, SKU or GTIN</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} disabled={!supplierId} placeholder={supplierId ? "Start typing…" : "Choose a supplier first"} /></label>
+            <SearchField value={q} onChange={setQ} disabled={!supplierId} placeholder={supplierId ? "Start typing…" : "Choose a supplier first"} /></label>
           <div className="picklist">
             {searching && <FunLoader kind="search" label="Searching the catalogue" compact />}
             {searchError && <div className="small" role="alert" style={{ padding: 10, color: "var(--bad)" }}>{searchError}</div>}
@@ -354,9 +361,7 @@ export function NewOrderForm({ workspaceId, currency, today, suppliers, statuses
           )}
           <label className="field"><span>Kind of document</span>
             <select value={docType} onChange={(e) => setDocType(e.target.value)}>{DOCUMENT_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}</select></label>
-          <input ref={fileInput} type="file" accept={DOC_ACCEPT} hidden onChange={(e) => stage(e.target.files?.[0])} />
-          <button type="button" onClick={() => fileInput.current?.click()}>Add a file</button>
-          <p className="muted small" style={{ margin: "8px 0 0" }}>PDF, image, spreadsheet, Word or text file, up to 25 MB. Attached when the order is saved.</p>
+          <FileDrop accept={DOC_ACCEPT} label="Add a file" hint="PDF, image, spreadsheet, Word or text file, up to 25 MB. Attached when the order is saved." onFiles={stage} />
           {docMsg && <p className="alert" role="alert" style={{ margin: "8px 0 0" }}>{docMsg}</p>}
         </section>
       </div>

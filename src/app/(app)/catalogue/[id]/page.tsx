@@ -11,29 +11,31 @@ import { DuplicateProduct } from "@/components/DuplicateProduct";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { AddSupplierPriceDialog } from "@/components/AddSupplierPriceDialog";
-import { SupplierCarousel } from "@/components/SupplierCarousel";
 import { ActionForm } from "@/components/ActionForm";
-import { MarginProvider, MarginCardBody, MarginPct } from "@/components/MarginPricing";
+import { MarginProvider, MarginStat } from "@/components/MarginPricing";
 import { SupplierPriceCard } from "@/components/SupplierPriceCard";
+import { QvList, QvRow, type RowCol } from "@/components/QvList";
+import { PageSection } from "@/components/PageSection";
+import { SectionTabs } from "@/components/SectionTabs";
+import { MoreMenu } from "@/components/MoreMenu";
+import { PaneCrumbs, PaneHero, PaneStats, type PaneModel } from "@/components/SidePane";
+import { productHeader } from "@/components/productHeader";
 import { LineChart, type LinePoint } from "@/components/LineChart";
 import { BarChart } from "@/components/BarChart";
 import { Chip, StatusChip } from "@/components/Chip";
 import { DocumentUpload } from "@/components/DocumentUpload";
-import { ImageUpload } from "@/components/ImageUpload";
 import { fileSizeLabel } from "@/lib/files";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { UUID_RE, fmtDate, isStatus, money, type OrderStatus } from "@/lib/format";
 import { ms, todayIn } from "@/lib/forecast";
 import { MARGIN_TIP, type LatestOrderLine, type PriceIn } from "@/lib/margin";
+import { TrendsChart } from "@/components/TrendsChart";
 import { TREND_RANGES, trendWindow, unitBuckets, type TrendRow } from "@/lib/trends";
 import { orderTotals } from "@/lib/totals";
 import { requireWorkspace } from "@/lib/workspace";
 import { isCovered, loadOnOrder } from "@/lib/onOrder";
-import { OnOrderChip } from "@/components/OnOrderChip";
-import { setProductImage } from "../image-actions";
 import { addProductAttachment } from "../attachment-actions";
 import { timedPage } from "@/lib/timingPage";
-import { DataTable } from "@/components/DataTable";
 
 export const dynamic = "force-dynamic";
 
@@ -156,7 +158,7 @@ async function ProductPage({ params, searchParams }: {
     const m = { chart: metric === "price" ? "price" : undefined, range: range === "12m" ? undefined : range, freight: withFreight ? "1" : undefined, ...over };
     for (const [k, v] of Object.entries(m)) if (v) q.set(k, v);
     const qs = q.toString();
-    return `/catalogue/${id}${qs ? `?${qs}#trends` : "#trends"}`;
+    return `/catalogue/${id}${qs ? `?${qs}` : ""}`;
   };
 
   let chart: ReactNode = null;
@@ -185,28 +187,50 @@ async function ProductPage({ params, searchParams }: {
   const dimText = hasDims ? `${dims.map((d) => fmtN(d as number)).join(" × ")} ${product.dimension_unit}` : null;
   const dimMm = hasDims && product.dimension_unit !== "mm" ? `${dims.map((d) => Math.round((d as number) * (MM[product.dimension_unit] ?? 1))).join(" × ")} mm` : null;
 
-  return (
-    <>
-      <div className="pagehead">
-        <div>
-          <h1>{product.name}{product.archived_at && <> <Chip>Archived</Chip></>}</h1>
-          <p className="muted"><span className="mono">{product.sku}</span>{level && <> · <Link href="/inventory">{level.cartons_on_hand} carton{level.cartons_on_hand === 1 ? "" : "s"} on hand</Link></>}{level && isCovered(lowOnOrder) && <> · <OnOrderChip o={lowOnOrder} out={level.cartons_on_hand <= 0} /></>}</p>
-        </div>
-        <div className="row">
-          <Link className="btn primary" href={`/orders/new?product=${id}`}><ButtonIcon name="neworder" />New order</Link>
-          <Link className="btn" href={`/catalogue/${id}/edit`}><ButtonIcon name="edit" />Edit product</Link>
-          <DuplicateProduct id={id} has={{ name: true, image: !!product.primary_image_file_id, categories: memberships.length > 0, msrp: msrp !== null, suppliers: prices.length > 0 }} />
-          <ProductActions id={id} name={product.name} archived={!!product.archived_at} />
-          <Link className="btn" href="/catalogue"><ButtonIcon name="back" />Back to catalogue</Link>
-        </div>
-      </div>
-      {sp.error && <p className="alert" role="alert">{sp.error}</p>}
+  const head = productHeader({
+    name: product.name, sku: product.sku, gtin: product.gtin, imageUrl, msrp: msrp === null ? "—" : money(msrp, cur), margin: <MarginStat />,
+    stock: level ? { cartons: level.cartons_on_hand, status: level.stock_status, ...(isCovered(lowOnOrder) ? { onOrder: { orderId: lowOnOrder.order_id, number: lowOnOrder.number, shipped: lowOnOrder.status === "shipped", late: lowOnOrder.late } } : {}) } : null,
+    crumbs: memberships[0] ? [memberships[0].category, memberships[0].subcategory].filter((x): x is string => !!x) : [],
+    categories: memberships.map((d) => d.label),
+  });
+  const onTheWay = counted.filter((h) => h.o.status === "in_production" || h.o.status === "shipped").reduce((n, h) => n + h.qty, 0);
+  const model: PaneModel = {
+    ...head,
+    chip: product.archived_at ? <Chip>Archived</Chip> : head.chip,
+    stats: [...head.stats, { label: "On the way", value: onTheWay.toLocaleString("en-US") }, { label: "Orders", value: history.length }],
+    actions: <>
+      <Link className="btn primary" href={`/orders/new?product=${id}`}><ButtonIcon name="neworder" />New order</Link>
+      <Link className="btn" href={`/catalogue/${id}/edit`}><ButtonIcon name="edit" />Edit product</Link>
+      <MoreMenu label="More actions">
+        <DuplicateProduct id={id} has={{ name: true, image: !!product.primary_image_file_id, categories: memberships.length > 0, msrp: msrp !== null, suppliers: prices.length > 0 }} />
+        <ProductActions id={id} name={product.name} archived={!!product.archived_at} />
+      </MoreMenu>
+    </>,
+  };
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const QTY: RowCol = { head: "Qty", w: 70 };
+  const SUP: RowCol = { head: "Supplier", w: 160 };
+  const TABS = [["details", "Details"], ["prices", "Supplier prices"], ["orders", "Order history"], ["trends", "Trends"], ["notes", "Notes"], ["files", "Files"]].map(([t, label]) => ({ id: t, anchor: t === "trends" ? "trends" : `sec-${t}`, label }));
 
-      <MarginProvider prices={priceIn} latest={latest} names={Object.fromEntries(supplierName)} msrp={msrp} currency={cur}>
-      <div className="cols rev">
-        <div className="stack">
-          <section className="card">
-            <header><h3>Supplier prices</h3>
+  return (
+    <MarginProvider prices={priceIn} latest={latest} names={Object.fromEntries(supplierName)} msrp={msrp} currency={cur}>
+      <div className="ppage">
+        <PaneCrumbs root={<Link className="linkbtn" href="/catalogue">Catalogue</Link>} crumbs={model.crumbs} code={model.code} />
+        <PaneHero model={model} heading="h1" />
+        {sp.error && <p className="alert" role="alert">{sp.error}</p>}
+        <PaneStats stats={model.stats ?? []} />
+        <SectionTabs kind="product" tabs={TABS} />
+        <div className="sp-body">
+          <PageSection kind="product" id="details" anchor="sec-details" heading="Details" summary="SKU, categories, size">
+            <dl className="factgrid">
+              <div><dt>SKU</dt><dd className="mono">{product.sku}</dd></div>
+              <div><dt>GTIN</dt><dd className="mono">{product.gtin ?? "—"}</dd></div>
+              <div><dt>Categories</dt><dd>{memberships.length === 0 ? "—" : memberships.map((d) => d.label).join(", ")}</dd></div>
+              <div><dt>Size (L × W × H)</dt><dd>{dimText ? <>{dimText}{dimMm && <span className="muted small"> ({dimMm})</span>}</> : "—"}</dd></div>
+            </dl>
+          </PageSection>
+
+          <PageSection kind="product" id="prices" anchor="sec-prices" heading="Supplier prices" summary={plural(prices.length, "supplier")} aside={
               <AddSupplierPriceDialog>
                 <ActionForm name="catalogue.addSupplierPrice" success="Supplier price added" reset className="stack" guard>
                   <input type="hidden" name="product_id" value={id} />
@@ -226,22 +250,15 @@ async function ProductPage({ params, searchParams }: {
                   <button type="submit" className="primary">Add price</button>
                 </ActionForm>
               </AddSupplierPriceDialog>
-            </header>
-            {prices.length === 0 ? <p className="muted">No supplier prices yet.</p> : (
-              <SupplierCarousel count={prices.length}>
+          }>
+            {prices.length === 0 ? <p className="sp-none">No supplier prices yet.</p> : (
+              <div className="cardgrid pricegrid">
                 {prices.map((p) => (
-                  <SupplierPriceCard
-                    key={p.id}
-                    productId={id}
-                    priceId={p.id}
-                    supplierId={p.supplier_id}
-                    photoUrl={photos.get(p.supplier_id) ?? null}
-                    name={supplierName.get(p.supplier_id) ?? "Supplier"}
-                    cost={fmtCost(Number(p.current_unit_cost))}
-                    updated={fmtDate(new Date(p.updated_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))}
-                  />
+                  <SupplierPriceCard key={p.id} productId={id} priceId={p.id} supplierId={p.supplier_id} photoUrl={photos.get(p.supplier_id) ?? null}
+                    name={supplierName.get(p.supplier_id) ?? "Supplier"} cost={fmtCost(Number(p.current_unit_cost))}
+                    updated={fmtDate(new Date(p.updated_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))} />
                 ))}
-              </SupplierCarousel>
+              </div>
             )}
             {archivedPrices.length > 0 && (
               <details className="more">
@@ -260,71 +277,46 @@ async function ProductPage({ params, searchParams }: {
                 </ul>
               </details>
             )}
-          </section>
+          </PageSection>
 
-          <section className="card">
-            <header><h3>Order history</h3></header>
-            {history.length === 0 ? <p className="empty">This product has not been ordered yet.</p> : (
-              <DataTable className="otable hist">
-                  <thead><tr><th>Order</th><th>Date</th><th>Supplier</th><th className="num">Qty</th><th className="num">Unit cost</th><th>Status</th></tr></thead>
-                  <tbody>
-                    {history.map((h) => (
-                      <tr key={h.o.id}>
-                        <td><Link className="rowlink" href={`/orders/${h.o.id}`}><b>{h.o.order_number}</b></Link>{latestH && h.o.id === latestH.o.id && <Chip style={{ marginLeft: 6 }}>Latest</Chip>}</td>
-                        <td>{fmtDate(h.o.order_date)}</td>
-                        <td>{supplierName.get(h.o.supplier_id) ?? "—"}</td>
-                        <td className="num">{h.qty.toLocaleString("en-US")}</td>
-                        <td className="num mono">{cost4.format(h.unit_cost)}</td>
-                        <td>{isStatus(h.o.status) && <StatusChip status={h.o.status as OrderStatus} />}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </DataTable>
+          <PageSection kind="product" id="orders" anchor="sec-orders" heading="Order history" summary={plural(history.length, "order")}>
+            {history.length === 0 ? <p className="sp-none">This product has not been ordered yet.</p> : (
+              <QvList label="Order history" head={["Order", "Unit cost"]} fit={{ cols: [SUP, QTY] }}>
+                {history.map((h) => {
+                  const supplier = supplierName.get(h.o.supplier_id) ?? "—";
+                  return (
+                    <QvRow key={h.o.id} fit id={h.o.id} label={h.o.order_number} href={`/orders/${h.o.id}`} leading={<Avatar name={supplier} />} name={h.o.order_number}
+                      aside={latestH && h.o.id === latestH.o.id ? <Chip>Latest</Chip> : undefined}
+                      sub={`${supplier} · ${plural(h.qty, "unit")}`} fullSub={fmtDate(h.o.order_date)}
+                      cols={[SUP, QTY]} cells={[{ v: supplier }, { v: h.qty.toLocaleString("en-US"), num: true }]}
+                      figure={cost4.format(h.unit_cost)} chip={isStatus(h.o.status) ? <StatusChip status={h.o.status as OrderStatus} /> : undefined} />
+                  );
+                })}
+              </QvList>
             )}
-          </section>
-        </div>
-        <div className="stack">
-          <section className="card phero" aria-label="Product image">
-            {imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={imageUrl} alt={product.name} />
-            ) : (
-              <div className="noimg"><Avatar name={product.name} /><span>No product image yet</span></div>
-            )}
-            <div className="row pheroctl">
-              <ImageUpload allowPaste workspaceId={ws} onUploaded={setProductImage.bind(null, id)} label={imageUrl ? "Replace image" : "Add image"} />
-              {imageUrl && <ActionForm name="catalogue.removeImage" success="Image removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove</button></ActionForm>}
-            </div>
-          </section>
+          </PageSection>
 
-          <section className="card">
-            <header><h3>Margin</h3></header>
-            <MarginCardBody />
-          </section>
+          <PageSection kind="product" id="trends" anchor="trends" heading="Purchase trends" summary={foot || undefined} aside={
+          <div className="seg" role="group" aria-label="Chart">
+            <Link href={href({ chart: undefined })} replace scroll={false} className={metric === "units" ? "on" : undefined}>Units purchased</Link>
+            <Link href={href({ chart: "price" })} replace scroll={false} className={metric === "price" ? "on" : undefined}>Unit price</Link>
+          </div>
+          }>
+            <TrendsChart range={range} rangeHref={(k) => href({ range: k === "12m" ? undefined : k })}
+              freight={metric === "price" ? { on: withFreight, without: href({ freight: undefined }), with: href({ freight: "1" }) } : undefined}
+              chart={chart} foot={foot} empty={`No orders of this product ${range === "all" ? "yet" : "in this period"}.`}
+              note={`Canceled orders are left out.${metric === "price" ? " Each marker is one order at its unit cost." : ""}${metric === "price" && withFreight ? " Freight per unit is the order's total freight, express and ocean together, divided by all units on that order." : ""}`} />
+          </PageSection>
 
-          <section className="card">
-            <header><h3>Details</h3></header>
-            <dl className="kv">
-              <dt>MSRP</dt><dd>{msrp === null ? "—" : money(msrp, cur)}</dd>
-              <dt>Margin</dt><dd><MarginPct /></dd>
-              <dt>Categories</dt><dd>{memberships.length === 0 ? "—" : <span className="tags">{memberships.map((d) => <Chip key={d.key}>{d.label}</Chip>)}</span>}</dd>
-              <dt>GTIN</dt><dd className="mono">{product.gtin ?? "—"}</dd>
-              <dt>Cartons on hand</dt><dd>{level ? level.cartons_on_hand : "—"}</dd>
-              <dt>Size (L × W × H)</dt><dd>{dimText ? <>{dimText}{dimMm && <span className="muted small"> ({dimMm})</span>}</> : "—"}</dd>
-            </dl>
-          </section>
-
-          <section className="card" id="notes">
-            <header><h3>Notes</h3></header>
+          <PageSection kind="product" id="notes" anchor="sec-notes" heading="Notes" summary={product.notes ? "1 note" : "None"}>
             <dl className="kv ie-kv one">
               <InlineEdit label="Notes" hideLabel action="catalogue.setNotes" success="Notes saved" hidden={{ id }} field={<textarea name="notes" rows={5} maxLength={5000} defaultValue={product.notes ?? ""} aria-label="Notes" />}>
                 {product.notes ? <span className="notetext">{product.notes}</span> : <span className="muted">No notes yet. Use the pencil to add one.</span>}
               </InlineEdit>
             </dl>
-          </section>
+          </PageSection>
 
-          <section className="card" id="attachments">
-            <header><h3>Attachments</h3></header>
+          <PageSection kind="product" id="files" anchor="sec-files" heading="Files" summary={plural(attachments.length, "file")}>
             {attachments.length === 0 ? <p className="muted" style={{ marginTop: 0 }}>No attachments yet.</p> : (
               <ul className="doclist">
                 {attachments.map((a) => (
@@ -339,37 +331,10 @@ async function ProductPage({ params, searchParams }: {
               </ul>
             )}
             <DocumentUpload workspaceId={ws} onUploaded={addProductAttachment.bind(null, id)} withType={false} buttonLabel="Add attachment" />
-          </section>
+          </PageSection>
         </div>
       </div>
-      </MarginProvider>
-
-      <section className="card chart" id="trends" style={{ marginTop: 16 }}>
-        <header>
-          <h3>Purchase trends</h3>
-          <div className="seg" role="group" aria-label="Chart">
-            <Link href={href({ chart: undefined })} className={metric === "units" ? "on" : undefined}>Units purchased</Link>
-            <Link href={href({ chart: "price" })} className={metric === "price" ? "on" : undefined}>Unit price</Link>
-          </div>
-        </header>
-        <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-          <div className="seg scrollx" role="group" aria-label="Period">
-            {TREND_RANGES.map(([k, v]) => <Link key={k} href={href({ range: k === "12m" ? undefined : k })} className={range === k ? "on" : undefined}>{v}</Link>)}
-          </div>
-          {metric === "price" && (
-            <div className="seg" role="group" aria-label="Freight">
-              <Link href={href({ freight: undefined })} className={!withFreight ? "on" : undefined}>Without freight</Link>
-              <Link href={href({ freight: "1" })} className={withFreight ? "on" : undefined}>With freight</Link>
-            </div>
-          )}
-        </div>
-        {chart ? <>{chart}<div className="small muted" style={{ marginTop: 8 }}>{foot}</div></> : <div className="empty">No orders of this product {range === "all" ? "yet" : "in this period"}.</div>}
-        <p className="muted small" style={{ marginBottom: 0 }}>
-          Canceled orders are left out.{metric === "price" && " Each marker is one order at its unit cost."}
-          {metric === "price" && withFreight && " Freight per unit is the order's total freight, express and ocean together, divided by all units on that order."}
-        </p>
-      </section>
-    </>
+    </MarginProvider>
   );
 }
 

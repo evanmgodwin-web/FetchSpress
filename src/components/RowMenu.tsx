@@ -3,11 +3,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { ButtonIcon, type ButtonIconName } from "@/components/ButtonIcon";
+import { OverflowDots } from "@/components/OverflowDots";
 
-export type RowMenuItem = { label: string; href: string };
+export type RowMenuItem = { label: string; href: string; icon: ButtonIconName };
 
 /**
- * The overflow menu at the end of a table row (decision 199): a vertical-ellipsis button that opens a short list of actions for that row.
+ * The overflow menu at the end of a table row (decision 199): an ellipsis button (decision 272) that opens a short list of actions for that row.
  * Registered in docs/Design-System.md. Each action is a link. The list opens under the button (above it near the bottom of the window),
  * closes on Escape, a click elsewhere, scrolling or choosing an item, and is drawn on the page itself so a row's own click (quick view, row link)
  * never sees its clicks. Arrow keys move through the items.
@@ -59,12 +61,12 @@ export function RowMenu({ label, items }: { label: string; items: RowMenuItem[] 
 
   return (
     <>
-      <button ref={btn} type="button" className="ico rowmenubtn" aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
-        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><circle cx="10" cy="4" r="1.7" /><circle cx="10" cy="10" r="1.7" /><circle cx="10" cy="16" r="1.7" /></svg>
+      <button ref={btn} type="button" className="ico ovbtn" aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
+        <OverflowDots />
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div ref={menu} id={id} role="menu" aria-label={label} className="rowmenu" style={{ right: pos?.right ?? 8, top: pos?.top ?? 0 }} onKeyDown={onKey}>
-          {items.map((it) => <Link key={it.label} role="menuitem" className="rmitem" href={it.href} onClick={() => setOpen(false)}>{it.label}</Link>)}
+          {items.map((it) => <Link key={it.label} role="menuitem" className="rmitem" href={it.href} onClick={() => setOpen(false)}><ButtonIcon name={it.icon} />{it.label}</Link>)}
         </div>,
         document.body,
       )}

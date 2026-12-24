@@ -550,7 +550,8 @@ tr[data-qv],.pcard[data-qv]{cursor:pointer}
 tr[data-qv]:focus-visible,.pcard[data-qv]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 div.pcard{cursor:pointer}
 .pcardopen{margin-left:auto;font-size:13px;font-weight:600;white-space:nowrap}
-.otable.qvtable a.rowlink::after{content:none}
+.otable.qvtable a.rowlink::after,.otable.qvrows a.rowlink::after{content:none}
+.otable.qvrows tbody tr[data-qv]{cursor:pointer}
 /* loading skeleton (decision 90) */
 .skel{background:linear-gradient(90deg,var(--surface2) 25%,var(--line) 37%,var(--surface2) 63%);background-size:400% 100%;border-radius:6px;animation:skelmove 1.4s ease infinite}
 @keyframes skelmove{0%{background-position:100% 50%}100%{background-position:0 50%}}
@@ -909,24 +910,25 @@ tr.archived>td,.pcard.archived .pbody,.pcard.archived .pimg{opacity:.6}
 
 /* split quick view (decision 155): on a wide screen a product opened from the Catalogue narrows the list into a scrolling column of preview rows and docks its details at the right */
 .qvlist{display:none}
-.qvitem{display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid transparent;border-radius:10px;cursor:pointer;min-width:0}
-.qvitem:hover{background:var(--surface2)}
+.qvitem{display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--line2);border-radius:16px;background:var(--surface);cursor:pointer;min-width:0}
+.qvitem:hover{border-color:var(--accent)}
 .qvitem:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.qvitem[data-qv-on]{background:var(--accent-soft);border-color:var(--accent)}
+.qvitem[data-qv-on]{background:color-mix(in srgb,var(--sand) 60%,var(--surface));border-color:var(--line2)}
+.qvitem[data-qv-on]:hover{border-color:var(--line2)}
 .qvitem.archived{opacity:.6}
 .qvitem .thumb,.qvitem .avatar{width:40px;height:40px;flex:none}
-.qvtext{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.qvtext b{font-weight:700;overflow-wrap:anywhere}
+.qvtext{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.qvtext b{font-weight:700;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}.qvsub{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:3px;min-width:0}.qvsub>:last-child:not(:first-child){margin-left:auto}.qvlow{color:var(--bad);font-weight:600}
 .qvpanel{display:none}
 @media(min-width:1100px){
   .listpage.qvsplit{position:relative}
   .listpage.qvsplit>*:not(.qvpanel){width:100%;max-width:400px;align-self:flex-start;box-sizing:border-box}
   .listpage.qvsplit>.pagehead .row>*:not(.primary){display:none}
   .listpage.qvsplit #viewroot .otablewrap,.listpage.qvsplit #viewroot .ocards{display:none!important}
-  .listpage.qvsplit #viewroot .qvlist{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+  .listpage.qvsplit #viewroot .qvlist{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
   .listpage.qvsplit #viewroot .qvlist::-webkit-scrollbar{display:none}
   /* in the narrow column the page size drops under the search box */
   .listpage.qvsplit .pageinfo{margin-left:0;flex:0 0 100%}
-  .listpage.qvsplit>.qvpanel{display:block;position:absolute;top:0;right:0;bottom:0;left:424px;overflow-y:auto;background:none;border:0;border-left:1px solid var(--line);border-radius:0;padding:4px 8px 28px 28px;animation:qvin .3s cubic-bezier(.2,.8,.2,1)}
+  .listpage.qvsplit>.qvpanel{display:block;position:absolute;top:0;right:0;bottom:0;left:424px;overflow-y:auto;background:var(--surface);border:0;border-radius:22px;padding:14px 24px 28px;animation:qvin .3s cubic-bezier(.2,.8,.2,1)}
   .listpage.qvsplit>.qvpanel[data-leaving]{animation:qvout .2s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
   .qvswap{animation:qvswap .2s ease}
   .qvcrumb{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--muted);min-height:36px}
@@ -934,12 +936,6 @@ tr.archived>td,.pcard.archived .pbody,.pcard.archived .pimg{opacity:.6}
   .qvcrumb b{color:var(--ink);font-weight:600}
   .qvcrumb .linkbtn{font-size:14px;color:var(--muted)}.qvcrumb .linkbtn:hover{color:var(--ink)}
   .qvclose{min-height:36px;min-width:36px;border-radius:50%;padding:0;flex:none}
-  .qvhero{display:flex;gap:22px;align-items:flex-start;margin:14px 0 22px}
-  .qvhimg{width:150px;height:150px;flex:none;border-radius:14px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center}
-  .qvhimg img{width:100%;height:100%;object-fit:cover;display:block}.qvhimg .avatar{width:64px;height:64px;font-size:26px}
-  .qvhtext{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1}
-  .qvhtext h2{margin:0;font-size:26px;line-height:1.2;overflow-wrap:anywhere}
-  .qvpacts{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
 }
 @keyframes qvin{from{opacity:0;transform:translateX(44px)}to{opacity:1;transform:none}}
 @keyframes qvout{from{opacity:1;transform:none}to{opacity:0;transform:translateX(44px)}}
@@ -965,12 +961,8 @@ button:has(>.bi){display:inline-flex;align-items:center;justify-content:center;g
 .spcard.v2 .sptop{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
 .spcard.v2 .who{align-items:flex-start;flex:1}.spcard.v2 .who a{color:var(--accent);text-decoration:none;font-size:14px;line-height:1.3;padding-top:2px}
 .spcard.v2 .who b{font-weight:700}
-.spmenu{position:relative;flex:none}
 button.ico{border:0;background:transparent;min-height:0;padding:4px;color:var(--muted);border-radius:8px;display:grid;place-items:center}
 button.ico:hover{background:var(--surface2);color:var(--ink)}
-.spmenulist{position:absolute;right:0;top:100%;margin-top:4px;z-index:20;min-width:170px;background:var(--surface);border:1px solid var(--line2);border-radius:10px;box-shadow:0 8px 24px rgba(36,48,42,.14);padding:4px}
-.spmenulist .menuitem{width:100%;border:0;background:transparent;text-align:left;min-height:0;padding:8px 10px;border-radius:7px;font-weight:600;font-size:14px;color:var(--bad)}
-.spmenulist .menuitem:hover{background:var(--bad-bg)}
 .spcost{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.spcost .big{font-size:26px;font-weight:700;letter-spacing:-.02em}
 .spcost .spen{align-self:center;opacity:.6}.spcost:hover .spen,.spen:focus-visible{opacity:1}
 .spedit{display:flex;flex-direction:column;gap:8px}
@@ -1180,22 +1172,6 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 :where(html:not([data-look="classic"])) .tilebtn b{font-size:34px}
 
 /* ---- Row card (decision 191) ---- */
-.rowcards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.rowcard{position:relative;display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.rowcard.linked:hover{border-color:var(--accent)}
-.rc-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-width:0}
-.rc-name{font-weight:600;overflow-wrap:anywhere}
-.rc-link{text-decoration:none;color:var(--accent)}
-.rc-link::after{content:"";position:absolute;inset:0;border-radius:inherit}
-.rc-link:focus-visible{outline:none}.rc-link:focus-visible::after{outline:2px solid var(--accent);outline-offset:2px}
-.rc-main{flex:1;min-width:0}
-.rc-lead{flex:none;display:flex}.rc-lead .thumb,.rc-lead .avatar{width:40px;height:40px}
-.rc-meta{margin-top:2px;min-width:0}
-.rc-meta a{position:relative;z-index:1}
-.rc-action{flex:none;width:116px;display:flex;position:relative;z-index:1}
-.rc-action .btn{width:100%}
-@media(max-width:600px){.rowcard:has(.rc-action){flex-wrap:wrap}.rc-action{order:9;width:100%}.rc-snooze{display:none}}
-.rc-figure{flex:none;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 :where(html:not([data-look="classic"])) .rowcard{border:1px solid var(--line2);border-radius:16px;background:var(--surface);padding:12px 16px}
 :where(html:not([data-look="classic"])) .rowcard.linked:hover{border-color:var(--accent)}
 :where(html:not([data-look="classic"])) .rc-figure{font-family:var(--serif);font-weight:500;font-size:20px}
@@ -1220,7 +1196,7 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .otable .oproducts .othumbs .thumb{width:28px;height:28px;border-radius:7px}.otable .oproducts .thumbmore{min-width:28px;height:28px;padding:0 6px;border-radius:7px;font-size:11.5px}
 
 /* Inventory rows (decision 198): the product name link covers the row, so a click anywhere opens the product; the carton count and the buttons stay on top of it */
-.invtable a.rowlink{color:inherit;text-decoration:none}.invtable a.rowlink::after{content:"";position:absolute;inset:0}
+.invtable a.rowlink{text-decoration:none}.invtable a.rowlink::after{content:"";position:absolute;inset:0}
 .invtable td.num{position:relative;z-index:1}
 .invtable .rowacts{flex-wrap:nowrap;gap:8px}.invtable .rowacts button{white-space:nowrap}
 .invwrap{display:block;max-height:none}
@@ -1229,8 +1205,6 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .stockn{font-weight:600;white-space:nowrap}
 .otable td.stockcol,.otable th.stockcol{width:1%;white-space:nowrap}
 .otable td.menucell{width:1%}
-.rowmenubtn{display:inline-grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:transparent;border:0;color:var(--muted)}
-.rowmenubtn:hover,.rowmenubtn[aria-expanded="true"]{background:var(--surface2);color:var(--ink)}
 .rowmenu{position:fixed;z-index:220;min-width:176px;padding:6px;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px rgba(36,48,42,.18);display:flex;flex-direction:column}
 .rowmenu .rmitem{display:block;padding:9px 12px;border-radius:8px;color:var(--ink);font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
 .rowmenu .rmitem:hover,.rowmenu .rmitem:focus-visible{background:var(--accent-soft);outline:none;text-decoration:none}
@@ -1380,8 +1354,8 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .grow{display:grid;grid-template-columns:240px 1fr;align-items:stretch;border-bottom:1px solid var(--line);background:var(--surface)}
 .grow:last-child{border-bottom:0}
 .grow.on{background:var(--surface2)}
-.ghead{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--line)}
-.glabel{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;padding:6px 12px;cursor:pointer;min-width:0;position:sticky;left:0;background:inherit;z-index:1}
+.ghead{position:sticky;top:0;z-index:4;background:var(--surface);border-bottom:1px solid var(--line)}
+.glabel{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;padding:6px 12px;cursor:pointer;min-width:0;position:sticky;left:0;background:inherit;z-index:3}
 .ghead .glabel{cursor:default;justify-content:center}
 .glabel:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .glabel b{font-size:13px}
@@ -1583,19 +1557,7 @@ a.ocard,.kcard{gap:0}
 .card.collapsible.closed .cardhead h3{flex-wrap:nowrap;min-width:0}
 .card.collapsible.closed .cc-hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Arriving soon, product view: each row shows the estimated arrival as a date over the order-card progress line */
-.arrfig{display:flex;flex-direction:column;align-items:stretch;gap:0;width:176px;text-align:left}
-.arrfig .arrdate{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1.15;color:var(--ink)}
-.arrfig .otbar{margin:7px 0 4px}
-.arrfig .otnote{font-size:12px}
-@media(max-width:600px){.arrfig{width:100%}}
 /* In a card too narrow for the name, the date line and the button on one row (two cards side by side), the date line drops under the name */
-@container (max-width:700px){
-  .rowcard:has(.arrfig){flex-wrap:wrap}
-  .rowcard:has(.arrfig) .rc-main{flex:1 1 0}
-  .rowcard:has(.arrfig) .rc-action{order:2}
-  .rowcard:has(.arrfig) .rc-figure{order:3;flex:1 1 100%;text-align:left}
-  .rowcard:has(.arrfig) .arrfig{width:100%}
-}
 /* Supplier cards (decision 247): the order-card rhythm. The contact on top, the supplier's name in serif, total spend as the headline with a line for its share of
    all spend, and a footer with the average cycle time and the default production time. Fixed slots, so every card is the same height. */
 a.scard{gap:0;padding:16px 18px 0}
@@ -1616,25 +1578,18 @@ a.scard{gap:0;padding:16px 18px 0}
 .swa{position:absolute;top:16px;right:16px;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border:1px solid var(--line2);border-radius:999px;font-size:12px;color:var(--accent);background:var(--surface);text-decoration:none;z-index:1}
 .swa:hover{background:var(--sand)}
 .scwrap .stop .chip{margin-left:0}
-/* Snooze on Reorder soon rows (decision 248): a clock icon at the row's right edge. On hover or focus the figure and button slide gently left to
-   make room for it; on touch the row swipes instead. Nothing is reserved while it is hidden, so every row's button sits at the same right edge. */
-.rc-snooze{position:absolute;right:14px;top:50%;margin-top:-16px;width:32px;height:32px;display:flex;justify-content:center;align-items:center}
-.rc-slide{position:relative}
-.rc-snooze{pointer-events:none}.rowcard:hover .rc-snooze,.rowcard:focus-within .rc-snooze{pointer-events:auto}
-.rowcard:has(.rc-snooze) .rc-figure,.rowcard:has(.rc-snooze) .rc-action{transition:transform .22s ease}
-@media(hover:hover){.rowcard:hover:has(.rc-snooze) .rc-figure,.rowcard:hover:has(.rc-snooze) .rc-action,.rowcard:focus-within:has(.rc-snooze) .rc-figure,.rowcard:focus-within:has(.rc-snooze) .rc-action,.rowcard:has(.snz[aria-expanded="true"]) .rc-figure,.rowcard:has(.snz[aria-expanded="true"]) .rc-action{transform:translateX(-44px)}}
+/* Snooze on Reorder soon rows (decision 248): a clock icon before the row's button, shown on hover or focus; on touch the row swipes instead. */
 .snz{box-sizing:border-box;width:32px;height:32px;min-height:0;min-width:0;padding:0;margin:0;border-radius:50%;border:0;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .18s ease,background .12s}
 .snz svg{display:block;flex:none}
-.rowcard:hover .snz,.snz:focus-visible,.snz[aria-expanded="true"]{opacity:1}
+.qvitem:hover .snz,.qvitem:focus-within .snz,.snz:focus-visible,.snz[aria-expanded="true"]{opacity:1}
 .snz:hover,.snz[aria-expanded="true"]{background:var(--sand);color:var(--accent)}
 .snz:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-@media(hover:none){.rc-snooze{display:none}}
 .snoozemenu{min-width:190px}.snoozemenu .smitem .small{font-weight:400}
-.rowcard.rc-swipe{padding:0;overflow:hidden;touch-action:pan-y}
-.rc-slide{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface)}
+.qvlist.fit .qvitem.rc-swipe{position:relative;display:block;height:auto;padding:0;overflow:hidden;touch-action:pan-y}
+.rc-slide{position:relative;display:flex;align-items:center;gap:10px;min-height:66px;padding:0 12px;background:var(--surface)}
+.qvitem.flag .rc-slide{background:#fdf6f4}
 .rc-swact{position:absolute;right:0;top:0;bottom:0;width:104px;border:0;background:var(--sand);color:var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .rc-swact .small{font-weight:400;color:var(--muted)}
-@media(max-width:600px){.rowcard.rc-swipe .rc-slide{flex-wrap:wrap}}
 .toasta{font-size:14px;padding:0 6px;font-weight:600;text-decoration:underline}
 .snzgroup{margin-top:16px}
 .snzgroup>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0}
@@ -1642,9 +1597,7 @@ a.scard{gap:0;padding:16px 18px 0}
 .snzgroup>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 4px 2px 2px}
 .snzgroup[open]>summary::before{transform:rotate(45deg)}
 .snzgroup>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
-.snzgroup>.rowcards{margin-top:8px}
-/* The name column keeps clear of the slide, so the chip never runs over the product name when the row's button moves left (decision 248). */
-@media(hover:hover){.rowcard:has(.rc-snooze) .rc-main{padding-right:44px}}
+.snzgroup>.qvlist{margin-top:8px}
 /* The paperclip sits at the right end of the supplier's row on an order card (decision 249). */
 .osuprow{display:flex;align-items:center;gap:10px;margin-top:6px;min-width:0}
 .osuprow .osup{margin-top:0;flex:1;min-width:0}
@@ -1691,6 +1644,255 @@ a.scard{gap:0;padding:16px 18px 0}
 .card.collapsible.closed .cc-toggle{flex:none}
 .card.collapsible.closed .cc-aside{flex:none;white-space:nowrap}
 
+/* Order rows on Home (decision 254): one key figure at the right, a label under it and, where it means something, a thin bar */
+
+/* The side pane (decision 257): hero, stat band, sections */
+.sp-hero{display:flex;gap:20px;align-items:flex-start;margin:14px 0 18px;height:150px}
+.sp-img{width:150px;height:150px;flex:none;border-radius:18px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center}
+.sp-img img{width:100%;height:100%;object-fit:cover;display:block}.sp-img .avatar{width:64px;height:64px;font-size:26px}
+.sp-ht{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;align-items:flex-start;align-self:stretch}
+.sp-ht h2{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:0;font-family:var(--serif);font-weight:600;font-size:28px;line-height:1.1;overflow-wrap:anywhere}
+.sp-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto}
+.sp-body{display:flex;flex-direction:column;gap:18px}
+.sp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));background:var(--sand);border-radius:16px;overflow:hidden}
+.sp-stat{display:flex;flex-direction:column;gap:3px;padding:12px 14px;min-width:0;border-left:1px solid var(--surface)}.sp-stat:first-child{border-left:0}
+.sp-sl{font-size:12px;color:var(--muted)}
+.sp-sv{font-family:var(--serif);font-weight:600;font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sp-sv.bad{color:var(--bad)}.sp-sv.good{color:var(--accent)}
+.sp-sec{min-width:0}
+.sp-sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
+.sp-sh h4{margin:0;font-family:var(--serif);font-weight:600;font-size:18px}
+.sp-aside{font-size:13px;font-weight:600}
+.sp-none{color:var(--muted);padding:2px 0}
+.sp-tbl{display:flex;flex-direction:column}
+.sp-th,.sp-tr{display:grid;align-items:center;column-gap:12px}
+.sp-th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:0 0 6px}
+.sp-tr{padding:9px 0;border-top:1px solid var(--line)}
+.sp-th .num,.sp-tr .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sp-tr>div{min-width:0}
+.sp-lead{display:flex}.sp-lead .thumb,.sp-lead .avatar{width:32px;height:32px;border-radius:9px;font-size:13px;object-fit:cover}
+.sp-n1{font-weight:600;overflow-wrap:anywhere}.sp-n1.mono{color:var(--accent)}
+.sp-n2{font-size:12px;color:var(--muted);margin-top:1px;overflow-wrap:anywhere}
+.sp-notes{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:1099px){.sp-body{gap:16px}}
+.sp-sheetimg img{width:100%;height:100%;object-fit:cover;display:block}.sp-sheetimg .avatar{width:64px;height:64px;font-size:26px}
+.sp-metarow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+/* in the narrow split the status filters wrap instead of running under the pane */
+.listpage.qvsplit .chips.scroll{flex-wrap:wrap;overflow:visible;margin:6px 0 10px;padding:0}
+.statusbtn{display:none}
+.statusbtn+.sortbtn{margin-left:0}
+.listpage.qvsplit .statusbtn{display:inline-flex;margin-left:0}
+.listpage.qvsplit .chips[data-has-select]{display:none}
+.listpage.qvsplit .toolrow{column-gap:10px}
+.listpage.qvsplit .toolrow>.search{flex:1 1 100%}
+.listpage.qvsplit .statusbtn,.listpage.qvsplit .sortbtn{flex:1 1 calc(50% - 5px);min-width:0;margin-left:0;justify-content:flex-start}
+.listpage.qvsplit .statusbtn svg,.listpage.qvsplit .sortbtn svg{margin-left:auto}
+/* Order cards beside a preview (decision 263): number and date on top; supplier (one line) and status below */
+.qvtop{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}.qvtop>:last-child{flex:none;white-space:nowrap}
+.qvsub.one{flex-wrap:nowrap}.qvsub.one>:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qvsub.one>:last-child{flex:none}
+/* Inventory preview (decision 264): the summary tiles step aside, and in the phone sheet Break carton is as wide as the other buttons */
+@media(min-width:1100px){.listpage.qvsplit>.statrow{display:none}}
+.sx-foot form button{width:100%}
+/* Lists beside a preview (decision 265): a filter and a sort dropdown under the search box; "Showing N of N" and Per page step aside */
+.sortbtn.splitonly{display:none}.sortbtn.splitonly+.pageinfo{margin-left:auto}
+.listpage.qvsplit .sortbtn.splitonly{display:inline-flex}
+.listpage.qvsplit .toolrow .pageinfo,.listpage.qvsplit #viewroot>.sortbar{display:none}
+/* The list beside a preview is a small table (decision 266): one card, column headings, rows with dividers */
+.listpage.qvsplit #viewroot .qvlist{background:var(--surface);border:1px solid var(--line2);border-radius:16px}
+.qvhead{position:sticky;top:0;z-index:1;flex:none;display:flex;justify-content:space-between;gap:10px;padding:10px 12px 8px;background:var(--surface);border-bottom:1px solid var(--line2);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.qvlist .qvitem{flex:none;gap:10px;height:66px;padding:0 12px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;scroll-margin-top:36px}
+.qvlist .qvitem:last-child{border-bottom:0}
+.qvlist .qvitem:hover{background:color-mix(in srgb,var(--sand) 30%,var(--surface))}
+.qvlist .qvitem[data-qv-on]{background:color-mix(in srgb,var(--sand) 60%,var(--surface))}
+.qvlist .qvtext b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.qvlist .qvsub{flex-wrap:nowrap;gap:4px;margin-top:1px}
+.qvlist .qvsub>*{white-space:nowrap}
+.qvlist .qvsub>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.qvlist .qvsub>:last-child:not(:first-child){flex:none;margin-left:0}
+.qvfig{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
+.qvfig>b{white-space:nowrap}
+.listpage.qvsplit>.chips[aria-label="Inventory view"]{display:none}
+/* One type for every list row, full size or beside a preview (decision 268): title, line beneath, figure. Only a linked title takes the link color. */
+.qvhead{font-size:11.5px;font-weight:600;letter-spacing:.06em}
+.qvlist .qvitem .thumb,.qvlist .qvitem .avatar{width:34px;height:34px;font-size:13px}
+.qvlist .qvitem.flag{background:#fdf6f4}
+.qvlist .qvitem.flag:hover{background:color-mix(in srgb,var(--sand) 30%,var(--surface))}
+.qvlist .qvitem.flag[data-qv-on],.qvlist .qvitem[data-qv-on]{background:color-mix(in srgb,var(--sand) 60%,var(--surface))}
+.qvline{display:flex;align-items:baseline;gap:8px;min-width:0}.qvline>b{min-width:0}
+.qvaside{flex:none;white-space:nowrap}
+.qvfig .lbl{font-size:12px;padding:3px 11px}
+:is(.qvtable,.invtable,.qvrows) :is(.who b,.who b a,a.ono),.qvlist .qvtext b{font-family:var(--font);font-size:13.5px;font-weight:600;line-height:1.4;letter-spacing:normal}
+.qvlist .qvtext b{color:var(--ink)}
+:is(.qvtable,.invtable,.qvrows) :is(.who b a,a.ono){color:var(--accent)}
+:is(.qvtable,.invtable,.qvrows) td :is(.who .small,a.ono+div),.qvlist :is(.qvsub,.qvsub>*,.qvaside){font-family:var(--font);font-size:13px;font-weight:400;line-height:1.4;color:var(--muted)}
+:is(.qvtable,.invtable,.qvrows) td.num,:is(.qvtable,.invtable,.qvrows) td.num :is(b,.amt,.stockn,.pass),.qvlist .qvfig>b{font-family:var(--font);font-size:13.5px;font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums;color:var(--ink)}
+:is(.qvtable,.invtable,.qvrows) td.sup,:is(.qvtable,.invtable,.qvrows) td.sup .who>span>b:only-child{font-weight:400}
+/* The one color on a figure (decision 269): stock at or under the safety level is red, in the tables and the side list alike */
+.invtable tr.flag td .stockn,.qvtable tr.flag td.stockcol,.qvlist .qvfig>b.lowstock{color:var(--bad)}
+/* List rows in a Home card (decision 270): the same row and type as the list beside a preview. The list follows its own width, so a card that
+   shares a line shows the summary row and a full-width card adds the columns, with Status in a column of its own. */
+.qvlist.fit{display:block;container-type:inline-size;border:1px solid var(--line2);border-radius:16px;overflow:hidden;background:var(--surface)}
+.qvlist.fit .qvhead{position:static;align-items:center;justify-content:flex-start;gap:10px}
+.qvlist.fit .qvitem{position:relative;height:auto;min-height:66px;cursor:default}
+.qvlist.fit .qvitem.linked{cursor:pointer}
+.qvhname{flex:1;min-width:0}
+.qvhfig,.qvlist.fit .qvfig{flex:none;min-width:96px;text-align:right}
+.qvhstat,.qvlist.fit .qvcol,.qvlist .qvitem .qvlong{display:none}
+.qvlist.fit .qvline>.qvlink{flex:none;max-width:100%}.qvlist.fit .qvline>.qvaside{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.qvact{flex:none;width:112px;display:flex;position:relative;z-index:1}
+.qvact .btn{width:100%}
+.qvlink{display:block;min-width:0;text-decoration:none;color:inherit}
+.qvlist.fit .qvlink::after{content:"";position:absolute;inset:0}
+.qvlist.fit .qvtext b,.qvlist.fit .qvtext a:not(.qvlink),.qvlist.fit .qvcol a,.qvlist.fit .qvfig .lbl{position:relative;z-index:1}
+.qvlist .qvitem .qvcol{flex:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font);font-size:13.5px;font-weight:400;line-height:1.4;color:var(--ink)}
+.qvlist .qvitem .qvcol.num{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.qvlist .qvitem .qvcol a{font-family:var(--font);font-size:13.5px}
+.qvlist .qvsub a{color:var(--accent)}
+.qvlist .qvfig>b.lowstock,.qvlist .qvcol.lowstock,.qvlist .qvsub .lowstock{color:var(--bad)}
+.qvchip{display:flex;justify-content:flex-end}
+@container (min-width:760px){
+  .qvlist.fit .qvhead .qvcol,.qvlist .qvitem .qvcol,.qvlist.fit .qvhstat{display:block}
+  .qvlist.fit .qvshort,.qvlist .qvitem .qvshort{display:none}
+  .qvlist .qvitem .qvlong{display:flex}
+  .qvlist.fit .qvfig{flex-direction:row;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+  .qvlist.fit .qvfig>b{min-width:96px;text-align:right}
+  .qvhstat,.qvlist.fit .qvchip{width:104px;flex:none;justify-content:flex-start;text-align:left}
+}
+/* On a phone the button takes its own line under the row */
+@container (max-width:420px){
+  .qvlist.fit .qvitem:not(.rc-swipe),.qvlist.fit .rc-slide{flex-wrap:wrap}
+  .qvlist.fit .qvitem:not(.rc-swipe):has(.qvact),.qvlist.fit .qvitem:has(.qvact) .rc-slide{padding-top:10px;padding-bottom:10px}
+  .qvlist.fit .qvact{width:100%}
+  .qvlist.fit .qvhead .qvact{display:none}
+}
+@container (max-width:420px){.qvlist.fit .qvitem:has(.qvaside) .avatar{display:none}}
+/* The snooze clock slides in from the row's right edge while the columns, figure and button ease left to make room (decision 248).
+   It takes no room until then. Only transforms and opacity move, plus the name's padding, on one curve both ways. */
+.qvslot{position:absolute;right:10px;top:50%;width:32px;height:32px;margin-top:-16px;display:flex;align-items:center;justify-content:center;z-index:2;opacity:0;transform:translateX(18px);pointer-events:none}
+.qvslot .snz{opacity:1}
+.qvlist.fit .qvitem:has(.qvslot) :is(.qvcol,.qvfig,.qvact,.qvslot){transition:transform .34s cubic-bezier(.22,1,.36,1),opacity .28s ease}
+.qvlist.fit .qvitem:has(.qvslot) .qvtext{transition:padding-right .34s cubic-bezier(.22,1,.36,1)}
+.qvlist.fit .qvitem:is(:hover,:focus-within,:has(.snz[aria-expanded="true"])) .qvslot{opacity:1;transform:none;pointer-events:auto}
+.qvlist.fit .qvitem:has(.qvslot):is(:hover,:focus-within,:has(.snz[aria-expanded="true"])) :is(.qvcol,.qvfig,.qvact){transform:translateX(-40px)}
+.qvlist.fit .qvitem:has(.qvslot):is(:hover,:focus-within,:has(.snz[aria-expanded="true"])) .qvtext{padding-right:40px}
+/* Where the button has its own line, only the figure makes room */
+@container (max-width:420px){
+  .qvslot{top:33px}
+  .qvlist.fit .qvitem:has(.qvslot):is(:hover,:focus-within,:has(.snz[aria-expanded="true"])) .qvact{transform:none}
+}
+@media(hover:none){.qvslot{display:none}}
+@media(prefers-reduced-motion:reduce){.qvlist.fit .qvitem :is(.qvcol,.qvfig,.qvact,.qvslot,.qvtext){transition:none!important}}
+/* Collapsible sections, the same on a detail page and in the side pane (decision 271) */
+.sp-sh h4{display:flex;align-items:center;gap:10px;min-width:0}
+.sp-tg{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:32px;font:inherit;color:inherit}
+.sp-tg:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.sp-tg svg{flex:none;transition:transform .18s ease}.sp-tg[aria-expanded="false"] svg{transform:rotate(-90deg)}
+.sp-sum{font-family:var(--font);font-size:13px;font-weight:400;color:var(--muted)}
+/* A record's own page, built from the side pane's parts */
+.ppage{background:var(--surface);border:1px solid var(--line2);border-radius:22px;padding:14px 24px 28px}
+.ppage .sp-hero h1{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:0;font-family:var(--serif);font-weight:600;font-size:28px;line-height:1.1}
+.ppage .sp-body{margin-top:14px}
+.ppage .sp-sec{scroll-margin-top:calc(var(--stk-a,0px) + 52px)}
+.sectabs{position:sticky;top:var(--stk-a,0px);z-index:9;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;background:var(--surface);border-bottom:1px solid var(--line2);margin-top:12px}
+.sectabs button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;padding:11px 12px 9px;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent}
+.sectabs button[aria-current]{color:var(--accent);border-bottom-color:var(--accent)}
+.sectabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.factgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 20px;margin:0}
+.factgrid dt{font-size:12px;color:var(--muted)}.factgrid dd{margin:2px 0 0;font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
+.moremenu{position:relative}
+.moremenu-list{position:absolute;left:0;top:100%;margin-top:6px;z-index:20;min-width:180px;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:0 8px 24px rgba(36,48,42,.14)}
+.moremenu-list>button{width:100%;justify-content:flex-start}
+.moremenu-list[hidden]{display:none}
+/* Supplier prices as list rows: the chip column holds the margin label or its button, the last column the menu */
+.editimage{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.editimage>img{width:150px;height:150px;object-fit:cover;border-radius:18px;border:1px solid var(--line)}
+@media(max-width:600px){
+  .ppage{padding:10px 14px 24px;border-radius:18px}
+  .ppage .sp-hero{height:auto;gap:12px;flex-direction:column}
+  .ppage .sp-img{width:96px;height:96px}
+  .ppage .sp-hero h1{white-space:normal;font-size:22px;flex:none}
+  .ppage .sp-ht{align-self:auto;flex:1 1 100%}
+  .ppage .sp-acts{margin-top:8px}
+}
+/* A section heading is not a button to look at: no hover fill or press shrink */
+button.sp-tg:hover,button.sp-tg:active{background:none;transform:none}
+/* Overflow menus (decision 272): a plain ellipsis with no outline, and items with an icon and no fill. The same everywhere. */
+button.ico.ovbtn{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted)}
+button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--surface2);color:var(--ink)}
+.moremenu-list{gap:0;padding:6px}
+.moremenu-list>button,.moremenu-list>form>button,.rowmenu .rmitem{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:40px;padding:9px 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-weight:600;font-size:14px;white-space:nowrap}
+.moremenu-list>button:hover,.moremenu-list>form>button:hover,.rowmenu .rmitem:hover,.rowmenu .rmitem:focus-visible{background:var(--accent-soft)}
+.moremenu-list>button.danger{background:transparent;color:var(--bad)}.moremenu-list>button.danger:hover{background:var(--bad-bg)}
+.moremenu-list .bi,.rowmenu .bi{width:18px;height:18px;flex:none}
+/* Supplier price cards on the product page: the supplier card, with the menu at the top right */
+.scard.pcost{display:flex;flex-direction:column;gap:0;padding:16px 18px 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0}
+:where(html:not([data-look="classic"])) .scard.pcost{border:0;border-radius:20px;box-shadow:var(--shadow)}
+.scard.pcost .stop .moremenu{margin-left:auto}
+.scard.pcost .moremenu-list{left:auto;right:0}
+.scard.pcost a.snm{color:var(--ink);text-decoration:none}.scard.pcost a.snm:hover{color:var(--accent)}
+.scard.pcost .sfoot b.neg{color:var(--bad)}
+.scard.pcost .sfoot form{margin:0}
+.scard.pcost .sfoot .btn,.scard.pcost .sfoot button{align-self:flex-start;white-space:nowrap}
+.scard.pcost .spedit{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.scard.pcost .spedit input{flex:1 1 90px;min-width:0}
+/* Supplier price cards hover and open the supplier like the cards on the Suppliers tab; the menu and margin choice stay above that link */
+.scard.pcost{position:relative;transition:border-color .12s,box-shadow .15s,transform .12s}
+.scard.pcost:hover{border-color:var(--accent)}
+:where(html:not([data-look="classic"])) .scard.pcost:hover{box-shadow:var(--shadow-lift);transform:translateY(-1px)}
+.scard.pcost a.snm::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.scard.pcost .moremenu{z-index:2}
+.scard.pcost .sfoot form,.scard.pcost .spedit{position:relative;z-index:1}
+.scard.pcost:has(.moremenu-list:not([hidden])){z-index:5}
+/* Record pages: a faint line and more room between sections (decision 273) */
+.ppage .sp-body{gap:0}
+.ppage .sp-sec + .sp-sec{margin-top:28px;border-top:1px solid color-mix(in srgb,var(--line) 50%,transparent);padding-top:24px}
+/* Order page (decision 274): the record page without a picture */
+.ppage.noimg .sp-hero{height:auto}
+.ppage .sp-acts{align-items:center}
+.statuspick select{width:auto;min-height:40px;border:1px solid var(--accent);border-radius:999px;padding:6px 34px 6px 16px;color:var(--accent);font-weight:600;background-color:var(--surface)}
+.ppage .factgrid.ie-kv{align-items:start}
+.ppage .factgrid.ie-kv dt{align-self:auto}
+.ppage .factgrid.ie-kv dd.ie{margin:0 -8px;justify-content:flex-start}
+.ppage .factgrid.ie-kv dd.ie.editing{margin:4px 0 0}
+.ppage .factgrid dd a{overflow-wrap:anywhere}.ppage .factgrid dd.neg,.ppage .factgrid dd.neg span{color:var(--bad)}
+.qvlist.fit.plain .qvchip,.qvlist.fit.plain .qvhstat{display:none}
+.qvlist.fit.menus{overflow:visible}
+.qvlist.fit.menus .qvhead{border-radius:15px 15px 0 0}.qvlist.fit.menus .qvitem:last-child{border-radius:0 0 15px 15px}
+.qvlist.fit.menus .qvact{width:36px;justify-content:flex-end}
+.qvlist.fit.menus .qvitem:has(.moremenu-list:not([hidden])){z-index:5}
+.qvlist.menus .moremenu-list,.doclist .moremenu-list{left:auto;right:0}
+.qvact dialog.formdialog{text-align:left;white-space:normal}.qvact dialog .btn{width:auto}
+@container (max-width:420px){.qvlist.fit.menus .qvitem{flex-wrap:nowrap}.qvlist.fit.menus .qvact{width:36px}}
+/* Record page sections with their own search (decision 275: the supplier's orders and price book) */
+.foldtools{display:flex;gap:8px;margin-bottom:10px}
+.foldtools input{flex:1;min-width:0}.foldtools .sortbtn{flex:none}
+.foldmore{display:block;margin-top:10px}
+.moremenu-list>a.mitem{display:flex;align-items:center;gap:10px;min-height:40px;padding:9px 12px;border-radius:8px;color:var(--ink);font-weight:600;font-size:14px;white-space:nowrap;text-decoration:none}
+.moremenu-list>a.mitem:hover,.moremenu-list>a.mitem:focus-visible{background:var(--accent-soft);text-decoration:none}
+@media(max-width:500px){.pricebook .qvlist .qvtext b{white-space:normal;overflow-wrap:anywhere}}
+.pbline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pbname{display:flex;flex-direction:column;flex:1;min-width:140px}
+.pbcost{width:110px;margin:0}
+#price-add{width:min(560px,calc(100vw - 32px))}
+/* Search to pick: the box with its close button (decision 276) */
+.searchfield{position:relative;display:block}
+.searchfield input{width:100%;padding-right:44px}
+.searchfield .sfclose{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:8px;background:transparent;box-shadow:none;color:var(--muted)}
+.searchfield .sfclose:hover{color:var(--ink);background:var(--surface2)}
+/* Order values: the unpaid part of a bar wears the Gantt chart's "projected" stripes (decision 278) */
+.ch-stripe{fill:var(--accent)}
+.ch-open{stroke:var(--accent);stroke-width:1.5;opacity:.7}
+.chartkey{display:flex;gap:16px;margin-top:6px}
+.chartkey span{display:inline-flex;align-items:center;gap:6px}
+.chartkey i{display:inline-block;width:14px;height:14px;border-radius:3px}
+.chartkey i.paid{background:var(--accent)}
+.chartkey i.unpaid{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,transparent 3px 6px);border:1.5px solid var(--accent);opacity:.7}
+/* Drag files in, or browse (decision 279) */
+.filedrop{justify-self:stretch;width:100%;margin-top:12px;padding:16px;border:1.5px dashed var(--line2);border-radius:14px}
+.filedrop.over{border-color:var(--accent);border-style:solid;background:var(--accent-soft)}
+.filedrop{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.filedrop p{margin:0}
+@media(hover:none){.filedrop .fdor{display:none}}
+.ch-paid{fill:var(--accent);pointer-events:none}
+.filedrop>.fun{align-self:stretch;margin:0}
 /* Swipe-to-reveal actions on touch screens (decision 255): to-do rows */
 .tdrow:has(.swx){padding:0}
 .swx{position:relative;flex:1;min-width:0;overflow:hidden}

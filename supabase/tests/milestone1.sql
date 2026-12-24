@@ -345,12 +345,30 @@ select tap.ok(not exists (select 1 from information_schema.columns where table_n
 select tap.ok((select delivered_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.a_order')::uuid), 'cycle time is blank before delivery');
 select tap.affects($q$update public.orders set status = 'delivered' where id = current_setting('tap.a_order')::uuid$q$, 1, 'order marked Delivered');
 select tap.ok((select delivered_on = (now() at time zone 'America/Chicago')::date and cycle_time_days = delivered_on - order_date and order_date = date '2026-11-12' from public.orders where id = current_setting('tap.a_order')::uuid), 'delivery date is set in the workspace time zone and cycle time is delivery date minus order date');
-select tap.affects($q$update public.orders set delivered_on = date '2020-01-01' where id = current_setting('tap.a_order')::uuid$q$, 1, 'a client tries to write the delivery date');
-select tap.ok((select delivered_on = (now() at time zone 'America/Chicago')::date from public.orders where id = current_setting('tap.a_order')::uuid), 'clients cannot change the delivery date');
+select tap.throws($q$update public.orders set delivered_on = date '2020-01-01' where id = current_setting('tap.a_order')::uuid$q$, '23514', 'the delivery date cannot be before the order date');
+select tap.throws($q$update public.orders set delivered_on = (now() at time zone 'America/Chicago')::date + 1 where id = current_setting('tap.a_order')::uuid$q$, '23514', 'the delivery date cannot be in the future');
+select tap.affects($q$update public.orders set delivered_on = date '2026-11-20' where id = current_setting('tap.a_order')::uuid$q$, 1, 'the delivery date is corrected');
+select tap.ok((select delivered_on = date '2026-11-20' and cycle_time_days = 8 from public.orders where id = current_setting('tap.a_order')::uuid), 'the corrected date is kept and cycle time follows it');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.a_order')::uuid and action = 'delivery_date_change'), 'the correction is audited');
 select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.a_order')::uuid$q$, 1, 'order moved out of Delivered');
 select tap.ok((select delivered_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.a_order')::uuid), 'leaving Delivered clears the delivery date and cycle time');
 select tap.affects($q$update public.orders set status = 'delivered', order_date = (now() at time zone 'America/Chicago')::date where id = current_setting('tap.a_order')::uuid$q$, 1, 'order delivered on its order date');
 select tap.ok((select cycle_time_days = 0 from public.orders where id = current_setting('tap.a_order')::uuid), 'same-day delivery has a cycle time of 0 days');
+\echo '== cycle time from payments (decision 280)'
+select tap.login('11111111-1111-4111-8111-111111111111');
+select set_config('tap.hist', public.create_order((select supplier_id from public.orders where id = current_setting('tap.a_order')::uuid), date '2026-11-29', 10,
+  jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.a_p_gen'), 'quantity', 1, 'unit_cost', '8.00')), '[]'::jsonb, null, null, 'pending')::text, false);
+select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (current_setting('tap.ws_a')::uuid, current_setting('tap.hist')::uuid, 'deposit', 4, date '2026-11-29')$q$, 1, 'a backdated deposit');
+select tap.ok((select cycle_started_on is null and production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'a Pending order still has no cycle');
+select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.hist')::uuid$q$, 1, 'the historic order is marked shipped');
+select tap.ok((select cycle_started_on = date '2026-11-29' from public.orders where id = current_setting('tap.hist')::uuid), 'production starts on the first payment, not the day it was typed in');
+select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (current_setting('tap.ws_a')::uuid, current_setting('tap.hist')::uuid, 'shipping', 5, date '2026-12-13', 'express')$q$, 1, 'shipping paid');
+select tap.ok((select production_done_on = date '2026-12-13' and cycle_time_days = 14 from public.orders where id = current_setting('tap.hist')::uuid), 'cycle time runs to the shipping payment');
+select tap.ok((select cycle_days = 14 from public.orders_list where id = current_setting('tap.hist')::uuid), 'the Orders list agrees');
+select tap.affects($q$update public.payments set void_reason = 'typo' where order_id = current_setting('tap.hist')::uuid and type = 'shipping'$q$, 1, 'the shipping payment is voided');
+select tap.ok((select production_done_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'voiding it reopens the cycle');
+select tap.logout();
+
 select tap.throws($q$update public.audit_events set action = 'edited'$q$, '23001', 'audit events cannot be edited');
 select tap.throws($q$delete from public.audit_events$q$, '23001', 'audit events cannot be deleted');
 

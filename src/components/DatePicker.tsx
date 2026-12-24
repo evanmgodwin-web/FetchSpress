@@ -162,7 +162,7 @@ export function DatePicker({ name, value, defaultValue = "", onChange, today, cl
             {clearable && valid && <button type="button" className="dlink muted" onClick={() => { commit(""); close(); }}>Clear</button>}
           </div>
         </div>,
-        document.body,
+        trig.current?.closest("dialog") ?? document.body,
       )}
     </>
   );

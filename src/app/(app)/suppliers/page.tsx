@@ -2,6 +2,7 @@ import { SortBar } from "@/components/SortTh";
 import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
+import { averageCycle } from "@/lib/forecast";
 import { Chip } from "@/components/Chip";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -13,7 +14,6 @@ import { Avatar } from "@/components/Avatar";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { money } from "@/lib/format";
 import { WhatsAppLink } from "@/components/WhatsAppLink";
-import { typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { requireWorkspace } from "@/lib/workspace";
 import { timedPage } from "@/lib/timingPage";
 
@@ -75,12 +75,13 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
     // Total paid to each supplier on this page (decision 120); if the database function is not there yet, spend simply shows as a dash.
     ids.length ? supabase.rpc("supplier_spend", { p_workspace: ws, p_supplier_ids: ids }) : Promise.resolve({ data: [], error: null }),
     // Each supplier's real average cycle (delivered orders), for the card (decision 247)
-    ids.length ? supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", ws).in("supplier_id", ids).eq("status", "delivered").not("delivered_on", "is", null).limit(2000) : Promise.resolve({ data: [], error: null }),
+    ids.length ? supabase.from("orders").select("supplier_id, order_date, cycle_started_on, production_done_on, delivered_on, status").eq("workspace_id", ws).in("supplier_id", ids).or("status.eq.delivered,production_done_on.not.is.null").limit(2000) : Promise.resolve({ data: [], error: null }),
     supabase.from("suppliers").select("id").eq("workspace_id", ws).limit(5000),
   ]);
   const spend = spendRes.error ? null : new Map(((spendRes.data ?? []) as { supplier_id: string; spend: number | string }[]).map((r) => [r.supplier_id, Number(r.spend)]));
   const activeCount = activeRes.count ?? 0;
-  const cycles = typicalCycles((historyRes.data ?? []) as CycleSource[]).bySupplier;
+  const finished = (historyRes.data ?? []) as (Parameters<typeof averageCycle>[0][number] & { supplier_id: string })[];
+  const cycles = new Map(ids.flatMap((sid): [string, { days: number; orders: number }][] => { const a = averageCycle(finished.filter((o) => o.supplier_id === sid)); return a ? [[sid, a]] : []; }));
   // Everything paid to every supplier, so each card can show its share of it
   let allSpend: number | null = null;
   if (spend && !everyoneRes.error) {
@@ -135,7 +136,7 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
                 );
               })()}
               <div className="sfoot">
-                <div><span className="small muted">Avg. cycle time</span><b data-tip={cycles.get(s.id) ? `Average of ${cycles.get(s.id)!.orders} delivered order${cycles.get(s.id)!.orders === 1 ? "" : "s"}, order date to delivery` : "No delivered orders yet"} tabIndex={0}>{cycles.get(s.id) ? days(cycles.get(s.id)!.days) : "—"}</b></div>
+                <div><span className="small muted">Avg. cycle time</span><b data-tip={cycles.get(s.id) ? `Average of ${cycles.get(s.id)!.orders} finished order${cycles.get(s.id)!.orders === 1 ? "" : "s"}, production start to shipping payment` : "No finished orders yet"} tabIndex={0}>{cycles.get(s.id) ? days(cycles.get(s.id)!.days) : "—"}</b></div>
                 <div><span className="small muted">Default production</span><b data-tip="Business days from the order to the estimated ready date" tabIndex={0}>{s.default_production_days ? days(s.default_production_days) : "Not set"}</b></div>
               </div>
             </Link>

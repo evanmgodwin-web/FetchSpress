@@ -157,15 +157,11 @@ for (const f of srcFiles) {
   check(/<DataTable kind="list" selectable/.test(cat) && /SelectionBar/.test(readFileSync(join(root, 'src', 'components', 'ProductSelection.tsx'), 'utf8')) && /export function (RowSelect|SelectAll|SelectionBar)/.test(readFileSync(join(root, 'src', 'components', 'TableSelection.tsx'), 'utf8')), 'Catalogue selection uses the shared DataTable selectable pattern');
   const cssAll = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
   check(/\.dtable>tbody>tr:hover>td\{background:var\(--surface2\)\}/.test(cssAll) && !/\.otable tbody tr:hover/.test(cssAll), 'every table row uses the one DataTable hover state');
-  check(/averageCycle\(/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8')) && /status === "delivered" && o\.delivered_on/.test(readFileSync(join(root, 'src', 'lib', 'forecast.ts'), 'utf8')), 'supplier average cycle time counts only Delivered orders');
+  check(/averageCycle\(/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8')) && /o\.production_done_on \|\| \(o\.status === "delivered"/.test(readFileSync(join(root, 'src', 'lib', 'forecast.ts'), 'utf8')), 'supplier average cycle time counts only finished orders');
   const supPage = readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8');
-  check(supPage.indexOf('<StatTiles') > supPage.indexOf('className="card supdetails"') && supPage.indexOf('id="order-history"') > supPage.indexOf('<StatTiles'), 'supplier page order: details, then metric tiles, then order history');
-  check(supPage.indexOf('className="card supdetails"') > 0 && supPage.indexOf('id="order-history"') > supPage.indexOf('className="card supdetails"') && !supPage.includes('className="cols rev"'), 'supplier page: details with the photo first, order history below');
-  check(supPage.includes('<StatTiles') && !supPage.includes('<h3>Summary</h3>'), 'supplier page shows its summary as metric tiles');
-  const spcCss = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
-  check(!/\.spcard\.v2\.on\{/.test(spcCss) && /\.spgrid>\.spcard\.v2:hover\{background:var\(--surface2\)\}/.test(spcCss), 'supplier price cards: no highlighted default state, fill only on hover');
-  const sc = readFileSync(join(root, 'src', 'components', 'SupplierCarousel.tsx'), 'utf8');
-  check(sc.includes('<CarouselNav') && !sc.includes('carbtns') && readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'both carousels use the shared CarouselNav');
+  check(supPage.indexOf('<PaneStats') > supPage.indexOf('<PaneHero') && ['details', 'orders', 'prices', 'notes'].map((k) => supPage.indexOf(`id="${k}" anchor=`)).every((at, n, all) => at > (n ? all[n - 1] : supPage.indexOf('<SectionTabs'))), 'supplier record page: header, stats, tabs, then Details, Orders, Price book, Notes');
+  check(!/Balance owed/.test(supPage), 'the supplier header has no balance owed');
+  check(readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'the carousel uses the shared CarouselNav');
   check(cat.includes('loadMarginPcts') && cat.includes('className="ptitlelink pnm"') && cat.includes('View details') && readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8').includes('View details'), 'product cards show margin, link the title, and the row menus include View details');
   check(!cat.includes('className="rowacts"><Link className="pcardopen"'), 'product cards have no footer links (the row menu has them)');
   { const wc = readFileSync(join(root, 'src', 'lib', 'workingCapital.ts'), 'utf8'); const wcp = readFileSync(join(root, 'src', 'app', '(app)', 'finances', 'WorkingCapital.tsx'), 'utf8'); check(wc.includes('AI_BAND') && wcp.includes('Not financial advice') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'actions.ts'), 'utf8').split('queueCapitalRefresh(').length >= 5, 'working capital: the AI is held to a band, the disclaimer is shown and order events refresh it'); }
@@ -185,7 +181,7 @@ check(/20261222000200_working_capital_approach/.test(readdirSync(join(root, 'sup
   check(strayTables.length === 0, 'every table renders through DataTable (stray <table>: ' + strayTables.join(', ') + ')');
   const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
   check(!/\.otable(?:\.[\w-]+)* (?:th|td)\b[^{]*\{[^}]*padding/.test(css), 'table cell padding is set only in the .dtable block');
-  check(home.includes('<RowCardList>') && !home.includes('className="plain"'), 'Home lists use the row card');
+  check(home.includes('<QvList ') && !home.includes('className="plain"'), 'Home lists use the shared list row (decision 270)');
   check(/tone: needs\.length \? "alert"/.test(home), 'Reorder soon is red only when something needs reordering');
   check(!/id: "freight"[^\n]*tone: "(violet|alert)"/.test(home), 'Freight to record is not red');
   check(todo.includes('<ReorderList'), 'Open and On hold tasks can be rearranged');
@@ -206,8 +202,9 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
 }
 
 // 9. Search (decision 102): every list screen searches the same way, through the shared LiveSearch box, and a paged list searches
-// everything after filtering the rows on screen (the `server` option). No screen makes its own search input.
-for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !x.endsWith('LiveSearch.tsx'))) {
+// everything after filtering the rows on screen (the `server` option). No screen makes its own search input. The one exception is
+// FoldList (decision 275), which searches a section of a record page so that two can sit on one page.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !x.endsWith('LiveSearch.tsx') && !x.endsWith('FoldList.tsx'))) {
   const t = readFileSync(f, 'utf8');
   check(!/type=["']search["']|name=["']q["']/.test(t), `${rel(f)} uses the shared LiveSearch box instead of its own search input`);
   if (/<Pagination\b/.test(t) && /<LiveSearch\b/.test(t)) check(/<LiveSearch\b[^>]*\sserver\b/.test(t), `${rel(f)} is paged, so its LiveSearch searches the whole list (server)`);
@@ -262,7 +259,7 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   // supplier price card (its Cancel leaves the typed value in the box) are left out on purpose.
   const guardedForms = [
     ['src/components/SupplierForm.tsx', 1], ['src/app/(app)/orders/[id]/receive/page.tsx', 1], ['src/components/InlineEdit.tsx', 1], ['src/components/CartonCount.tsx', 1],
-    ['src/app/(app)/catalogue/[id]/page.tsx', 1], ['src/app/(app)/catalogue/categories/page.tsx', 4], ['src/app/(app)/orders/[id]/page.tsx', 3], ['src/app/(app)/orders/[id]/RecordPaymentForm.tsx', 1], ['src/app/(app)/workspace/page.tsx', 2],
+    ['src/app/(app)/catalogue/[id]/page.tsx', 1], ['src/app/(app)/catalogue/categories/page.tsx', 4], ['src/app/(app)/orders/[id]/page.tsx', 2], ['src/app/(app)/orders/[id]/RecordPaymentForm.tsx', 1], ['src/app/(app)/workspace/page.tsx', 2],
   ];
   for (const [f, n] of guardedForms) {
     check((src(f).match(/<ActionForm[^>]*\bguard\b/g) || []).length >= n, `${f} has ${n} ActionForm${n > 1 ? 's' : ''} with the unsaved-changes guard on`);
@@ -280,8 +277,8 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
   }
   check(!/className="note">Changing supplier/.test(src('src/components/NewOrderForm.tsx')), 'New order does not show the supplier-change notice inline');
   check(!/Remove this document from the order\?<\/span>/.test(src('src/components/RemoveDocumentButton.tsx')), 'Remove document does not ask inline');
-  // Only the shared pieces draw their own <dialog>: the confirmation, the unsaved-changes warning, and the add-a-supplier-price form.
-  const dialogOwners = new Set(['src/components/ConfirmDialog.tsx', 'src/components/UnsavedGuard.tsx', 'src/components/AddSupplierPriceDialog.tsx']);
+  // Only the shared pieces draw their own <dialog>: the confirmation, the unsaved-changes warning, the add-a-supplier-price form and FormDialog (decision 274).
+  const dialogOwners = new Set(['src/components/ConfirmDialog.tsx', 'src/components/UnsavedGuard.tsx', 'src/components/AddSupplierPriceDialog.tsx', 'src/components/FormDialog.tsx']);
   const stray = [];
   const walk = (d) => { for (const e of readdirSync(join(root, d), { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk(p); else if (/\.tsx$/.test(e.name) && /<dialog\b/.test(src(p)) && !dialogOwners.has(p)) stray.push(p); } };
   walk('src');
@@ -325,8 +322,8 @@ for (const f of ['orders/page.tsx', 'catalogue/page.tsx', 'inventory/page.tsx', 
 check(/<SortBar\b/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers/page.tsx'), 'utf8')), 'suppliers/page.tsx sorts with the sort chips (SortBar)');
 
 // Search placement (decision 132): every search box on a list screen is inside the shared SearchRow (the row under the title row),
-// never in the page header. The supplier page's order-history card is the one search that lives inside a card.
-for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/LiveSearch\.tsx$|SearchRow\.tsx$/.test(x) && !/suppliers[\\/]\[id\][\\/]page\.tsx$/.test(x))) {
+// never in the page header.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/LiveSearch\.tsx$|SearchRow\.tsx$/.test(x))) {
   const t = readFileSync(f, 'utf8');
   const all = (t.match(/<LiveSearch\b/g) || []).length;
   if (!all) continue;
@@ -375,7 +372,6 @@ check(!/\.(tag|pill|itag)\b[.:{\s]|\.s-(pending|in_production|shipped|delivered|
 }
 
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
-for (const f of failures) console.log('FAIL', f);
 // Shared Sheet (decision 154): side drawers and bottom sheets all come from components/Sheet.tsx, never hand-built.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Sheet\.tsx$/.test(x))) {
   const t = readFileSync(f, 'utf8');
@@ -425,10 +421,10 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
 }
 {
   const sw = readFileSync("src/components/SwipeSnooze.tsx", "utf8");
-  const rc = readFileSync("src/components/RowCard.tsx", "utf8");
+  const rc = readFileSync("src/components/QvList.tsx", "utf8");
   check(/pointerType !== "touch"/.test(sw) && /touch-action:pan-y/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze swipe is touch-only and keeps vertical scrolling");
-  check(/SwipeSnooze/.test(rc) && /rc-snooze/.test(rc), "RowCard supports the snooze slot and swipe");
-  check(/className="snz"/.test(readFileSync("src/components/SnoozeButton.tsx", "utf8")) && /\.rowcard:hover \.snz/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze clock shows on row hover and focus");
+  check(/SwipeSnooze/.test(rc) && /qvslot/.test(rc), "the list row supports the snooze slot and swipe");
+  check(/className="snz"/.test(readFileSync("src/components/SnoozeButton.tsx", "utf8")) && /\.qvitem:hover \.snz/.test(readFileSync("src/app/globals.css", "utf8")), "the snooze clock shows on row hover and focus");
 }
 {
   const hb = readFileSync("src/components/HomeBoard.tsx", "utf8");
@@ -440,6 +436,103 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   const css = readFileSync("src/app/globals.css", "utf8");
   check(/\.card\.collapsible\.closed>\.cardhead\{flex-wrap:nowrap\}/.test(css) && /\.card\.collapsible\.closed \.cc-aside\{flex:none/.test(css), "a folded card keeps its header on one line");
 }
+{
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  const home = rd('src/app/(app)/home/page.tsx');
+  check(home.includes('fit={{ cols, action }}') && home.includes('Add freight') && home.includes('head: "Est. arrival"'), 'Home order rows show their key figure under a column heading (decision 270)');
+  check(rd('src/app/globals.css').includes('.qvlist.fit{display:block;container-type:inline-size') && /@container \(min-width:760px\)/.test(rd('src/app/globals.css')), 'a list in a card shows the full row only when the card is wide (decision 270)');
+}
+{
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  check(/PreviewHost root="Inventory"/.test(rd('src/components/InventoryQuickView.tsx')) && /<InventoryQuickView version=/.test(rd('src/app/(app)/inventory/page.tsx')), 'Inventory uses the shared side pane and refreshes it when stock changes (decision 264)');
+}
+{
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  check(['orders', 'catalogue', 'inventory'].every((n) => /SortSelect className="statusbtn"/.test(rd(`src/app/(app)/${n}/page.tsx`))), 'every list with a preview has a filter dropdown beside it (decision 265)');
+}
+{
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  check(['orders', 'catalogue', 'inventory'].every((n) => /<QvList /.test(rd(`src/app/(app)/${n}/page.tsx`))), 'every list beside a preview uses the shared small table (decision 266)');
+}
+{
+  // Lists and previews (docs/Design-System.md): the shared parts, and one row type for the table and the side list.
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  const css = rd('src/app/globals.css');
+  const rowType = css.slice(css.indexOf('/* One type for every list row'));
+  check(/## Lists and previews/.test(rd('docs/Design-System.md')), 'the design system records the lists and previews pattern');
+  for (const n of ['orders', 'catalogue', 'inventory']) {
+    const page = rd(`src/app/(app)/${n}/page.tsx`);
+    const cls = (page.match(/(qvtable|invtable|qvrows)\b"/) || [])[1];
+    check(!!cls && rowType.includes(`.${cls}`), `${n}: the table is included in the shared row type (decision 268)`);
+    check(!/className="qvitem/.test(page), `${n}: the side list is built with QvList, not by hand`);
+  }
+}
+{
+  // Record pages (docs/Design-System.md, decision 271): built from the side pane's parts.
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  const page = rd('src/app/(app)/catalogue/[id]/page.tsx');
+  check(['<PaneHero', '<PaneStats', '<PaneCrumbs', '<SectionTabs', '<PageSection', '<QvList '].every((x) => page.includes(x)), 'the product page is built from the pane parts, tabs, sections and list rows');
+  check(page.includes('productHeader(') && rd('src/components/ProductQuickView.tsx').includes('productHeader('), 'the product page and preview share one header');
+  check(rd('src/components/SidePane.tsx').includes('<PageSection') && rd('src/components/PageSection.tsx').includes('fs:sections:'), 'sections collapse the same way in the pane, remembered per kind of page');
+  check(!/ImageUpload/.test(page) && /<ImageUpload allowPaste/.test(rd('src/app/(app)/catalogue/[id]/edit/page.tsx')), 'product image controls are on Edit product');
+}
+
+{
+  // A server file may only render what a "use client" file exports. Reading a value or calling a function from one builds fine
+  // but throws when the page loads, so only component names (PascalCase) and types may be imported.
+  const text = new Map(srcFiles.filter((f) => /\.tsx?$/.test(f)).map((f) => [rel(f).replace(/\\/g, '/'), readFileSync(f, 'utf8')]));
+  const isClient = (s) => /^\s*(?:(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)\s*)*["']use client["']/.test(s ?? '');
+  for (const [file, s] of text) {
+    if (isClient(s)) continue;
+    for (const m of s.matchAll(/import\s+\{([^}]*)\}\s+from\s+"@\/([^"]+)"/g)) {
+      const target = [`src/${m[2]}.ts`, `src/${m[2]}.tsx`].find((t) => text.has(t));
+      if (!target || !isClient(text.get(target))) continue;
+      const bad = m[1].split(',').map((n) => n.trim().split(' as ')[0]).filter((n) => n && !n.startsWith('type ') && !/^[A-Z]\w*[a-z]\w*$/.test(n));
+      check(bad.length === 0, `${file} imports only components from the client file ${target}${bad.length ? ` (not ${bad.join(', ')})` : ''}`);
+    }
+  }
+}
+
+// A class that sets display beats the hidden attribute, so the closed "•••" menu needs its own rule (decision 271).
+check(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8').includes('.moremenu-list[hidden]{display:none}'), 'the closed overflow menu is really hidden');
+
+{
+  // Overflow menus (docs/Design-System.md, decision 272): one look everywhere.
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(css.includes('button.sp-tg:hover,button.sp-tg:active{background:none'), 'section headings have no hover fill');
+  for (const f of ['src/components/MoreMenu.tsx', 'src/components/RowMenu.tsx']) {
+    const t = readFileSync(join(root, f), 'utf8');
+    check(t.includes('ico ovbtn') && t.includes('<OverflowDots'), `${f} opens from the shared plain ellipsis`);
+  }
+  check(css.includes('.moremenu-list>button.danger{background:transparent'), 'overflow menu items have no fill, delete included');
+}
+
+{
+  // The order page is a record page like the product page (docs/Design-System.md, decision 274).
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  const page = rd('src/app/(app)/orders/[id]/page.tsx');
+  check(['<PaneHero', '<PaneStats', '<PaneCrumbs', '<SectionTabs', '<PageSection', '<QvList '].every((x) => page.includes(x)), 'the order page is built from the pane parts, tabs, sections and list rows');
+  check(page.includes('orderHeader(') && rd('src/components/OrderQuickView.tsx').includes('orderHeader('), 'the order page and preview share one header');
+  check(page.indexOf('id="freight"') < page.indexOf('id="payments"'), 'Freight sits above Payments');
+  check(rd('src/components/DatePicker.tsx').includes('closest("dialog")'), 'the date picker opens inside a pop-up form, not behind it');
+}
+// Show all N and search-to-pick (decision 276).
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/ShowAll\.tsx$|HoverCard|catalogue[\\/]page\.tsx$/.test(x))) {
+  check(!/[>`"](Show|View) all (\{|\$\{|\d)/.test(readFileSync(f, 'utf8')), `${rel(f)} uses the shared ShowAll for "Show all N"`);
+}
+for (const f of ['NewOrderForm.tsx', 'PriceBookPicker.tsx']) check(readFileSync(join(root, 'src', 'components', f), 'utf8').includes('<SearchField'), `${f} searches with SearchField, which can be closed`);
+
+// Switching what a graph shows leaves the page where it is (decision 277).
+for (const f of ['components/TrendsChart.tsx', 'app/(app)/catalogue/[id]/page.tsx', 'app/(app)/suppliers/[id]/page.tsx']) {
+  const src = readFileSync(join(root, 'src', f), 'utf8');
+  const toggles = src.match(/<Link[^\n]*href=\{(rangeHref|freight\.|href\()[^\n]*/g) ?? [];
+  check(toggles.length > 0 && toggles.every((l) => l.includes('replace scroll={false}')) && !src.includes('#trends'), `${f}: graph toggles do not move the page`);
+}
+
+// A bar with an unpaid part is still one bar with one hover (decision 278).
+check((readFileSync(join(root, 'src', 'components', 'BarChart.tsx'), 'utf8').match(/data-tip=/g) ?? []).length === 2 && readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8').includes('.ch-paid{fill:var(--accent);pointer-events:none}'), 'the paid part of a bar does not take the hover');
+
+for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 

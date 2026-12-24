@@ -9,6 +9,9 @@ import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { StatusChip } from "@/components/Chip";
+import { ClampName } from "@/components/ClampName";
+import { OrderQuickView } from "@/components/OrderQuickView";
+import { FreightIcon } from "@/components/FreightIcon";
 import { CompletionDate } from "@/components/CompletionDate";
 import { OrderThumbStrip } from "@/components/OrderThumbStrip";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
@@ -22,18 +25,11 @@ import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { orderTimeline } from "@/lib/orderTimeline";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
+import { QvList, QvRow } from "@/components/QvList";
 import { OrdersBoardView, OrdersGanttView } from "./OrdersBoard";
 import { ArrowUpRight, Button } from "@/components/Button";
 
 export const dynamic = "force-dynamic";
-
-const FREIGHT_NOTE = "Freight is not recorded yet, so this total is too low";
-/** The small box beside a total when freight is missing (decision 228). Reserves its space only inside `.amt`, so amounts stay aligned. */
-function FreightIcon() {
-  return (
-    <span className="frt" data-tip={FREIGHT_NOTE} role="img" aria-label={FREIGHT_NOTE} tabIndex={0}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8l8.5-4 8.5 4v9l-8.5 4-8.5-4z" /><path d="M3.5 8l8.5 4 8.5-4M12 12v9" /></svg></span>
-  );
-}
 
 function Track({ url, number }: { url: string | null; number: string }) {
   // The secondary button with a trailing arrow; without a tracking link the same button is shown disabled, with the same arrow
@@ -146,10 +142,11 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
       </div>
       <SearchRow>
         <LiveSearch initial={search} server placeholder="Search order, supplier, product or status" label="Search orders" emptyText="No orders match" />
+        <SortSelect className="statusbtn" label="Status" menuLabel="Filter by status" value={status} choices={filters.map(([key, label]) => ({ value: key, label: `${label} ${count(key)}`, short: `${label} (${count(key)})`, href: q({ status: key === "all" ? undefined : key }) }))} />
         <SortSelect choices={sortChoices} value={sortValue} />
         <PageInfo base="/orders" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />
       </SearchRow>
-      <div className="chips scroll" role="group" aria-label="Filter by status">
+      <div className="chips scroll" data-has-select role="group" aria-label="Filter by status">
         {filters.map(([key, label]) => (
           <Link key={key} data-keep-q href={q({ status: key === "all" ? undefined : key })} className={`chip${status === key ? " on" : ""}`} aria-current={status === key ? "true" : undefined}>
             {label}<small>{count(key)}</small>
@@ -161,7 +158,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
         <div className="empty">{allCount === 0 ? "No orders yet. Use New order to create your first one." : search.trim() ? `No orders match “${search.trim()}”.` : "No orders with this status."}</div>
       ) : (
         <div id="viewroot" className={cardsOnly ? "cardsview" : undefined}>
-          <DataTable kind="list">
+          <DataTable kind="list" className="qvrows">
               <thead>
                 <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Products", "products")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated until delivered. Green dot: confirmed delivery date. Amber dot: ready within 5 business days. Red dot: past the estimated ready date." tabIndex={0}>Est. completion</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
               </thead>
@@ -170,7 +167,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                   const t = o.totals;
                   const paidPct = t.grand > 0 ? Math.max(0, Math.min(100, Math.round((t.paid / t.grand) * 100))) : 0;
                   return (
-                    <tr key={o.id} {...searchAttrs(hay(o), search)}>
+                    <tr key={o.id} data-qv={o.id} tabIndex={0} aria-label={`Preview ${o.order_number}`} {...searchAttrs(hay(o), search)}>
                       <td><Link href={`/orders/${o.id}`} className="ono rowlink">{o.order_number}</Link><div className="small muted">{fmtDate(o.order_date)}</div></td>
                       <td className="sup"><div className="who"><Avatar name={o.supplier_name} /><span><b>{o.supplier_name}</b></span></div></td>
                       <td className="oprod"><OrderThumbStrip compact thumbs={thumbs.get(o.id)} orderNumber={o.order_number} href={`/orders/${o.id}`} /></td>
@@ -226,10 +223,25 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
               );
             })}
           </div>
+          {/* Shown instead of the table or cards while an order is open on a wide screen (decision 258): compact preview rows. */}
+          <QvList label="Orders" head={["Order", "Balance"]}>
+            {orders.map((o) => {
+              const net = o.totals.net;
+              const canceled = o.status === "canceled";
+              return (
+                <QvRow key={o.id} id={o.id} label={`Preview ${o.order_number}`} attrs={searchAttrs(hay(o), search)}
+                  leading={<Avatar name={o.supplier_name} />} name={o.order_number}
+                  aside={fmtDate(o.order_date)} sub={<ClampName tag="span" className="qvsup" name={o.supplier_name} />}
+                  figure={canceled ? "—" : `${money(Math.abs(net), cur)}${net < 0 ? " credit" : ""}`}
+                  chip={<StatusChip status={o.status} />} />
+              );
+            })}
+          </QvList>
         </div>
       )}
       <div className="empty" data-live-empty data-hide />
       {orders.length > 0 && <Pagination base="/orders" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="orders" info={false} />}
+      <OrderQuickView />
     </div>
   );
 }
