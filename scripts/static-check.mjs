@@ -372,7 +372,6 @@ check(!/\.(tag|pill|itag)\b[.:{\s]|\.s-(pending|in_production|shipped|delivered|
 }
 
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
-for (const f of failures) console.log('FAIL', f);
 // Shared Sheet (decision 154): side drawers and bottom sheets all come from components/Sheet.tsx, never hand-built.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Sheet\.tsx$/.test(x))) {
   const t = readFileSync(f, 'utf8');
@@ -478,6 +477,23 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
   check(!/ImageUpload/.test(page) && /<ImageUpload allowPaste/.test(rd('src/app/(app)/catalogue/[id]/edit/page.tsx')), 'product image controls are on Edit product');
 }
 
+{
+  // A server file may only render what a "use client" file exports. Reading a value or calling a function from one builds fine
+  // but throws when the page loads, so only component names (PascalCase) and types may be imported.
+  const text = new Map(srcFiles.filter((f) => /\.tsx?$/.test(f)).map((f) => [rel(f).replace(/\\/g, '/'), readFileSync(f, 'utf8')]));
+  const isClient = (s) => /^\s*(?:(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)\s*)*["']use client["']/.test(s ?? '');
+  for (const [file, s] of text) {
+    if (isClient(s)) continue;
+    for (const m of s.matchAll(/import\s+\{([^}]*)\}\s+from\s+"@\/([^"]+)"/g)) {
+      const target = [`src/${m[2]}.ts`, `src/${m[2]}.tsx`].find((t) => text.has(t));
+      if (!target || !isClient(text.get(target))) continue;
+      const bad = m[1].split(',').map((n) => n.trim().split(' as ')[0]).filter((n) => n && !n.startsWith('type ') && !/^[A-Z]\w*[a-z]\w*$/.test(n));
+      check(bad.length === 0, `${file} imports only components from the client file ${target}${bad.length ? ` (not ${bad.join(', ')})` : ''}`);
+    }
+  }
+}
+
+for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 

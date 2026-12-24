@@ -7,7 +7,8 @@ import { ActionForm } from "@/components/ActionForm";
 import { Avatar } from "@/components/Avatar";
 import { marginPct } from "@/lib/margin";
 import { Button } from "@/components/Button";
-import { QvRow, type RowCol } from "@/components/QvList";
+import { QvRow } from "@/components/QvList";
+import { PRICE_COLS } from "@/lib/priceCols";
 import { Chip } from "@/components/Chip";
 import { useMargin } from "@/components/MarginPricing";
 
@@ -28,7 +29,6 @@ const DotsIcon = () => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
 );
 
-export const PRICE_COLS: RowCol[] = [{ head: "Margin", w: 90 }];
 
 /**
  * One supplier price on the product page (decisions 171 and 271): a list row with the supplier, the margin at this price and the unit cost.
