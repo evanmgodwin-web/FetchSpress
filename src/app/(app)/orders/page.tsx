@@ -19,7 +19,7 @@ import { requireWorkspace } from "@/lib/workspace";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
 import { PageInfo, Pagination } from "@/components/Pagination";
 import { pagingHref, parsePaging } from "@/lib/paging";
-import { STATUS_LABEL, fmtDate, fmtDayShort, money } from "@/lib/format";
+import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
 import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { orderTimeline } from "@/lib/orderTimeline";
@@ -231,8 +231,8 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
               return (
                 <QvRow key={o.id} id={o.id} label={`Preview ${o.order_number}`} attrs={searchAttrs(hay(o), search)}
                   leading={<Avatar name={o.supplier_name} />} name={o.order_number} mono
-                  sub={<><ClampName tag="span" name={o.supplier_name} /><span>· {fmtDayShort(o.order_date, today)}</span></>}
-                  figure={canceled ? "—" : net < 0 ? `${money(-net, cur)} credit` : net === 0 ? "Paid" : money(net, cur)} tone={canceled ? undefined : net > 0 ? "bad" : "good"}
+                  aside={fmtDate(o.order_date)} sub={<ClampName tag="span" className="qvsup" name={o.supplier_name} />}
+                  figure={canceled ? "—" : `${money(Math.abs(net), cur)}${net < 0 ? " credit" : ""}`} tone={!canceled && net < 0 ? "good" : undefined}
                   chip={<StatusChip status={o.status} />} />
               );
             })}
