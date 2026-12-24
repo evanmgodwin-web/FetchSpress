@@ -4,10 +4,11 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline","csv","etsySales","listingMatch"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
+fs.writeFileSync(path.join(tmp, "etsySales.mjs"), fs.readFileSync(path.join(tmp, "etsySales.mjs"), "utf8").replace(/from "@\/lib\/csv"/g, 'from "./csv.mjs"'));
 // sort imports paging under the alias path
 fs.writeFileSync(path.join(tmp, "sort.mjs"), fs.readFileSync(path.join(tmp, "sort.mjs"), "utf8").replace(/from "@\/lib\/paging"/g, 'from "./paging.mjs"'));
 fs.writeFileSync(path.join(tmp, "aiSummary.mjs"), fs.readFileSync(path.join(tmp, "aiSummary.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
@@ -116,6 +117,21 @@ eq(tr.valueBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"}],Date.U
   const list=[o("1","delivered","2026-12-01","2026-12-01"),o("2","in_production","2027-01-06"),o("3","shipped","2027-02-04"),o("4","delivered","2026-12-21","2026-12-21"),o("5","pending",null),o("6","in_production","2026-12-31"),o("7","canceled",null)];
   eq(ot.sortByEstimate(list,(x)=>x.date,"asc").map((x)=>x.order_number),["6","2","3","5","4","1","7"],"soonest first: open by date, then delivered newest first, canceled last");
   eq(ot.sortByEstimate(list,(x)=>x.date,"desc").map((x)=>x.order_number),["3","2","6","5","4","1","7"],"latest first keeps delivered at the end"); }
+
+// Etsy sales file and listing matching (decision 284). The names and addresses below are invented.
+{ const es = await import(pathToFileURL(path.join(tmp,"etsySales.mjs")).href); const lm = await import(pathToFileURL(path.join(tmp,"listingMatch.mjs")).href);
+  const csv = 'Sale Date,Item Name,Buyer,Quantity,Price,Discount Amount,Order Shipping,Currency,Transaction ID,Listing ID,Ship Name,Order ID,Variations,SKU\n'
+    + '03/09/26,"Retro Stand &quot;Mini&quot;",Pat Example,2,12.50,2.50,4.00,USD,900,L1,Pat Example,7,Color: Clear,AB-1\n'
+    + 'bad,No date,Pat Example,1,1,0,0,USD,901,L1,Pat,8,,\n';
+  const f = es.readEtsySales(csv);
+  eq(f.rows, [{line_id:"900",order_ref:"7",sold_on:"2026-03-09",quantity:2,revenue:22.5,currency:"USD",listing_id:"L1",variation:"Color: Clear",title:'Retro Stand "Mini"',sku:"AB-1"}], "Etsy file: US dates, revenue after discount without shipping, no buyer details kept");
+  eq(f.skipped, 1, "Etsy file: a row without a real date is left out and counted");
+  eq(!!es.readEtsySales("Sale Date,Order ID\n1,2").error, true, "Etsy file: the wrong download is refused");
+  eq([es.etsyDate("12/31/2025"), es.etsyDate("02/30/26")], ["2025-12-31", ""], "Etsy dates: four-digit years work, impossible dates do not");
+  const find = lm.matcher([{id:"a",name:"Game Boy Color Display Stand",sku:"1",extra:""},{id:"b",name:"Game Boy Advance SP Display Stand",sku:"2",extra:""},{id:"c",name:"Leather Cartridge Wallet",sku:"3",extra:""}]);
+  eq(find("Game Boy Advance SP Stand, Retro Gamer Gift for Him", "")[0], {id:"b",likely:true}, "matching: a search-written title still finds the product");
+  eq(find("Game Boy Advance SP Stand", "Color: Clear")[0], {id:"b",likely:true}, "matching: an option name such as Color is not read as part of the product");
+  eq(find("Wooden Coffee Table", ""), [], "matching: nothing is suggested for an unrelated listing"); }
 
 // Supabase settings: bad values give a plain-words reason instead of a crash
 const setEnv=(u,k)=>{process.env.NEXT_PUBLIC_SUPABASE_URL=u;process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY=k;delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY};

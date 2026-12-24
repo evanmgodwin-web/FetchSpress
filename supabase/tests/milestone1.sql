@@ -1393,5 +1393,25 @@ select tap.login('11111111-1111-4111-8111-111111111111');
 select tap.ok((select array_agg(title order by sort_order) = array['Order C','Order A','Order B'] from public.tasks where title like 'Order _'), 'another workspace cannot reorder these tasks');
 select tap.logout();
 
+-- ---- channel sales (decision 284) ----
+select tap.login('11111111-1111-4111-8111-111111111111');
+select set_config('tap.sku', (select sku from public.products where workspace_id = current_setting('tap.ws_a')::uuid and archived_at is null order by sku limit 1), false);
+select set_config('tap.rows', jsonb_build_array(
+  jsonb_build_object('line_id','t1','order_ref','o1','sold_on','2026-12-01','quantity',2,'revenue',30,'currency','USD','listing_id','L1','variation','','title','A listing','sku', lower(current_setting('tap.sku'))),
+  jsonb_build_object('line_id','t2','order_ref','o1','sold_on','2026-12-02','quantity',1,'revenue',9.5,'currency','USD','listing_id','L2','variation','Color: Red','title','Another','sku',''))::text, false);
+select tap.ok(public.import_channel_sales(current_setting('tap.ws_a')::uuid, 'etsy', current_setting('tap.rows')::jsonb) = '{"added":2,"updated":0,"matched":1}'::jsonb, 'an import adds the sales and links the listing whose SKU matches');
+select tap.ok(public.import_channel_sales(current_setting('tap.ws_a')::uuid, 'etsy', current_setting('tap.rows')::jsonb) = '{"added":0,"updated":2,"matched":0}'::jsonb, 'importing the same file again adds nothing');
+select tap.ok((select sold = 2 and revenue = 30 from public.channel_listing_totals where listing_id = 'L1'), 'listing totals add up its sales');
+select tap.affects($q$update public.channel_listings set product_id = null, matched_by = 'you' where listing_id = 'L1'$q$, 1, 'a member can unlink a listing');
+select tap.ok((public.import_channel_sales(current_setting('tap.ws_a')::uuid, 'etsy', current_setting('tap.rows')::jsonb)->>'matched')::int = 0, 'a later import does not undo what a person chose');
+select tap.throws($q$update public.channel_listings set title = 'x' where listing_id = 'L1'$q$, '42501', 'a listing''s title cannot be edited by hand');
+select tap.throws($q$delete from public.channel_sales$q$, '42501', 'sales cannot be deleted by a client');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.count_is($q$select 1 from public.channel_listing_totals$q$, 0, 'another workspace sees no listings');
+select tap.count_is($q$select 1 from public.channel_sales$q$, 0, 'another workspace sees no sales');
+select tap.throws($q$select public.import_channel_sales(current_setting('tap.ws_a')::uuid, 'etsy', '[]'::jsonb)$q$, '42501', 'another workspace cannot import into this one');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

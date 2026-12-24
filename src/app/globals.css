@@ -1905,3 +1905,16 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
   .swx-acts{display:flex}
   .tdact button.tdico{display:none}
 }
+/* Finances, Sales: the listing matching list (decision 284) */
+.mlist{list-style:none;margin:0;padding:0}
+.mrow{display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid var(--line)}
+.mrow:first-child{border-top:0}
+.mhead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.mtext{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere;font-size:13.5px}
+.mfig{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;font-size:13.5px;font-variant-numeric:tabular-nums}
+.mact{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13.5px;min-width:0}
+.mact .linkbtn{align-self:center}
+.mpieces{display:flex;align-items:center;gap:8px}
+.mpieces input{width:84px}
+.msug{flex:1 1 0;min-width:0;max-width:560px}
+@media(max-width:480px){.mseg button{padding-left:10px;padding-right:10px}}
