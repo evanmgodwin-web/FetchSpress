@@ -347,7 +347,6 @@ async function HomePage() {
           <Greeting period={period} today={today} />
           <p className="muted">{open.length ? `${open.length} order${open.length === 1 ? " is" : "s are"} still on the move.` : "Nothing in the pipeline. Enjoy the quiet."}</p>
         </div>
-        <Link className="btn primary hide-m" href="/orders/new">New order</Link>
       </div>
       <HomeBoard tiles={tiles} panels={panels} fixed={fixed} />
     </>
