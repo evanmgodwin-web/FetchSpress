@@ -1745,7 +1745,6 @@ a.scard{gap:0;padding:16px 18px 0}
 .qvhfig,.qvlist.fit .qvfig{flex:none;min-width:96px;text-align:right}
 .qvhstat,.qvlist.fit .qvcol,.qvlist .qvitem .qvlong{display:none}
 .qvlist.fit .qvline>.qvlink{flex:none;max-width:100%}.qvlist.fit .qvline>.qvaside{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.qvslot{flex:none;width:32px;display:flex;justify-content:center;position:relative;z-index:1}
 .qvact{flex:none;width:112px;display:flex;position:relative;z-index:1}
 .qvact .btn{width:100%}
 .qvlink{display:block;min-width:0;text-decoration:none;color:inherit}
@@ -1770,11 +1769,22 @@ a.scard{gap:0;padding:16px 18px 0}
   .qvlist.fit .qvitem:not(.rc-swipe),.qvlist.fit .rc-slide{flex-wrap:wrap}
   .qvlist.fit .qvitem:not(.rc-swipe):has(.qvact),.qvlist.fit .qvitem:has(.qvact) .rc-slide{padding-top:10px;padding-bottom:10px}
   .qvlist.fit .qvact{width:100%}
-  .qvlist.fit .qvhead .qvact,.qvlist.fit .qvslot{display:none}
-}
-/* In the summary row the snooze clock takes no room until the row is hovered, so the name keeps the space */
-@container (max-width:759px){
-  .qvlist.fit .qvslot{width:0;overflow:hidden;margin-left:-10px}
-  .qvlist.fit .qvitem:hover .qvslot,.qvlist.fit .qvitem:focus-within .qvslot,.qvlist.fit .qvitem:has(.snz[aria-expanded="true"]) .qvslot{width:32px;margin-left:0}
+  .qvlist.fit .qvhead .qvact{display:none}
 }
 @container (max-width:420px){.qvlist.fit .qvitem:has(.qvaside) .avatar{display:none}}
+/* The snooze clock slides in from the row's right edge while the columns, figure and button ease left to make room (decision 248).
+   It takes no room until then. Only transforms and opacity move, plus the name's padding, on one curve both ways. */
+.qvslot{position:absolute;right:10px;top:50%;width:32px;height:32px;margin-top:-16px;display:flex;align-items:center;justify-content:center;z-index:2;opacity:0;transform:translateX(18px);pointer-events:none}
+.qvslot .snz{opacity:1}
+.qvlist.fit .qvitem:has(.qvslot) :is(.qvcol,.qvfig,.qvact,.qvslot){transition:transform .34s cubic-bezier(.22,1,.36,1),opacity .28s ease}
+.qvlist.fit .qvitem:has(.qvslot) .qvtext{transition:padding-right .34s cubic-bezier(.22,1,.36,1)}
+.qvlist.fit .qvitem:is(:hover,:focus-within,:has(.snz[aria-expanded="true"])) .qvslot{opacity:1;transform:none;pointer-events:auto}
+.qvlist.fit .qvitem:has(.qvslot):is(:hover,:focus-within,:has(.snz[aria-expanded="true"])) :is(.qvcol,.qvfig,.qvact){transform:translateX(-40px)}
+.qvlist.fit .qvitem:has(.qvslot):is(:hover,:focus-within,:has(.snz[aria-expanded="true"])) .qvtext{padding-right:40px}
+/* Where the button has its own line, only the figure makes room */
+@container (max-width:420px){
+  .qvslot{top:33px}
+  .qvlist.fit .qvitem:has(.qvslot):is(:hover,:focus-within,:has(.snz[aria-expanded="true"])) .qvact{transform:none}
+}
+@media(hover:none){.qvslot{display:none}}
+@media(prefers-reduced-motion:reduce){.qvlist.fit .qvitem :is(.qvcol,.qvfig,.qvact,.qvslot,.qvtext){transition:none!important}}
