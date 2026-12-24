@@ -1,5 +1,5 @@
 -- Production time and cycle time are separate, and the dates can be corrected (requirements decision 287, requested Dec 24 2026).
---   * production starts on the first deposit or balance payment (else the day worked out from the status)
+--   * production starts on the first deposit; with no deposit, on the day worked out from the status (or an earlier balance payment)
 --   * production time ends on the first shipping payment (ready to ship)
 --   * cycle time ends at delivery
 -- The *_set_on columns hold a date the user entered; when empty the date is worked out as above. arrival_set_on is the
@@ -11,7 +11,7 @@ alter table public.orders add column arrival_set_on date;
 
 create or replace function private.orders_cycle_start() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare tz text; v_paid date; v_done date;
+declare tz text; v_deposit date; v_balance date; v_done date;
 begin
   if tg_op = 'INSERT' then
     new.cycle_status_on := case when new.status = 'pending' then null else new.order_date end;
@@ -28,10 +28,11 @@ begin
   new.cycle_started_on := null;
   new.production_done_on := null;
   if new.cycle_status_on is not null then
-    select min(p.payment_date) filter (where p.type <> 'shipping'), min(p.payment_date) filter (where p.type = 'shipping')
-      into v_paid, v_done
+    select min(p.payment_date) filter (where p.type = 'deposit'), min(p.payment_date) filter (where p.type = 'balance'),
+           min(p.payment_date) filter (where p.type = 'shipping')
+      into v_deposit, v_balance, v_done
       from public.payments p where p.workspace_id = new.workspace_id and p.order_id = new.id and p.voided_at is null;
-    new.cycle_started_on := coalesce(new.started_set_on, v_paid, new.cycle_status_on);
+    new.cycle_started_on := coalesce(new.started_set_on, v_deposit, least(new.cycle_status_on, v_balance));   -- least() ignores a missing payment
     if new.status <> 'canceled' then
       new.production_done_on := coalesce(new.ready_set_on, v_done);
       -- entered after the fact with no earlier payment
@@ -60,10 +61,11 @@ create trigger orders_audit_order_dates after update on public.orders
 -- Existing orders.
 alter table public.orders disable trigger user;
 update public.orders o set
-  cycle_started_on = case when o.status <> 'canceled' and p.done < coalesce(p.paid, o.cycle_status_on) then least(o.order_date, p.done)
-                          else coalesce(p.paid, o.cycle_status_on) end
+  cycle_started_on = case when o.status <> 'canceled' and p.done < coalesce(p.deposit, least(o.cycle_status_on, p.balance)) then least(o.order_date, p.done)
+                          else coalesce(p.deposit, least(o.cycle_status_on, p.balance)) end
 from (
-  select order_id, min(payment_date) filter (where type <> 'shipping') as paid, min(payment_date) filter (where type = 'shipping') as done
+  select order_id, min(payment_date) filter (where type = 'deposit') as deposit, min(payment_date) filter (where type = 'balance') as balance,
+         min(payment_date) filter (where type = 'shipping') as done
     from public.payments where voided_at is null group by order_id
 ) p
 where p.order_id = o.id and o.cycle_status_on is not null;

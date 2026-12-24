@@ -115,7 +115,7 @@ export const cycleEnd = (o: { delivered_on: string | null }): string | null => o
 
 /**
  * Cycle time: days from the start of production to delivery, counting up to today until then; null when canceled and while
- * Pending (decision 177). The database sets the start from the payments, or from the date the user entered (decision 287).
+ * Pending (decision 177). The database sets the start from the deposit or the status, or from the date the user entered (decision 287).
  */
 export function cycleDays(o: CycleOrder, today: string): number | null {
   if (o.status === "canceled" || o.status === "pending") return null;

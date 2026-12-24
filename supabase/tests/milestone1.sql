@@ -431,8 +431,8 @@ begin
   insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (ws, o, 'shipping', 40.00, date '2026-11-14', 'express');
   perform set_config('tap.proj_order', o::text, false);
 end $$;
-select tap.ok((select production_ends_on = date '2026-12-10' from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date is derived from order date and production days');
-select tap.ok((select balance_due = 750.00 and due_on = date '2026-12-10' and product_subtotal = 1000.00 and product_paid = 250.00 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projection: product subtotal minus deposit, shipping payment excluded, due at production end');
+select tap.ok((select production_ends_on = date '2026-12-11' from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date is counted in production days from the deposit (decision 287)');
+select tap.ok((select balance_due = 750.00 and due_on = date '2026-12-11' and product_subtotal = 1000.00 and product_paid = 250.00 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projection: product subtotal minus deposit, shipping payment excluded, due at production end');
 select tap.login('11111111-1111-4111-8111-111111111111');
 select tap.affects($q$update public.orders set production_days = 25 where id = current_setting('tap.proj_order')::uuid$q$, 1, 'owner can change production days');
 select tap.ok((select production_ends_on = public.add_business_days(order_date, 25) from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date follows the new production days');
