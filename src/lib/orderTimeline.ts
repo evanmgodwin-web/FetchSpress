@@ -44,15 +44,18 @@ export function orderTimeline(status: string, p: Pace, deliveredOn: string | nul
 }
 
 /**
- * "Est. delivery" sort (decision 282): open orders by the date their card shows (soonest or latest first), those without one after
- * them; delivered orders always follow, most recently received first; canceled orders come last.
+ * "Est. delivery" sort (decisions 282 and 283): open orders by the "days left" their card shows (fewest or most first; an order over
+ * its typical time counts below zero), those without a count after them; delivered orders always follow, most recently received first; canceled orders come last.
  */
-export function sortByEstimate<T extends { status: string; delivered_on: string | null; order_number: string }>(orders: T[], dateOf: (o: T) => string | null, dir: "asc" | "desc"): T[] {
+export function sortByEstimate<T extends { status: string; delivered_on: string | null; order_number: string }>(orders: T[], daysLeft: (o: T) => number | null, dir: "asc" | "desc"): T[] {
   const group = (o: T) => (o.status === "canceled" ? 2 : o.status === "delivered" ? 1 : 0);
   const way = dir === "asc" ? 1 : -1;
-  const open = (a: string | null, b: string | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b) * way);
+  const open = (a: number | null, b: number | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : (a - b) * way);
   return [...orders].sort((a, b) =>
     group(a) - group(b)
-    || (group(a) === 0 ? open(dateOf(a), dateOf(b)) : group(a) === 1 ? (b.delivered_on ?? "").localeCompare(a.delivered_on ?? "") : 0)
+    || (group(a) === 0 ? open(daysLeft(a), daysLeft(b)) : group(a) === 1 ? (b.delivered_on ?? "").localeCompare(a.delivered_on ?? "") : 0)
     || b.order_number.localeCompare(a.order_number));
 }
+
+/** The number behind a card's "days left" (below zero when over the typical time); null when the card shows none. */
+export const daysLeft = (p: Pace): number | null => (p.expected === null || p.elapsed === null ? null : p.expected - p.elapsed);
