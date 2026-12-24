@@ -20,9 +20,16 @@ export async function importSales(rows: SaleRow[]): Promise<ImportSalesResult> {
   return { ok: true, ...(data as { added: number; updated: number; matched: number }) };
 }
 
+type Change = { productId?: string | null; pieces?: number; ignored?: boolean };
+
 /** Says which product a listing sells (or none), how many pieces one sale is, or that it is not a product to track. */
-export async function setListing(id: string, change: { productId?: string | null; pieces?: number; ignored?: boolean }): Promise<{ ok: boolean; error?: string }> {
-  if (!UUID_RE.test(id) || (change.productId && !UUID_RE.test(change.productId))) return { ok: false, error: "That listing could not be found." };
+export async function setListing(id: string, change: Change): Promise<{ ok: boolean; error?: string }> {
+  return setListings([id], change);
+}
+
+/** The same change for several listings at once (decision 290). */
+export async function setListings(ids: string[], change: Change): Promise<{ ok: boolean; error?: string }> {
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 1000 || ids.some((id) => !UUID_RE.test(id)) || (change.productId && !UUID_RE.test(change.productId))) return { ok: false, error: "That listing could not be found." };
   const set: Record<string, unknown> = {};
   if (change.productId !== undefined) Object.assign(set, { product_id: change.productId, matched_by: "you", ignored: false });
   if (change.ignored !== undefined) Object.assign(set, { ignored: change.ignored, matched_by: "you", ...(change.ignored ? { product_id: null } : {}) });
@@ -31,8 +38,14 @@ export async function setListing(id: string, change: { productId?: string | null
     set.pieces_per_sale = change.pieces;
   }
   const { supabase, workspace } = await requireWorkspace();
-  const { data, error } = await supabase.from("channel_listings").update(set).eq("workspace_id", workspace.id).eq("id", id).select("id");
-  if (error || !data?.length) return { ok: false, error: error ? friendlyDbError(error, "The listing") : "That listing could not be found." };
+  let found = 0;
+  // Ids go in the request address, so they are sent a hundred at a time.
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await supabase.from("channel_listings").update(set).eq("workspace_id", workspace.id).in("id", ids.slice(i, i + 100)).select("id");
+    if (error) return { ok: false, error: friendlyDbError(error, "The listing") };
+    found += data?.length ?? 0;
+  }
+  if (!found) return { ok: false, error: "That listing could not be found." };
   revalidatePath("/finances");
   return { ok: true };
 }

@@ -1939,3 +1939,23 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 .notepick button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .notepick button small{grid-column:1/-1;color:var(--muted)}
 .notepick button[aria-selected="true"]{background:var(--surface2)}
+
+/* Finances, Sales: faster matching (decision 290): progress, selection, bulk bar and the similar-listings offer */
+.mprog{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.mprog b{color:var(--accent)}
+.mbar{height:8px;border-radius:8px;background:var(--surface2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--accent)}
+.mall{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:700;cursor:pointer}
+.mall input,.mcheck,.msimrow input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)}
+.mrow.msel{flex-direction:row;align-items:flex-start;gap:12px}
+.mbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.msim{border:2px solid var(--accent);border-radius:14px;padding:14px;margin:8px 0;display:flex;flex-direction:column;gap:12px}
+.msimtop{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;overflow-wrap:anywhere}
+.msimrow{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:10px;cursor:pointer;font-size:13.5px}
+.msimrow .mtext{flex:1}
+.msimact{justify-content:flex-end}
+.mbulk{position:sticky;bottom:12px;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--surface);border:2px solid var(--accent);border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.14)}
+.mbulk>b{margin-right:auto;font-size:14px}
+.mbulkpick{flex:1 1 240px;max-width:380px;min-width:0}.mbulkpick>button{width:100%;text-align:left}
+.mbulkpick .picklist{max-height:220px;overflow-y:auto}
+@media(max-width:860px){.mbulk{bottom:calc(76px + env(safe-area-inset-bottom,0px))}.mbulkpick{flex-basis:100%;max-width:none}}
+@media(max-width:620px){.msug{flex-basis:100%}.msimrow>b{font-size:13px}}
+.msimtop>span{min-width:0}.msimtop .linkbtn{flex:none;white-space:nowrap}

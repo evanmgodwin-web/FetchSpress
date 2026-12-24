@@ -4,12 +4,13 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline","csv","etsySales","listingMatch","salesDraft","noteRefs"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline","csv","etsySales","listingMatch","salesDraft","noteRefs","listingSimilar"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
 fs.writeFileSync(path.join(tmp, "etsySales.mjs"), fs.readFileSync(path.join(tmp, "etsySales.mjs"), "utf8").replace(/from "@\/lib\/csv"/g, 'from "./csv.mjs"'));
 fs.writeFileSync(path.join(tmp, "salesDraft.mjs"), fs.readFileSync(path.join(tmp, "salesDraft.mjs"), "utf8").replace(/from "@\/lib\/listingMatch"/g, 'from "./listingMatch.mjs"'));
+fs.writeFileSync(path.join(tmp, "listingSimilar.mjs"), fs.readFileSync(path.join(tmp, "listingSimilar.mjs"), "utf8").replace(/from "@\/lib\/listingMatch"/g, 'from "./listingMatch.mjs"'));
 // sort imports paging under the alias path
 fs.writeFileSync(path.join(tmp, "sort.mjs"), fs.readFileSync(path.join(tmp, "sort.mjs"), "utf8").replace(/from "@\/lib\/paging"/g, 'from "./paging.mjs"'));
 fs.writeFileSync(path.join(tmp, "aiSummary.mjs"), fs.readFileSync(path.join(tmp, "aiSummary.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
@@ -156,6 +157,15 @@ eq(tr.valueBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"}],Date.U
   eq(sd.draftListings(rows,[],prods,{[sd.listingKey(d[0])]:off})[0].matched_by,"you","unsaved file: an unlink holds and is not re-matched");
   const kept={...d[1],id:"x",product_id:"p",matched_by:"you"};
   eq(sd.draftListings(rows,[kept],prods,{})[1].product_id,"p","unsaved file: a saved choice carries over"); }
+
+// Look-alike listings offered after a manual match (decision 290)
+{ const ls = await import(pathToFileURL(path.join(tmp,"listingSimilar.mjs")).href); const lm = await import(pathToFileURL(path.join(tmp,"listingMatch.mjs")).href);
+  const prods=[{id:"sp",name:"Game Boy Advance SP Display Stand",sku:"1",extra:""},{id:"gbc",name:"Game Boy Color Display Stand",sku:"2",extra:""}];
+  const item=(listing_id,title,revenue=10)=>({listing_id,variation:"",title,revenue});
+  const out=ls.similarListings(item("a","PSP-3000 Metal Sticker, Carbon Skin"),[item("b","PSP 3000 Metal Sticker, Retro Skin",50),item("c","Wooden Coffee Table"),item("d","Game Boy Color Display Stand")],prods[0],prods.map((p)=>p.name),lm.matcher(prods));
+  eq(out.map((o)=>[o.listing.listing_id,o.ticked]),[["b",true]],"look-alikes: a shared title is offered ticked, unrelated and other products are not offered");
+  const doubt=ls.similarListings(item("a","SP stand retro gamer"),[item("e","Color stand retro gamer")],prods[0],prods.map((p)=>p.name),lm.matcher(prods));
+  eq(doubt.map((o)=>o.ticked),[false],"look-alikes: one that may be another product starts unticked"); }
 
 // Supabase settings: bad values give a plain-words reason instead of a crash
 const setEnv=(u,k)=>{process.env.NEXT_PUBLIC_SUPABASE_URL=u;process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY=k;delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY};

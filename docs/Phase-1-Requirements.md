@@ -552,3 +552,5 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 288. (Dec 24 2026) The order page has a Notes section at the bottom (up to 5,000 characters), edited in place like supplier and product notes.
 
 289. (Dec 24 2026) Order, supplier and product pages share one Notes section. A note can be flagged Important, which puts a red dot on the Notes tab. Typing "\" in a note opens an order picker at the cursor; the chosen order number is written into the sentence and becomes a link once saved (any order number typed by hand links too).
+
+290. (Dec 24 2026) Faster listing matching. The Sales list can be searched; listings can be ticked (or all that a search shows) and assigned, ignored or unlinked together. After a manual match, listings that look like it are offered in one step, doubtful ones unticked. A bar shows how much of sales revenue is matched. Nothing changes the save rule in decision 286.
