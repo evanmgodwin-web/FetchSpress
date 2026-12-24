@@ -529,6 +529,9 @@ for (const f of ['components/TrendsChart.tsx', 'app/(app)/catalogue/[id]/page.ts
   check(toggles.length > 0 && toggles.every((l) => l.includes('replace scroll={false}')) && !src.includes('#trends'), `${f}: graph toggles do not move the page`);
 }
 
+// A bar with an unpaid part is still one bar with one hover (decision 278).
+check((readFileSync(join(root, 'src', 'components', 'BarChart.tsx'), 'utf8').match(/data-tip=/g) ?? []).length === 2 && readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8').includes('.ch-paid{fill:var(--accent);pointer-events:none}'), 'the paid part of a bar does not take the hover');
+
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
