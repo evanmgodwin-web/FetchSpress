@@ -14,7 +14,7 @@ export type SortChoice = { value: string; label: string; href: string; group?: s
  * search box carried along. `value` is the current choice; a sort set another way (a column title) shows as "Column title". Registered in docs/Design-System.md.
  * Closes on Escape, a click elsewhere, scrolling or choosing; arrow keys move through the choices.
  */
-export function SortSelect({ choices, value }: { choices: SortChoice[]; value: string }) {
+export function SortSelect({ choices, value, label = "Sort", menuLabel = "Sort by", className = "" }: { choices: SortChoice[]; value: string; label?: string; menuLabel?: string; className?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ right: number; top: number } | null>(null);
@@ -73,13 +73,13 @@ export function SortSelect({ choices, value }: { choices: SortChoice[]; value: s
   let lastGroup: string | undefined;
   return (
     <>
-      <button ref={btn} type="button" className="sortbtn" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
-        <span className="sortlbl">Sort</span>
+      <button ref={btn} type="button" className={`sortbtn${className ? ` ${className}` : ""}`} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
+        <span className="sortlbl">{label}</span>
         <b>{current ? current.label : "Column title"}</b>
         <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 8l5 5 5-5" /></svg>
       </button>
       {open && typeof document !== "undefined" && createPortal(
-        <div ref={menu} id={id} role="menu" aria-label="Sort by" className="rowmenu sortmenu" style={{ right: pos?.right ?? 8, top: pos?.top ?? 0 }} onKeyDown={onKey}>
+        <div ref={menu} id={id} role="menu" aria-label={menuLabel} className="rowmenu sortmenu" style={{ right: pos?.right ?? 8, top: pos?.top ?? 0 }} onKeyDown={onKey}>
           {choices.map((c) => {
             const head = c.group && c.group !== lastGroup ? <div className="smgroup" role="presentation">{c.group}</div> : null;
             lastGroup = c.group;

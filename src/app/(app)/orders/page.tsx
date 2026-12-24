@@ -140,10 +140,11 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
       </div>
       <SearchRow>
         <LiveSearch initial={search} server placeholder="Search order, supplier, product or status" label="Search orders" emptyText="No orders match" />
+        <SortSelect className="statusbtn" label="Status" menuLabel="Filter by status" value={status} choices={filters.map(([key, label]) => ({ value: key, label: `${label} ${count(key)}`, short: `${label} (${count(key)})`, href: q({ status: key === "all" ? undefined : key }) }))} />
         <SortSelect choices={sortChoices} value={sortValue} />
         <PageInfo base="/orders" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />
       </SearchRow>
-      <div className="chips scroll" role="group" aria-label="Filter by status">
+      <div className="chips scroll" data-has-select role="group" aria-label="Filter by status">
         {filters.map(([key, label]) => (
           <Link key={key} data-keep-q href={q({ status: key === "all" ? undefined : key })} className={`chip${status === key ? " on" : ""}`} aria-current={status === key ? "true" : undefined}>
             {label}<small>{count(key)}</small>

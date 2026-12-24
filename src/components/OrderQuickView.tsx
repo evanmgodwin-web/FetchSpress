@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
+import { ArrowUpRight, Button } from "@/components/Button";
 import { StatusChip } from "@/components/Chip";
 import { FreightIcon } from "@/components/FreightIcon";
 import { PreviewHost } from "@/components/PreviewHost";
@@ -24,7 +25,9 @@ function buildOrder(d: OrderQuickViewData, id: string): PaneModel {
     meta: <>{d.supplier} · ordered {fmtDate(d.orderDate)}</>,
     actions: <>
       <Link className="btn primary" href={`/orders/${id}`}>View full details</Link>
-      {d.trackingUrl && <a className="btn" href={d.trackingUrl} target="_blank" rel="noopener noreferrer">Track shipment</a>}
+      {d.trackingUrl
+        ? <Button href={d.trackingUrl} external icon={<ArrowUpRight />} aria-label={`Track ${d.number} (opens in a new tab)`}>Track</Button>
+        : <Button href="#" disabled icon={<ArrowUpRight />} tip="Add a tracking URL on the order page" aria-label={`Track ${d.number} (no tracking URL yet)`}>Track</Button>}
     </>,
     stats: [
       { label: "Total", value: <span className="amt">{cur(d.total)}{d.freight === "unrecorded" && !canceled && <FreightIcon />}</span> },
