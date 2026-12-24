@@ -22,7 +22,7 @@ import { pagingHref, parsePaging } from "@/lib/paging";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
 import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
-import { orderTimeline, sortByEstimate } from "@/lib/orderTimeline";
+import { daysLeft, orderTimeline, sortByEstimate } from "@/lib/orderTimeline";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
 import { QvList, QvRow } from "@/components/QvList";
@@ -94,7 +94,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   }
   const filters: [string, string][] = [["all", "All"], ["in_production", "In production"], ["shipped", "Shipped"], ["delivered", "Delivered"], ["pending", "Pending"], ["canceled", "Canceled"]];
   // One page of orders (the status and search are applied in the database, so they cover every order, decision 100), and the count behind each status chip.
-  // The estimated date is worked out here, not held in the database, so that sort reads every matching order and pages them itself (decision 282).
+  // Days left is worked out here, not held in the database, so that sort reads every matching order and pages them itself (decision 282).
   const byEstimate = sort?.key === "est";
   const [loaded, history, ...counts] = await Promise.all([
     loadOrdersPage(supabase, workspace.id, { status, search: search.trim(), limit: byEstimate ? 1000 : pageSize, offset: byEstimate ? 0 : offset, sort: byEstimate ? null : sort, withProducts: true }),
@@ -106,9 +106,10 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
     }),
   ]);
   const typical = typicalCycles((history.data ?? []) as CycleSource[]);
-  const timeline = (o: OrderFinance) => orderTimeline(o.status, orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.delivered_on);
+  const pace = (o: OrderFinance) => orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace);
+  const timeline = (o: OrderFinance) => orderTimeline(o.status, pace(o), o.delivered_on);
   const { total } = loaded;
-  const orders = byEstimate && sort ? sortByEstimate(loaded.orders, (o) => timeline(o).date, sort.dir).slice(offset, offset + pageSize) : loaded.orders;
+  const orders = byEstimate && sort ? sortByEstimate(loaded.orders, (o) => daysLeft(pace(o)), sort.dir).slice(offset, offset + pageSize) : loaded.orders;
   if (orders.length === 0 && pageNo > 1) redirect(pagingHref("/orders", { status: status === "all" ? undefined : status, view, q: search.trim() || undefined, ...sortParams(sort) }, 1, pageSize));
   const countOf = new Map<string, number>(filters.map(([k], i): [string, number] => [k, counts[i].count ?? 0]));
   const allCount = countOf.get("all") ?? 0;
