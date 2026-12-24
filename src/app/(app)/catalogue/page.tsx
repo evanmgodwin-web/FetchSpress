@@ -1,8 +1,9 @@
 import { loadMemberships } from "@/lib/productMemberships";
 import { describe, type Named } from "@/lib/memberships";
 import { SortBar, SortTh } from "@/components/SortTh";
+import { SortSelect } from "@/components/SortSelect";
 import { activityLabel, fmtActivityDate, fmtActivityFull, fmtActivityShort } from "@/lib/activity";
-import { parseSort, sortHref, sortParams } from "@/lib/sort";
+import { parseSort, sortChoicesFor, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
 import { RowMenu } from "@/components/RowMenu";
@@ -157,10 +158,19 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
       </div>
       <SearchRow>
         <LiveSearch initial={q} server placeholder="Search name, SKU, barcode, category or supplier" label="Search products" emptyText="No products match" />
+        <SortSelect className="statusbtn" label="Show" menuLabel="Filter products" value={show} choices={([["active", "Active"], ["archived", `Archived (${archivedCount})`], ["all", "All"]] as const).map(([k, l]) => ({ value: k, label: l, href: pagingHref("/catalogue", { ...keep, ...sortParams(sort), show: k === "active" ? undefined : k }, 1, pageSize) }))} />
+        <SortSelect className="splitonly" value={sort ? `${sort.key}:${sort.dir}` : ""} choices={sortChoicesFor("/catalogue", keep, pageSize, [
+          ["name", "Name", ["asc", "A to Z"], ["desc", "Z to A"]],
+          ["category", "Category", ["asc", "A to Z"], ["desc", "Z to A"]],
+          ["supplier", "Supplier", ["asc", "A to Z"], ["desc", "Z to A"]],
+          ["msrp", "MSRP", ["desc", "Highest first"], ["asc", "Lowest first"]],
+          ["cartons", "In stock", ["asc", "Fewest first"], ["desc", "Most first"]],
+          ["activity", "Last activity", ["desc", "Newest first"], ["asc", "Oldest first"]],
+        ])} />
         <PageInfo base="/catalogue" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={matching} noun="products" />
       </SearchRow>
       {(archivedCount > 0 || show !== "active") && (
-        <div className="chips" role="group" aria-label="Show">
+        <div className="chips" data-has-select role="group" aria-label="Show">
           {([["active", "Active"], ["archived", `Archived ${archivedCount}`], ["all", "All"]] as const).map(([k, l]) => (
             <Link key={k} data-keep-q href={pagingHref("/catalogue", { ...keep, ...sortParams(sort), show: k === "active" ? undefined : k }, 1, pageSize)} className={`chip${show === k ? " on" : ""}`} aria-current={show === k ? "true" : undefined}>{l}</Link>
           ))}

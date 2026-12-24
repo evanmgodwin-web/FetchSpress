@@ -26,6 +26,18 @@ export function sortParams(sel: SortSel): { sort?: string; dir?: string } {
   return sel ? { sort: sel.key, dir: sel.dir === "desc" ? "desc" : undefined } : {};
 }
 
+/** One column in a list's Sort menu: its heading and the wording of its two directions, in the order they are listed. */
+export type SortColumn = [key: string, heading: string, first: [SortDir, string], second: [SortDir, string]];
+
+/** The choices of the Sort dropdown (decision 265): "Default order", then each column both ways, each going back to page 1. */
+export function sortChoicesFor(base: string, params: Record<string, string | undefined>, pageSize: number, columns: SortColumn[]) {
+  const href = (sel: SortSel) => pagingHref(base, { ...params, ...sortParams(sel) }, 1, pageSize);
+  return [
+    { value: "", label: "Default order", href: href(null) },
+    ...columns.flatMap(([key, heading, first, second]) => [first, second].map(([dir, short]) => ({ value: `${key}:${dir}`, label: `${heading}, ${short.startsWith("A") || short.startsWith("Z") ? short : short.toLowerCase()}`, group: heading, short, href: href({ key, dir }) }))),
+  ];
+}
+
 /** Where clicking a column title goes: the same list and filters, sorted the next way, back on page 1. */
 export function sortHref(base: string, params: Record<string, string | undefined>, cur: SortSel, key: string, pageSize?: number): string {
   return pagingHref(base, { ...params, ...sortParams(nextSort(cur, key)) }, 1, pageSize);
