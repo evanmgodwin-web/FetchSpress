@@ -112,7 +112,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   const subList = ((subcategoriesRes.data ?? []) as { id: string; name: string; category_id: string }[]);
   const labelsOf = (id: string) => describe(memberOf.get(id) ?? [], catList, subList);
   /** The overflow menu of a row or card, in one order everywhere (decision 208). */
-  const rowMenuItems = (id: string) => [{ label: "Edit product", href: `/catalogue/${id}/edit` }, { label: "New order", href: `/orders/new?product=${id}` }, { label: "View details", href: `/catalogue/${id}` }];
+  const rowMenuItems = (id: string) => [{ label: "Edit product", icon: "edit" as const, href: `/catalogue/${id}/edit` }, { label: "New order", icon: "neworder" as const, href: `/orders/new?product=${id}` }, { label: "View details", icon: "view" as const, href: `/catalogue/${id}` }];
   // inventory_levels comes from the inventory migration; if it is not applied yet the column just shows a dash.
   const levelRows: Level[] = levelChunks.flatMap((r) => (r.error ? [] : ((r.data ?? []) as Level[])));
   const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));

@@ -11,6 +11,7 @@ const PATHS: Record<string, ReactNode> = {
   archive: <><rect x="3.5" y="4" width="17" height="4.5" rx="1.5" /><path d="M5 8.5V19h14V8.5" /><path d="M12 11.5v5M9.8 14.5l2.2 2.2 2.2-2.2" /></>,
   restore: <><rect x="3.5" y="4" width="17" height="4.5" rx="1.5" /><path d="M5 8.5V19h14V8.5" /><path d="M12 16.5v-5M9.8 13.5l2.2-2.2 2.2 2.2" /></>,
   delete: <><path d="M4 7h16" /><path d="M9 7V4.5h6V7" /><path d="M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></>,
+  view: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></>,
   back: <><path d="M19 12H5" /><path d="M11 6l-6 6 6 6" /></>,
   receive: <><path d="M3.5 8l8.5-4 8.5 4v9l-8.5 4-8.5-4z" /><path d="M3.5 8l8.5 4 8.5-4" /><path d="M12 12v9" /></>,
   receipt: <><path d="M6 3.5h12V21l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></>,

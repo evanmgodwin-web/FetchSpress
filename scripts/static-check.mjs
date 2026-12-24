@@ -304,7 +304,7 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/CostInput\.tsx$/.te
   const t = readFileSync(f, 'utf8');
   check(!/<input[^>]*name="unit_cost"/.test(t), `${rel(f)} uses CostInput, not a plain input, for a unit cost`);
 }
-for (const f of ["src/components/OrderLinesEditor.tsx", "src/components/NewOrderForm.tsx", "src/components/SupplierPriceRow.tsx"]) {
+for (const f of ["src/components/OrderLinesEditor.tsx", "src/components/NewOrderForm.tsx", "src/components/SupplierPriceCard.tsx"]) {
   check(/<CostInput\b/.test(readFileSync(f, 'utf8')), `${f} uses the shared CostInput`);
 }
 
@@ -497,9 +497,14 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
 check(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8').includes('.moremenu-list[hidden]{display:none}'), 'the closed overflow menu is really hidden');
 
 {
+  // Overflow menus (docs/Design-System.md, decision 272): one look everywhere.
   const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
-  check(css.includes('.qvitem:has(.spmenulist){position:relative;z-index:5}'), 'an open price menu sits above the rows below it');
   check(css.includes('button.sp-tg:hover,button.sp-tg:active{background:none'), 'section headings have no hover fill');
+  for (const f of ['src/components/MoreMenu.tsx', 'src/components/RowMenu.tsx']) {
+    const t = readFileSync(join(root, f), 'utf8');
+    check(t.includes('ico ovbtn') && t.includes('<OverflowDots'), `${f} opens from the shared plain ellipsis`);
+  }
+  check(css.includes('.moremenu-list>button.danger{background:transparent'), 'overflow menu items have no fill, delete included');
 }
 
 for (const f of failures) console.log('FAIL', f);

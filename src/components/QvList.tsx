@@ -17,16 +17,16 @@ export type RowCell = { v: ReactNode; /** A number, set like the figure. */ num?
 export function QvList({ label, head, fit, children }: {
   label: string; head: [string, string];
   /** A list in a card: the extra columns of the full row, and the room each row keeps for a button. */
-  fit?: { cols?: RowCol[]; action?: boolean; /** The heading of the chip column, "Status" unless said. */ status?: string; className?: string };
+  fit?: { cols?: RowCol[]; action?: boolean };
   children: ReactNode;
 }) {
   return (
-    <div className={`qvlist${fit ? " fit" : ""}${fit?.className ? ` ${fit.className}` : ""}`} aria-label={label}>
+    <div className={`qvlist${fit ? " fit" : ""}`} aria-label={label}>
       <div className="qvhead" aria-hidden="true">
         <span className="qvhname">{head[0]}</span>
         {fit?.cols?.map((c) => <span key={c.head} className="qvcol" style={{ width: c.w }}>{c.head}</span>)}
         <span className="qvhfig">{head[1]}</span>
-        {fit && <span className="qvhstat">{fit.status ?? "Status"}</span>}
+        {fit && <span className="qvhstat">Status</span>}
         {fit?.action && <span className="qvact" />}
       </div>
       {children}

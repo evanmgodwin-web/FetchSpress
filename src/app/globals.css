@@ -961,12 +961,8 @@ button:has(>.bi){display:inline-flex;align-items:center;justify-content:center;g
 .spcard.v2 .sptop{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
 .spcard.v2 .who{align-items:flex-start;flex:1}.spcard.v2 .who a{color:var(--accent);text-decoration:none;font-size:14px;line-height:1.3;padding-top:2px}
 .spcard.v2 .who b{font-weight:700}
-.spmenu{position:relative;flex:none}
 button.ico{border:0;background:transparent;min-height:0;padding:4px;color:var(--muted);border-radius:8px;display:grid;place-items:center}
 button.ico:hover{background:var(--surface2);color:var(--ink)}
-.spmenulist{position:absolute;right:0;top:100%;margin-top:4px;z-index:20;min-width:170px;background:var(--surface);border:1px solid var(--line2);border-radius:10px;box-shadow:0 8px 24px rgba(36,48,42,.14);padding:4px}
-.spmenulist .menuitem{width:100%;border:0;background:transparent;text-align:left;min-height:0;padding:8px 10px;border-radius:7px;font-weight:600;font-size:14px;color:var(--bad)}
-.spmenulist .menuitem:hover{background:var(--bad-bg)}
 .spcost{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.spcost .big{font-size:26px;font-weight:700;letter-spacing:-.02em}
 .spcost .spen{align-self:center;opacity:.6}.spcost:hover .spen,.spen:focus-visible{opacity:1}
 .spedit{display:flex;flex-direction:column;gap:8px}
@@ -1209,8 +1205,6 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .stockn{font-weight:600;white-space:nowrap}
 .otable td.stockcol,.otable th.stockcol{width:1%;white-space:nowrap}
 .otable td.menucell{width:1%}
-.rowmenubtn{display:inline-grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:transparent;border:0;color:var(--muted)}
-.rowmenubtn:hover,.rowmenubtn[aria-expanded="true"]{background:var(--surface2);color:var(--ink)}
 .rowmenu{position:fixed;z-index:220;min-width:176px;padding:6px;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px rgba(36,48,42,.18);display:flex;flex-direction:column}
 .rowmenu .rmitem{display:block;padding:9px 12px;border-radius:8px;color:var(--ink);font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
 .rowmenu .rmitem:hover,.rowmenu .rmitem:focus-visible{background:var(--accent-soft);outline:none;text-decoration:none}
@@ -1810,17 +1804,6 @@ a.scard{gap:0;padding:16px 18px 0}
 .moremenu-list>button{width:100%;justify-content:flex-start}
 .moremenu-list[hidden]{display:none}
 /* Supplier prices as list rows: the chip column holds the margin label or its button, the last column the menu */
-.qvlist.pricelist .qvfig button{position:relative;z-index:1}
-.qvlist.pricelist .qvfig>b{display:inline-flex;align-items:center;gap:4px}
-.qvlist.pricelist .qvact{width:36px;justify-content:flex-end}
-.qvlist.pricelist .qvitem{overflow:visible}.qvlist.fit.pricelist{overflow:visible}
-.qvlist.pricelist .qvhead{border-radius:15px 15px 0 0}.qvlist.pricelist .qvitem:last-child{border-radius:0 0 15px 15px}
-.qvlist.pricelist .spmenu{z-index:2}
-.spmenulist .menuitem.plainitem{color:var(--ink)}.spmenulist .menuitem.plainitem:hover{background:var(--sand)}
-@container (min-width:760px){.qvlist.fit.pricelist .qvhstat,.qvlist.fit.pricelist .qvchip{width:140px}}
-.priceedit{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
-.priceedit .avatar,.priceedit .thumb{width:34px;height:34px}
-.priceedit .spedit{flex-direction:row;align-items:flex-end;flex-wrap:wrap;margin-left:auto}
 .editimage{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.editimage>img{width:150px;height:150px;object-fit:cover;border-radius:18px;border:1px solid var(--line)}
 @media(max-width:600px){
   .ppage{padding:10px 14px 24px;border-radius:18px}
@@ -1830,15 +1813,23 @@ a.scard{gap:0;padding:16px 18px 0}
   .ppage .sp-ht{align-self:auto;flex:1 1 100%}
   .ppage .sp-acts{margin-top:8px}
 }
-/* On a phone the margin label or button takes its own line, so the supplier's name keeps the width; Edit cost is in the menu */
-@container (max-width:420px){
-  .qvlist.fit.pricelist .qvfig{display:contents}
-  .qvlist.pricelist .qvfig>b{margin-left:auto}
-  .qvlist.pricelist .qvchip{order:5;flex-basis:100%;justify-content:flex-start;padding-left:44px}
-  .qvlist.pricelist .spen{display:none}
-  .qvlist.fit.pricelist .qvact{width:36px}
-}
-/* An open price menu lifts its whole row, so the next row's button cannot sit over it */
-.qvlist.pricelist .qvitem:has(.spmenulist){position:relative;z-index:5}
 /* A section heading is not a button to look at: no hover fill or press shrink */
 button.sp-tg:hover,button.sp-tg:active{background:none;transform:none}
+/* Overflow menus (decision 272): a plain ellipsis with no outline, and items with an icon and no fill. The same everywhere. */
+button.ico.ovbtn{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted)}
+button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--surface2);color:var(--ink)}
+.moremenu-list{gap:0;padding:6px}
+.moremenu-list>button,.moremenu-list>form>button,.rowmenu .rmitem{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:40px;padding:9px 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-weight:600;font-size:14px;white-space:nowrap}
+.moremenu-list>button:hover,.moremenu-list>form>button:hover,.rowmenu .rmitem:hover,.rowmenu .rmitem:focus-visible{background:var(--accent-soft)}
+.moremenu-list>button.danger{background:transparent;color:var(--bad)}.moremenu-list>button.danger:hover{background:var(--bad-bg)}
+.moremenu-list .bi,.rowmenu .bi{width:18px;height:18px;flex:none}
+/* Supplier price cards on the product page: the supplier card, with the menu at the top right */
+.scard.pcost{display:flex;flex-direction:column;gap:0;padding:16px 18px 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0}
+:where(html:not([data-look="classic"])) .scard.pcost{border:0;border-radius:20px;box-shadow:var(--shadow)}
+.scard.pcost .stop .moremenu{margin-left:auto}
+.scard.pcost .moremenu-list{left:auto;right:0}
+.scard.pcost a.snm{color:var(--ink);text-decoration:none}.scard.pcost a.snm:hover{color:var(--accent)}
+.scard.pcost .sfoot b.neg{color:var(--bad)}
+.scard.pcost .sfoot form{margin:0}
+.scard.pcost .sfoot .btn,.scard.pcost .sfoot button{align-self:flex-start;white-space:nowrap}
+.scard.pcost .spedit{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.scard.pcost .spedit input{flex:1 1 90px;min-width:0}

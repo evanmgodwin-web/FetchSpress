@@ -13,8 +13,7 @@ import { Avatar } from "@/components/Avatar";
 import { AddSupplierPriceDialog } from "@/components/AddSupplierPriceDialog";
 import { ActionForm } from "@/components/ActionForm";
 import { MarginProvider, MarginStat } from "@/components/MarginPricing";
-import { SupplierPriceRow } from "@/components/SupplierPriceRow";
-import { PRICE_COLS } from "@/lib/priceCols";
+import { SupplierPriceCard } from "@/components/SupplierPriceCard";
 import { QvList, QvRow, type RowCol } from "@/components/QvList";
 import { PageSection } from "@/components/PageSection";
 import { SectionTabs } from "@/components/SectionTabs";
@@ -252,13 +251,13 @@ async function ProductPage({ params, searchParams }: {
               </AddSupplierPriceDialog>
           }>
             {prices.length === 0 ? <p className="sp-none">No supplier prices yet.</p> : (
-              <QvList label="Supplier prices" head={["Supplier", "Unit cost"]} fit={{ cols: PRICE_COLS, action: true, status: "Margin basis", className: "pricelist" }}>
+              <div className="cardgrid pricegrid">
                 {prices.map((p) => (
-                  <SupplierPriceRow key={p.id} productId={id} priceId={p.id} supplierId={p.supplier_id} photoUrl={photos.get(p.supplier_id) ?? null}
+                  <SupplierPriceCard key={p.id} productId={id} priceId={p.id} supplierId={p.supplier_id} photoUrl={photos.get(p.supplier_id) ?? null}
                     name={supplierName.get(p.supplier_id) ?? "Supplier"} cost={fmtCost(Number(p.current_unit_cost))}
                     updated={fmtDate(new Date(p.updated_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))} />
                 ))}
-              </QvList>
+              </div>
             )}
             {archivedPrices.length > 0 && (
               <details className="more">
