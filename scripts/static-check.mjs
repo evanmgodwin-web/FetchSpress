@@ -162,10 +162,7 @@ for (const f of srcFiles) {
   check(supPage.indexOf('<StatTiles') > supPage.indexOf('className="card supdetails"') && supPage.indexOf('id="order-history"') > supPage.indexOf('<StatTiles'), 'supplier page order: details, then metric tiles, then order history');
   check(supPage.indexOf('className="card supdetails"') > 0 && supPage.indexOf('id="order-history"') > supPage.indexOf('className="card supdetails"') && !supPage.includes('className="cols rev"'), 'supplier page: details with the photo first, order history below');
   check(supPage.includes('<StatTiles') && !supPage.includes('<h3>Summary</h3>'), 'supplier page shows its summary as metric tiles');
-  const spcCss = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
-  check(!/\.spcard\.v2\.on\{/.test(spcCss) && /\.spgrid>\.spcard\.v2:hover\{background:var\(--surface2\)\}/.test(spcCss), 'supplier price cards: no highlighted default state, fill only on hover');
-  const sc = readFileSync(join(root, 'src', 'components', 'SupplierCarousel.tsx'), 'utf8');
-  check(sc.includes('<CarouselNav') && !sc.includes('carbtns') && readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'both carousels use the shared CarouselNav');
+  check(readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'the carousel uses the shared CarouselNav');
   check(cat.includes('loadMarginPcts') && cat.includes('className="ptitlelink pnm"') && cat.includes('View details') && readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8').includes('View details'), 'product cards show margin, link the title, and the row menus include View details');
   check(!cat.includes('className="rowacts"><Link className="pcardopen"'), 'product cards have no footer links (the row menu has them)');
   { const wc = readFileSync(join(root, 'src', 'lib', 'workingCapital.ts'), 'utf8'); const wcp = readFileSync(join(root, 'src', 'app', '(app)', 'finances', 'WorkingCapital.tsx'), 'utf8'); check(wc.includes('AI_BAND') && wcp.includes('Not financial advice') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'actions.ts'), 'utf8').split('queueCapitalRefresh(').length >= 5, 'working capital: the AI is held to a band, the disclaimer is shown and order events refresh it'); }
@@ -307,7 +304,7 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/CostInput\.tsx$/.te
   const t = readFileSync(f, 'utf8');
   check(!/<input[^>]*name="unit_cost"/.test(t), `${rel(f)} uses CostInput, not a plain input, for a unit cost`);
 }
-for (const f of ["src/components/OrderLinesEditor.tsx", "src/components/NewOrderForm.tsx", "src/components/SupplierPriceCard.tsx"]) {
+for (const f of ["src/components/OrderLinesEditor.tsx", "src/components/NewOrderForm.tsx", "src/components/SupplierPriceRow.tsx"]) {
   check(/<CostInput\b/.test(readFileSync(f, 'utf8')), `${f} uses the shared CostInput`);
 }
 
@@ -471,6 +468,16 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
     check(!/className="qvitem/.test(page), `${n}: the side list is built with QvList, not by hand`);
   }
 }
+{
+  // Record pages (docs/Design-System.md, decision 271): built from the side pane's parts.
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  const page = rd('src/app/(app)/catalogue/[id]/page.tsx');
+  check(['<PaneHero', '<PaneStats', '<PaneCrumbs', '<SectionTabs', '<PageSection', '<QvList '].every((x) => page.includes(x)), 'the product page is built from the pane parts, tabs, sections and list rows');
+  check(page.includes('productHeader(') && rd('src/components/ProductQuickView.tsx').includes('productHeader('), 'the product page and preview share one header');
+  check(rd('src/components/SidePane.tsx').includes('<PageSection') && rd('src/components/PageSection.tsx').includes('fs:sections:'), 'sections collapse the same way in the pane, remembered per kind of page');
+  check(!/ImageUpload/.test(page) && /<ImageUpload allowPaste/.test(rd('src/app/(app)/catalogue/[id]/edit/page.tsx')), 'product image controls are on Edit product');
+}
+
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 

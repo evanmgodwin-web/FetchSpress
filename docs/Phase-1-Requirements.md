@@ -527,3 +527,5 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 269. **Low stock counts are red (requested Dec 23 2026). No database change.** A carton count at or under the safety level (today 1 carton or less) is red in the Inventory table, the Catalogue table's In stock column and the Inventory side list. Fonts and sizes are as in decision 268, and nothing else gains color.
 
 270. **Home cards use the list row (Dec 23, 2026).** Every row list on a Home card uses `QvList`/`QvRow`, with column headings. A wide card shows the full row and a narrow one the summary row; action buttons stay at the end. Replaces the row card and the large order figures with their progress bars (decisions 191 and 254).
+
+271. **Product page built from the side pane (Dec 23, 2026).** Shared header, sticky tabs and collapsible sections remembered per kind of page, also in the preview. Order: Details, Supplier prices, Order history, Purchase trends, Notes, Files. Supplier price cards become list rows; the Margin card becomes a hover note on the Margin figure; image controls move to Edit product.

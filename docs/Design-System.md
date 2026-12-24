@@ -124,6 +124,18 @@ A list of records inside a card uses the same `QvList` and `QvRow` as the list b
 - **Links:** `href` makes the whole row follow the name. The name takes the link color in the full row only.
 - **Red** (`low`, or a cell's `red`): stock at or under the safety level, or a date that has passed. Never money.
 
+## Record pages (decision 271)
+
+A record's own page is the side pane, grown. Build it from the same parts, never a copy of them.
+
+- **Top:** `PaneCrumbs`, `PaneHero` (picture left, chip, title, small line, buttons) and `PaneStats`. A shared function describes the record for both (`productHeader` for products).
+- **Tabs:** `SectionTabs`, sticky under the app bar, jumping to each section and opening it.
+- **Sections:** `PageSection` with a stable `id`, in the pane and on the page. Open or closed is remembered per kind of page (`fs:sections:product`), never per record, and one kind never changes another.
+- **Order:** Details first; then the working lists; trends, notes and files last.
+- **Lists:** `QvList` / `QvRow` with `fit`.
+- **Buttons:** one primary, the next ones secondary, the rest under `MoreMenu` ("•••").
+- **Image controls** (add, replace, remove, paste) live on the Edit page only.
+
 ## Home board: tiles that open cards, and pinning
 
 On Home, the summary tiles are buttons (`HomeBoard`, decision 190). A tile opens its card under the row of tiles; the card is only there for the moment unless it is **pinned**. That card takes one slot (`home-peek`) in the sortable stack, so it has a drag handle too, and picking another tile replaces it in the same slot. Pinned cards keep their own place in the stack. Every tile-driven card is a `CollapsibleCard` whose `aside` holds `PanelActions` (the pin, and a close button while the card is unpinned), so the fold and the drag handle work the same pinned or not. A tile that needs action now uses tone `alert` (blush fill); use it only when something needs doing, and for one tile at a time. A tile whose `panel` is a card that is always on Home (the To-do tile, `home-todo`) opens nothing: it scrolls to that card. To add a tile: add it to `tiles` on the Home page and point its `panel` at a card in `panels`. Pins are remembered per browser under `fs:home-pins`.

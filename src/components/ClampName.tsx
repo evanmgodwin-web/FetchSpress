@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
  * A name cut off in a narrow list or a pane title (cut to two lines, or one line with an ellipsis). It gets the hover card with the full name only while it really is cut off,
  * and nothing when it fits. The check runs on load and whenever the column changes width.
  */
-export function ClampName({ name, tag = "b", className }: { name: string; tag?: "b" | "h2" | "span"; className?: string }) {
+export function ClampName({ name, tag = "b", className }: { name: string; tag?: "b" | "h1" | "h2" | "span"; className?: string }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = ref.current;

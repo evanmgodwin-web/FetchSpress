@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ClampName } from "@/components/ClampName";
+import { PageSection } from "@/components/PageSection";
 
 /**
  * The side pane (decision 257): ONE layout for the preview of anything in a list: a product, an order, an inventory item, a supplier.
@@ -13,7 +14,11 @@ import { ClampName } from "@/components/ClampName";
  */
 export type PaneStat = { label: string; value: ReactNode; tone?: "bad" | "good" };
 export type PaneSectionModel = {
+  /** Stable name, under which open or closed is remembered. */
+  id: string;
   title: string;
+  /** A short note beside the title while the section is closed. */
+  summary?: ReactNode;
   /** A small link or button at the right of the heading ("+ Add price"). */
   aside?: ReactNode;
   /** The section's content. Leave it out to show the dashed placeholder instead. */
@@ -22,6 +27,8 @@ export type PaneSectionModel = {
   empty?: { text: string };
 };
 export type PaneModel = {
+  /** The kind of record ("product", "order"): collapsed sections are remembered per kind (decision 271). */
+  kind: string;
   /** Breadcrumb after the list's own name, before the code ("NES", "Yageli Acrylic Co"). */
   crumbs?: string[];
   /** The last crumb, set in the mono face (a SKU or PO number). */
@@ -52,35 +59,48 @@ export function PaneStats({ stats }: { stats: PaneStat[] }) {
   );
 }
 
-export function PaneSection({ title, aside, children, empty }: PaneSectionModel) {
+export function PaneSection({ kind, id, title, summary, aside, children, empty }: PaneSectionModel & { kind: string }) {
   const filled = children !== undefined && children !== null && children !== false;
   return (
-    <section className="sp-sec">
-      <div className="sp-sh"><h4>{title}</h4>{aside && <span className="sp-aside">{aside}</span>}</div>
+    <PageSection kind={kind} id={id} heading={title} summary={summary} aside={aside}>
       {filled ? children : <div className="sp-none">{empty?.text ?? "Nothing here yet."}</div>}
-    </section>
+    </PageSection>
   );
 }
 
-/** Everything under the hero: tags, the stat band, the sections and the notes. Used by the docked pane and by the sheet. */
+/** Everything under the hero: the stat band, the sections and the notes. Used by the docked pane and by the sheet. */
 export function PaneBody({ model }: { model: PaneModel }) {
   return (
     <div className="sp-body">
       {model.stats && model.stats.length > 0 && <PaneStats stats={model.stats} />}
-      {model.sections?.map((s) => <PaneSection key={s.title} {...s} />)}
-      {model.notes && <section className="sp-sec"><div className="sp-sh"><h4>Notes</h4></div><div className="sp-notes">{model.notes}</div></section>}
+      {model.sections?.map((s) => <PaneSection key={s.id} kind={model.kind} {...s} />)}
+      {model.notes && <PageSection kind={model.kind} id="notes" heading="Notes"><div className="sp-notes">{model.notes}</div></PageSection>}
+    </div>
+  );
+}
+
+/** The breadcrumb above the hero: where this record sits, ending in its code. */
+export function PaneCrumbs({ root, crumbs, code, end }: { root: ReactNode; crumbs?: string[]; code?: string; end?: ReactNode }) {
+  return (
+    <div className="qvcrumb">
+      <nav aria-label="Breadcrumb">
+        {root}
+        {crumbs?.map((c) => <span key={c} style={{ display: "contents" }}><span aria-hidden="true">›</span><span>{c}</span></span>)}
+        {code && <><span aria-hidden="true">›</span><b className="mono">{code}</b></>}
+      </nav>
+      {end}
     </div>
   );
 }
 
 /** The docked pane's hero: picture, chip, title, small line and buttons. */
-export function PaneHero({ model }: { model: PaneModel }) {
+export function PaneHero({ model, heading = "h2" }: { model: PaneModel; /** h1 on a record's own page. */ heading?: "h1" | "h2" }) {
   return (
     <div className="sp-hero">
       {model.image && <div className="sp-img">{model.image}</div>}
       <div className="sp-ht">
         {model.chip && <div>{model.chip}</div>}
-        <ClampName name={model.title} tag="h2" />
+        <ClampName name={model.title} tag={heading} />
         {(model.meta || model.tags) && <div className="sp-metarow">{model.meta && <span className="mono muted small">{model.meta}</span>}{model.tags && <span className="tags">{model.tags}</span>}</div>}
         <div className="sp-acts">{model.actions}</div>
       </div>

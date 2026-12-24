@@ -22,6 +22,7 @@ export async function setProductImage(productId: string, file: Uploaded): Promis
   const upd = await supabase.from("products").update({ primary_image_file_id: file.id }).eq("id", productId);
   if (upd.error) return friendlyDbError(upd.error, "This product");
   revalidatePath(`/catalogue/${productId}`);
+  revalidatePath(`/catalogue/${productId}/edit`);
   revalidatePath("/catalogue");
   return null;
 }
@@ -33,6 +34,7 @@ export async function clearProductImage(productId: string): Promise<string | nul
   const upd = await supabase.from("products").update({ primary_image_file_id: null }).eq("id", productId);
   if (upd.error) return friendlyDbError(upd.error, "This product");
   revalidatePath(`/catalogue/${productId}`);
+  revalidatePath(`/catalogue/${productId}/edit`);
   revalidatePath("/catalogue");
   return null;
 }

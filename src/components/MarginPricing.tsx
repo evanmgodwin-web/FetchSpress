@@ -51,23 +51,9 @@ export function MarginProvider({ prices, latest, names, msrp, currency, children
 
 const cost4 = (currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-/** The body of the Margin card: the figure and where the cost came from. */
-export function MarginCardBody() {
+/** The margin figure in the product page's stat band; the hover card says where it came from. */
+export function MarginStat() {
   const { margin, basis, note, msrp, currency } = useMargin();
-  return (
-    <>
-      <div className="marginnum">{margin === null ? "—" : `${margin.toFixed(1)}%`}</div>
-      <p className="muted small" style={{ marginBottom: 6 }}>
-        {margin === null ? (msrp === null ? "Add an MSRP to see a margin. " : "") : <>MSRP {money(msrp, currency)} − cost {basis.cost === null ? "—" : cost4(currency).format(basis.cost)}, divided by MSRP. </>}
-        {note}
-      </p>
-      <p className="muted small" style={{ margin: 0 }}>Freight is not counted in margin.</p>
-    </>
-  );
-}
-
-/** The margin figure for the Details list. */
-export function MarginPct() {
-  const { margin } = useMargin();
-  return <>{margin === null ? "—" : `${margin.toFixed(1)}%`}</>;
+  const how = margin === null ? (msrp === null ? "Add an MSRP to see a margin." : note) : `MSRP ${money(msrp as number, currency)} minus cost ${basis.cost === null ? "—" : cost4(currency).format(basis.cost)}, divided by MSRP. ${note} Freight is not counted.`;
+  return <span tabIndex={0} data-tip={how}>{margin === null ? "—" : `${margin.toFixed(1)}%`}</span>;
 }
