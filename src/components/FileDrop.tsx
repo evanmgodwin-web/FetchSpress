@@ -23,10 +23,8 @@ export function FileDrop({ accept, label, hint, disabled, onFiles }: { accept: s
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={(e) => { if (!carriesFiles(e)) return; e.preventDefault(); setOver(false); give(e.dataTransfer.files); }}>
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => give(e.target.files)} />
-      <div className="fdrow">
-        <button type="button" disabled={disabled} onClick={() => input.current?.click()}>{label}</button>
-        <span className="muted small fdor">{over ? "Drop to add" : "or drag files here"}</span>
-      </div>
+      <button type="button" disabled={disabled} onClick={() => input.current?.click()}>{label}</button>
+      <span className="muted small fdor">{over ? "Drop to add" : "or drag files here"}</span>
       <p className="muted small">{hint}</p>
     </div>
   );
