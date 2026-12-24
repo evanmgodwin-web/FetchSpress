@@ -17,7 +17,7 @@ export type SortChoice = { value: string; label: string; href?: string; group?: 
 export function SortSelect({ choices, value, label = "Sort", menuLabel = "Sort by", className = "", onPick }: { choices: SortChoice[]; value: string; label?: string; menuLabel?: string; className?: string; /** For a list sorted on the screen: told the choice, and nothing is navigated. */ onPick?: (value: string) => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ right: number; top: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -27,15 +27,18 @@ export function SortSelect({ choices, value, label = "Sort", menuLabel = "Sort b
     if (open) { setOpen(false); return; }
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
-    setPos({ right: Math.max(8, window.innerWidth - r.right), top: r.bottom + 6 });
+    setPos({ left: r.left, top: r.bottom + 6 });
     setOpen(true);
   };
 
   useLayoutEffect(() => {
     if (!open || !menu.current || !btn.current) return;
-    const h = menu.current.offsetHeight;
+    const h = menu.current.offsetHeight, w = menu.current.offsetWidth;
     const r = btn.current.getBoundingClientRect();
-    if (r.bottom + 6 + h > window.innerHeight - 8) setPos((p) => (p ? { ...p, top: Math.max(8, r.top - h - 6) } : p));
+    // Lines up with the button's right edge; where that would run off the left (the button sits at the left on a narrow screen), with its left edge.
+    const left = r.right - w >= 8 ? r.right - w : Math.max(8, Math.min(r.left, document.documentElement.clientWidth - w - 8));
+    const top = r.bottom + 6 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6;
+    setPos({ left, top });
     (menu.current.querySelector<HTMLElement>("[aria-checked=true]") ?? menu.current.querySelector<HTMLElement>("[role=menuitemradio]"))?.focus();
   }, [open]);
 
@@ -81,7 +84,7 @@ export function SortSelect({ choices, value, label = "Sort", menuLabel = "Sort b
         <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 8l5 5 5-5" /></svg>
       </button>
       {open && typeof document !== "undefined" && createPortal(
-        <div ref={menu} id={id} role="menu" aria-label={menuLabel} className="rowmenu sortmenu" style={{ right: pos?.right ?? 8, top: pos?.top ?? 0 }} onKeyDown={onKey}>
+        <div ref={menu} id={id} role="menu" aria-label={menuLabel} className="rowmenu sortmenu" style={{ left: pos?.left ?? 8, top: pos?.top ?? 0, maxHeight: "calc(100vh - 16px)", overflowY: "auto" }} onKeyDown={onKey}>
           {choices.map((c) => {
             const head = c.group && c.group !== lastGroup ? <div className="smgroup" role="presentation">{c.group}</div> : null;
             lastGroup = c.group;

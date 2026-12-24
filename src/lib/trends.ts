@@ -37,8 +37,13 @@ export function sumBuckets(rows: { date: string; value: number; label: string; o
     const inB = rows.filter((r) => { const t = ms(r.date); return t >= k.a && t < k.b; });
     const value = Math.round(inB.reduce((n, r) => n + r.value, 0) * 100) / 100; // money is summed to the cent
     const open = Math.round(inB.reduce((n, r) => n + (r.open ?? 0), 0) * 100) / 100;
-    return { label: k.l, value, ...(open > 0 ? { open } : {}), tip: `${k.l}: ${show(value)}${open > 0 ? ` (${show(open)} unpaid)` : ""}${inB.length ? " · " + inB.map((r) => r.label).join(", ") : ""}` };
+    return { label: k.l, value, ...(open > 0 ? { open } : {}), tip: `${k.l}: ${show(value)}${inB.length ? " · " + inB.map((r) => r.label).join(", ") : ""}` };
   });
+}
+
+/** Order values over the window; hovering a bar gives what is paid and what is outstanding, not the orders in it (decision 278). */
+export function valueBuckets(rows: { date: string; value: number; label: string; open?: number }[], s: number, e: number, show: (n: number) => string): Bucket[] {
+  return sumBuckets(rows, s, e, show).map((b) => ({ ...b, tip: `${b.label}: Paid ${show((Math.round(b.value * 100) - Math.round((b.open ?? 0) * 100)) / 100)} · Outstanding ${show(b.open ?? 0)}` }));
 }
 
 /** Units purchased over the window. */

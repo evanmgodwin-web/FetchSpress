@@ -25,7 +25,7 @@ import { marginPct } from "@/lib/margin";
 import { loadOrdersPage } from "@/lib/orderData";
 import { chunk } from "@/lib/paging";
 import { productImageUrls, supplierPhotoUrls } from "@/lib/thumbs";
-import { TREND_RANGES, orderValue, sumBuckets, trendWindow, unitBuckets } from "@/lib/trends";
+import { TREND_RANGES, orderValue, valueBuckets, trendWindow, unitBuckets } from "@/lib/trends";
 import { timedPage } from "@/lib/timingPage";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -205,10 +205,10 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
     const rows = inWin.map((r) => ({ date: r.date, label: r.o.order_number, value: r.value, open: r.open }));
     const total = (key: "value" | "open") => rows.reduce((n, r) => n + Math.round(r[key] * 100), 0) / 100;
     chart = <>
-      <BarChart buckets={sumBuckets(rows, s, e, (n) => exact.format(n))} label="Order values over time" currency={cur} />
-      <div className="chartkey small muted"><span><i className="paid" />Paid</span><span><i className="unpaid" />Unpaid balance</span></div>
+      <BarChart buckets={valueBuckets(rows, s, e, (n) => exact.format(n))} label="Order values over time" currency={cur} />
+      <div className="chartkey small muted"><span><i className="paid" />Paid</span><span><i className="unpaid" />Outstanding balance</span></div>
     </>;
-    foot = `${exact.format(total("value"))} across ${plural(inWin.length, "order")}${total("open") > 0 ? ` · ${exact.format(total("open"))} unpaid` : ""}`;
+    foot = `${exact.format(total("value"))} across ${plural(inWin.length, "order")}${total("open") > 0 ? ` · ${exact.format(total("open"))} outstanding` : ""}`;
     const nf = inWin.filter((r) => r.o.totals.basis === "unrecorded").length;
     if (withFreight && nf) foot += `. ${nf} order${nf === 1 ? " has" : "s have"} no freight recorded, so ${nf === 1 ? "it adds" : "they add"} no freight.`;
   }
