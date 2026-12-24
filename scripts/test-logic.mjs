@@ -111,7 +111,7 @@ eq([vb[0].value,vb[0].open],[1200,400],"a bar carries its unpaid part");
 eq(tr.valueBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"}],Date.UTC(2026,11,10),Date.UTC(2026,11,10),String)[0].tip.endsWith(": Paid 600 · Outstanding 400"),true,"hover gives paid and outstanding, no order numbers");
 
 // Est. delivery sort (decision 282)
-{ const ot = await import(pathToFileURL(join(out,"orderTimeline.mjs")).href);
+{ const ot = await import(pathToFileURL(path.join(tmp,"orderTimeline.mjs")).href);
   const o=(n,status,date,delivered_on=null)=>({order_number:n,status,date,delivered_on});
   const list=[o("1","delivered","2026-12-01","2026-12-01"),o("2","in_production","2027-01-06"),o("3","shipped","2027-02-04"),o("4","delivered","2026-12-21","2026-12-21"),o("5","pending",null),o("6","in_production","2026-12-31"),o("7","canceled",null)];
   eq(ot.sortByEstimate(list,(x)=>x.date,"asc").map((x)=>x.order_number),["6","2","3","5","4","1","7"],"soonest first: open by date, then delivered newest first, canceled last");
