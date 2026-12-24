@@ -7,7 +7,7 @@ export function AddSupplierPriceDialog({ children }: { children?: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()}>Add supplier</button>
+      <button type="button" onClick={() => dialog.current?.showModal()}>Add price</button>
       <dialog
         ref={dialog}
         className="modal"

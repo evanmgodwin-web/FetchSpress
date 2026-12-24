@@ -3,7 +3,7 @@
 import { Sheet } from "@/components/Sheet";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PaneBody, PaneHero, type PaneModel } from "@/components/SidePane";
+import { PaneBody, PaneCrumbs, PaneHero, type PaneModel } from "@/components/SidePane";
 
 const IGNORE = "a, button, input, select, textarea, label, summary, [data-qv-ignore]";
 
@@ -134,14 +134,8 @@ export function PreviewHost<T>({ root, noun, load, build, version }: { root: str
   if (wide) {
     return (
       <aside className="qvpanel" data-leaving={leaving ? "" : undefined} aria-label={`Preview of ${model?.title ?? noun}`}>
-        <div className="qvcrumb">
-          <nav aria-label="Breadcrumb">
-            <button type="button" className="linkbtn" onClick={close}>{root}</button>
-            {model?.crumbs?.map((c) => <span key={c} style={{ display: "contents" }}><span aria-hidden="true">›</span><span>{c}</span></span>)}
-            {model?.code && <><span aria-hidden="true">›</span><b className="mono">{model.code}</b></>}
-          </nav>
-          <button type="button" className="qvclose" aria-label="Close preview" onClick={close}>✕</button>
-        </div>
+        <PaneCrumbs root={<button type="button" className="linkbtn" onClick={close}>{root}</button>} crumbs={model?.crumbs} code={model?.code}
+          end={<button type="button" className="qvclose" aria-label="Close preview" onClick={close}>✕</button>} />
         <div className="qvswap" key={id}>
           {model && <PaneHero model={model} />}
           {body}

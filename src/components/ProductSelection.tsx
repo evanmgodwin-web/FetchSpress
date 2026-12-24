@@ -86,7 +86,7 @@ export function ProductActions({ id, name, archived }: { id: string; name: strin
   return (
     <>
       <button type="button" disabled={busy} onClick={() => void archive()}><ButtonIcon name={archived ? "restore" : "archive"} />{archived ? "Restore" : "Archive"}</button>
-      <button type="button" className="danger" disabled={busy} onClick={() => setAsking(true)}>Delete</button>
+      <button type="button" className="danger" disabled={busy} onClick={() => setAsking(true)}><ButtonIcon name="delete" />Delete</button>
       <ConfirmDialog open={asking} heading="Delete this product?" confirmLabel="Delete" danger busy={busy} onConfirm={() => void del()} onCancel={() => { if (!busy) setAsking(false); }}>
         <p className="muted" style={{ marginTop: 0 }}><b>{name}</b> will be deleted for good, with its supplier prices and pictures. If orders, receipts or stock refer to it, it is kept instead, and you can archive it.</p>
       </ConfirmDialog>

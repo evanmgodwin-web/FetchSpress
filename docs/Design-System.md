@@ -18,7 +18,7 @@ One place that says which shared component to use for what. **If a screen needs 
 | `Switch` (`src/components/Switch.tsx`) | An on/off setting that applies the moment it is flipped: a filter or view option (for example Hide delivered on the Orders Gantt) | A real `role="switch"` button: track, sliding knob, label and an optional count. No hover background or press shrink (the knob and track are the only feedback), which overrides the global button hover. Use a checkbox, not a switch, for a choice in a form that is saved with a button. Decision 216. |
 | `OnOrderChip` (`src/components/OnOrderChip.tsx`) | The tag for a product that is low on stock but already on an In production or Shipped order: "On order · PO-…" ("Arriving" once shipped), linked to the order | Replaces the red Reorder tag on Catalogue and Inventory; the state itself comes from `loadOnOrder` (`src/lib/onOrder.ts`). Decision 218. |
 | `StatTiles` / `StatTile` (`src/components/StatTile.tsx`) | The headline numbers of a page as a row of tiles: label, large figure, one line of context | Static (not buttons); 3 to 6 tiles; the Home tiles are the clickable version. Decision 204. |
-| `RowMenu` (`src/components/RowMenu.tsx`) | The overflow menu at the end of a table row: a vertical-ellipsis button that lists the row's secondary actions as links | The main action of a row stays a visible button (Break carton); everything else goes in the menu. Decision 199. |
+| `RowMenu` (`src/components/RowMenu.tsx`) | The overflow menu at the end of a table row: the shared ellipsis (decision 272), listing the row's secondary actions as links with icons | The main action of a row stays a visible button (Break carton); everything else goes in the menu. Decision 199. |
 | `SortSelect` (`src/components/SortSelect.tsx`) | The Sort menu at the right of a list's search row: a button in the search box's style ("Sort" and the current choice, with a chevron) that opens an app-drawn menu, in the row menu's look, grouped by column with both directions and the current one ticked. Never a browser select. Each choice is an address built on the server, so filters and page size are kept; what is typed in the search box is carried along. Decision 243. |
 | `Carousel` (`src/components/Carousel.tsx`) | Cards in a row, about 2.5 across, that move one card at a time | Decisions 183, 184. |
 | `Chip`, `StatusChip` | Small status and count labels | Same tones everywhere. |
@@ -123,6 +123,26 @@ A list of records inside a card uses the same `QvList` and `QvRow` as the list b
 - **One button** at the end of the row where the list has an action, in both widths. `slot` holds the snooze clock, which takes no room until the row is hovered or focused, then slides in from the right edge as the figure and button ease left; `swipe` swipes to snooze on touch.
 - **Links:** `href` makes the whole row follow the name. The name takes the link color in the full row only.
 - **Red** (`low`, or a cell's `red`): stock at or under the safety level, or a date that has passed. Never money.
+
+## Record pages (decision 271)
+
+A record's own page is the side pane, grown. Build it from the same parts, never a copy of them.
+
+- **Top:** `PaneCrumbs`, `PaneHero` (picture left, chip, title, small line, buttons) and `PaneStats`. A shared function describes the record for both (`productHeader` for products).
+- **Tabs:** `SectionTabs`, sticky under the app bar, jumping to each section and opening it.
+- **Sections:** `PageSection` with a stable `id`, in the pane and on the page. Open or closed is remembered per kind of page (`fs:sections:product`), never per record, and one kind never changes another.
+- **Order:** Details first; then the working lists; trends, notes and files last.
+- **Lists:** `QvList` / `QvRow` with `fit`.
+- **Buttons:** one primary, the next ones secondary, the rest under `MoreMenu` (see Overflow menus).
+- **Image controls** (add, replace, remove, paste) live on the Edit page only.
+
+## Overflow menus (decision 272)
+
+Use `MoreMenu` (records and cards) or `RowMenu` (table rows). Do not build another.
+
+- The trigger is three horizontal dots (`OverflowDots`, class `ovbtn`): no outline, no fill until hovered or open.
+- Every item is an icon (`ButtonIcon`) and a label, with no fill. A destructive item is red text and icon, still with no fill.
+- Supplier prices on the product page are the supplier card (`SupplierPriceCard`): unit cost large, margin and the margin choice below.
 
 ## Home board: tiles that open cards, and pinning
 

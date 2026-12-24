@@ -22,6 +22,7 @@ function buildInventory(d: InventoryQuickViewData, id: string): PaneModel {
     // eslint-disable-next-line @next/next/no-img-element
     image: d.imageUrl ? <img src={d.imageUrl} alt={d.name} /> : <Avatar name={d.name} />,
     chip: chip.href ? <Link href={chip.href} className="onorderchip"><Chip tone={chip.tone}>{chip.label}</Chip></Link> : <Chip tone={chip.tone}>{chip.label}</Chip>,
+    kind: "inventory",
     title: d.name,
     meta: d.sku,
     tags: d.categories.length === 0 ? <Chip>No category</Chip> : d.categories.map((c) => <Chip key={c}>{c}</Chip>),
@@ -37,6 +38,7 @@ function buildInventory(d: InventoryQuickViewData, id: string): PaneModel {
     ],
     sections: [
       {
+        id: "open",
         title: "Open orders",
         empty: { text: "No open orders include this product." },
         children: d.orders.length === 0 ? undefined : (
@@ -53,6 +55,7 @@ function buildInventory(d: InventoryQuickViewData, id: string): PaneModel {
         ),
       },
       {
+        id: "cartons",
         title: "Carton history",
         aside: d.historyCount > d.history.length ? <span className="muted small">latest {d.history.length} of {d.historyCount}</span> : undefined,
         empty: { text: "No cartons received or counted yet." },

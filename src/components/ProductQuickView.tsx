@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { productHeader } from "@/components/productHeader";
 import { Avatar } from "@/components/Avatar";
 import { Chip, StatusChip } from "@/components/Chip";
 import { PreviewHost } from "@/components/PreviewHost";
@@ -8,36 +9,31 @@ import { PaneName, PaneTable, type PaneModel } from "@/components/SidePane";
 import { quickViewProduct } from "@/app/(app)/catalogue/quick-view-actions";
 import { fmtDate, type OrderStatus } from "@/lib/format";
 import type { QuickViewData } from "@/lib/quickView";
-import { stockChip } from "@/lib/stockChip";
 
 /** The Catalogue's preview (decisions 89, 155, 257): describes a product to the shared side pane. */
 function buildProduct(d: QuickViewData, id: string): PaneModel {
   const money = (n: number, digits = 2) => new Intl.NumberFormat("en-US", { style: "currency", currency: d.currency ?? "USD", minimumFractionDigits: 2, maximumFractionDigits: digits }).format(n);
-  const chip = d.stock ? stockChip(d.stock) : null;
-  const low = d.stock?.status === "reorder" || d.stock?.status === "out";
+  const head = productHeader({
+    name: d.name, sku: d.sku, gtin: d.gtin, imageUrl: d.imageUrl, stock: d.stock,
+    crumbs: [d.category, d.subcategory].filter((x): x is string => !!x), categories: d.categories,
+    msrp: d.msrp === null ? "—" : money(d.msrp), margin: d.margin.pct === null ? "—" : `${d.margin.pct.toFixed(1)}%`,
+  });
   return {
-    crumbs: [d.category, d.subcategory].filter((x): x is string => !!x),
-    code: d.sku,
-    // eslint-disable-next-line @next/next/no-img-element
-    image: d.imageUrl ? <img src={d.imageUrl} alt={d.name} /> : <Avatar name={d.name} />,
-    chip: chip ? (chip.href ? <Link href={chip.href} className="onorderchip"><Chip tone={chip.tone}>{chip.label}</Chip></Link> : <Chip tone={chip.tone}>{chip.label}</Chip>) : undefined,
-    title: d.name,
-    meta: <>{d.sku}{d.gtin ? ` · ${d.gtin}` : ""}</>,
+    ...head,
     actions: <>
       <Link className="btn primary" href={`/catalogue/${id}`}>View full details</Link>
       <Link className="btn" href={`/orders/new?product=${id}`}>New order</Link>
     </>,
-    tags: d.categories.length === 0 ? <Chip>No category</Chip> : d.categories.map((c) => <Chip key={c}>{c}</Chip>),
     stats: [
-      { label: "MSRP", value: d.msrp === null ? "—" : money(d.msrp) },
-      { label: "Margin", value: d.margin.pct === null ? "—" : `${d.margin.pct.toFixed(1)}%` },
-      { label: "In stock", value: d.stock ? `${d.stock.cartons} ${d.stock.cartons === 1 ? "carton" : "cartons"}` : "—", tone: low ? "bad" : undefined },
+      ...head.stats,
       { label: "Orders", value: d.orderCount },
       ...(d.size ? [{ label: "Size", value: <span style={{ fontSize: 15 }}>{d.size}</span> }] : []),
     ],
     sections: [
       {
+        id: "prices",
         title: "Supplier prices",
+        summary: `${d.prices.length} supplier${d.prices.length === 1 ? "" : "s"}`,
         empty: { text: "No supplier prices yet." },
         children: d.prices.length === 0 ? undefined : (
           <PaneTable cols={[{ label: "Supplier" }, { label: "Cost", num: true, width: "84px" }, { label: "Margin", num: true, width: "64px" }]}
@@ -52,7 +48,9 @@ function buildProduct(d: QuickViewData, id: string): PaneModel {
         ),
       },
       {
+        id: "orders",
         title: "Recent orders",
+        summary: `${d.orderCount} order${d.orderCount === 1 ? "" : "s"}`,
         aside: d.orderCount > d.orders.length ? <span className="muted small">latest {d.orders.length} of {d.orderCount}</span> : undefined,
         empty: { text: "This product has not been ordered yet." },
         children: d.orders.length === 0 ? undefined : (

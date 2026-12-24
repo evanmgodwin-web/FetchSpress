@@ -21,6 +21,7 @@ function buildOrder(d: OrderQuickViewData, id: string): PaneModel {
   return {
     code: d.number,
     chip: <StatusChip status={d.status as OrderStatus} />,
+    kind: "order",
     title: d.number,
     meta: <>{d.supplier} · ordered {fmtDate(d.orderDate)}</>,
     actions: <>
@@ -37,6 +38,7 @@ function buildOrder(d: OrderQuickViewData, id: string): PaneModel {
     ],
     sections: [
       {
+        id: "products",
         title: "Products",
         aside: d.units ? <span className="muted small">{d.units.toLocaleString("en-US")} pieces</span> : undefined,
         empty: { text: "This order has no products yet." },
@@ -54,6 +56,7 @@ function buildOrder(d: OrderQuickViewData, id: string): PaneModel {
         ),
       },
       {
+        id: "payments",
         title: "Payments",
         empty: { text: "No payments recorded yet." },
         children: d.payments.length === 0 ? undefined : (
@@ -62,6 +65,7 @@ function buildOrder(d: OrderQuickViewData, id: string): PaneModel {
         ),
       },
       {
+        id: "files",
         title: "Files",
         empty: { text: "No files attached." },
         children: d.documents.length === 0 ? undefined : (

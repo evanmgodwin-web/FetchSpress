@@ -961,12 +961,8 @@ button:has(>.bi){display:inline-flex;align-items:center;justify-content:center;g
 .spcard.v2 .sptop{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
 .spcard.v2 .who{align-items:flex-start;flex:1}.spcard.v2 .who a{color:var(--accent);text-decoration:none;font-size:14px;line-height:1.3;padding-top:2px}
 .spcard.v2 .who b{font-weight:700}
-.spmenu{position:relative;flex:none}
 button.ico{border:0;background:transparent;min-height:0;padding:4px;color:var(--muted);border-radius:8px;display:grid;place-items:center}
 button.ico:hover{background:var(--surface2);color:var(--ink)}
-.spmenulist{position:absolute;right:0;top:100%;margin-top:4px;z-index:20;min-width:170px;background:var(--surface);border:1px solid var(--line2);border-radius:10px;box-shadow:0 8px 24px rgba(36,48,42,.14);padding:4px}
-.spmenulist .menuitem{width:100%;border:0;background:transparent;text-align:left;min-height:0;padding:8px 10px;border-radius:7px;font-weight:600;font-size:14px;color:var(--bad)}
-.spmenulist .menuitem:hover{background:var(--bad-bg)}
 .spcost{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.spcost .big{font-size:26px;font-weight:700;letter-spacing:-.02em}
 .spcost .spen{align-self:center;opacity:.6}.spcost:hover .spen,.spen:focus-visible{opacity:1}
 .spedit{display:flex;flex-direction:column;gap:8px}
@@ -1209,8 +1205,6 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 .stockn{font-weight:600;white-space:nowrap}
 .otable td.stockcol,.otable th.stockcol{width:1%;white-space:nowrap}
 .otable td.menucell{width:1%}
-.rowmenubtn{display:inline-grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:transparent;border:0;color:var(--muted)}
-.rowmenubtn:hover,.rowmenubtn[aria-expanded="true"]{background:var(--surface2);color:var(--ink)}
 .rowmenu{position:fixed;z-index:220;min-width:176px;padding:6px;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px rgba(36,48,42,.18);display:flex;flex-direction:column}
 .rowmenu .rmitem{display:block;padding:9px 12px;border-radius:8px;color:var(--ink);font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
 .rowmenu .rmitem:hover,.rowmenu .rmitem:focus-visible{background:var(--accent-soft);outline:none;text-decoration:none}
@@ -1788,3 +1782,54 @@ a.scard{gap:0;padding:16px 18px 0}
 }
 @media(hover:none){.qvslot{display:none}}
 @media(prefers-reduced-motion:reduce){.qvlist.fit .qvitem :is(.qvcol,.qvfig,.qvact,.qvslot,.qvtext){transition:none!important}}
+/* Collapsible sections, the same on a detail page and in the side pane (decision 271) */
+.sp-sh h4{display:flex;align-items:center;gap:10px;min-width:0}
+.sp-tg{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:32px;font:inherit;color:inherit}
+.sp-tg:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.sp-tg svg{flex:none;transition:transform .18s ease}.sp-tg[aria-expanded="false"] svg{transform:rotate(-90deg)}
+.sp-sum{font-family:var(--font);font-size:13px;font-weight:400;color:var(--muted)}
+/* A record's own page, built from the side pane's parts */
+.ppage{background:var(--surface);border:1px solid var(--line2);border-radius:22px;padding:14px 24px 28px}
+.ppage .sp-hero h1{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:0;font-family:var(--serif);font-weight:600;font-size:28px;line-height:1.1}
+.ppage .sp-body{margin-top:14px}
+.ppage .sp-sec{scroll-margin-top:calc(var(--stk-a,0px) + 52px)}
+.sectabs{position:sticky;top:var(--stk-a,0px);z-index:9;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;background:var(--surface);border-bottom:1px solid var(--line2);margin-top:12px}
+.sectabs button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;padding:11px 12px 9px;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent}
+.sectabs button[aria-current]{color:var(--accent);border-bottom-color:var(--accent)}
+.sectabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.factgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 20px;margin:0}
+.factgrid dt{font-size:12px;color:var(--muted)}.factgrid dd{margin:2px 0 0;font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
+.moremenu{position:relative}
+.moremenu-list{position:absolute;left:0;top:100%;margin-top:6px;z-index:20;min-width:180px;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:0 8px 24px rgba(36,48,42,.14)}
+.moremenu-list>button{width:100%;justify-content:flex-start}
+.moremenu-list[hidden]{display:none}
+/* Supplier prices as list rows: the chip column holds the margin label or its button, the last column the menu */
+.editimage{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.editimage>img{width:150px;height:150px;object-fit:cover;border-radius:18px;border:1px solid var(--line)}
+@media(max-width:600px){
+  .ppage{padding:10px 14px 24px;border-radius:18px}
+  .ppage .sp-hero{height:auto;gap:12px;flex-direction:column}
+  .ppage .sp-img{width:96px;height:96px}
+  .ppage .sp-hero h1{white-space:normal;font-size:22px;flex:none}
+  .ppage .sp-ht{align-self:auto;flex:1 1 100%}
+  .ppage .sp-acts{margin-top:8px}
+}
+/* A section heading is not a button to look at: no hover fill or press shrink */
+button.sp-tg:hover,button.sp-tg:active{background:none;transform:none}
+/* Overflow menus (decision 272): a plain ellipsis with no outline, and items with an icon and no fill. The same everywhere. */
+button.ico.ovbtn{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted)}
+button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--surface2);color:var(--ink)}
+.moremenu-list{gap:0;padding:6px}
+.moremenu-list>button,.moremenu-list>form>button,.rowmenu .rmitem{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:40px;padding:9px 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-weight:600;font-size:14px;white-space:nowrap}
+.moremenu-list>button:hover,.moremenu-list>form>button:hover,.rowmenu .rmitem:hover,.rowmenu .rmitem:focus-visible{background:var(--accent-soft)}
+.moremenu-list>button.danger{background:transparent;color:var(--bad)}.moremenu-list>button.danger:hover{background:var(--bad-bg)}
+.moremenu-list .bi,.rowmenu .bi{width:18px;height:18px;flex:none}
+/* Supplier price cards on the product page: the supplier card, with the menu at the top right */
+.scard.pcost{display:flex;flex-direction:column;gap:0;padding:16px 18px 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0}
+:where(html:not([data-look="classic"])) .scard.pcost{border:0;border-radius:20px;box-shadow:var(--shadow)}
+.scard.pcost .stop .moremenu{margin-left:auto}
+.scard.pcost .moremenu-list{left:auto;right:0}
+.scard.pcost a.snm{color:var(--ink);text-decoration:none}.scard.pcost a.snm:hover{color:var(--accent)}
+.scard.pcost .sfoot b.neg{color:var(--bad)}
+.scard.pcost .sfoot form{margin:0}
+.scard.pcost .sfoot .btn,.scard.pcost .sfoot button{align-self:flex-start;white-space:nowrap}
+.scard.pcost .spedit{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.scard.pcost .spedit input{flex:1 1 90px;min-width:0}

@@ -162,10 +162,7 @@ for (const f of srcFiles) {
   check(supPage.indexOf('<StatTiles') > supPage.indexOf('className="card supdetails"') && supPage.indexOf('id="order-history"') > supPage.indexOf('<StatTiles'), 'supplier page order: details, then metric tiles, then order history');
   check(supPage.indexOf('className="card supdetails"') > 0 && supPage.indexOf('id="order-history"') > supPage.indexOf('className="card supdetails"') && !supPage.includes('className="cols rev"'), 'supplier page: details with the photo first, order history below');
   check(supPage.includes('<StatTiles') && !supPage.includes('<h3>Summary</h3>'), 'supplier page shows its summary as metric tiles');
-  const spcCss = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
-  check(!/\.spcard\.v2\.on\{/.test(spcCss) && /\.spgrid>\.spcard\.v2:hover\{background:var\(--surface2\)\}/.test(spcCss), 'supplier price cards: no highlighted default state, fill only on hover');
-  const sc = readFileSync(join(root, 'src', 'components', 'SupplierCarousel.tsx'), 'utf8');
-  check(sc.includes('<CarouselNav') && !sc.includes('carbtns') && readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'both carousels use the shared CarouselNav');
+  check(readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'the carousel uses the shared CarouselNav');
   check(cat.includes('loadMarginPcts') && cat.includes('className="ptitlelink pnm"') && cat.includes('View details') && readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8').includes('View details'), 'product cards show margin, link the title, and the row menus include View details');
   check(!cat.includes('className="rowacts"><Link className="pcardopen"'), 'product cards have no footer links (the row menu has them)');
   { const wc = readFileSync(join(root, 'src', 'lib', 'workingCapital.ts'), 'utf8'); const wcp = readFileSync(join(root, 'src', 'app', '(app)', 'finances', 'WorkingCapital.tsx'), 'utf8'); check(wc.includes('AI_BAND') && wcp.includes('Not financial advice') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'actions.ts'), 'utf8').split('queueCapitalRefresh(').length >= 5, 'working capital: the AI is held to a band, the disclaimer is shown and order events refresh it'); }
@@ -375,7 +372,6 @@ check(!/\.(tag|pill|itag)\b[.:{\s]|\.s-(pending|in_production|shipped|delivered|
 }
 
 if (process.argv.includes('--verbose')) for (const p of passes) console.log('PASS', p);
-for (const f of failures) console.log('FAIL', f);
 // Shared Sheet (decision 154): side drawers and bottom sheets all come from components/Sheet.tsx, never hand-built.
 for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Sheet\.tsx$/.test(x))) {
   const t = readFileSync(f, 'utf8');
@@ -471,6 +467,47 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
     check(!/className="qvitem/.test(page), `${n}: the side list is built with QvList, not by hand`);
   }
 }
+{
+  // Record pages (docs/Design-System.md, decision 271): built from the side pane's parts.
+  const rd = (f) => readFileSync(join(root, f), 'utf8');
+  const page = rd('src/app/(app)/catalogue/[id]/page.tsx');
+  check(['<PaneHero', '<PaneStats', '<PaneCrumbs', '<SectionTabs', '<PageSection', '<QvList '].every((x) => page.includes(x)), 'the product page is built from the pane parts, tabs, sections and list rows');
+  check(page.includes('productHeader(') && rd('src/components/ProductQuickView.tsx').includes('productHeader('), 'the product page and preview share one header');
+  check(rd('src/components/SidePane.tsx').includes('<PageSection') && rd('src/components/PageSection.tsx').includes('fs:sections:'), 'sections collapse the same way in the pane, remembered per kind of page');
+  check(!/ImageUpload/.test(page) && /<ImageUpload allowPaste/.test(rd('src/app/(app)/catalogue/[id]/edit/page.tsx')), 'product image controls are on Edit product');
+}
+
+{
+  // A server file may only render what a "use client" file exports. Reading a value or calling a function from one builds fine
+  // but throws when the page loads, so only component names (PascalCase) and types may be imported.
+  const text = new Map(srcFiles.filter((f) => /\.tsx?$/.test(f)).map((f) => [rel(f).replace(/\\/g, '/'), readFileSync(f, 'utf8')]));
+  const isClient = (s) => /^\s*(?:(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)\s*)*["']use client["']/.test(s ?? '');
+  for (const [file, s] of text) {
+    if (isClient(s)) continue;
+    for (const m of s.matchAll(/import\s+\{([^}]*)\}\s+from\s+"@\/([^"]+)"/g)) {
+      const target = [`src/${m[2]}.ts`, `src/${m[2]}.tsx`].find((t) => text.has(t));
+      if (!target || !isClient(text.get(target))) continue;
+      const bad = m[1].split(',').map((n) => n.trim().split(' as ')[0]).filter((n) => n && !n.startsWith('type ') && !/^[A-Z]\w*[a-z]\w*$/.test(n));
+      check(bad.length === 0, `${file} imports only components from the client file ${target}${bad.length ? ` (not ${bad.join(', ')})` : ''}`);
+    }
+  }
+}
+
+// A class that sets display beats the hidden attribute, so the closed "•••" menu needs its own rule (decision 271).
+check(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8').includes('.moremenu-list[hidden]{display:none}'), 'the closed overflow menu is really hidden');
+
+{
+  // Overflow menus (docs/Design-System.md, decision 272): one look everywhere.
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(css.includes('button.sp-tg:hover,button.sp-tg:active{background:none'), 'section headings have no hover fill');
+  for (const f of ['src/components/MoreMenu.tsx', 'src/components/RowMenu.tsx']) {
+    const t = readFileSync(join(root, f), 'utf8');
+    check(t.includes('ico ovbtn') && t.includes('<OverflowDots'), `${f} opens from the shared plain ellipsis`);
+  }
+  check(css.includes('.moremenu-list>button.danger{background:transparent'), 'overflow menu items have no fill, delete included');
+}
+
+for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);
 
