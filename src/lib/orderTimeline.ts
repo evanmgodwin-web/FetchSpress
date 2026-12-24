@@ -42,3 +42,17 @@ export function orderTimeline(status: string, p: Pace, deliveredOn: string | nul
     right: p.expected === null ? "" : over ? `${d(e - p.expected)} over typical` : `${d(p.expected - e)} left`,
   };
 }
+
+/**
+ * "Est. delivery" sort (decision 282): open orders by the date their card shows (soonest or latest first), those without one after
+ * them; delivered orders always follow, most recently received first; canceled orders come last.
+ */
+export function sortByEstimate<T extends { status: string; delivered_on: string | null; order_number: string }>(orders: T[], dateOf: (o: T) => string | null, dir: "asc" | "desc"): T[] {
+  const group = (o: T) => (o.status === "canceled" ? 2 : o.status === "delivered" ? 1 : 0);
+  const way = dir === "asc" ? 1 : -1;
+  const open = (a: string | null, b: string | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b) * way);
+  return [...orders].sort((a, b) =>
+    group(a) - group(b)
+    || (group(a) === 0 ? open(dateOf(a), dateOf(b)) : group(a) === 1 ? (b.delivered_on ?? "").localeCompare(a.delivered_on ?? "") : 0)
+    || b.order_number.localeCompare(a.order_number));
+}
