@@ -108,6 +108,7 @@ eq(ov({},[pay(500,"2026-11-03","deposit","2026-11-04")],false),{date:"2026-10-05
 eq([ov({},[pay(100,"2026-11-03","shipping")],false).open,ov({},[pay(100,"2026-11-03","shipping")],true).open],[1000,1000],"shipping pays freight, not goods");
 const vb=tr.sumBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"},{date:"2026-12-10",value:200,label:"PO-2"}],Date.UTC(2026,11,10),Date.UTC(2026,11,10),String);
 eq([vb[0].value,vb[0].open],[1200,400],"a bar carries its unpaid part");
+eq(tr.valueBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"}],Date.UTC(2026,11,10),Date.UTC(2026,11,10),String)[0].tip.endsWith(": Paid 600 · Outstanding 400"),true,"hover gives paid and outstanding, no order numbers");
 
 // Supabase settings: bad values give a plain-words reason instead of a crash
 const setEnv=(u,k)=>{process.env.NEXT_PUBLIC_SUPABASE_URL=u;process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY=k;delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY};
