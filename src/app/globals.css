@@ -1738,3 +1738,6 @@ a.scard{gap:0;padding:16px 18px 0}
 .listpage.qvsplit .toolrow>.search{flex:1 1 100%}
 .listpage.qvsplit .statusbtn,.listpage.qvsplit .sortbtn{flex:1 1 calc(50% - 5px);min-width:0;margin-left:0;justify-content:flex-start}
 .listpage.qvsplit .statusbtn svg,.listpage.qvsplit .sortbtn svg{margin-left:auto}
+/* Order cards beside a preview (decision 263): number and date on top; supplier (one line) and status below */
+.qvtop{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}.qvtop>:last-child{flex:none;white-space:nowrap}
+.qvsub.one{flex-wrap:nowrap}.qvsub.one>:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qvsub.one>:last-child{flex:none}

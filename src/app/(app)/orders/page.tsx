@@ -9,6 +9,7 @@ import { ViewToggle } from "@/components/ViewToggle";
 import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { StatusChip } from "@/components/Chip";
+import { ClampName } from "@/components/ClampName";
 import { OrderQuickView } from "@/components/OrderQuickView";
 import { FreightIcon } from "@/components/FreightIcon";
 import { CompletionDate } from "@/components/CompletionDate";
@@ -226,8 +227,8 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
             {orders.map((o) => (
               <div key={o.id} className="qvitem" data-qv={o.id} tabIndex={0} aria-label={`Preview ${o.order_number}`} {...searchAttrs(hay(o), search)}>
                 <Avatar name={o.supplier_name} />
-                <span className="qvtext"><b className="mono">{o.order_number}</b>
-                  <span className="qvsub"><span className="muted small">{o.supplier_name} · {fmtDate(o.order_date)}</span><StatusChip status={o.status} /></span>
+                <span className="qvtext"><span className="qvtop"><b className="mono">{o.order_number}</b><span className="muted small">{fmtDate(o.order_date)}</span></span>
+                  <span className="qvsub one"><ClampName tag="span" className="muted small" name={o.supplier_name} /><StatusChip status={o.status} /></span>
                 </span>
               </div>
             ))}
