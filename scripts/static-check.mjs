@@ -496,6 +496,12 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/components[\\/]Shee
 // A class that sets display beats the hidden attribute, so the closed "•••" menu needs its own rule (decision 271).
 check(readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8').includes('.moremenu-list[hidden]{display:none}'), 'the closed overflow menu is really hidden');
 
+{
+  const css = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
+  check(css.includes('.qvitem:has(.spmenulist){position:relative;z-index:5}'), 'an open price menu sits above the rows below it');
+  check(css.includes('button.sp-tg:hover,button.sp-tg:active{background:none'), 'section headings have no hover fill');
+}
+
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);

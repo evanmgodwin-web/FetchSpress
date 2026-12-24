@@ -1838,3 +1838,7 @@ a.scard{gap:0;padding:16px 18px 0}
   .qvlist.pricelist .spen{display:none}
   .qvlist.fit.pricelist .qvact{width:36px}
 }
+/* An open price menu lifts its whole row, so the next row's button cannot sit over it */
+.qvlist.pricelist .qvitem:has(.spmenulist){position:relative;z-index:5}
+/* A section heading is not a button to look at: no hover fill or press shrink */
+button.sp-tg:hover,button.sp-tg:active{background:none;transform:none}
