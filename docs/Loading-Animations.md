@@ -33,3 +33,4 @@ Whole-screen waits (moving between pages) use the grey skeleton in `src/app/(app
 | Working capital approach switch (Conservative / Moderate / Aggressive) | `src/components/CapitalApproach.tsx` | "Working out your working capital" while the estimate is worked out again |
 | Searching the rest of a paged list (Catalogue, Inventory) | `src/components/LiveSearch.tsx` | "Searching the rest of your warehouse" with rotating lines, while the list dims |
 | Etsy sales file upload (Finances, Sales) | `src/app/(app)/finances/SalesMatcher.tsx` | "Adding sales", n of N rows, inside the upload area |
+| Accepting all high-confidence matches (Finances, Sales) | `src/app/(app)/finances/SalesMatcher.tsx` | "Linking listings", n of N |

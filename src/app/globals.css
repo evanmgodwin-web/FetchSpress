@@ -1917,4 +1917,5 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 .mpieces{display:flex;align-items:center;gap:8px}
 .mpieces input{width:84px}
 .msug{flex:1 1 0;min-width:0;max-width:560px}
+.msug .lbl{margin-left:6px}
 @media(max-width:480px){.mseg button{padding-left:10px;padding-right:10px}}

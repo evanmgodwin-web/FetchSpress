@@ -129,10 +129,16 @@ eq(tr.valueBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"}],Date.U
   eq(f.skipped, 1, "Etsy file: a row without a real date is left out and counted");
   eq(!!es.readEtsySales("Sale Date,Order ID\n1,2").error, true, "Etsy file: the wrong download is refused");
   eq([es.etsyDate("12/31/2025"), es.etsyDate("02/30/26")], ["2025-12-31", ""], "Etsy dates: four-digit years work, impossible dates do not");
-  const find = lm.matcher([{id:"a",name:"Game Boy Color Display Stand",sku:"1",extra:""},{id:"b",name:"Game Boy Advance SP Display Stand",sku:"2",extra:""},{id:"c",name:"Leather Cartridge Wallet",sku:"3",extra:""}]);
-  eq(find("Game Boy Advance SP Stand, Retro Gamer Gift for Him", "")[0], {id:"b",likely:true}, "matching: a search-written title still finds the product");
-  eq(find("Game Boy Advance SP Stand", "Color: Clear")[0], {id:"b",likely:true}, "matching: an option name such as Color is not read as part of the product");
-  eq(find("Wooden Coffee Table", ""), [], "matching: nothing is suggested for an unrelated listing"); }
+  const find = lm.matcher([{id:"a",name:"Game Boy Color Display Stand",sku:"1",extra:""},{id:"b",name:"Game Boy Advance SP Display Stand",sku:"2",extra:""},{id:"c",name:"Leather Cartridge Wallet",sku:"3",extra:""},{id:"d",name:"Nintendo 64 Controller Holder",sku:"4",extra:""}]);
+  const top = (t, v = "") => { const r = find(t, v); return r ? [r.id, r.band] : null; };
+  eq(top("Game Boy Advance SP Stand, Retro Gamer Gift for Him"), ["b","High"], "matching: a search-written title still finds the product");
+  eq(top("Game Boy Advance SP Stand", "Color: Clear"), ["b","High"], "matching: an option name such as Color is not read as part of the product");
+  eq(top("Gameboy Color Dispaly Stand"), ["a","High"], "matching: run-together words and a typo are forgiven");
+  eq(top("GBA SP acrylic stand")[0], "b", "matching: initials such as GBA stand for the words");
+  eq(top("Leather wallet for game cartridges")[0], "c", "matching: word order does not matter");
+  eq(find("Display Stand", "").band, "Low", "matching: words several products share give low confidence");
+  eq(find("Game Boy Advance SP Display Stand", "").confidence <= 95, true, "matching: never claims certainty");
+  eq(find("Wooden Coffee Table", ""), null, "matching: nothing is recommended when nothing is shared"); }
 
 // Supabase settings: bad values give a plain-words reason instead of a crash
 const setEnv=(u,k)=>{process.env.NEXT_PUBLIC_SUPABASE_URL=u;process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY=k;delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY};

@@ -10,7 +10,7 @@ import { SearchField } from "@/components/SearchField";
 import { ShowAll } from "@/components/ShowAll";
 import { readEtsySales, type SaleRow } from "@/lib/etsySales";
 import { money } from "@/lib/format";
-import { matcher, type MatchProduct } from "@/lib/listingMatch";
+import { matcher, type MatchProduct, type Recommendation } from "@/lib/listingMatch";
 import { importSales, setListing } from "./sales-actions";
 
 export type Listing = { id: string; title: string; variation: string; sku: string; product_id: string | null; pieces_per_sale: number; ignored: boolean; matched_by: "sku" | "you" | null; sold: number; revenue: number | string };
@@ -32,6 +32,31 @@ export function SalesMatcher({ listings, products, currency }: { listings: Listi
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const suggest = useMemo(() => matcher(products.filter((p) => !p.archived)), [products]);
   const shown = listings.filter((l) => viewOf(l) === view).sort((a, b) => Number(b.revenue) - Number(a.revenue));
+  // No recommendation once a person has removed one (or unlinked the listing): their choice stands.
+  function recommended(l: Listing) {
+    if (viewOf(l) !== "review" || l.matched_by === "you") return undefined;
+    const r = suggest(l.title, l.variation);
+    return r ? { ...r, product: byId.get(r.id)! } : undefined;
+  }
+  const sure = listings.flatMap((l) => { const r = recommended(l); return r?.band === "High" ? [{ listing: l.id, productId: r.id }] : []; });
+  const [accepting, setAccepting] = useState<{ done: number; total: number } | null>(null);
+
+  async function acceptSure() {
+    setMessage(null);
+    setAccepting({ done: 0, total: sure.length });
+    try {
+      for (const [i, s] of sure.entries()) {
+        const res = await setListing(s.listing, { productId: s.productId });
+        if (!res.ok) { setMessage({ text: res.error ?? "That could not be saved.", bad: true }); break; }
+        setAccepting({ done: i + 1, total: sure.length });
+      }
+    } catch {
+      setMessage({ text: "Accepting stopped. Check your connection and try again.", bad: true });
+    } finally {
+      setAccepting(null);
+      router.refresh();
+    }
+  }
 
   async function upload(files: File[]) {
     setMessage(null);
@@ -84,11 +109,14 @@ export function SalesMatcher({ listings, products, currency }: { listings: Listi
               <button type="button" key={k} className={view === k ? "on" : undefined} aria-pressed={view === k} onClick={() => { setView(k); setAll(false); }}>{label} ({count(k)})</button>
             ))}
           </div>
+          {view === "review" && (accepting
+            ? <FunLoader kind="work" label="Linking listings" done={accepting.done} total={accepting.total} compact />
+            : sure.length > 1 && <button type="button" onClick={acceptSure}>Accept all {sure.length} high-confidence matches</button>)}
           {shown.length === 0 && <p className="muted small">{view === "review" ? "Every listing is dealt with." : "Nothing here yet."}</p>}
           <ul className="mlist">
             {(all ? shown : shown.slice(0, PREVIEW)).map((l) => (
               <Row key={l.id} listing={l} currency={currency} products={products} linked={l.product_id ? byId.get(l.product_id) : undefined}
-                suggestions={viewOf(l) === "review" ? suggest(l.title, l.variation).map((s) => ({ ...s, product: byId.get(s.id)! })) : []} />
+                recommended={recommended(l)} />
             ))}
           </ul>
           <ShowAll total={shown.length} preview={PREVIEW} noun="listings" open={all} onToggle={() => setAll((x) => !x)} />
@@ -98,7 +126,7 @@ export function SalesMatcher({ listings, products, currency }: { listings: Listi
   );
 }
 
-function Row({ listing: l, currency, products, linked, suggestions }: { listing: Listing; currency: string; products: PickProduct[]; linked?: PickProduct; suggestions: { id: string; likely: boolean; product: PickProduct }[] }) {
+function Row({ listing: l, currency, products, linked, recommended }: { listing: Listing; currency: string; products: PickProduct[]; linked?: PickProduct; recommended?: Recommendation & { product: PickProduct } }) {
   const router = useRouter();
   const [picking, setPicking] = useState(false);
   const [q, setQ] = useState("");
@@ -137,12 +165,16 @@ function Row({ listing: l, currency, products, linked, suggestions }: { listing:
           </label>
         </div>
       )}
-      {suggestions.map((s) => (
-        <div className="mact" key={s.id}>
-          <span className="msug"><span className="small muted">{s.likely ? "Likely" : "Possible"}</span> <b>{s.product.name}</b> <span className="mono muted small">{s.product.sku}</span></span>
-          <button type="button" disabled={busy} onClick={() => save({ productId: s.id })} aria-label={`Link to ${s.product.name}`}>Link</button>
+      {recommended && (
+        <div className="mact">
+          <span className="msug">
+            <span className="small muted">Recommended</span> <b>{recommended.product.name}</b> <span className="mono muted small">{recommended.product.sku}</span>
+            <Chip tone={recommended.band === "High" ? "good" : recommended.band === "Medium" ? "warn" : "neutral"}>{recommended.band} confidence · {recommended.confidence}%</Chip>
+          </span>
+          <button type="button" disabled={busy} onClick={() => save({ productId: recommended.id })} aria-label={`Accept ${recommended.product.name}`}>Accept</button>
+          <button type="button" className="linkbtn" disabled={busy} onClick={() => save({ productId: null })} aria-label={`Remove the recommendation of ${recommended.product.name}`}>Remove</button>
         </div>
-      ))}
+      )}
       <div className="mact">
         {l.ignored ? <button type="button" disabled={busy} onClick={() => save({ ignored: false })}>Review again</button> : (
           <>
