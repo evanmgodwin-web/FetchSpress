@@ -7,7 +7,7 @@ export const TREND_RANGES: [string, string][] = [["30d", "Last 30 days"], ["90d"
 export type TrendRow = { date: string; qty: number; unit_cost: number; freight_per_unit: number; label: string };
 
 /** Start and end (ms) of a trend range; the end stretches to include the latest order if it is later than today. */
-export function trendWindow(rows: TrendRow[], today: string, range: string): { s: number; e: number } {
+export function trendWindow(rows: { date: string }[], today: string, range: string): { s: number; e: number } {
   const T0 = ms(today);
   let s: number;
   if (range === "30d") s = T0 - 29 * DAY;
@@ -19,8 +19,8 @@ export function trendWindow(rows: TrendRow[], today: string, range: string): { s
   return { s, e };
 }
 
-/** Units purchased per day, week or month, whichever fits the window. */
-export function unitBuckets(rows: TrendRow[], s: number, e: number): Bucket[] {
+/** Sums one figure per day, week or month, whichever fits the window. */
+export function sumBuckets(rows: { date: string; value: number; label: string }[], s: number, e: number, show: (n: number) => string): Bucket[] {
   const span = (e - s) / DAY + 1;
   const bk: { a: number; b: number; l: string }[] = [];
   if (span <= 31) for (let t = s; t <= e; t += DAY) bk.push({ a: t, b: t + DAY, l: fmtShort(t) });
@@ -35,7 +35,12 @@ export function unitBuckets(rows: TrendRow[], s: number, e: number): Bucket[] {
   }
   return bk.map((k) => {
     const inB = rows.filter((r) => { const t = ms(r.date); return t >= k.a && t < k.b; });
-    const value = inB.reduce((n, r) => n + r.qty, 0);
-    return { label: k.l, value, tip: `${k.l}: ${value.toLocaleString("en-US")} units${inB.length ? " · " + inB.map((r) => r.label).join(", ") : ""}` };
+    const value = Math.round(inB.reduce((n, r) => n + r.value, 0) * 100) / 100; // money is summed to the cent
+    return { label: k.l, value, tip: `${k.l}: ${show(value)}${inB.length ? " · " + inB.map((r) => r.label).join(", ") : ""}` };
   });
+}
+
+/** Units purchased over the window. */
+export function unitBuckets(rows: { date: string; qty: number; label: string }[], s: number, e: number): Bucket[] {
+  return sumBuckets(rows.map((r) => ({ date: r.date, label: r.label, value: r.qty })), s, e, (n) => `${n.toLocaleString("en-US")} units`);
 }
