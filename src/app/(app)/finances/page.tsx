@@ -144,8 +144,8 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
         {head}
         <StatTiles label="Finances summary">
           <StatTile label="Due in next 30 days" value={fmt(R.sum30)} sub={`${plural(R.n30.length, "order")}, through ${fmtDate(isoAdd(today, 30))}`} />
-          <StatTile label="Past due" value={fmt(R.sumPast)} sub={R.past.length ? `${plural(R.past.length, "order")} past the estimated ready date` : "nothing past due"} tone={R.past.length ? "alert" : undefined} />
-          <SoonDrawer items={soon.map(({ o, r }) => ({ id: o.id, number: o.order_number, supplier: suppliers.get(o.supplier_id) ?? "—", line: `${fmtDate(r!.end)} · ${readyText(r!)}` }))} days={SOON_DAYS} sub={`ready within ${SOON_DAYS} business days`} />
+          <StatTile label="Past due" value={fmt(R.sumPast)} sub={R.past.length ? `${plural(R.past.length, "order")} past the estimated ship date` : "nothing past due"} tone={R.past.length ? "alert" : undefined} />
+          <SoonDrawer items={soon.map(({ o, r }) => ({ id: o.id, number: o.order_number, supplier: suppliers.get(o.supplier_id) ?? "—", line: `${fmtDate(r!.end)} · ${readyText(r!)}` }))} days={SOON_DAYS} sub={`shipping within ${SOON_DAYS} business days`} />
           <StatTile label="Due after 30 days" value={fmt(R.sumLater)} sub={plural(R.later.length, "order")} />
         </StatTiles>
 

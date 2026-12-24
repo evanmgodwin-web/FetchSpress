@@ -144,7 +144,7 @@ for (const f of srcFiles) {
   check(todo.includes('id="home-todo"'), "Home's to-do card is collapsible");
   const board = readFileSync(join(root, 'src', 'components', 'HomeBoard.tsx'), 'utf8');
   check(board.includes('<ReorderStack'), 'Home cards can be rearranged');
-  check(home.includes('<ArrivingCard') && home.includes('projectedEnd') && /products=\{/.test(home), 'Arriving soon has an order view and a product view with the Gantt typical end as the arrival (decision 234)');
+  check(home.includes('<ArrivingCard') && home.includes('.arrival') && /products=\{/.test(home), 'Arriving soon has an order view and a product view with the Gantt typical end as the arrival (decision 234)');
   check(home.includes('<HomeBoard') && /id: "arriving"/.test(home) && /home-arriving/.test(home + readFileSync(join(root, 'src/components/ArrivingCard.tsx'), 'utf8')), 'Home has an Arriving soon tile and card');
   for (const id of ['home-open', 'home-owed', 'home-cycle', 'home-freight']) check(home.includes(`id="${id}"`), `Home's ${id} card is collapsible`);
   check(/fs:home-pins/.test(board) && /PanelActions/.test(board) && /aria-pressed/.test(board), 'Home tiles open cards that can be pinned (decision 190)');
@@ -157,7 +157,7 @@ for (const f of srcFiles) {
   check(/<DataTable kind="list" selectable/.test(cat) && /SelectionBar/.test(readFileSync(join(root, 'src', 'components', 'ProductSelection.tsx'), 'utf8')) && /export function (RowSelect|SelectAll|SelectionBar)/.test(readFileSync(join(root, 'src', 'components', 'TableSelection.tsx'), 'utf8')), 'Catalogue selection uses the shared DataTable selectable pattern');
   const cssAll = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
   check(/\.dtable>tbody>tr:hover>td\{background:var\(--surface2\)\}/.test(cssAll) && !/\.otable tbody tr:hover/.test(cssAll), 'every table row uses the one DataTable hover state');
-  check(/averageCycle\(/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8')) && /o\.production_done_on \|\| \(o\.status === "delivered"/.test(readFileSync(join(root, 'src', 'lib', 'forecast.ts'), 'utf8')), 'supplier average cycle time counts only finished orders');
+  check(/averageCycle\(/.test(readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8')) && /o\.status === "delivered" && o\.delivered_on/.test(readFileSync(join(root, 'src', 'lib', 'forecast.ts'), 'utf8')), 'supplier average cycle time counts only delivered orders (decision 287)');
   const supPage = readFileSync(join(root, 'src', 'app', '(app)', 'suppliers', '[id]', 'page.tsx'), 'utf8');
   check(supPage.indexOf('<PaneStats') > supPage.indexOf('<PaneHero') && ['details', 'orders', 'prices', 'notes'].map((k) => supPage.indexOf(`id="${k}" anchor=`)).every((at, n, all) => at > (n ? all[n - 1] : supPage.indexOf('<SectionTabs'))), 'supplier record page: header, stats, tabs, then Details, Orders, Price book, Notes');
   check(!/Balance owed/.test(supPage), 'the supplier header has no balance owed');

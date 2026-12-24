@@ -1,6 +1,9 @@
 "use server";
 
+import { todayIn } from "@/lib/forecast";
 import { UUID_RE } from "@/lib/format";
+import { orderPace, typicalCycles } from "@/lib/orderBoard";
+import { loadCycleHistory } from "@/lib/orderData";
 import { orderTotals } from "@/lib/totals";
 import type { OrderQuickViewData } from "@/lib/orderQuickView";
 import { productImageUrls } from "@/lib/thumbs";
@@ -12,9 +15,9 @@ export async function quickViewOrder(id: string): Promise<{ ok: true; data: Orde
   const { supabase, workspace } = await requireWorkspace();
   const ws = workspace.id;
   const oRes = await supabase.from("orders")
-    .select("id, order_number, order_date, status, supplier_id, tracking_url, production_ends_on, delivered_on")
+    .select("id, order_number, order_date, status, supplier_id, tracking_url, production_ends_on, delivered_on, cycle_started_on, production_done_on, arrival_set_on")
     .eq("workspace_id", ws).eq("id", id).maybeSingle();
-  const o = oRes.data as { id: string; order_number: string; order_date: string; status: string; supplier_id: string; tracking_url: string | null; production_ends_on: string | null; delivered_on: string | null } | null;
+  const o = oRes.data as { id: string; order_number: string; order_date: string; status: string; supplier_id: string; tracking_url: string | null; production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null; production_done_on: string | null; arrival_set_on: string | null } | null;
   if (oRes.error || !o) return { ok: false, error: "That order could not be found." };
 
   const [supRes, lineRes, freightRes, payRes, fileRes] = await Promise.all([
@@ -26,6 +29,8 @@ export async function quickViewOrder(id: string): Promise<{ ok: true; data: Orde
   ]);
   const lines = (lineRes.data ?? []) as { product_id: string; quantity: number; unit_cost: number | string }[];
   const pays = (payRes.data ?? []) as { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null }[];
+  const today = todayIn(workspace.timezone);
+  const typical = typicalCycles(await loadCycleHistory(supabase, ws));
   const totals = orderTotals(lines, (freightRes.data ?? []) as { amount: number | string }[], pays);
 
   const ids = [...new Set(lines.map((l) => l.product_id))].slice(0, 200);
@@ -40,7 +45,7 @@ export async function quickViewOrder(id: string): Promise<{ ok: true; data: Orde
       id: o.id, number: o.order_number, status: o.status, orderDate: o.order_date,
       supplierId: o.supplier_id, supplier: ((supRes.data as { name: string } | null)?.name) ?? "Supplier", currency: workspace.currency,
       total: totals.grand, paid: totals.paid, balance: totals.net, freight: totals.basis,
-      estimatedOn: o.production_ends_on, deliveredOn: o.delivered_on, trackingUrl: o.tracking_url,
+      estimatedOn: orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace).arrival, deliveredOn: o.delivered_on, trackingUrl: o.tracking_url,
       lines: shown.map((l) => { const p = products.get(l.product_id); return { productId: l.product_id, name: p?.name ?? "A product", sku: p?.sku ?? "", qty: l.quantity, unitCost: Number(l.unit_cost), imageUrl: images.get(l.product_id) ?? null }; }),
       lineCount: lines.length, units: lines.reduce((n, l) => n + l.quantity, 0),
       payments: pays.filter((p) => !p.voided_at).slice(0, 6).map((p) => ({ id: p.id, type: p.type, amount: Number(p.amount), date: p.payment_date })),

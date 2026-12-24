@@ -20,7 +20,7 @@ export function orderHeader(o: {
     stats: [
       { label: "Total", value: <span className="amt">{cur(o.total)}{!o.freightRecorded && !canceled && <FreightIcon />}</span> },
       { label: "Balance", value: canceled ? "—" : o.balance < 0 ? `${cur(-o.balance)} credit` : o.balance === 0 ? "Paid in full" : cur(o.balance), tone: canceled ? undefined : o.balance > 0 ? "bad" : "good" },
-      { label: done ? "Delivered" : "Est. completion", value: <span style={{ fontSize: 17 }}>{day ? fmtDate(day) : "—"}</span> },
+      { label: done ? "Delivered" : "Est. arrival", value: <span style={{ fontSize: 17 }}>{day ? fmtDate(day) : "—"}</span> },
       { label: "Products", value: o.lineCount },
     ],
   };

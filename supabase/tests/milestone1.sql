@@ -363,10 +363,16 @@ select tap.ok((select cycle_started_on is null and production_done_on is null fr
 select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.hist')::uuid$q$, 1, 'the historic order is marked shipped');
 select tap.ok((select cycle_started_on = date '2026-11-29' from public.orders where id = current_setting('tap.hist')::uuid), 'production starts on the first payment, not the day it was typed in');
 select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (current_setting('tap.ws_a')::uuid, current_setting('tap.hist')::uuid, 'shipping', 5, date '2026-12-13', 'express')$q$, 1, 'shipping paid');
-select tap.ok((select production_done_on = date '2026-12-13' and cycle_time_days = 14 from public.orders where id = current_setting('tap.hist')::uuid), 'cycle time runs to the shipping payment');
-select tap.ok((select cycle_days = 14 from public.orders_list where id = current_setting('tap.hist')::uuid), 'the Orders list agrees');
+select tap.ok((select production_done_on = date '2026-12-13' and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'the shipping payment ends production, not the cycle');
+select tap.ok((select cycle_days = current_date - date '2026-11-29' from public.orders_list where id = current_setting('tap.hist')::uuid), 'the Orders list keeps counting until delivery');
+select tap.affects($q$update public.orders set started_set_on = date '2026-11-30', ready_set_on = date '2026-12-10', arrival_set_on = date '2027-01-05' where id = current_setting('tap.hist')::uuid$q$, 1, 'the dates are corrected by hand');
+select tap.ok((select cycle_started_on = date '2026-11-30' and production_done_on = date '2026-12-10' from public.orders where id = current_setting('tap.hist')::uuid), 'entered dates win over the payments');
+select tap.ok((select arrival_set_on = date '2027-01-05' from public.orders_list where id = current_setting('tap.hist')::uuid), 'the Orders list carries the arrival date');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.hist')::uuid and action = 'cycle_dates_change'), 'the date correction is audited');
+select tap.affects($q$update public.orders set started_set_on = null, ready_set_on = null, arrival_set_on = null where id = current_setting('tap.hist')::uuid$q$, 1, 'the entered dates are cleared');
+select tap.ok((select cycle_started_on = date '2026-11-29' and production_done_on = date '2026-12-13' from public.orders where id = current_setting('tap.hist')::uuid), 'the worked-out dates return');
 select tap.affects($q$update public.payments set void_reason = 'typo' where order_id = current_setting('tap.hist')::uuid and type = 'shipping'$q$, 1, 'the shipping payment is voided');
-select tap.ok((select production_done_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'voiding it reopens the cycle');
+select tap.ok((select production_done_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'voiding it reopens production');
 select tap.logout();
 
 select tap.throws($q$update public.audit_events set action = 'edited'$q$, '23001', 'audit events cannot be edited');
