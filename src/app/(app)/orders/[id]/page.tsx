@@ -45,7 +45,7 @@ type FreightRow = { id: string; method: string | null; amount: number | string }
 type DocRow = { id: string; storage_path: string; original_name: string; size_bytes: number; created_at: string; document_type: string | null };
 type AuditRow = { id: string; action: string; occurred_at: string; previous_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null };
 const AUDIT_LABEL: Record<string, string> = {
-  production_days_change: "Production days changed", order_date_change: "Order date changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
+  production_days_change: "Production days changed", order_date_change: "Order date changed", delivery_date_change: "Delivery date changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
   order_line_changed: "Line changed", freight_adjustment: "Freight adjusted", payment_void: "Payment voided", order_line_added: "Line added", order_line_removed: "Line removed",
 };
 const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
@@ -170,6 +170,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
         <PageSection kind="order" id="details" anchor="sec-details" heading="Details" summary={ready?.state === "overdue" || ready?.state === "soon" ? readyText(ready) : "Dates, invoice, tracking"}>
           <dl className="factgrid ie-kv">
             <div><InlineEdit label="Order date" action="orders.setOrderDate" success="Order date saved" hidden={{ order_id: order.id }} field={<DatePicker name="order_date" defaultValue={order.order_date} today={today} />}>{fmtDate(order.order_date)}</InlineEdit></div>
+            {order.status === "delivered" && order.delivered_on && <div><InlineEdit label="Delivered on" action="orders.setDeliveredDate" success="Delivery date saved" hidden={{ order_id: order.id }} field={<DatePicker name="delivered_on" defaultValue={order.delivered_on} today={today} />}>{fmtDate(order.delivered_on)}</InlineEdit></div>}
             <div><InlineEdit label="Production days" action="orders.setProductionDays" success="Production days saved" hidden={{ order_id: order.id }} canEdit={editable} field={<input name="production_days" inputMode="numeric" defaultValue={order.production_days} aria-label="Production days" />}>{order.production_days}</InlineEdit></div>
             <div>
               <dt>Estimated ready</dt>

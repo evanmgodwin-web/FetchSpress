@@ -345,8 +345,11 @@ select tap.ok(not exists (select 1 from information_schema.columns where table_n
 select tap.ok((select delivered_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.a_order')::uuid), 'cycle time is blank before delivery');
 select tap.affects($q$update public.orders set status = 'delivered' where id = current_setting('tap.a_order')::uuid$q$, 1, 'order marked Delivered');
 select tap.ok((select delivered_on = (now() at time zone 'America/Chicago')::date and cycle_time_days = delivered_on - order_date and order_date = date '2026-11-12' from public.orders where id = current_setting('tap.a_order')::uuid), 'delivery date is set in the workspace time zone and cycle time is delivery date minus order date');
-select tap.affects($q$update public.orders set delivered_on = date '2020-01-01' where id = current_setting('tap.a_order')::uuid$q$, 1, 'a client tries to write the delivery date');
-select tap.ok((select delivered_on = (now() at time zone 'America/Chicago')::date from public.orders where id = current_setting('tap.a_order')::uuid), 'clients cannot change the delivery date');
+select tap.throws($q$update public.orders set delivered_on = date '2020-01-01' where id = current_setting('tap.a_order')::uuid$q$, '23514', 'the delivery date cannot be before the order date');
+select tap.throws($q$update public.orders set delivered_on = (now() at time zone 'America/Chicago')::date + 1 where id = current_setting('tap.a_order')::uuid$q$, '23514', 'the delivery date cannot be in the future');
+select tap.affects($q$update public.orders set delivered_on = date '2026-11-20' where id = current_setting('tap.a_order')::uuid$q$, 1, 'the delivery date is corrected');
+select tap.ok((select delivered_on = date '2026-11-20' and cycle_time_days = 8 from public.orders where id = current_setting('tap.a_order')::uuid), 'the corrected date is kept and cycle time follows it');
+select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.a_order')::uuid and action = 'delivery_date_change'), 'the correction is audited');
 select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.a_order')::uuid$q$, 1, 'order moved out of Delivered');
 select tap.ok((select delivered_on is null and cycle_time_days is null from public.orders where id = current_setting('tap.a_order')::uuid), 'leaving Delivered clears the delivery date and cycle time');
 select tap.affects($q$update public.orders set status = 'delivered', order_date = (now() at time zone 'America/Chicago')::date where id = current_setting('tap.a_order')::uuid$q$, 1, 'order delivered on its order date');
