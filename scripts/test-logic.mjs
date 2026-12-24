@@ -553,6 +553,9 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   eq(f.cycleDays({ ...base, cycle_started_on: "2026-12-15", status: "pending" }, "2026-12-20"), null, "cycle: back in Pending hides the cycle time again");
   eq(f.cycleDays({ ...base, cycle_started_on: "2026-12-15", delivered_on: "2026-12-18", status: "delivered" }, "2026-12-20"), 3, "cycle: a delivered order is frozen from its start day to delivery");
   eq(f.cycleDays({ ...base, status: "canceled" }, "2026-12-20"), null, "cycle: a canceled order has none");
+  eq(f.cycleDays({ ...base, cycle_started_on: "2026-11-29", production_done_on: "2026-12-13", status: "shipped" }, "2026-12-24"), 14, "cycle: ends when shipping is paid (decision 280)");
+  eq(f.cycleDays({ ...base, cycle_started_on: "2026-11-29", production_done_on: "2026-12-13", delivered_on: "2026-12-24", status: "delivered" }, "2026-12-24"), 14, "cycle: the shipping payment counts before the delivery date");
+  eq(f.averageCycle([{ ...base, cycle_started_on: "2026-11-29", production_done_on: "2026-12-13", status: "shipped" }, { ...base, status: "in_production" }]), { days: 14, orders: 1 }, "cycle: the average takes finished orders only");
 }
 
 // ---- no estimated completion while Pending (decision 178) ----

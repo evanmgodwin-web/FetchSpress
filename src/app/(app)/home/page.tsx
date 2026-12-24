@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { requireWorkspace } from "@/lib/workspace";
 import { loadOrders } from "@/lib/orderData";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
-import { SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Projected } from "@/lib/forecast";
+import { cycleDays, cycleEnd, SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Projected } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
@@ -71,7 +71,10 @@ async function HomePage() {
   const delivered = orders.filter((o) => o.delivered_on);
   // Cycle time counts from the day an order starts (decision 177); a Pending order has none yet
   const cycle = (o: { order_date: string; cycle_started_on: string | null; delivered_on: string | null }) => daysBetween(o.cycle_started_on ?? o.order_date, o.delivered_on ?? today);
-  const avgCycle = delivered.length ? Math.round(delivered.reduce((n, o) => n + cycle(o), 0) / delivered.length) : null;
+  // The average is of finished production: shipping paid, or delivered (decision 280). `cycle` above is how long an order has been open.
+  const finished = active.filter((o) => o.status !== "pending" && (o.production_done_on || o.delivered_on));
+  const cycleOf = (o: (typeof finished)[number]) => cycleDays(o, today) ?? 0;
+  const avgCycle = finished.length ? Math.round(finished.reduce((n, o) => n + cycleOf(o), 0) / finished.length) : null;
   const reorder = levels.filter((l) => l.stock_status === "reorder" || l.stock_status === "out");
   // Low products that an In production or Shipped order already covers are "on order", not to-do (decision 218).
   const oo = await loadOnOrder(supabase, ws, reorder.map((l) => l.product_id), today);
@@ -118,7 +121,7 @@ async function HomePage() {
     if (levels.some((l) => l.stock_status !== "none")) insights.push(`${cartons} carton${cartons === 1 ? "" : "s"} on hand across ${stocked} product${stocked === 1 ? "" : "s"}.`);
     const unreceived = orders.filter((o) => o.status === "delivered" && !received.has(o.id));
     if (unreceived.length) insights.push(<>{links(unreceived)} {unreceived.length === 1 ? "is" : "are"} delivered but not yet received into inventory.</>);
-    insights.push(delivered.length ? `${delivered.length} order${delivered.length === 1 ? " has" : "s have"} been delivered, averaging ${avgCycle} days from order to delivery.` : "No orders have been delivered yet, so there is no average cycle time.");
+    insights.push(finished.length ? `${finished.length} order${finished.length === 1 ? " has" : "s have"} finished production, averaging ${avgCycle} days.` : "No orders have finished production yet, so there is no average cycle time.");
   }
 
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: workspace.timezone })) % 24;
@@ -166,7 +169,7 @@ async function HomePage() {
     { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the ready date`, tone: "warn", panel: "home-finishing" },
     { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving" },
     { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "warn", panel: "home-freight" },
-    { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: delivered.length ? `${delivered.length} delivered (running orders excluded)` : "no deliveries yet", tone: "good", panel: "home-cycle" },
+    { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: finished.length ? `${finished.length} finished (running orders excluded)` : "none finished yet", tone: "good", panel: "home-cycle" },
     { id: "owed", label: "Still owed", value: fmt(owed), sub: "across active orders", tone: "warn", panel: "home-owed" },
     { id: "due30", label: "Due in 30 days", value: fmt(R.sum30), sub: "projected product balances", tone: "info", panel: "home-due30" },
   ];
@@ -194,7 +197,6 @@ async function HomePage() {
   const stock = (cartons: number) => stockLabel(cartons);
   const pin = (id: string, extra?: ReactNode) => <span className="cc-actions">{extra}<PanelActions id={id} /></span>;
   const orderOf = new Map(orders.map((o) => [o.id, o]));
-  const recent = delivered.slice().sort((a, b) => (b.delivered_on ?? "").localeCompare(a.delivered_on ?? ""));
 
   const panels: BoardCard[] = [
     { id: "home-open", label: "Open orders", node: (
@@ -298,9 +300,9 @@ async function HomePage() {
     ) },
     { id: "home-cycle", label: "Average cycle time", node: (
       <CollapsibleCard id="home-cycle" heading="Average cycle time" hint={avgCycle === null ? undefined : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`} aside={pin("home-cycle", <Link href="/orders">Orders</Link>)}>
-        {orderList(recent, { head: "Cycle", cols: [SUPPLIER, { head: "Delivered", w: 100 }, { head: "vs average", w: 100 }], empty: "No deliveries yet, so there is no average.", line: (o) => ({
-          cells: [{ v: o.supplier_name }, { v: fmtDate(o.delivered_on!) }, { v: avgCycle === null || cycle(o) === avgCycle ? "On average" : `${plural(Math.abs(cycle(o) - avgCycle), "day")} ${cycle(o) < avgCycle ? "under" : "over"}` }],
-          figure: plural(cycle(o), "day") }) })}
+        {orderList(finished.slice().sort((a, b) => cycleEnd(b)!.localeCompare(cycleEnd(a)!)), { head: "Cycle", cols: [SUPPLIER, { head: "Finished", w: 100 }, { head: "vs average", w: 100 }], empty: "Nothing has finished production yet, so there is no average.", line: (o) => ({
+          cells: [{ v: o.supplier_name }, { v: fmtDate(cycleEnd(o)!) }, { v: avgCycle === null || cycleOf(o) === avgCycle ? "On average" : `${plural(Math.abs(cycleOf(o) - avgCycle), "day")} ${cycleOf(o) < avgCycle ? "under" : "over"}` }],
+          figure: plural(cycleOf(o), "day") }) })}
       </CollapsibleCard>
     ) },
     { id: "home-owed", label: "Still owed", node: (
