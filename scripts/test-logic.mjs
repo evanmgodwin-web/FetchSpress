@@ -97,6 +97,17 @@ eq(mg.marginPct(null,6),null,"no msrp, no margin");
 // unit buckets
 const ub=tr.unitBuckets([{date:"2026-12-10",qty:5,unit_cost:1,freight_per_unit:0,label:"PO-1"},{date:"2026-12-10",qty:3,unit_cost:1,freight_per_unit:0,label:"PO-2"}],Date.UTC(2026,11,1),Date.UTC(2026,11,11));
 eq([ub.length,ub[9].value,ub.reduce((n,b)=>n+b.value,0)],[11,8,8],"daily unit buckets");
+// order values (decision 278)
+const ov=(o,p,f)=>tr.orderValue({order_date:"2026-10-05",cycle_started_on:null,status:"pending",totals:{sub:1000,grand:1100},...o},p,f);
+const pay=(amount,payment_date,type="deposit",voided_at=null)=>({amount,payment_date,type,voided_at});
+eq(ov({},[],false),{date:"2026-10-05",value:1000,open:1000},"a pending unpaid order sits on its order date, all unpaid");
+eq(ov({},[pay(500,"2026-11-03")],false),{date:"2026-11-03",value:1000,open:500},"the first payment moves a pending order to its month");
+eq(ov({status:"delivered",cycle_started_on:"2026-11-03"},[pay(500,"2026-11-03"),pay(500,"2026-12-02","balance")],false),{date:"2026-11-03",value:1000,open:0},"a later balance does not move it");
+eq(ov({status:"in_production",cycle_started_on:"2026-10-20"},[pay(500,"2026-11-03")],false).date,"2026-10-20","in production: the day production started");
+eq(ov({},[pay(500,"2026-11-03","deposit","2026-11-04")],false),{date:"2026-10-05",value:1000,open:1000},"a voided payment does not count");
+eq([ov({},[pay(100,"2026-11-03","shipping")],false).open,ov({},[pay(100,"2026-11-03","shipping")],true).open],[1000,1000],"shipping pays freight, not goods");
+const vb=tr.sumBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"},{date:"2026-12-10",value:200,label:"PO-2"}],Date.UTC(2026,11,10),Date.UTC(2026,11,10),String);
+eq([vb[0].value,vb[0].open],[1200,400],"a bar carries its unpaid part");
 
 // Supabase settings: bad values give a plain-words reason instead of a crash
 const setEnv=(u,k)=>{process.env.NEXT_PUBLIC_SUPABASE_URL=u;process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY=k;delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY};

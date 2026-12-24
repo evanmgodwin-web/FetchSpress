@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { useWidth } from "@/lib/useWidth";
 import { labelPriorities, placeLabels } from "@/lib/chartLabels";
 import type { Bucket } from "@/lib/forecast";
@@ -16,6 +17,7 @@ function niceMax(v: number): number {
  */
 export function BarChart({ buckets, label, currency, plain }: { buckets: Bucket[]; label: string; currency: string; plain?: boolean }) {
   const [box, width] = useWidth<HTMLDivElement>();
+  const hatch = `hatch${useId().replace(/:/g, "")}`;
   const W = Math.max(280, width), H = 250, L = 58, R = 10, T = 22, B = 30;
   const pw = W - L - R, ph = H - T - B;
   const top = niceMax(Math.max(plain ? 4 : 400, ...buckets.map((b) => b.value)) * 1.05);
@@ -37,6 +39,12 @@ export function BarChart({ buckets, label, currency, plain }: { buckets: Bucket[
   return (
     <div ref={box} className="chartbox">
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="barchart">
+      <defs>
+        {/* the Gantt chart's "projected" stripes */}
+        <pattern id={hatch} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="4" height="8" className="ch-stripe" />
+        </pattern>
+      </defs>
       {[0, 1, 2, 3, 4].map((i) => (
         <g key={i}>
           <line x1={L} x2={W - R} y1={y(i)} y2={y(i)} className="ch-grid" />
@@ -45,7 +53,13 @@ export function BarChart({ buckets, label, currency, plain }: { buckets: Bucket[
       ))}
       {drawn.map(({ r, k }) => (
         <g key={r.i} className="ch-pt" tabIndex={0}>
-          <rect x={r.x + bw * 0.18} y={T + ph - r.h} width={bw * 0.64} height={r.h} rx={3} className={r.b.late ? "ch-bar late" : "ch-bar"} data-tip={r.b.tip} />
+          {(() => {
+            const open = Math.min(r.h, (ph * (r.b.open ?? 0)) / top);
+            return (<>
+              {r.h - open > 0 && <rect x={r.x + bw * 0.18} y={T + ph - r.h + open} width={bw * 0.64} height={r.h - open} rx={3} className={r.b.late ? "ch-bar late" : "ch-bar"} data-tip={r.b.tip} />}
+              {open > 0 && <rect x={r.x + bw * 0.18} y={T + ph - r.h} width={bw * 0.64} height={open} rx={3} fill={`url(#${hatch})`} className="ch-open" data-tip={r.b.tip} />}
+            </>);
+          })()}
           <text x={lab[k].x} y={lab[k].y} textAnchor="middle" className={lab[k].show ? "ch-val" : "ch-val hid"}>{fmtFull(r.b.value)}</text>
         </g>
       ))}

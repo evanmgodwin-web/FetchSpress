@@ -49,7 +49,7 @@ export function rollup(rows: Projected[], today: string) {
   return { list, past, n30, later, sumPast: sum(past), sum30: sum(n30), sumLater: sum(later) };
 }
 
-export type Bucket = { label: string; value: number; late?: boolean; tip: string };
+export type Bucket = { label: string; value: number; late?: boolean; /** The unpaid part of value, drawn striped at the top of the bar (decision 278). */ open?: number; tip: string };
 const monthLabel = (t: number, first: boolean): string => {
   const d = new Date(t);
   return MON_NAMES[d.getUTCMonth()] + (d.getUTCMonth() === 0 || first ? ` ${d.getUTCFullYear()}` : "");

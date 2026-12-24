@@ -20,7 +20,7 @@ export function trendWindow(rows: { date: string }[], today: string, range: stri
 }
 
 /** Sums one figure per day, week or month, whichever fits the window. */
-export function sumBuckets(rows: { date: string; value: number; label: string }[], s: number, e: number, show: (n: number) => string): Bucket[] {
+export function sumBuckets(rows: { date: string; value: number; label: string; open?: number }[], s: number, e: number, show: (n: number) => string): Bucket[] {
   const span = (e - s) / DAY + 1;
   const bk: { a: number; b: number; l: string }[] = [];
   if (span <= 31) for (let t = s; t <= e; t += DAY) bk.push({ a: t, b: t + DAY, l: fmtShort(t) });
@@ -36,11 +36,29 @@ export function sumBuckets(rows: { date: string; value: number; label: string }[
   return bk.map((k) => {
     const inB = rows.filter((r) => { const t = ms(r.date); return t >= k.a && t < k.b; });
     const value = Math.round(inB.reduce((n, r) => n + r.value, 0) * 100) / 100; // money is summed to the cent
-    return { label: k.l, value, tip: `${k.l}: ${show(value)}${inB.length ? " · " + inB.map((r) => r.label).join(", ") : ""}` };
+    const open = Math.round(inB.reduce((n, r) => n + (r.open ?? 0), 0) * 100) / 100;
+    return { label: k.l, value, ...(open > 0 ? { open } : {}), tip: `${k.l}: ${show(value)}${open > 0 ? ` (${show(open)} unpaid)` : ""}${inB.length ? " · " + inB.map((r) => r.label).join(", ") : ""}` };
   });
 }
 
 /** Units purchased over the window. */
 export function unitBuckets(rows: { date: string; qty: number; label: string }[], s: number, e: number): Bucket[] {
   return sumBuckets(rows.map((r) => ({ date: r.date, label: r.label, value: r.qty })), s, e, (n) => `${n.toLocaleString("en-US")} units`);
+}
+
+type ValuedOrder = { order_date: string; cycle_started_on: string | null; status: string; totals: { sub: number; grand: number } };
+type ValuePayment = { type: string; amount: number | string; payment_date: string; voided_at?: string | null };
+
+/**
+ * Where an order's value sits on the Order values graph, and how much of it is still unpaid (decision 278). The full value counts once:
+ * on the day production started; while still Pending, on the first payment, or on the order date if nothing is paid.
+ * Without freight, shipping payments do not count towards the goods.
+ */
+export function orderValue(o: ValuedOrder, payments: ValuePayment[], withFreight: boolean): { date: string; value: number; open: number } {
+  const active = payments.filter((p) => !p.voided_at);
+  const first = active.map((p) => p.payment_date).sort()[0];
+  const date = o.status !== "pending" && o.cycle_started_on ? o.cycle_started_on : first ?? o.order_date;
+  const value = withFreight ? o.totals.grand : o.totals.sub;
+  const paid = active.filter((p) => withFreight || p.type !== "shipping").reduce((n, p) => n + Math.round(Number(p.amount) * 100), 0);
+  return { date, value, open: Math.max(0, Math.round(value * 100) - paid) / 100 };
 }

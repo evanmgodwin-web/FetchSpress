@@ -1877,3 +1877,11 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 .searchfield input{width:100%;padding-right:44px}
 .searchfield .sfclose{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:8px;background:transparent;box-shadow:none;color:var(--muted)}
 .searchfield .sfclose:hover{color:var(--ink);background:var(--surface2)}
+/* Order values: the unpaid part of a bar wears the Gantt chart's "projected" stripes (decision 278) */
+.ch-stripe{fill:var(--accent)}
+.ch-open{stroke:var(--accent);stroke-width:1.5;opacity:.7}
+.chartkey{display:flex;gap:16px;margin-top:6px}
+.chartkey span{display:inline-flex;align-items:center;gap:6px}
+.chartkey i{display:inline-block;width:14px;height:14px;border-radius:3px}
+.chartkey i.paid{background:var(--accent)}
+.chartkey i.unpaid{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,transparent 3px 6px);border:1.5px solid var(--accent);opacity:.7}

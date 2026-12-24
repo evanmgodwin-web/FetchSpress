@@ -25,7 +25,7 @@ import { marginPct } from "@/lib/margin";
 import { loadOrdersPage } from "@/lib/orderData";
 import { chunk } from "@/lib/paging";
 import { productImageUrls, supplierPhotoUrls } from "@/lib/thumbs";
-import { TREND_RANGES, sumBuckets, trendWindow, unitBuckets } from "@/lib/trends";
+import { TREND_RANGES, orderValue, sumBuckets, trendWindow, unitBuckets } from "@/lib/trends";
 import { timedPage } from "@/lib/timingPage";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -172,15 +172,25 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
 
   const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
   // Purchase trends (decision 277): units and ordered value by order date, from the orders loaded above.
-  const metric = sp.chart === "spend" ? "spend" : "units";
+  const metric = sp.chart === "values" ? "values" : "units";
   const range = TREND_RANGES.some(([k]) => k === sp.range) ? (sp.range as string) : "12m";
   const withFreight = sp.freight === "1";
   const counted = history.orders.filter((o) => o.status !== "canceled");
-  const { s, e } = trendWindow(counted.map((o) => ({ date: o.order_date })), today, range);
-  const inWin = counted.filter((o) => { const t = ms(o.order_date); return t >= s && t <= e; });
+  // Order values sit where production started or the first payment fell, not on the order date (decision 278).
+  const payParts = metric === "values"
+    ? await Promise.all(chunk(counted.map((o) => o.id), 50).map((ids) => supabase.from("payments").select("order_id, type, amount, payment_date, voided_at").eq("workspace_id", ws).in("order_id", ids).limit(1000)))
+    : [];
+  const pays = new Map<string, { type: string; amount: number | string; payment_date: string; voided_at: string | null }[]>();
+  for (const p of payParts.flatMap((r) => (r.data ?? []) as { order_id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null }[])) {
+    const list = pays.get(p.order_id);
+    if (list) list.push(p); else pays.set(p.order_id, [p]);
+  }
+  const charted = counted.map((o) => ({ o, ...(metric === "values" ? orderValue(o, pays.get(o.id) ?? [], withFreight) : { date: o.order_date, value: 0, open: 0 }) }));
+  const { s, e } = trendWindow(charted, today, range);
+  const inWin = charted.filter((r) => { const t = ms(r.date); return t >= s && t <= e; });
   const href = (over: Record<string, string | undefined>) => {
     const q = new URLSearchParams();
-    const m = { chart: metric === "spend" ? "spend" : undefined, range: range === "12m" ? undefined : range, freight: withFreight ? "1" : undefined, ...over };
+    const m = { chart: metric === "values" ? "values" : undefined, range: range === "12m" ? undefined : range, freight: withFreight ? "1" : undefined, ...over };
     for (const [k, v] of Object.entries(m)) if (v) q.set(k, v);
     const qs = q.toString();
     return `/suppliers/${id}${qs ? `?${qs}` : ""}`;
@@ -188,17 +198,21 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
   let chart: React.ReactNode = null;
   let foot = "";
   if (inWin.length > 0 && metric === "units") {
-    const rows = inWin.map((o) => ({ date: o.order_date, label: o.order_number, qty: units.get(o.id) ?? 0 }));
+    const rows = inWin.map((r) => ({ date: r.date, label: r.o.order_number, qty: units.get(r.o.id) ?? 0 }));
     chart = <BarChart buckets={unitBuckets(rows, s, e)} label="Units purchased over time" currency={cur} plain />;
     foot = `${rows.reduce((n, r) => n + r.qty, 0).toLocaleString("en-US")} units across ${plural(inWin.length, "order")}`;
   } else if (inWin.length > 0) {
-    const rows = inWin.map((o) => ({ date: o.order_date, label: o.order_number, value: withFreight ? o.totals.grand : o.totals.sub }));
-    chart = <BarChart buckets={sumBuckets(rows, s, e, (n) => exact.format(n))} label="Total spend over time" currency={cur} />;
-    foot = `${exact.format(rows.reduce((n, r) => n + Math.round(r.value * 100), 0) / 100)} across ${plural(inWin.length, "order")}`;
-    const nf = inWin.filter((o) => o.totals.basis === "unrecorded").length;
+    const rows = inWin.map((r) => ({ date: r.date, label: r.o.order_number, value: r.value, open: r.open }));
+    const total = (key: "value" | "open") => rows.reduce((n, r) => n + Math.round(r[key] * 100), 0) / 100;
+    chart = <>
+      <BarChart buckets={sumBuckets(rows, s, e, (n) => exact.format(n))} label="Order values over time" currency={cur} />
+      <div className="chartkey small muted"><span><i className="paid" />Paid</span><span><i className="unpaid" />Unpaid balance</span></div>
+    </>;
+    foot = `${exact.format(total("value"))} across ${plural(inWin.length, "order")}${total("open") > 0 ? ` · ${exact.format(total("open"))} unpaid` : ""}`;
+    const nf = inWin.filter((r) => r.o.totals.basis === "unrecorded").length;
     if (withFreight && nf) foot += `. ${nf} order${nf === 1 ? " has" : "s have"} no freight recorded, so ${nf === 1 ? "it adds" : "they add"} no freight.`;
   }
-  const note = `Canceled orders are left out.${metric === "spend" ? ` Spend is what was ordered, on the order date, whether or not it has been paid${withFreight ? ", plus each order's express and ocean freight" : ""}.` : ""}${history.total > history.orders.length ? ` Only the newest ${history.orders.length} orders are charted.` : ""}`;
+  const note = `Canceled orders are left out.${metric === "values" ? ` Each order's full value${withFreight ? ", with express and ocean freight," : ""} counts when it went into production; a pending order counts on its first payment, or its order date if nothing is paid.` : ""}${history.total > history.orders.length ? ` Only the newest ${history.orders.length} orders are charted.` : ""}`;
 
   const digits = (supplier.whatsapp ?? "").replace(/\D/g, "");
   const lastOrder = history.orders.map((o) => o.order_date).sort().pop() ?? null;
@@ -273,11 +287,11 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
         <PageSection kind="supplier" id="trends" anchor="trends" heading="Purchase trends" summary={foot || undefined} aside={
           <div className="seg" role="group" aria-label="Chart">
             <Link href={href({ chart: undefined, freight: undefined })} replace scroll={false} className={metric === "units" ? "on" : undefined}>Units purchased</Link>
-            <Link href={href({ chart: "spend" })} replace scroll={false} className={metric === "spend" ? "on" : undefined}>Total spend</Link>
+            <Link href={href({ chart: "values" })} replace scroll={false} className={metric === "values" ? "on" : undefined}>Order values</Link>
           </div>
         }>
           <TrendsChart range={range} rangeHref={(k) => href({ range: k === "12m" ? undefined : k })}
-            freight={metric === "spend" ? { on: withFreight, without: href({ freight: undefined }), with: href({ freight: "1" }) } : undefined}
+            freight={metric === "values" ? { on: withFreight, without: href({ freight: undefined }), with: href({ freight: "1" }) } : undefined}
             chart={chart} foot={foot} empty={`No orders with this supplier ${range === "all" ? "yet" : "in this period"}.`} note={note} />
         </PageSection>
 
