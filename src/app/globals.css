@@ -1176,22 +1176,6 @@ button.pinbtn[aria-pressed="true"]{color:var(--accent)}
 :where(html:not([data-look="classic"])) .tilebtn b{font-size:34px}
 
 /* ---- Row card (decision 191) ---- */
-.rowcards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.rowcard{position:relative;display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.rowcard.linked:hover{border-color:var(--accent)}
-.rc-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-width:0}
-.rc-name{font-weight:600;overflow-wrap:anywhere}
-.rc-link{text-decoration:none;color:var(--accent)}
-.rc-link::after{content:"";position:absolute;inset:0;border-radius:inherit}
-.rc-link:focus-visible{outline:none}.rc-link:focus-visible::after{outline:2px solid var(--accent);outline-offset:2px}
-.rc-main{flex:1;min-width:0}
-.rc-lead{flex:none;display:flex}.rc-lead .thumb,.rc-lead .avatar{width:40px;height:40px}
-.rc-meta{margin-top:2px;min-width:0}
-.rc-meta a{position:relative;z-index:1}
-.rc-action{flex:none;width:116px;display:flex;position:relative;z-index:1}
-.rc-action .btn{width:100%}
-@media(max-width:600px){.rowcard:has(.rc-action){flex-wrap:wrap}.rc-action{order:9;width:100%}.rc-snooze{display:none}}
-.rc-figure{flex:none;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 :where(html:not([data-look="classic"])) .rowcard{border:1px solid var(--line2);border-radius:16px;background:var(--surface);padding:12px 16px}
 :where(html:not([data-look="classic"])) .rowcard.linked:hover{border-color:var(--accent)}
 :where(html:not([data-look="classic"])) .rc-figure{font-family:var(--serif);font-weight:500;font-size:20px}
@@ -1579,19 +1563,7 @@ a.ocard,.kcard{gap:0}
 .card.collapsible.closed .cardhead h3{flex-wrap:nowrap;min-width:0}
 .card.collapsible.closed .cc-hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Arriving soon, product view: each row shows the estimated arrival as a date over the order-card progress line */
-.arrfig{display:flex;flex-direction:column;align-items:stretch;gap:0;width:176px;text-align:left}
-.arrfig .arrdate{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1.15;color:var(--ink)}
-.arrfig .otbar{margin:7px 0 4px}
-.arrfig .otnote{font-size:12px}
-@media(max-width:600px){.arrfig{width:100%}}
 /* In a card too narrow for the name, the date line and the button on one row (two cards side by side), the date line drops under the name */
-@container (max-width:700px){
-  .rowcard:has(.arrfig){flex-wrap:wrap}
-  .rowcard:has(.arrfig) .rc-main{flex:1 1 0}
-  .rowcard:has(.arrfig) .rc-action{order:2}
-  .rowcard:has(.arrfig) .rc-figure{order:3;flex:1 1 100%;text-align:left}
-  .rowcard:has(.arrfig) .arrfig{width:100%}
-}
 /* Supplier cards (decision 247): the order-card rhythm. The contact on top, the supplier's name in serif, total spend as the headline with a line for its share of
    all spend, and a footer with the average cycle time and the default production time. Fixed slots, so every card is the same height. */
 a.scard{gap:0;padding:16px 18px 0}
@@ -1612,25 +1584,18 @@ a.scard{gap:0;padding:16px 18px 0}
 .swa{position:absolute;top:16px;right:16px;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border:1px solid var(--line2);border-radius:999px;font-size:12px;color:var(--accent);background:var(--surface);text-decoration:none;z-index:1}
 .swa:hover{background:var(--sand)}
 .scwrap .stop .chip{margin-left:0}
-/* Snooze on Reorder soon rows (decision 248): a clock icon at the row's right edge. On hover or focus the figure and button slide gently left to
-   make room for it; on touch the row swipes instead. Nothing is reserved while it is hidden, so every row's button sits at the same right edge. */
-.rc-snooze{position:absolute;right:14px;top:50%;margin-top:-16px;width:32px;height:32px;display:flex;justify-content:center;align-items:center}
-.rc-slide{position:relative}
-.rc-snooze{pointer-events:none}.rowcard:hover .rc-snooze,.rowcard:focus-within .rc-snooze{pointer-events:auto}
-.rowcard:has(.rc-snooze) .rc-figure,.rowcard:has(.rc-snooze) .rc-action{transition:transform .22s ease}
-@media(hover:hover){.rowcard:hover:has(.rc-snooze) .rc-figure,.rowcard:hover:has(.rc-snooze) .rc-action,.rowcard:focus-within:has(.rc-snooze) .rc-figure,.rowcard:focus-within:has(.rc-snooze) .rc-action,.rowcard:has(.snz[aria-expanded="true"]) .rc-figure,.rowcard:has(.snz[aria-expanded="true"]) .rc-action{transform:translateX(-44px)}}
+/* Snooze on Reorder soon rows (decision 248): a clock icon before the row's button, shown on hover or focus; on touch the row swipes instead. */
 .snz{box-sizing:border-box;width:32px;height:32px;min-height:0;min-width:0;padding:0;margin:0;border-radius:50%;border:0;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .18s ease,background .12s}
 .snz svg{display:block;flex:none}
-.rowcard:hover .snz,.snz:focus-visible,.snz[aria-expanded="true"]{opacity:1}
+.qvitem:hover .snz,.qvitem:focus-within .snz,.snz:focus-visible,.snz[aria-expanded="true"]{opacity:1}
 .snz:hover,.snz[aria-expanded="true"]{background:var(--sand);color:var(--accent)}
 .snz:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-@media(hover:none){.rc-snooze{display:none}}
 .snoozemenu{min-width:190px}.snoozemenu .smitem .small{font-weight:400}
-.rowcard.rc-swipe{padding:0;overflow:hidden;touch-action:pan-y}
-.rc-slide{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface)}
+.qvlist.fit .qvitem.rc-swipe{position:relative;display:block;height:auto;padding:0;overflow:hidden;touch-action:pan-y}
+.rc-slide{position:relative;display:flex;align-items:center;gap:10px;min-height:66px;padding:0 12px;background:var(--surface)}
+.qvitem.flag .rc-slide{background:#fdf6f4}
 .rc-swact{position:absolute;right:0;top:0;bottom:0;width:104px;border:0;background:var(--sand);color:var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .rc-swact .small{font-weight:400;color:var(--muted)}
-@media(max-width:600px){.rowcard.rc-swipe .rc-slide{flex-wrap:wrap}}
 .toasta{font-size:14px;padding:0 6px;font-weight:600;text-decoration:underline}
 .snzgroup{margin-top:16px}
 .snzgroup>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0}
@@ -1638,9 +1603,7 @@ a.scard{gap:0;padding:16px 18px 0}
 .snzgroup>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 4px 2px 2px}
 .snzgroup[open]>summary::before{transform:rotate(45deg)}
 .snzgroup>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
-.snzgroup>.rowcards{margin-top:8px}
-/* The name column keeps clear of the slide, so the chip never runs over the product name when the row's button moves left (decision 248). */
-@media(hover:hover){.rowcard:has(.rc-snooze) .rc-main{padding-right:44px}}
+.snzgroup>.qvlist{margin-top:8px}
 /* The paperclip sits at the right end of the supplier's row on an order card (decision 249). */
 .osuprow{display:flex;align-items:center;gap:10px;margin-top:6px;min-width:0}
 .osuprow .osup{margin-top:0;flex:1;min-width:0}
@@ -1688,14 +1651,6 @@ a.scard{gap:0;padding:16px 18px 0}
 .card.collapsible.closed .cc-aside{flex:none;white-space:nowrap}
 
 /* Order rows on Home (decision 254): one key figure at the right, a label under it and, where it means something, a thin bar */
-.ofig{display:flex;flex-direction:column;align-items:flex-end;width:132px;text-align:right}
-.ofig-big{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1.15;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
-.ofig-lab{font-family:var(--font);font-weight:400;font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap}
-.ofig-bar{align-self:stretch;height:4px;border-radius:9px;background:var(--sand);margin-top:7px;overflow:hidden}
-.ofig-bar i{display:block;height:100%;border-radius:9px;background:var(--accent)}
-.ofig.bad .ofig-big{color:var(--bad)}.ofig.bad .ofig-bar i{background:var(--bad)}
-.ofig.good .ofig-big{color:var(--accent)}
-@media(max-width:600px){.ofig{width:auto;min-width:96px}}
 
 /* The side pane (decision 257): hero, stat band, sections */
 .sp-hero{display:flex;gap:20px;align-items:flex-start;margin:14px 0 18px;height:150px}
@@ -1780,3 +1735,46 @@ a.scard{gap:0;padding:16px 18px 0}
 :is(.qvtable,.invtable,.qvrows) td.sup,:is(.qvtable,.invtable,.qvrows) td.sup .who>span>b:only-child{font-weight:400}
 /* The one color on a figure (decision 269): stock at or under the safety level is red, in the tables and the side list alike */
 .invtable tr.flag td .stockn,.qvtable tr.flag td.stockcol,.qvlist .qvfig>b.lowstock{color:var(--bad)}
+/* List rows in a Home card (decision 270): the same row and type as the list beside a preview. The list follows its own width, so a card that
+   shares a line shows the summary row and a full-width card adds the columns, with Status in a column of its own. */
+.qvlist.fit{display:block;container-type:inline-size;border:1px solid var(--line2);border-radius:16px;overflow:hidden;background:var(--surface)}
+.qvlist.fit .qvhead{position:static;align-items:center;justify-content:flex-start;gap:10px}
+.qvlist.fit .qvitem{position:relative;height:auto;min-height:66px;cursor:default}
+.qvlist.fit .qvitem.linked{cursor:pointer}
+.qvhname{flex:1;min-width:0}
+.qvhfig,.qvlist.fit .qvfig{flex:none;min-width:96px;text-align:right}
+.qvhstat,.qvlist.fit .qvcol,.qvlist .qvitem .qvlong{display:none}
+.qvlist.fit .qvline>.qvlink{flex:none;max-width:100%}.qvlist.fit .qvline>.qvaside{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.qvslot{flex:none;width:32px;display:flex;justify-content:center;position:relative;z-index:1}
+.qvact{flex:none;width:112px;display:flex;position:relative;z-index:1}
+.qvact .btn{width:100%}
+.qvlink{display:block;min-width:0;text-decoration:none;color:inherit}
+.qvlist.fit .qvlink::after{content:"";position:absolute;inset:0}
+.qvlist.fit .qvtext b,.qvlist.fit .qvtext a:not(.qvlink),.qvlist.fit .qvcol a,.qvlist.fit .qvfig .lbl{position:relative;z-index:1}
+.qvlist .qvitem .qvcol{flex:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font);font-size:13.5px;font-weight:400;line-height:1.4;color:var(--ink)}
+.qvlist .qvitem .qvcol.num{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.qvlist .qvitem .qvcol a{font-family:var(--font);font-size:13.5px}
+.qvlist .qvsub a{color:var(--accent)}
+.qvlist .qvfig>b.lowstock,.qvlist .qvcol.lowstock,.qvlist .qvsub .lowstock{color:var(--bad)}
+.qvchip{display:flex;justify-content:flex-end}
+@container (min-width:760px){
+  .qvlist.fit .qvhead .qvcol,.qvlist .qvitem .qvcol,.qvlist.fit .qvhstat{display:block}
+  .qvlist.fit .qvshort,.qvlist .qvitem .qvshort{display:none}
+  .qvlist .qvitem .qvlong{display:flex}
+  .qvlist.fit .qvfig{flex-direction:row;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+  .qvlist.fit .qvfig>b{min-width:96px;text-align:right}
+  .qvhstat,.qvlist.fit .qvchip{width:104px;flex:none;justify-content:flex-start;text-align:left}
+}
+/* On a phone the button takes its own line under the row */
+@container (max-width:420px){
+  .qvlist.fit .qvitem:not(.rc-swipe),.qvlist.fit .rc-slide{flex-wrap:wrap}
+  .qvlist.fit .qvitem:not(.rc-swipe):has(.qvact),.qvlist.fit .qvitem:has(.qvact) .rc-slide{padding-top:10px;padding-bottom:10px}
+  .qvlist.fit .qvact{width:100%}
+  .qvlist.fit .qvhead .qvact,.qvlist.fit .qvslot{display:none}
+}
+/* In the summary row the snooze clock takes no room until the row is hovered, so the name keeps the space */
+@container (max-width:759px){
+  .qvlist.fit .qvslot{width:0;overflow:hidden;margin-left:-10px}
+  .qvlist.fit .qvitem:hover .qvslot,.qvlist.fit .qvitem:focus-within .qvslot,.qvlist.fit .qvitem:has(.snz[aria-expanded="true"]) .qvslot{width:32px;margin-left:0}
+}
+@container (max-width:420px){.qvlist.fit .qvitem:has(.qvaside) .avatar{display:none}}
