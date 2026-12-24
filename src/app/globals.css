@@ -1844,3 +1844,20 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 /* Record pages: a faint line and more room between sections (decision 273) */
 .ppage .sp-body{gap:0}
 .ppage .sp-sec + .sp-sec{margin-top:28px;border-top:1px solid color-mix(in srgb,var(--line) 50%,transparent);padding-top:24px}
+/* Order page (decision 274): the record page without a picture */
+.ppage.noimg .sp-hero{height:auto}
+.ppage .sp-acts{align-items:center}
+.statuspick select{width:auto;min-height:40px;border:1px solid var(--accent);border-radius:999px;padding:6px 34px 6px 16px;color:var(--accent);font-weight:600;background-color:var(--surface)}
+.ppage .factgrid.ie-kv{align-items:start}
+.ppage .factgrid.ie-kv dt{align-self:auto}
+.ppage .factgrid.ie-kv dd.ie{margin:0 -8px;justify-content:flex-start}
+.ppage .factgrid.ie-kv dd.ie.editing{margin:4px 0 0}
+.ppage .factgrid dd a{overflow-wrap:anywhere}.ppage .factgrid dd.neg,.ppage .factgrid dd.neg span{color:var(--bad)}
+.qvlist.fit.plain .qvchip,.qvlist.fit.plain .qvhstat{display:none}
+.qvlist.fit.menus{overflow:visible}
+.qvlist.fit.menus .qvhead{border-radius:15px 15px 0 0}.qvlist.fit.menus .qvitem:last-child{border-radius:0 0 15px 15px}
+.qvlist.fit.menus .qvact{width:36px;justify-content:flex-end}
+.qvlist.fit.menus .qvitem:has(.moremenu-list:not([hidden])){z-index:5}
+.qvlist.menus .moremenu-list,.doclist .moremenu-list{left:auto;right:0}
+.qvact dialog.formdialog{text-align:left;white-space:normal}.qvact dialog .btn{width:auto}
+@container (max-width:420px){.qvlist.fit.menus .qvitem{flex-wrap:nowrap}.qvlist.fit.menus .qvact{width:36px}}

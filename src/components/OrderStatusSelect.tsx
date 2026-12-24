@@ -28,7 +28,7 @@ export function OrderStatusSelect({ orderId, status, options }: { orderId: strin
   }
 
   return (
-    <label className="field"><span>Status</span>
+    <label className="statuspick"><span className="sr">Status</span>
       <select value={value} disabled={pending} onChange={(e) => choose(e.target.value)} aria-label="Order status">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
