@@ -13,12 +13,12 @@ export function TrendsChart({ range, rangeHref, freight, chart, foot, empty, not
     <div className="chart">
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
         <div className="seg scrollx" role="group" aria-label="Period">
-          {TREND_RANGES.map(([k, v]) => <Link key={k} href={rangeHref(k)} className={range === k ? "on" : undefined}>{v}</Link>)}
+          {TREND_RANGES.map(([k, v]) => <Link key={k} href={rangeHref(k)} replace scroll={false} className={range === k ? "on" : undefined}>{v}</Link>)}
         </div>
         {freight && (
           <div className="seg" role="group" aria-label="Freight">
-            <Link href={freight.without} className={!freight.on ? "on" : undefined}>Without freight</Link>
-            <Link href={freight.with} className={freight.on ? "on" : undefined}>With freight</Link>
+            <Link href={freight.without} replace scroll={false} className={!freight.on ? "on" : undefined}>Without freight</Link>
+            <Link href={freight.with} replace scroll={false} className={freight.on ? "on" : undefined}>With freight</Link>
           </div>
         )}
       </div>

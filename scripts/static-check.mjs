@@ -522,6 +522,13 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/ShowAll\.tsx$|Hover
 }
 for (const f of ['NewOrderForm.tsx', 'PriceBookPicker.tsx']) check(readFileSync(join(root, 'src', 'components', f), 'utf8').includes('<SearchField'), `${f} searches with SearchField, which can be closed`);
 
+// Switching what a graph shows leaves the page where it is (decision 277).
+for (const f of ['components/TrendsChart.tsx', 'app/(app)/catalogue/[id]/page.tsx', 'app/(app)/suppliers/[id]/page.tsx']) {
+  const src = readFileSync(join(root, 'src', f), 'utf8');
+  const toggles = src.match(/<Link[^\n]*href=\{(rangeHref|freight\.|href\()[^\n]*/g) ?? [];
+  check(toggles.length > 0 && toggles.every((l) => l.includes('replace scroll={false}')) && !src.includes('#trends'), `${f}: graph toggles do not move the page`);
+}
+
 for (const f of failures) console.log('FAIL', f);
 console.log(`\n${passes.length} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);

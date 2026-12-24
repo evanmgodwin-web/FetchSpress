@@ -211,3 +211,6 @@ A list that is shortened on purpose (the orders on a supplier page) ends with `S
 
 A box that searches as you type and lists results to tick uses `SearchField` (`src/components/SearchField.tsx`), which adds the close button and Esc.
 
+## Switches that change one part of a page
+
+A segmented switch for a graph (metric, period, freight) updates it in place: `<Link replace scroll={false}>`, with no `#anchor` in the address (decision 277).

@@ -158,7 +158,7 @@ async function ProductPage({ params, searchParams }: {
     const m = { chart: metric === "price" ? "price" : undefined, range: range === "12m" ? undefined : range, freight: withFreight ? "1" : undefined, ...over };
     for (const [k, v] of Object.entries(m)) if (v) q.set(k, v);
     const qs = q.toString();
-    return `/catalogue/${id}${qs ? `?${qs}#trends` : "#trends"}`;
+    return `/catalogue/${id}${qs ? `?${qs}` : ""}`;
   };
 
   let chart: ReactNode = null;
@@ -298,8 +298,8 @@ async function ProductPage({ params, searchParams }: {
 
           <PageSection kind="product" id="trends" anchor="trends" heading="Purchase trends" summary={foot || undefined} aside={
           <div className="seg" role="group" aria-label="Chart">
-            <Link href={href({ chart: undefined })} className={metric === "units" ? "on" : undefined}>Units purchased</Link>
-            <Link href={href({ chart: "price" })} className={metric === "price" ? "on" : undefined}>Unit price</Link>
+            <Link href={href({ chart: undefined })} replace scroll={false} className={metric === "units" ? "on" : undefined}>Units purchased</Link>
+            <Link href={href({ chart: "price" })} replace scroll={false} className={metric === "price" ? "on" : undefined}>Unit price</Link>
           </div>
           }>
             <TrendsChart range={range} rangeHref={(k) => href({ range: k === "12m" ? undefined : k })}
