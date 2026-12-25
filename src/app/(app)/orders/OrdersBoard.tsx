@@ -28,7 +28,7 @@ export async function OrdersBoardData({ supabase, workspace, today }: { supabase
   const thumbs = await loadOrderThumbs(supabase, workspace.id, shown.map((o) => o.id));
 
   const transit = transitTimes(await loadShippingSettings(supabase, workspace.id), (history.data ?? []) as CycleSource[]);
-  await addTypedDates(supabase, workspace.id, columns.flatMap((c) => c.orders));
+  await addTypedDates(supabase, workspace.id, shown);
   const pace = (o: OrderFinance) => orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? null, transit.get(o.supplier_id) ?? null);
 
   const toCard = (o: OrderFinance): BoardOrder => ({
