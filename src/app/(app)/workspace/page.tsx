@@ -1,3 +1,4 @@
+import { FeatureSwitch } from "@/components/FeatureSwitch";
 import { LookToggle } from "@/components/LookToggle";
 import { headers } from "next/headers";
 import { Chip } from "@/components/Chip";
@@ -6,6 +7,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { DisconnectShopifyButton, ShopifyConnectForm } from "@/components/ShopifyConnect";
 import { fmtDate } from "@/lib/format";
 import { requireWorkspace } from "@/lib/workspace";
+import { FEATURES, type FeatureKey } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +28,10 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   // Who is connected is visible to every member; the access token is never readable by the browser (decision 148).
   const shopifyRes = await supabase.from("shopify_connections").select("shop_domain, connected_at").eq("workspace_id", workspace.id).maybeSingle();
   const shopify = (shopifyRes.error ? null : shopifyRes.data) as { shop_domain: string; connected_at: string } | null;
+
+  // Only a platform admin gets any rows here (decision 292), so no one else sees the section.
+  const switchRes = await supabase.rpc("feature_switches", { p_workspace_id: workspace.id });
+  const switches = ((switchRes.error ? [] : (switchRes.data ?? [])) as { key: string; on_here: boolean; on_for_all: boolean }[]).filter((s) => s.key in FEATURES);
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
@@ -57,6 +63,27 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
               <p className="muted small">Currency is locked after creation in Phase 1. The time zone decides what &ldquo;today&rdquo; means for due dates and cycle times.</p>
             </ActionForm>
           </section>
+
+          {switches.length > 0 && (
+            <section className="card">
+              <header><h3>Feature switches</h3><span className="muted small">Only you can see this</span></header>
+              <ul className="doclist">
+                {switches.map((s) => (
+                  <li key={s.key} style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 8 }}>
+                    <span className="dname">
+                      <b>{FEATURES[s.key as FeatureKey].name}</b>
+                      <span className="small muted" style={{ display: "block" }}>{FEATURES[s.key as FeatureKey].about}</span>
+                    </span>
+                    <span className="row" style={{ gap: 20, flexWrap: "wrap" }}>
+                      <FeatureSwitch featureKey={s.key} scope="workspace" label="My workspace" on={s.on_here} />
+                      <FeatureSwitch featureKey={s.key} scope="all" label="Everyone" on={s.on_for_all} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted small">A workspace has a feature when either switch is on. Turning it off hides it; anything already saved is kept.</p>
+            </section>
+          )}
 
           <section className="card">
             <header><h3>Appearance</h3></header>

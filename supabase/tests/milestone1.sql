@@ -96,9 +96,9 @@ select tap.ok(not exists (
   'row level security is enabled on every public table');
 select tap.ok(not exists (
   select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-   where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'workspaces'
+   where n.nspname = 'public' and c.relkind = 'r' and c.relname not in ('workspaces', 'platform_admins', 'feature_flags') -- the last two belong to the app (decision 292)
      and not exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'workspace_id' and not a.attisdropped)),
-  'every public table except workspaces carries workspace_id');
+  'every public table except workspaces and the app''s own carries workspace_id');
 select tap.ok(not exists (select 1 from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public'),
   'anon holds no privileges on public tables');
 select tap.ok((select not public from storage.buckets where id = 'workspace-files'), 'workspace-files bucket exists and is private');
@@ -1424,6 +1424,27 @@ select tap.login('33333333-3333-4333-8333-333333333333');
 select tap.count_is($q$select 1 from public.channel_listing_totals$q$, 0, 'another workspace sees no listings');
 select tap.count_is($q$select 1 from public.channel_sales$q$, 0, 'another workspace sees no sales');
 select tap.throws($q$select public.import_channel_sales(current_setting('tap.ws_a')::uuid, 'etsy', '[]'::jsonb)$q$, '42501', 'another workspace cannot import into this one');
+select tap.logout();
+
+-- ---- feature switches (decision 292) ----
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok(not public.feature_enabled(current_setting('tap.ws_a')::uuid, 'sales'), 'a feature is off until switched on');
+select tap.throws($q$select public.set_feature(current_setting('tap.ws_a')::uuid, 'sales', false, true)$q$, '42501', 'an owner who is not a platform admin cannot switch features');
+select tap.throws($q$insert into public.platform_admins values (auth.uid())$q$, '42501', 'no one can make themselves a platform admin');
+select tap.count_is($q$select 1 from public.feature_switches(current_setting('tap.ws_a')::uuid)$q$, 0, 'the switches are not listed to others');
+select tap.logout();
+insert into public.platform_admins values ('11111111-1111-4111-8111-111111111111');
+select tap.login('11111111-1111-4111-8111-111111111111');
+select public.set_feature(current_setting('tap.ws_a')::uuid, 'sales', false, true);
+select tap.ok(public.feature_enabled(current_setting('tap.ws_a')::uuid, 'sales'), 'an admin can switch a feature on for their workspace');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.ok(not public.feature_enabled(current_setting('tap.ws_a')::uuid, 'sales'), 'another workspace is told nothing about this one');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select public.set_feature(current_setting('tap.ws_a')::uuid, 'sales', false, false);
+select public.set_feature(current_setting('tap.ws_a')::uuid, 'sales', true, true);
+select tap.ok(public.feature_enabled(current_setting('tap.ws_a')::uuid, 'sales'), 'on for everyone covers a workspace without its own switch');
 select tap.logout();
 
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'

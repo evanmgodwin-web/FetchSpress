@@ -106,3 +106,13 @@ export async function disconnectShopify(): Promise<void> {
   revalidatePath(HERE);
   return done("Shopify disconnected.");
 }
+
+/** Turns a feature on or off for this workspace or for everyone (decision 292). The database checks for a platform admin. */
+export async function setFeature(formData: FormData): Promise<void> {
+  const key = text(formData, "key");
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.rpc("set_feature", { p_workspace_id: workspace.id, p_key: key, p_everyone: text(formData, "scope") === "all", p_on: text(formData, "on") === "1" });
+  if (error) return failTo(HERE, explain(error, "The feature switch"));
+  revalidatePath("/", "layout");
+  return done("Saved.");
+}

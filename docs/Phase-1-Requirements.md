@@ -556,3 +556,5 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 290. (Dec 24 2026) Faster listing matching. The Sales list can be searched; listings can be ticked (or all that a search shows) and assigned, ignored or unlinked together. After a manual match, listings that look like it are offered in one step, doubtful ones unticked. A bar shows how much of sales revenue is matched. Nothing changes the save rule in decision 286.
 
 291. (Dec 24 2026) Pieces per sale is set before a link is confirmed, starting from the listing's wording ("Set of 5", "3x", "6 cases"). Choosing a product for a listing searches like the product lists do.
+
+292. (Dec 24 2026) Feature switches. DATABASE CHANGE. A platform admin (added by hand in the database) can turn a feature on for their workspace or for every workspace, from the Workspace page. Off is the default. Sales is the first: when off, the Sales view is hidden and its actions refuse; saved data is kept. Later sales features (product page, reports) sit behind the same switch.

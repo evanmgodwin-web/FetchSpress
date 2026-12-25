@@ -15,6 +15,7 @@ import { DataTable } from "@/components/DataTable";
 import { StatTile, StatTiles } from "@/components/StatTile";
 import { WorkingCapitalTab } from "./WorkingCapital";
 import { SalesTab } from "./SalesTab";
+import { featureOn } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,8 @@ const METHOD: Record<string, string> = { express: "Express", ocean_freight: "Oce
 
 async function FinancesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const tab = sp.tab === "history" ? "history" : sp.tab === "payments" ? "payments" : sp.tab === "capital" ? "capital" : sp.tab === "sales" ? "sales" : "projection";
+  const salesOn = await featureOn("sales");
+  const tab = sp.tab === "history" ? "history" : sp.tab === "payments" ? "payments" : sp.tab === "capital" ? "capital" : sp.tab === "sales" && salesOn ? "sales" : "projection";
   const group = sp.group === "month" ? "month" : "week";
   const { supabase, workspace } = await requireWorkspace();
   const cur = workspace.currency;
@@ -48,7 +50,7 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
         <Link href="/finances?tab=history" className={`chip${tab === "history" ? " on" : ""}`}>History</Link>
         <Link href="/finances?tab=payments" className={`chip${tab === "payments" ? " on" : ""}`}>Payments</Link>
         <Link href="/finances?tab=capital" className={`chip${tab === "capital" ? " on" : ""}`}>Working capital</Link>
-        <Link href="/finances?tab=sales" className={`chip${tab === "sales" ? " on" : ""}`}>Sales</Link>
+        {salesOn && <Link href="/finances?tab=sales" className={`chip${tab === "sales" ? " on" : ""}`}>Sales</Link>}
       </div>
     </>
   );

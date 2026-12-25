@@ -7,11 +7,15 @@ import { allRows } from "@/lib/pagedProducts";
 import { listingKey, type Choice } from "@/lib/salesDraft";
 import { friendlyDbError } from "@/lib/forms";
 import { requireWorkspace } from "@/lib/workspace";
+import { featureOn } from "@/lib/features";
+
+const OFF = "Sales is not switched on for this workspace.";
 
 export type ImportSalesResult = { ok: true; added: number; updated: number; matched: number } | { ok: false; error: string };
 
 /** One batch of an Etsy sales file (decision 284). The database checks membership and every value again. */
 export async function importSales(rows: SaleRow[]): Promise<ImportSalesResult> {
+  if (!(await featureOn("sales"))) return { ok: false, error: OFF };
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > 1000) return { ok: false, error: "Nothing to import." };
   const { supabase, workspace } = await requireWorkspace();
   const { data, error } = await supabase.rpc("import_channel_sales", { p_workspace_id: workspace.id, p_channel: "etsy", p_rows: rows });
@@ -29,6 +33,7 @@ export async function setListing(id: string, change: Change): Promise<{ ok: bool
 
 /** The same change for several listings at once (decision 290). */
 export async function setListings(ids: string[], change: Change): Promise<{ ok: boolean; error?: string }> {
+  if (!(await featureOn("sales"))) return { ok: false, error: OFF };
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 1000 || ids.some((id) => !UUID_RE.test(id)) || (change.productId && !UUID_RE.test(change.productId))) return { ok: false, error: "That listing could not be found." };
   const set: Record<string, unknown> = {};
   if (change.productId !== undefined) Object.assign(set, { product_id: change.productId, matched_by: "you", ignored: false });
@@ -52,6 +57,7 @@ export async function setListings(ids: string[], change: Change): Promise<{ ok: 
 
 /** Writes what a person chose for listings while their file was unsaved (decision 286), once its sales are in. */
 export async function saveChoices(choices: (Choice & { key: string })[]): Promise<{ ok: boolean; error?: string }> {
+  if (!(await featureOn("sales"))) return { ok: false, error: OFF };
   if (!Array.isArray(choices) || choices.length > 1000 || choices.some((c) => c.product_id && !UUID_RE.test(c.product_id))) return { ok: false, error: "Those choices could not be saved." };
   const { supabase, workspace } = await requireWorkspace();
   const listings = await allRows<{ id: string; listing_id: string; variation: string; channel: string }>(supabase, "channel_listings", workspace.id, "id, listing_id, variation, channel");
@@ -74,6 +80,7 @@ export async function saveChoices(choices: (Choice & { key: string })[]): Promis
 
 /** The product lists' own fuzzy search (spelling slips, categories, barcodes), for choosing what a listing sells. */
 export async function searchSaleProducts(query: string): Promise<string[]> {
+  if (!(await featureOn("sales"))) return [];
   const q = String(query ?? "").trim().slice(0, 100);
   if (!q) return [];
   const { supabase, workspace } = await requireWorkspace();
