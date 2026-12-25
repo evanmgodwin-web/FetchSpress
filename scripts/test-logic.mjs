@@ -95,8 +95,9 @@ const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL"
   eq(at(typedLate, t12, "2026-12-20").arrival, "2027-01-17", "late: a typed date gains only the delay after it was typed");
   eq(at({ arrival_set_on: "2027-01-15", arrival_typed_on: "2026-12-02", production_done_on: "2026-12-05" }, t12, "2026-12-08").arrival, "2027-01-12", "early: a typed date moves earlier");
   const gone = at({ status: "shipped", production_done_on: "2026-12-08" }, t12, "2026-12-23");
-  eq([gone.arrival, gone.overdue, ob.arrivalShift(gone, "2026-12-08", (x) => x).label], ["2026-12-23", 3, "3 days late"], "late: a shipped order's arrival moves with today");
-  eq(at({ production_done_on: "2026-12-08" }, t12, "2026-12-23").arrival, "2026-12-23", "late: ready and waiting moves too");
+  eq([gone.arrival, gone.overdue, ob.arrivalShift(gone, "2026-12-08", (x) => x).label], ["2026-12-20", 3, "3 days late"], "late: a shipped order keeps its arrival date and shows how late");
+  const readyLate = at({ production_done_on: "2026-12-11" }, t12, "2026-12-28");
+  eq([readyLate.arrival, ob.arrivalShift(readyLate, "2026-12-08", (x) => x).label], ["2026-12-23", "5 days late"], "late: counted from the arrival date shown");
   eq(ob.balanceDueOn(o, "2026-12-18"), "2026-12-18", "balance: a late order is due today");
   eq(ob.balanceDueOn(o, "2026-12-05"), "2026-12-08", "balance: otherwise on the estimated ship date");
   eq(ob.balanceDueOn({ ...o, production_done_on: "2026-12-05" }, "2026-12-18"), "2026-12-05", "balance: on the ready date once there is one");

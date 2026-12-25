@@ -75,7 +75,7 @@ export type Pace = {
   readyOn: string | null;
   /** The arrival first estimated, before any delay: what progress is judged against (decision 298). */
   originalArrival: string | null;
-  /** Days a shipped (or ready) order is past its expected arrival; its arrival has moved to today. */
+  /** Days an undelivered order is past its estimated arrival. */
   overdue: number;
   /** Days past the estimated ship date for an order that is still not ready. */
   waiting: number;
@@ -126,11 +126,8 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null, 
       basis = transit.basis; sample = transit.orders;
       if (ends && (ready || late)) shift = delay || null;
     }
-    // On its way (shipped, or ready and waiting) and past the date: it is expected today at the earliest.
-    if (arrival && (ready || o.status === "shipped") && arrival < today) {
-      overdue = daysBetween(arrival, today);
-      arrival = today;
-    }
+    // Past the date and not delivered: the estimate stays where it was, and the order shows as late.
+    if (arrival && arrival < today) overdue = daysBetween(arrival, today);
     if (originalArrival) expected = Math.max(0, daysBetween(start, originalArrival));
   }
   if (o.delivered_on) {
@@ -170,23 +167,23 @@ export const basisNote = (p: Pace): string =>
 
 export type ArrivalShift = { days: number; label: string; tip: string };
 
-/** "2 days early" beside an estimated arrival, with the reason (decisions 296 and 298). Null when the estimate has not moved. */
+/**
+ * "2 days early" beside an estimated arrival, with the reason (decisions 296 and 298). Once the estimate itself has passed, it
+ * says how many days past it the order is. Null when the estimate has not moved or passed.
+ */
 export function arrivalShift(p: Pace, estimatedShip: string | null, fmt: (iso: string) => string): ArrivalShift | null {
-  const moved = (p.shift ?? 0) + p.overdue;
-  if (!moved || !p.arrival || !p.originalArrival) return null;
-  const n = Math.abs(moved);
+  const moved = p.shift ?? 0;
+  const days = p.overdue || moved;
+  if (!days || !p.arrival || !p.originalArrival) return null;
+  const n = Math.abs(days);
   const why: string[] = [];
-  if (p.shift && estimatedShip) {
-    const s = Math.abs(p.shift);
-    if (p.readyOn) why.push(`Ready to ship ${fmt(p.readyOn)}, ${p.shift < 0 ? "before" : "after"} the estimated ship date of ${fmt(estimatedShip)}.`);
-    else why.push(`Not ready yet, ${d(p.waiting || s)} past the estimated ship date of ${fmt(estimatedShip)}.`);
+  if (p.overdue) why.push(`Not delivered yet, ${d(p.overdue)} past the estimated arrival of ${fmt(p.arrival)}.`);
+  if (moved && estimatedShip) {
+    if (p.readyOn) why.push(`Ready to ship ${fmt(p.readyOn)}, ${moved < 0 ? "before" : "after"} the estimated ship date of ${fmt(estimatedShip)}.`);
+    else why.push(`Not ready yet, ${d(p.waiting || Math.abs(moved))} past the estimated ship date of ${fmt(estimatedShip)}.`);
   }
-  if (p.overdue) why.push(`Not delivered yet, ${d(p.overdue)} past the expected arrival.`);
-  return {
-    days: moved,
-    label: `${d(n)} ${moved < 0 ? "early" : "late"}`,
-    tip: `${why.join(" ")} Estimated arrival moved from ${fmt(p.originalArrival)} to ${fmt(p.arrival)}.`.trim(),
-  };
+  if (moved) why.push(`Estimated arrival moved from ${fmt(p.originalArrival)} to ${fmt(p.arrival)}.`);
+  return { days, label: `${d(n)} ${days < 0 ? "early" : "late"}`, tip: why.join(" ") };
 }
 
 /**
