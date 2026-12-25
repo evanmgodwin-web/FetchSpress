@@ -32,7 +32,7 @@ export async function OrdersBoardData({ supabase, workspace, today }: { supabase
     trackingUrl: o.tracking_url, docs: (o.documents ?? []).length, grand: o.totals.grand, paid: o.totals.paid, net: o.totals.net,
     freightUnrecorded: o.totals.basis === "unrecorded", items: o.items ?? [], thumbs: thumbs.get(o.id) ?? null,
     pace: orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace),
-    hay: searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status as OrderStatus], o.order_date, o.product_text),
+    hay: searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status as OrderStatus], o.order_date, o.product_text, o.supplier_invoice_number),
   });
   const col = (key: string, label: string, list: OrderFinance[], extra?: Partial<BoardColumn>): BoardColumn => ({
     key, label, orders: sortForColumn(key, list.map(toCard)), ...extra,
@@ -53,7 +53,7 @@ export async function OrdersGanttView(props: Parameters<typeof OrdersBoardData>[
   return (
     <>
       <SearchRow>
-        <LiveSearch initial={props.query ?? ""} placeholder="Search order, supplier, product or status" label="Search orders" emptyText="No orders match" />
+        <LiveSearch initial={props.query ?? ""} placeholder="Search order, invoice, supplier, product or status" label="Search orders" emptyText="No orders match" />
       </SearchRow>
       {orders.length === 0 ? <div className="empty">No orders yet. Use New order to create your first one.</div> : <OrderGantt orders={orders} currency={currency} today={props.today} query={props.query ?? ""} />}
       <div className="empty" data-live-empty data-hide />
@@ -68,7 +68,7 @@ export async function OrdersBoardView(props: Parameters<typeof OrdersBoardData>[
   return (
     <>
       <SearchRow>
-        <LiveSearch initial={props.query ?? ""} placeholder="Search order, supplier, product or status" label="Search orders" emptyText="No orders match" />
+        <LiveSearch initial={props.query ?? ""} placeholder="Search order, invoice, supplier, product or status" label="Search orders" emptyText="No orders match" />
       </SearchRow>
       {total === 0 ? <div className="empty">No orders yet. Use New order to create your first one.</div> : <OrderBoard columns={columns} currency={currency} query={props.query ?? ""} />}
       <div className="empty" data-live-empty data-hide />

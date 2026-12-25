@@ -132,7 +132,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   ] as const).map(([value, label, group, short, sel]) => ({ value, label, group, short, href: pagingHref("/orders", { ...keep, ...sortParams(sel as SortSel) }, 1, pageSize) }));
   const sortValue = sort ? `${sort.key}:${sort.dir}` : "";
   const th = (label: React.ReactNode, col: string, className?: string) => <SortTh label={label} col={col} sel={sort} className={className} href={sortHref("/orders", keep, sort, col, pageSize)} />;
-  const hay = (o: OrderFinance) => searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status], o.order_date, o.product_text);
+  const hay = (o: OrderFinance) => searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status], o.order_date, o.product_text, o.supplier_invoice_number);
 
   return (
     <div className="listpage">
@@ -147,7 +147,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
         </div>
       </div>
       <SearchRow>
-        <LiveSearch initial={search} server placeholder="Search order, supplier, product or status" label="Search orders" emptyText="No orders match" />
+        <LiveSearch initial={search} server placeholder="Search order, invoice, supplier, product or status" label="Search orders" emptyText="No orders match" />
         <SortSelect className="statusbtn" label="Status" menuLabel="Filter by status" value={status} choices={filters.map(([key, label]) => ({ value: key, label: `${label} ${count(key)}`, short: `${label} (${count(key)})`, href: q({ status: key === "all" ? undefined : key }) }))} />
         <SortSelect choices={sortChoices} value={sortValue} />
         <PageInfo base="/orders" params={{ ...keep, ...sortParams(sort) }} page={pageNo} pageSize={pageSize} total={total} noun="orders" />
