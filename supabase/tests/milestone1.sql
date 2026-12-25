@@ -1447,5 +1447,19 @@ select public.set_feature(current_setting('tap.ws_a')::uuid, 'sales', true, true
 select tap.ok(public.feature_enabled(current_setting('tap.ws_a')::uuid, 'sales'), 'on for everyone covers a workspace without its own switch');
 select tap.logout();
 
+-- ---- delete an order (decision 294) ----
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.throws($q$select public.delete_order(current_setting('tap.a_order')::uuid)$q$, 'P0002', 'another workspace cannot delete the order');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select public.delete_order(current_setting('tap.a_order')::uuid);
+select tap.count_is($q$select 1 from public.orders where id = current_setting('tap.a_order')::uuid$q$, 0, 'a deleted order is no longer listed');
+select tap.count_is($q$select 1 from public.orders_list where id = current_setting('tap.a_order')::uuid$q$, 0, 'nor in the sorted list');
+select tap.count_is($q$select 1 from public.order_lines where order_id = current_setting('tap.a_order')::uuid$q$, 0, 'its lines are hidden');
+select tap.count_is($q$select 1 from public.payments where order_id = current_setting('tap.a_order')::uuid$q$, 0, 'its payments are hidden');
+select tap.count_is($q$select 1 from public.files where order_id = current_setting('tap.a_order')::uuid$q$, 0, 'its files are hidden');
+select tap.logout();
+select tap.ok((select deleted_at is not null from public.orders where id = current_setting('tap.a_order')::uuid), 'the order is kept, marked deleted');
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;

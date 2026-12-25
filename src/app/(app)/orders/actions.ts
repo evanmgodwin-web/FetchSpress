@@ -32,6 +32,35 @@ export async function changeOrderStatus(id: string, status: string): Promise<{ o
   return { ok: true };
 }
 
+/** Saves a tracking link from the Orders list menu, and marks the order shipped when asked (decision 294). */
+export async function saveOrderTracking(id: string, url: string, markShipped: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!UUID_RE.test(String(id))) return { ok: false, error: "That order could not be found." };
+  const link = String(url ?? "").trim();
+  if (!/^https?:\/\/\S+$/i.test(link)) return { ok: false, error: "Enter a full web link starting with http:// or https://." };
+  const { supabase, workspace } = await requireWorkspace();
+  const order = await supabase.from("orders").select("status").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  if (order.error || !order.data) return { ok: false, error: "That order could not be found." };
+  const status = order.data.status as string;
+  if (status === "delivered" || status === "canceled") return { ok: false, error: "Tracking cannot be added to a delivered or canceled order." };
+  const ship = markShipped && (status === "pending" || status === "in_production");
+  const { error } = await supabase.from("orders").update(ship ? { tracking_url: link, status: "shipped" } : { tracking_url: link }).eq("id", id);
+  if (error) return { ok: false, error: friendlyDbError(error, "This order") };
+  revalidateOrder(id);
+  if (ship) queueCapitalRefresh(supabase, workspace, "order_status");
+  return { ok: true };
+}
+
+/** Deletes an order (decision 294): the database hides it, with its payments and files, everywhere. */
+export async function deleteOrder(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!UUID_RE.test(String(id))) return { ok: false, error: "That order could not be found." };
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.rpc("delete_order", { p_order_id: id });
+  if (error) return { ok: false, error: error.code === "PGRST202" ? "Deleting orders needs the latest database update first." : friendlyDbError(error, "This order") };
+  revalidateOrder(id);
+  queueCapitalRefresh(supabase, workspace, "order_status");
+  return { ok: true };
+}
+
 export async function setTracking(formData: FormData) {
   const id = orderId(formData);
   const raw = String(formData.get("tracking_url") ?? "").trim();

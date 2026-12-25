@@ -82,6 +82,7 @@ for (const t of tables) {
   if (noPolicyOk.has(t)) { check(policies.length === 0, `public.${t} has no client policies (server-only)`); continue; }
   check(policies.length > 0, `public.${t} has at least one policy`);
   for (const p of policies) {
+    if (/as restrictive/i.test(p)) continue; // a restrictive policy can only take rows away from what the member policies allow (decision 294)
     const scoped = /member_workspace_ids\(\)|owner_workspace_ids\(\)/.test(p);
     check(scoped, `public.${t}: every policy is scoped to member/owner workspace ids`);
   }
