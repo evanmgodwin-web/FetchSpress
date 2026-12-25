@@ -167,6 +167,9 @@ eq(tr.valueBuckets([{date:"2026-12-10",value:1000,open:400,label:"PO-1"}],Date.U
   const doubt=ls.similarListings(item("a","SP stand retro gamer"),[item("e","Color stand retro gamer")],prods[0],prods.map((p)=>p.name),lm.matcher(prods));
   eq(doubt.map((o)=>o.ticked),[false],"look-alikes: one that may be another product starts unticked"); }
 
+{ const sd = await import(pathToFileURL(path.join(tmp,"salesDraft.mjs")).href);
+  eq([["Set of 5 N64 Box",""],["Case","Configuration:3 cases, 3 bases"],["Set of 3x Cases","Configuration:6 cases, 0 bases"],["ClearStand 6GB 6 Cartridge",""],["Game Case","Set:Set of 1 Case"],["3DS XL Case",""]].map(([t,v])=>sd.guessPieces(t,v)),[5,3,6,1,1,1],"pieces per sale: read from a set or the chosen option, never from a model name"); }
+
 // Supabase settings: bad values give a plain-words reason instead of a crash
 const setEnv=(u,k)=>{process.env.NEXT_PUBLIC_SUPABASE_URL=u;process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY=k;delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY};
 const KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc.def";

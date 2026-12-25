@@ -46,3 +46,17 @@ export function applyChange(l: Listing, c: ListingChange): Choice {
   if (c.pieces !== undefined && Number.isInteger(c.pieces) && c.pieces >= 1 && c.pieces <= 1000) next.pieces_per_sale = c.pieces;
   return next;
 }
+
+/**
+ * How many pieces one sale of a listing looks to be, from its wording ("Set of 5", "3x", or an option such as "6 cases").
+ * Only a starting value: it is shown to the person before they confirm a link (decision 290).
+ */
+export function guessPieces(title: string, variation: string): number {
+  const read = (text: string, more: boolean) => {
+    const m = /\bset of (\d+)\b|\b(\d+)[- ]pack\b|\bpack of (\d+)\b|\b(\d+)x(?![a-z0-9])/i.exec(text) ?? (more ? /\b(\d+) cases?\b/i.exec(text) : null);
+    const n = Number(m?.slice(1).find(Boolean) ?? 0);
+    return n >= 1 && n <= 1000 ? n : 0;
+  };
+  // The option the buyer chose says more than the listing's title.
+  return read(variation, true) || read(title, false) || 1;
+}

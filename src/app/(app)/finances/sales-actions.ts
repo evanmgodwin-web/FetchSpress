@@ -71,3 +71,12 @@ export async function saveChoices(choices: (Choice & { key: string })[]): Promis
   revalidatePath("/finances");
   return { ok: true };
 }
+
+/** The product lists' own fuzzy search (spelling slips, categories, barcodes), for choosing what a listing sells. */
+export async function searchSaleProducts(query: string): Promise<string[]> {
+  const q = String(query ?? "").trim().slice(0, 100);
+  if (!q) return [];
+  const { supabase, workspace } = await requireWorkspace();
+  const { data } = await supabase.rpc("search_products", { p_workspace: workspace.id, p_query: q, p_limit: 100, p_offset: 0, p_archived: "active" });
+  return ((data ?? []) as { id: string }[]).map((r) => r.id);
+}

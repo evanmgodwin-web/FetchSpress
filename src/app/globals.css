@@ -1959,3 +1959,5 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 @media(max-width:860px){.mbulk{bottom:calc(76px + env(safe-area-inset-bottom,0px))}.mbulkpick{flex-basis:100%;max-width:none}}
 @media(max-width:620px){.msug{flex-basis:100%}.msimrow>b{font-size:13px}}
 .msimtop>span{min-width:0}.msimtop .linkbtn{flex:none;white-space:nowrap}
+.msimrow{cursor:default}.msimrow .mpieces{margin-top:6px}.mbulk .mpieces input{width:76px}
+.msimrow{cursor:default}.msimrow .mpieces{margin-top:6px}.mbulk .mpieces input{width:76px}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Chip } from "@/components/Chip";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FileDrop } from "@/components/FileDrop";
@@ -12,18 +12,23 @@ import { ShowAll } from "@/components/ShowAll";
 import { UnsavedGuard } from "@/components/UnsavedGuard";
 import { readEtsySales, type SaleRow } from "@/lib/etsySales";
 import { money } from "@/lib/format";
+import { matchesSearch, searchText } from "@/lib/liveSearch";
 import { matcher, type MatchProduct, type Recommendation } from "@/lib/listingMatch";
 import { similarListings, type Similar } from "@/lib/listingSimilar";
-import { applyChange, draftListings, listingKey, mergeRows, type Choice, type Listing, type ListingChange } from "@/lib/salesDraft";
-import { importSales, saveChoices, setListing, setListings } from "./sales-actions";
+import { applyChange, draftListings, guessPieces, listingKey, mergeRows, type Choice, type Listing, type ListingChange } from "@/lib/salesDraft";
+import { importSales, saveChoices, searchSaleProducts, setListing, setListings } from "./sales-actions";
 
 export type { Listing };
 export type PickProduct = MatchProduct & { archived: boolean };
 
 const PREVIEW = 25;
+const HITS = 100;
+/** The pieces a link starts with: what was set before, else what the listing's wording suggests. */
+const startPieces = (l: Listing) => (l.pieces_per_sale > 1 ? l.pieces_per_sale : guessPieces(l.title, l.variation));
+const whole = (v: string) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : null; };
 const BATCH = 500;
 type View = "review" | "linked" | "ignored";
-type Prompt = { source: Listing; before: Choice; product: PickProduct; at: number; items: Similar<Listing>[]; ticked: Set<string> };
+type Prompt = { source: Listing; before: Choice; product: PickProduct; at: number; items: Similar<Listing>[]; ticked: Set<string>; pieces: Record<string, string> };
 const viewOf = (l: Listing): View => (l.ignored ? "ignored" : l.product_id ? "linked" : "review");
 
 export function SalesMatcher({ listings: saved, products, currency }: { listings: Listing[]; products: PickProduct[]; currency: string }) {
@@ -41,8 +46,9 @@ export function SalesMatcher({ listings: saved, products, currency }: { listings
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [target, setTarget] = useState<PickProduct | null>(null);
   const [working, setWorking] = useState(false);
+  const [bulkPieces, setBulkPieces] = useState("");
   const [prompt, setPrompt] = useState<Prompt | null>(null);
-  const reset = () => { setAll(false); setPicked(new Set()); setTarget(null); setPrompt(null); };
+  const reset = () => { setAll(false); setPicked(new Set()); setTarget(null); setBulkPieces(""); setPrompt(null); };
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const suggest = useMemo(() => matcher(products.filter((p) => !p.archived)), [products]);
@@ -103,8 +109,15 @@ export function SalesMatcher({ listings: saved, products, currency }: { listings
     }
   }
 
+  const done = () => { setPicked(new Set()); setTarget(null); setBulkPieces(""); setPrompt(null); };
+
   async function bulk(c: ListingChange) {
-    if (await changeMany(selected, c)) { setPicked(new Set()); setTarget(null); setPrompt(null); }
+    if (await changeMany(selected, c)) done();
+  }
+
+  /** An empty pieces field leaves each listing at what its own wording says. */
+  async function bulkAssign() {
+    if (target && (await link(selected, target.id, (l) => whole(bulkPieces) ?? startPieces(l)))) done();
   }
 
   /** A change from one row; a manual match then offers the listings that look like it. */
@@ -116,7 +129,7 @@ export function SalesMatcher({ listings: saved, products, currency }: { listings
     if (!product || view !== "review") { setPrompt(null); return null; }
     const others = listings.filter((o) => listingKey(o) !== listingKey(l) && viewOf(o) === "review" && o.matched_by !== "you");
     const items = similarListings(l, others, product, products.filter((p) => !p.archived).map((p) => p.name), suggest);
-    setPrompt(items.length ? { source: l, before, product, at, items, ticked: new Set(items.filter((i) => i.ticked).map((i) => listingKey(i.listing))) } : null);
+    setPrompt(items.length ? { source: l, before, product, at, items, ticked: new Set(items.filter((i) => i.ticked).map((i) => listingKey(i.listing))), pieces: Object.fromEntries(items.map((i) => [listingKey(i.listing), String(startPieces(i.listing))])) } : null);
     return null;
   }
 
@@ -137,20 +150,22 @@ export function SalesMatcher({ listings: saved, products, currency }: { listings
   async function matchSimilar() {
     if (!prompt) return;
     const list = prompt.items.map((i) => i.listing).filter((l) => prompt.ticked.has(listingKey(l)));
-    if (await changeMany(list, { productId: prompt.product.id })) setPrompt(null);
+    const { pieces, product } = prompt;
+    if (await link(list, product.id, (l) => whole(pieces[listingKey(l)]) ?? startPieces(l))) setPrompt(null);
+  }
+
+  /** Links listings to one product, each with its own pieces per sale (one request for each different number). */
+  async function link(list: Listing[], productId: string, pieces: (l: Listing) => number): Promise<boolean> {
+    const groups = new Map<number, Listing[]>();
+    for (const l of list) groups.set(pieces(l), [...(groups.get(pieces(l)) ?? []), l]);
+    for (const [count, group] of groups) if (!(await changeMany(group, { productId, pieces: count }))) return false;
+    return true;
   }
 
   async function acceptSure() {
-    setMessage(null);
-    if (draft) {
-      const picked = Object.fromEntries(sure.map((s) => [listingKey(s.listing), applyChange(s.listing, { productId: s.productId })]));
-      setDraft((d) => d && { ...d, choices: { ...d.choices, ...picked } });
-      return;
-    }
-    for (const s of sure) {
-      const error = await change(s.listing, { productId: s.productId });
-      if (error) return setMessage({ text: error, bad: true });
-    }
+    const groups = new Map<string, Listing[]>();
+    for (const s of sure) groups.set(s.productId, [...(groups.get(s.productId) ?? []), s.listing]);
+    for (const [productId, group] of groups) if (!(await link(group, productId, startPieces))) return;
   }
 
   async function upload(files: File[]) {
@@ -264,11 +279,13 @@ export function SalesMatcher({ listings: saved, products, currency }: { listings
                   {prompt.items.map(({ listing, why }) => {
                     const key = listingKey(listing);
                     return (
-                      <label className="msimrow" key={key}>
-                        <input type="checkbox" checked={prompt.ticked.has(key)} onChange={(e) => setPrompt((p) => { if (!p) return p; const ticked = new Set(p.ticked); if (e.target.checked) ticked.add(key); else ticked.delete(key); return { ...p, ticked }; })} />
-                        <span className="mtext"><b>{listing.title || "Untitled listing"}</b><span className="small muted">{[listing.variation, `${listing.sold.toLocaleString("en-US")} sold`, why].filter(Boolean).join(" · ")}</span></span>
+                      <div className="msimrow" key={key}>
+                        <input type="checkbox" aria-label={`Match ${listing.title || "untitled listing"}`} checked={prompt.ticked.has(key)} onChange={(e) => setPrompt((p) => { if (!p) return p; const ticked = new Set(p.ticked); if (e.target.checked) ticked.add(key); else ticked.delete(key); return { ...p, ticked }; })} />
+                        <span className="mtext"><b>{listing.title || "Untitled listing"}</b><span className="small muted">{[listing.variation, `${listing.sold.toLocaleString("en-US")} sold`, why].filter(Boolean).join(" · ")}</span>
+                          <Pieces value={prompt.pieces[key] ?? "1"} disabled={working} onChange={(v) => setPrompt((p) => p && { ...p, pieces: { ...p.pieces, [key]: v } })} />
+                        </span>
                         <b>{money(Number(listing.revenue), currency)}</b>
-                      </label>
+                      </div>
                     );
                   })}
                   <div className="row msimact">
@@ -291,13 +308,14 @@ export function SalesMatcher({ listings: saved, products, currency }: { listings
                       ? <button type="button" disabled={working} onClick={() => setTarget(null)} aria-label={`Product: ${target.name}. Choose another`}>{target.name} ▾</button>
                       : <ProductSearch products={products} disabled={working} onPick={setTarget} />}
                   </div>
-                  <button type="button" className="primary" disabled={!target || working || !!progress} onClick={() => target && bulk({ productId: target.id })}>Assign to {selected.length}</button>
+                  <Pieces value={bulkPieces} disabled={working} onChange={setBulkPieces} placeholder="Auto" />
+                  <button type="button" className="primary" disabled={!target || working || !!progress} onClick={bulkAssign}>Assign to {selected.length}</button>
                 </>
               )}
               {view === "review" && <button type="button" disabled={working || !!progress} onClick={() => bulk({ ignored: true })}>Ignore</button>}
               {view === "linked" && <button type="button" disabled={working || !!progress} onClick={() => bulk({ productId: null })}>Unlink</button>}
               {view === "ignored" && <button type="button" className="primary" disabled={working || !!progress} onClick={() => bulk({ ignored: false })}>Review again</button>}
-              <button type="button" className="linkbtn" disabled={working} onClick={() => { setPicked(new Set()); setTarget(null); }}>Clear</button>
+              <button type="button" className="linkbtn" disabled={working} onClick={done}>Clear</button>
             </div>
           )}
         </div>
@@ -309,18 +327,39 @@ export function SalesMatcher({ listings: saved, products, currency }: { listings
 /** Search the catalogue and pick one product, for a single listing or for the selected ones. */
 function ProductSearch({ products, disabled, onPick }: { products: PickProduct[]; disabled: boolean; onPick: (p: PickProduct) => void }) {
   const [q, setQ] = useState("");
-  const typed = q.trim().toLowerCase();
-  const hits = typed ? products.filter((p) => !p.archived && `${p.name} ${p.sku}`.toLowerCase().includes(typed)).slice(0, 20) : [];
+  const [found, setFound] = useState<{ q: string; ids: string[] } | null>(null);
+  const typed = q.trim();
+  // Matches show as you type; the database's search then adds spelling slips and barcodes (the same search as the product lists).
+  useEffect(() => {
+    if (!typed) return;
+    let live = true;
+    const wait = setTimeout(() => { searchSaleProducts(typed).then((ids) => { if (live) setFound({ q: typed, ids }); }).catch(() => {}); }, 250);
+    return () => { live = false; clearTimeout(wait); };
+  }, [typed]);
+  const active = products.filter((p) => !p.archived).sort((a, b) => a.name.localeCompare(b.name));
+  const near = typed ? active.filter((p) => matchesSearch(searchText(p.name, p.sku, p.extra), typed)) : [];
+  const nearIds = new Set(near.map((p) => p.id));
+  const more = typed && found?.q === typed ? found.ids.flatMap((id) => active.filter((p) => p.id === id && !nearIds.has(id))) : [];
+  const hits = [...near, ...more];
   return (
     <div>
       <SearchField value={q} onChange={setQ} placeholder="Search products by name or SKU" />
       {typed && (
         <div className="picklist">
           {hits.length === 0 && <div className="muted small" style={{ padding: 10 }}>No products match. <Link href="/catalogue/new">Create a product</Link></div>}
-          {hits.map((p) => <button type="button" className="pick" key={p.id} disabled={disabled} onClick={() => { setQ(""); onPick(p); }}><span><b>{p.name}</b> <span className="mono muted">{p.sku}</span></span></button>)}
+          {hits.slice(0, HITS).map((p) => <button type="button" className="pick" key={p.id} disabled={disabled} onClick={() => { setQ(""); onPick(p); }}><span><b>{p.name}</b> <span className="mono muted">{p.sku}</span></span></button>)}
+          {hits.length > HITS && <div className="muted small" style={{ padding: 10 }}>{hits.length - HITS} more: keep typing to narrow the list.</div>}
         </div>
       )}
     </div>
+  );
+}
+
+function Pieces({ value, onChange, disabled, placeholder }: { value: string; onChange: (v: string) => void; disabled: boolean; placeholder?: string }) {
+  return (
+    <label className="mpieces small muted">Pieces per sale
+      <input type="number" min={1} max={1000} value={value} placeholder={placeholder} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+    </label>
   );
 }
 
@@ -328,6 +367,12 @@ function Row({ listing: l, onChange, locked, currency, products, linked, recomme
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pieces, setPieces] = useState(() => String(startPieces(l)));
+  const link = (productId: string) => {
+    const count = l.product_id ? l.pieces_per_sale : whole(pieces);
+    if (count === null) return setError("Pieces per sale is a whole number from 1 to 1,000.");
+    save({ productId, pieces: count });
+  };
 
   async function save(c: ListingChange) {
     setBusy(true); setError(null);
@@ -357,13 +402,14 @@ function Row({ listing: l, onChange, locked, currency, products, linked, recomme
           </label>
         </div>
       )}
+      {!linked && !l.ignored && <div className="mact"><Pieces value={pieces} disabled={busy || locked} onChange={setPieces} /></div>}
       {recommended && (
         <div className="mact">
           <span className="msug">
             <span className="small muted">Recommended</span> <b>{recommended.product.name}</b> <span className="mono muted small">{recommended.product.sku}</span>
             <Chip tone={recommended.band === "High" ? "good" : recommended.band === "Medium" ? "warn" : "neutral"}>{recommended.band} confidence · {recommended.confidence}%</Chip>
           </span>
-          <button type="button" disabled={busy || locked} onClick={() => save({ productId: recommended.id })} aria-label={`Accept ${recommended.product.name}`}>Accept</button>
+          <button type="button" disabled={busy || locked} onClick={() => link(recommended.id)} aria-label={`Accept ${recommended.product.name}`}>Accept</button>
           <button type="button" className="linkbtn" disabled={busy || locked} onClick={() => save({ productId: null })} aria-label={`Remove the recommendation of ${recommended.product.name}`}>Remove</button>
         </div>
       )}
@@ -377,7 +423,7 @@ function Row({ listing: l, onChange, locked, currency, products, linked, recomme
           </>
         )}
       </div>
-      {picking && <ProductSearch products={products} disabled={busy || locked} onPick={(p) => save({ productId: p.id })} />}
+      {picking && <ProductSearch products={products} disabled={busy || locked} onPick={(p) => link(p.id)} />}
       {error && <p className="small" role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
       </div>
     </li>
