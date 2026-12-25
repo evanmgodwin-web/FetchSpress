@@ -444,12 +444,14 @@ begin
   perform set_config('tap.proj_order', o::text, false);
 end $$;
 select tap.ok((select production_ends_on = date '2026-12-11' from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date is counted in production days from the deposit (decision 287)');
-select tap.ok((select balance_due = 750.00 and due_on = greatest(date '2026-12-11', (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date) and product_subtotal = 1000.00 and product_paid = 250.00 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projection: product subtotal minus deposit, shipping payment excluded, due at production end');
+select tap.ok((select balance_due = 750.00 and due_on = date '2026-11-14' and product_subtotal = 1000.00 and product_paid = 250.00 from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projection: product subtotal minus deposit, shipping payment excluded, due on the day it was ready');
 select tap.login('11111111-1111-4111-8111-111111111111');
 select tap.affects($q$update public.orders set production_days = 25 where id = current_setting('tap.proj_order')::uuid$q$, 1, 'owner can change production days');
 select tap.ok((select production_ends_on = public.add_business_days(date '2026-11-13', 25) from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date follows the new production days');
 select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'production_days_change'), 'production day change is audited');
-select tap.ok((select due_on = greatest(public.add_business_days(date '2026-11-13', 25), (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date) from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'projected due date moves with it');
+select tap.ok((select due_on = date '2026-11-14' from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'a ready order stays due on its ready date');
+select tap.affects($q$update public.payments set void_reason = 'typo' where order_id = current_setting('tap.proj_order')::uuid and type = 'shipping'$q$, 1, 'the shipping payment is voided');
+select tap.ok((select due_on = greatest(public.add_business_days(date '2026-11-13', 25), (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date) from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'not ready: due on the estimated ship date, or today once that has passed');
 -- Order date changes are audited (backlog 50, decision 143). The date is put back afterwards so the checks below see what they expect.
 select set_config('tap.proj_odate', (select order_date::text from public.orders where id = current_setting('tap.proj_order')::uuid), false);
 select tap.affects($q$update public.orders set order_date = date '2026-11-02' where id = current_setting('tap.proj_order')::uuid$q$, 1, 'owner can change the order date');
