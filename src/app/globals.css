@@ -1964,3 +1964,11 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 /* The overflow menu beside Track on an order card (decision 294) */
 .ocwrap .ofoot{padding-right:184px}
 .rowmenu button.rmitem:hover,.rowmenu button.rmitem:active{transform:none}
+/* Early or late against the estimated ship date (decision 296) */
+.shiftmark{display:inline-block;font-family:var(--font);font-size:12px;font-weight:600;white-space:nowrap;cursor:help;color:var(--accent)}
+.shiftmark.late{color:var(--bad)}
+td .shiftmark{display:block;width:max-content}
+.otdate+.shiftmark{margin-left:8px}
+/* Shipping time on a supplier (decision 297) */
+label.shipcheck{display:flex;flex-direction:row;align-items:flex-start;gap:10px;font-weight:400}
+label.shipcheck input{width:auto;flex:none;margin:3px 0 0}

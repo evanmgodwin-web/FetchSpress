@@ -14,7 +14,7 @@ export const SUMMARY_MODEL_DEFAULT = "claude-sonnet-5-5";
 
 export type FactOrder = {
   id: string; order_number: string; supplier_id: string; supplier_name: string; status: string; order_date: string;
-  production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null;
+  production_ends_on: string | null; delivered_on: string | null; cycle_started_on: string | null; production_done_on?: string | null;
   grand: number; paid: number; net: number; freightRecorded: boolean; received: boolean;
 };
 export type FactInput = {
@@ -49,7 +49,8 @@ export function buildFacts(i: FactInput): { facts: unknown; keys: Map<string, En
   const orders = shown.map((o) => ({
     key: ordKey.get(o.id), number: o.order_number, supplier: supKey.get(o.supplier_id), status: o.status, ordered: o.order_date,
     days_since_start: o.status === "pending" ? null : cyc(o),
-    ready_in_days: o.production_ends_on && ["in_production"].includes(o.status) ? days(i.today, o.production_ends_on) : null, // negative means late
+    ready_in_days: o.production_ends_on && !o.production_done_on && ["in_production"].includes(o.status) ? days(i.today, o.production_ends_on) : null, // negative means late
+    ready_to_ship: o.status === "in_production" && !!o.production_done_on,
     delivered: o.delivered_on, total: o.grand, paid: o.paid, balance_owed: o.net, freight_recorded: o.freightRecorded, received_into_inventory: o.received,
   }));
   const suppliers = [...supKey.entries()].map(([id, k]) => ({

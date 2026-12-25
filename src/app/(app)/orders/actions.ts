@@ -4,7 +4,7 @@ import { todayIn } from "@/lib/forecast";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { UUID_RE, isStatus } from "@/lib/format";
+import { UUID_RE, isStatus , fmtDate } from "@/lib/format";
 import { Check, failFields, failTo, friendlyDbError, parseMoney, text, textOrNull } from "@/lib/forms";
 import { importance } from "@/lib/noteFlag";
 import { requireWorkspace } from "@/lib/workspace";
@@ -19,11 +19,27 @@ function orderId(formData: FormData): string {
 const fail = (id: string, message: string, page = ""): never => redirect(`/orders/${id}${page}?error=${encodeURIComponent(message)}`);
 
 /** Saves a new status straight from the status menu (decision 85); the screen shows a toast and refreshes. */
-export async function changeOrderStatus(id: string, status: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function changeOrderStatus(id: string, status: string, stillReady?: boolean): Promise<{ ok: true } | { ok: false; error: string; askReady?: boolean }> {
   if (!UUID_RE.test(String(id))) return { ok: false, error: "That order could not be found." };
   if (!isStatus(String(status))) return { ok: false, error: "Choose a valid status." };
   const { supabase, workspace } = await requireWorkspace();
-  const { error } = await supabase.from("orders").update({ status }).eq("id", id);
+  const change: { status: string; ready_set_on?: null; ready_reset_at?: string } = { status };
+  // Moving a shipped order back to production: the app cannot know whether the goods are still ready, so it asks (decision 300).
+  if (status === "in_production" && stillReady !== true) {
+    const now = await supabase.from("orders").select("status, ready_set_on, ready_reset_at").eq("id", id).maybeSingle();
+    const was = now.data as { status: string; ready_set_on: string | null; ready_reset_at: string | null } | null;
+    if (was && (was.status === "shipped" || was.status === "delivered")) {
+      let ready = !!was.ready_set_on;
+      if (!ready) {
+        let paid = supabase.from("payments").select("id").eq("order_id", id).eq("type", "shipping").is("voided_at", null);
+        if (was.ready_reset_at) paid = paid.gt("created_at", was.ready_reset_at);
+        ready = !!(await paid.limit(1)).data?.length;
+      }
+      if (ready && stillReady === undefined) return { ok: false, error: "Is this order still ready to ship?", askReady: true };
+      if (ready) { change.ready_set_on = null; change.ready_reset_at = new Date().toISOString(); }
+    }
+  }
+  const { error } = await supabase.from("orders").update(change).eq("id", id);
   if (error) return { ok: false, error: friendlyDbError(error, "This order") };
   revalidatePath(`/orders/${id}`);
   revalidatePath("/orders");
@@ -33,17 +49,29 @@ export async function changeOrderStatus(id: string, status: string): Promise<{ o
 }
 
 /** Saves a tracking link from the Orders list menu, and marks the order shipped when asked (decision 294). */
-export async function saveOrderTracking(id: string, url: string, markShipped: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function saveOrderTracking(id: string, url: string, markShipped: boolean, readyOn = ""): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!UUID_RE.test(String(id))) return { ok: false, error: "That order could not be found." };
   const link = String(url ?? "").trim();
   if (!/^https?:\/\/\S+$/i.test(link)) return { ok: false, error: "Enter a full web link starting with http:// or https://." };
   const { supabase, workspace } = await requireWorkspace();
-  const order = await supabase.from("orders").select("status").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const order = await supabase.from("orders").select("status, order_date, cycle_started_on, production_done_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (order.error || !order.data) return { ok: false, error: "That order could not be found." };
   const status = order.data.status as string;
   if (status === "canceled") return { ok: false, error: "Tracking cannot be added to a canceled order." };
   const ship = markShipped && (status === "pending" || status === "in_production");
-  const { error } = await supabase.from("orders").update(ship ? { tracking_url: link, status: "shipped" } : { tracking_url: link }).eq("id", id);
+  const change: { tracking_url: string; status?: string; ready_set_on?: string } = { tracking_url: link };
+  if (ship) {
+    change.status = "shipped";
+    // The ready to ship date asked for with "mark shipped" (decision 296); the same date as already worked out is not pinned.
+    const earliest = (order.data.cycle_started_on ?? order.data.order_date) as string;
+    if (!parseIso(readyOn)) return { ok: false, error: "Choose the ready to ship date." };
+    if (readyOn > todayIn(workspace.timezone)) return { ok: false, error: "The ready to ship date cannot be in the future." };
+    if (readyOn !== order.data.production_done_on) {
+      if (readyOn < earliest) return { ok: false, error: "The ready to ship date cannot be before production started." };
+      change.ready_set_on = readyOn;
+    }
+  }
+  const { error } = await supabase.from("orders").update(change).eq("id", id);
   if (error) return { ok: false, error: friendlyDbError(error, "This order") };
   revalidateOrder(id);
   if (ship) queueCapitalRefresh(supabase, workspace, "order_status");
@@ -336,11 +364,21 @@ export async function setDeliveredDate(formData: FormData): Promise<void> {
   const date = text(formData, "delivered_on");
   if (!parseIso(date)) return failFields(here, { delivered_on: "Choose the delivery date." });
   const { supabase, workspace } = await requireWorkspace();
-  const { data: order } = await supabase.from("orders").select("order_date, status").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("order_date, status, delivered_on, cycle_started_on, production_done_on, ready_set_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
   if (order.status !== "delivered") return failTo(here, "Mark the order Delivered first.");
   if (date > todayIn(workspace.timezone)) return failFields(here, { delivered_on: "The delivery date cannot be in the future." });
   if (date < order.order_date) return failFields(here, { delivered_on: "The delivery date cannot be before the order date." });
+  // A delivery cannot come before the goods were ready, or before production started (decision 299). A ready date that only
+  // stands at the delivery date because the shipping payment came later does not hold the delivery date there.
+  const done = order.production_done_on;
+  if (done && date < done) {
+    const paid = order.ready_set_on ? null : await supabase.from("payments").select("payment_date").eq("order_id", id).eq("type", "shipping").is("voided_at", null).order("payment_date").limit(1);
+    const paidOn = (paid?.data?.[0] as { payment_date: string } | undefined)?.payment_date;
+    const standIn = !!paidOn && !!order.delivered_on && paidOn > order.delivered_on;
+    if (!standIn) return failFields(here, { delivered_on: `The order was ready to ship on ${fmtDate(done)}. ${paidOn ? "Check the date of the shipping payment." : "Check the Ready to ship date."}` });
+  }
+  if (order.cycle_started_on && date < order.cycle_started_on) return failFields(here, { delivered_on: `Production started on ${fmtDate(order.cycle_started_on)}. Check that date.` });
   const { error } = await supabase.from("orders").update({ delivered_on: date }).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "The delivery date"));
   revalidateOrder(id);

@@ -11,7 +11,7 @@ import { requireWorkspace } from "@/lib/workspace";
 
 const SHOWN = 8;
 type EventRow = { id: string; event_type: CartonEvent["kind"]; cartons: number; created_at: string; receipt_line_id: string | null };
-type OrderRow = { id: string; order_number: string; status: string; supplier_id: string; production_ends_on: string | null };
+type OrderRow = { id: string; order_number: string; status: string; supplier_id: string; production_ends_on: string | null; production_done_on: string | null };
 
 /** What the Inventory preview shows for one product (decision 264). Read-only. */
 export async function quickViewInventory(id: string): Promise<{ ok: true; data: InventoryQuickViewData } | { ok: false; error: string }> {
@@ -45,7 +45,7 @@ export async function quickViewInventory(id: string): Promise<{ ok: true; data: 
   const orderIds = [...qty.keys()];
   const open: OrderRow[] = [];
   for (let i = 0; i < orderIds.length; i += 200) {
-    const r = await supabase.from("orders").select("id, order_number, status, supplier_id, production_ends_on").eq("workspace_id", ws).in("status", ["pending", "in_production", "shipped"]).in("id", orderIds.slice(i, i + 200));
+    const r = await supabase.from("orders").select("id, order_number, status, supplier_id, production_ends_on, production_done_on").eq("workspace_id", ws).in("status", ["pending", "in_production", "shipped"]).in("id", orderIds.slice(i, i + 200));
     open.push(...((r.data ?? []) as OrderRow[]));
   }
   const rank: Record<string, number> = { shipped: 0, in_production: 1, pending: 2 };
@@ -79,7 +79,7 @@ export async function quickViewInventory(id: string): Promise<{ ok: true; data: 
       incoming: open.filter((o) => o.status !== "pending").reduce((n, o) => n + (qty.get(o.id) ?? 0), 0),
       opened30: openedRes.count ?? 0,
       lastReceivedOn: last ? day(last.created_at) : null,
-      orders: open.map((o) => ({ id: o.id, number: o.order_number, status: o.status, supplier: supplier.get(o.supplier_id) ?? "Supplier", qty: qty.get(o.id) ?? 0, endsOn: o.status === "in_production" ? o.production_ends_on : null })),
+      orders: open.map((o) => ({ id: o.id, number: o.order_number, status: o.status, supplier: supplier.get(o.supplier_id) ?? "Supplier", qty: qty.get(o.id) ?? 0, endsOn: o.status === "in_production" ? (o.production_done_on ?? o.production_ends_on) : null })),
       history: cartonHistory(rows.map((e) => ({ kind: e.event_type, cartons: e.cartons, e })), level.cartons_on_hand).map(({ kind, change, after, e }) => {
         const r = e.receipt_line_id ? receipts.get(receiptOfLine.get(e.receipt_line_id) ?? "") : undefined;
         return { id: e.id, kind, change, after, on: day(e.created_at), receipt: r?.receipt_number ?? null, order: r ? orderNumber.get(r.order_id) ?? null : null };

@@ -11,8 +11,10 @@ import { STATUSES, STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { OrderStatusSelect } from "@/components/OrderStatusSelect";
 import { useToast } from "@/components/Toast";
 import { changeOrderStatus } from "@/app/(app)/orders/actions";
+import { ReadyPrompt } from "@/components/ReadyPrompt";
 import { searchAttrs } from "@/lib/liveSearch";
-import { basisNote, paceLine, type Pace } from "@/lib/orderBoard";
+import { basisNote, paceLine, type ArrivalShift, type Pace } from "@/lib/orderBoard";
+import { ShiftMark } from "@/components/ShiftMark";
 import { orderTimeline } from "@/lib/orderTimeline";
 import type { OrderThumbs } from "@/lib/orderThumbTypes";
 import type { OrderStatus } from "@/lib/format";
@@ -26,7 +28,7 @@ import type { OrderStatus } from "@/lib/format";
  */
 export type BoardOrder = {
   id: string; number: string; status: OrderStatus; supplier: string; orderDate: string; /** First day of the cycle clock (the order date, or when it left Pending). */ start: string; deliveredOn: string | null;
-  trackingUrl: string | null; docs: number; pace: Pace; grand: number; paid: number; net: number; freightUnrecorded: boolean;
+  trackingUrl: string | null; docs: number; pace: Pace; shift?: ArrivalShift | null; grand: number; paid: number; net: number; freightUnrecorded: boolean;
   items: { name: string; sku: string; qty: number; unit_cost: number }[]; thumbs: OrderThumbs | null;
   /** What the search box looks at (order number, supplier, status, date, products), lower case. */
   hay: string;
@@ -65,7 +67,7 @@ function Card({ o, selected, onSelect, onDragStart, onDragEnd, dragging, cur, q 
       <span className="ksup muted small">{o.supplier}</span>
       <span className="otl">
         <span className="small muted">{tl.label}</span>
-        <b className="otdate">{tl.date ? fmtDate(tl.date) : "—"}</b>
+        <span><b className="otdate">{tl.date ? fmtDate(tl.date) : "—"}</b><ShiftMark shift={o.shift ?? null} focusable={false} /></span>
         <span className={`otbar ${tl.tone}`} role="img" aria-label={`${tl.left}${tl.right ? ", " + tl.right : ""}`}>{tl.pct > 0 && <i style={{ width: `${tl.pct}%` }} />}{tl.marker !== null && <u style={{ left: `${tl.marker}%` }} />}</span>
         <span className="otnote small muted"><span>{tl.left}</span><span>{tl.right}</span></span>
       </span>
@@ -89,15 +91,18 @@ export function OrderBoard({ columns, currency, query = "" }: { columns: BoardCo
   const all = cols.flatMap((c) => c.orders);
   const o = all.find((x) => x.id === sel) ?? null;
 
-  function move(id: string, to: string) {
+  const [asking, setAsking] = useState<{ id: string; to: string } | null>(null);
+
+  function move(id: string, to: string, stillReady?: boolean) {
     const before = cols;
     const from = before.find((c) => c.orders.some((x) => x.id === id));
     const order = from?.orders.find((x) => x.id === id);
     if (!from || !order || from.key === to || !before.some((c) => c.key === to)) return;
     setCols(before.map((c) => c.key === from.key ? { ...c, orders: c.orders.filter((x) => x.id !== id) } : c.key === to ? { ...c, orders: [{ ...order, status: to as BoardOrder["status"] }, ...c.orders] } : c));
     start(async () => {
-      let res: { ok: true } | { ok: false; error: string };
-      try { res = await changeOrderStatus(id, to); } catch { res = { ok: false, error: "The status could not be changed. Check your connection and try again." }; }
+      let res: { ok: true } | { ok: false; error: string; askReady?: boolean };
+      try { res = await changeOrderStatus(id, to, stillReady); } catch { res = { ok: false, error: "The status could not be changed. Check your connection and try again." }; }
+      if (!res.ok && res.askReady) { setCols(before); setAsking({ id, to }); return; }
       if (!res.ok) { setCols(before); toast(res.error, { kind: "error", persistent: true }); return; }
       toast(`${order.number} moved to ${STATUS_LABEL[to as BoardOrder["status"]]}`);
       router.refresh();
@@ -127,6 +132,7 @@ export function OrderBoard({ columns, currency, query = "" }: { columns: BoardCo
         ))}
       </div>
       <OrderDrawer o={o} cur={currency} onClose={() => setSel(null)} />
+      <ReadyPrompt open={!!asking} onCancel={() => setAsking(null)} onAnswer={(still) => { const a = asking; setAsking(null); if (a) move(a.id, a.to, still); }} />
     </>
   );
 }
@@ -154,8 +160,8 @@ function Detail({ o, cur }: { o: BoardOrder; cur: string }) {
         <p className="kline">{paceLine(p)}</p>
         <dl className="kv">
           {p.elapsed !== null && <><dt>{open ? "So far" : "Total"}</dt><dd>{p.elapsed} day{p.elapsed === 1 ? "" : "s"}</dd></>}
-          {p.expected !== null && <><dt>{p.basis === "planned" ? "Estimated total" : "Typical total"}</dt><dd>{p.expected} days</dd></>}
-          {open && p.projectedEnd && <><dt>Projected end</dt><dd>{fmtDate(p.projectedEnd)}</dd></>}
+          {p.expected !== null && <><dt>{p.basis === "supplier" || p.basis === "workspace" ? "Typical total" : "Estimated total"}</dt><dd>{p.expected} days</dd></>}
+          {open && (p.arrival ?? p.projectedEnd) && <><dt>Projected end</dt><dd>{fmtDate((p.arrival ?? p.projectedEnd) as string)}</dd></>}
           {open && p.plannedEnd && <><dt>Supplier estimate</dt><dd>{fmtDate(p.plannedEnd)}</dd></>}
           {o.deliveredOn && <><dt>Delivered</dt><dd>{fmtDate(o.deliveredOn)}</dd></>}
           <dt>Ordered</dt><dd>{fmtDate(o.orderDate)}</dd>

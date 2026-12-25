@@ -1,4 +1,4 @@
-import type { CycleSource } from "@/lib/orderBoard";
+import type { CycleSource, ShippingSettings } from "@/lib/orderBoard";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { orderTotals, type OrderTotals } from "@/lib/totals";
 import { STATUS_LABEL, type OrderStatus } from "@/lib/format";
@@ -180,8 +180,41 @@ export async function loadOrders(supabase: SupabaseClient, ws: string): Promise<
   return (await loadOrdersPage(supabase, ws)).orders;
 }
 
+/** Each supplier's shipping-time settings (decision 297). Before that database update there are no defaults. */
+export async function loadShippingSettings(supabase: SupabaseClient, ws: string): Promise<ShippingSettings[]> {
+  const res = await supabase.from("suppliers").select("id, default_ship_days, use_actual_shipping").eq("workspace_id", ws).limit(2000);
+  if (!res.error) return (res.data ?? []) as ShippingSettings[];
+  const ids = await supabase.from("suppliers").select("id").eq("workspace_id", ws).limit(2000);
+  return ((ids.data ?? []) as { id: string }[]).map((s) => ({ id: s.id, default_ship_days: null, use_actual_shipping: true }));
+}
+
+/**
+ * Adds what an estimate needs beyond the order list (decisions 298 and 299): the day a typed arrival date was entered, and the
+ * arrival saved when the order was delivered. Read on their own, so pages still open before the columns exist.
+ */
+export async function addEstimateDates(supabase: SupabaseClient, ws: string, orders: EstimateRow[]): Promise<void> {
+  for (const col of ["arrival_typed_on", "delivered_estimate_on"] as const) {
+    const ids = orders.filter((o) => (col === "arrival_typed_on" ? o.arrival_set_on : o.delivered_on)).map((o) => o.id);
+    for (let i = 0; i < ids.length; i += 200) {
+      const res = await supabase.from("orders").select(`id, ${col}`).eq("workspace_id", ws).in("id", ids.slice(i, i + 200));
+      if (res.error) break;
+      const found = new Map(((res.data ?? []) as unknown as ({ id: string } & Record<string, string | null>)[]).map((r) => [r.id, r[col]]));
+      for (const o of orders) if (found.has(o.id)) o[col] = found.get(o.id) ?? null;
+    }
+  }
+  // Shipping days kept for estimates that have already passed (decision 300).
+  const open = orders.filter((o) => !o.delivered_on).map((o) => o.id);
+  for (let i = 0; i < open.length; i += 200) {
+    const res = await supabase.from("order_ship_freezes").select("order_id, ship_on, days").eq("workspace_id", ws).in("order_id", open.slice(i, i + 200));
+    if (res.error) break;
+    const found = new Map(((res.data ?? []) as { order_id: string; ship_on: string; days: number }[]).map((r) => [r.order_id, r]));
+    for (const o of orders) { const f = found.get(o.id); if (f) { o.frozen_ship_on = f.ship_on; o.frozen_ship_days = f.days; } }
+  }
+}
+type EstimateRow = { id: string; arrival_set_on?: string | null; delivered_on?: string | null; arrival_typed_on?: string | null; delivered_estimate_on?: string | null; frozen_ship_on?: string | null; frozen_ship_days?: number | null };
+
 /** Delivered orders, for each supplier's typical cycle (decision 242): what an arrival estimate is worked out from. */
 export async function loadCycleHistory(supabase: SupabaseClient, ws: string): Promise<CycleSource[]> {
-  const res = await supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", ws).eq("status", "delivered").not("delivered_on", "is", null).limit(2000);
+  const res = await supabase.from("orders").select("supplier_id, order_date, cycle_started_on, production_done_on, delivered_on, status").eq("workspace_id", ws).eq("status", "delivered").not("delivered_on", "is", null).limit(2000);
   return (res.data ?? []) as CycleSource[];
 }

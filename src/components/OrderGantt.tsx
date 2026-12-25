@@ -92,7 +92,7 @@ export function OrderGantt({ orders, currency, today, query = "" }: { orders: Bo
                     <small className="muted">{open ? ord.status === "pending" ? "Pending" : paceLine(r.pace) : r.pace.elapsed !== null ? `${r.pace.elapsed} days · ${paceLine(r.pace)}` : "Delivered"}</small>
                   </button>
                   <div className="gtrack" onClick={() => setSel(r.id === sel ? null : r.id)} role="presentation"
-                    data-tip={`${ord.number} · ${fmtDate(r.start)}${r.pace.projectedEnd && open ? ` to ${fmtDate(r.pace.projectedEnd)} (projected)` : r.deliveredOn ? ` to ${fmtDate(r.deliveredOn)}` : ""}`}>
+                    data-tip={`${ord.number} · ${fmtDate(r.start)}${(r.pace.arrival ?? r.pace.projectedEnd) && open ? ` to ${fmtDate((r.pace.arrival ?? r.pace.projectedEnd) as string)} (projected)` : r.deliveredOn ? ` to ${fmtDate(r.deliveredOn)}` : ""}`}>
                     {ord.status === "pending" ? (
                       <span className="gbar pend" style={{ left: `${r.startPos}%`, width: `${Math.max(1.5, (r.plannedPos ?? r.startPos + 4) - r.startPos)}%` }} />
                     ) : (

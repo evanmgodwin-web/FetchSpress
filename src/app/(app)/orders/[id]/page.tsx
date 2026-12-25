@@ -25,13 +25,15 @@ import { randomUUID } from "node:crypto";
 import { DocumentUpload } from "@/components/DocumentUpload";
 import { ActionForm } from "@/components/ActionForm";
 import { OrderStatusSelect } from "@/components/OrderStatusSelect";
+import { ZERO_SHIP_NOTE } from "@/lib/shipping";
+import { ShiftMark } from "@/components/ShiftMark";
 import { RemoveDocumentButton } from "@/components/RemoveDocumentButton";
 import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
 import { addOrderDocument } from "../document-actions";
 import { NotesSection } from "@/components/NotesSection";
 import { loadNoteExtras } from "@/lib/noteData";
-import { loadCycleHistory } from "@/lib/orderData";
-import { orderPace, typicalCycles } from "@/lib/orderBoard";
+import { addEstimateDates, loadCycleHistory, loadShippingSettings } from "@/lib/orderData";
+import { arrivalShift, balanceDueOn, orderPace, transitTimes, typicalCycles } from "@/lib/orderBoard";
 import { cycleDays, cycleLabel, productionDays, readyInfo, readyText, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { ArrowUpRight, Button } from "@/components/Button";
@@ -109,17 +111,22 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const notes = (notesRes.data as { notes: string | null } | null)?.notes ?? null;
   const noteExtras = await loadNoteExtras(supabase, ws, "orders", order.id, notes);
   const today = todayIn(workspace.timezone);
-  const ready = readyInfo(order.status, order.production_ends_on, today);
+  const ready = readyInfo(order.status, order.production_ends_on, today, order.production_done_on);
   const cycle = cycleDays({ order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status }, today);
   const dates = { order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status };
   const made = productionDays(dates, today);
-  const typical = typicalCycles(await loadCycleHistory(supabase, ws));
-  const arrival = orderPace(order, today, typical.bySupplier.get(order.supplier_id) ?? typical.workspace).arrival;
+  const delivered = await loadCycleHistory(supabase, ws);
+  const typical = typicalCycles(delivered);
+  const transit = transitTimes(await loadShippingSettings(supabase, ws), delivered).get(order.supplier_id) ?? null;
+  await addEstimateDates(supabase, ws, [order]);
+  const pace = orderPace(order, today, typical.bySupplier.get(order.supplier_id) ?? null, transit);
+  const arrival = pace.arrival;
+  const moved = arrivalShift(pace, order.production_ends_on, fmtDate);
   const started = !["pending", "canceled"].includes(order.status);
   /** A date the user can correct; clearing it goes back to the worked-out one (decision 287). */
   const cycleDate = (label: string, kind: "started" | "ready" | "arrival", value: string | null, entered: string | null) => (
     <div><InlineEdit label={label} action="orders.setCycleDate" success={`${label} saved`} hidden={{ order_id: order.id, kind, was: value ?? "" }} canEdit={started}
-      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}</> : null}</InlineEdit></div>
+      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}{kind === "arrival" && moved && <span style={{ display: "block" }}><ShiftMark shift={moved} /></span>}{kind === "arrival" && !entered && transit?.days === 0 && <span className="muted small" style={{ display: "block" }}>{ZERO_SHIP_NOTE}</span>}</> : null}</InlineEdit></div>
   );
   const locked = payments.some((p) => !p.voided_at);
 
@@ -187,7 +194,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
       <PaneStats stats={model.stats ?? []} />
       <SectionTabs kind="order" tabs={TABS} />
       <div className="sp-body">
-        <PageSection kind="order" id="details" anchor="sec-details" heading="Details" summary={ready?.state === "overdue" || ready?.state === "soon" ? readyText(ready) : "Dates, invoice, tracking"}>
+        <PageSection kind="order" id="details" anchor="sec-details" heading="Details" summary={ready?.state === "overdue" || ready?.state === "soon" || ready?.state === "ready" ? readyText(ready) : "Dates, invoice, tracking"}>
           <dl className="factgrid ie-kv">
             <div><InlineEdit label="Order date" action="orders.setOrderDate" success="Order date saved" hidden={{ order_id: order.id }} field={<DatePicker name="order_date" defaultValue={order.order_date} today={today} />}>{fmtDate(order.order_date)}</InlineEdit></div>
             {cycleDate("Production started", "started", started ? order.cycle_started_on : null, order.started_set_on)}
@@ -195,14 +202,14 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
             <div>
               <dt>Estimated ship date</dt>
               <dd>{order.status === "pending" ? <span className="muted">Set when the order leaves Pending</span> : fmtDate(order.production_ends_on)}
-                {ready && !order.production_done_on && <div>{ready.state === "overdue" ? <Chip tone="bad">{readyText(ready)}</Chip> : ready.state === "soon" ? <Chip tone="warn">{readyText(ready)}</Chip> : ready.state === "ok" ? <Chip tone="info">{ready.left} business days left</Chip> : null}</div>}
+                {ready && (ready.state === "ready" || !order.production_done_on) && <div>{ready.state === "ready" ? <Chip tone="info">Ready to ship</Chip> : ready.state === "overdue" ? <Chip tone="bad">{readyText(ready)}</Chip> : ready.state === "soon" ? <Chip tone="warn">{readyText(ready)}</Chip> : ready.state === "ok" ? <Chip tone="info">{ready.left} business days left</Chip> : null}</div>}
               </dd>
             </div>
             {cycleDate("Ready to ship", "ready", started ? order.production_done_on : null, order.ready_set_on)}
-            {cycleDate("Estimated arrival", "arrival", started ? (order.arrival_set_on ?? arrival) : null, order.arrival_set_on)}
+            {cycleDate("Estimated arrival", "arrival", started ? (arrival ?? order.arrival_set_on) : null, order.arrival_set_on)}
             {order.status === "delivered" && order.delivered_on && <div><InlineEdit label="Delivered on" action="orders.setDeliveredDate" success="Delivery date saved" hidden={{ order_id: order.id }} field={<DatePicker name="delivered_on" defaultValue={order.delivered_on} today={today} />}>{fmtDate(order.delivered_on)}</InlineEdit></div>}
             <div>
-              <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? (order.status === "pending" ? <><b>{money(dueLeft, cur0)}</b> <span className="muted">(date set when the order leaves Pending)</span></> : <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</>) : "No product balance outstanding"}</dd>
+              <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? (order.status === "pending" ? <><b>{money(dueLeft, cur0)}</b> <span className="muted">(date set when the order leaves Pending)</span></> : <><b>{money(dueLeft, cur0)}</b> on {fmtDate(balanceDueOn(order, today))}</>) : "No product balance outstanding"}</dd>
             </div>
             <div><InlineEdit label="Supplier invoice number" action="orders.saveInvoice" success="Invoice number saved" hidden={{ order_id: order.id }} field={<input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} aria-label="Supplier invoice number" />}>{order.supplier_invoice_number}</InlineEdit></div>
             <div><InlineEdit label="Tracking URL" action="orders.setTracking" success="Tracking link saved" hidden={{ order_id: order.id }} field={<input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" aria-label="Tracking URL" />}>{order.tracking_url ? <a href={order.tracking_url} target="_blank" rel="noopener noreferrer">{order.tracking_url}</a> : null}</InlineEdit></div>
@@ -343,7 +350,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
         <NotesSection kind="order" notes={notes} {...noteExtras} selfId={order.id} canEdit={!notesRes.error} action="orders.saveOrderNotes" hidden={{ order_id: order.id }} />
       </div>
 
-      <RecordPaymentForm dialogId="pay" orderId={order.id} orderNumber={order.order_number} status={order.status}>
+      <RecordPaymentForm dialogId="pay" orderId={order.id} orderNumber={order.order_number} status={order.status} readyEntered={order.ready_set_on}>
         <input type="hidden" name="order_id" value={order.id} />
         <input type="hidden" name="idempotency_key" value={randomUUID()} />
         <div className="grid3">

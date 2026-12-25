@@ -50,7 +50,7 @@ export async function generateSummary(force: boolean): Promise<SummaryResult> {
     today, currency: workspace.currency,
     orders: orders.map((o) => ({
       id: o.id, order_number: o.order_number, supplier_id: o.supplier_id, supplier_name: o.supplier_name, status: o.status, order_date: o.order_date,
-      production_ends_on: o.production_ends_on, delivered_on: o.delivered_on, cycle_started_on: o.cycle_started_on,
+      production_ends_on: o.production_ends_on, delivered_on: o.delivered_on, cycle_started_on: o.cycle_started_on, production_done_on: o.production_done_on,
       grand: o.totals.grand, paid: o.totals.paid, net: o.totals.net, freightRecorded: o.totals.basis !== "unrecorded", received: received.has(o.id),
     })),
     due: ((projRes.data ?? []) as { order_id: string; due_on: string; balance_due: number }[]).map((d) => ({ order_id: d.order_id, due_on: d.due_on, balance_due: Number(d.balance_due) })),

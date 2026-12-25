@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { deleteOrder, removeOrderTracking, saveOrderTracking } from "@/app/(app)/orders/actions";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { DatePicker } from "@/components/DatePicker";
 import { ModalForm } from "@/components/FormDialog";
 import { RowMenu, type RowMenuItem } from "@/components/RowMenu";
 import { useToast } from "@/components/Toast";
@@ -12,19 +13,20 @@ import { useToast } from "@/components/Toast";
 type Step = null | "enter" | "confirm" | "remove" | "delete";
 
 /** The overflow menu for one order on the Orders list (decision 294): Add or Edit tracking, and Delete order. */
-export function OrderRowMenu({ id, number, status, trackingUrl, paid }: { id: string; number: string; status: string; trackingUrl: string | null; paid: string | null }) {
+export function OrderRowMenu({ id, number, status, trackingUrl, paid, readyOn, earliestReady, today }: { id: string; number: string; status: string; trackingUrl: string | null; paid: string | null; readyOn: string | null; earliestReady: string; today: string }) {
   const router = useRouter();
   const { toast } = useToast();
   const [step, setStep] = useState<Step>(null);
   const [link, setLink] = useState("");
   const [problem, setProblem] = useState("");
+  const [ready, setReady] = useState(readyOn ?? today);
   const [busy, start] = useTransition();
   const beforeShipped = status === "pending" || status === "in_production";
   const replaces = !!trackingUrl && link.trim() !== trackingUrl;
 
   const close = () => setStep(null);
   const save = (markShipped: boolean) => start(async () => {
-    const res = await saveOrderTracking(id, link, markShipped);
+    const res = await saveOrderTracking(id, link, markShipped, ready);
     if (!res.ok) { toast(res.error, { kind: "error", persistent: true }); return; }
     toast(markShipped ? `Tracking saved and ${number} marked shipped` : "Tracking saved");
     close();
@@ -52,7 +54,7 @@ export function OrderRowMenu({ id, number, status, trackingUrl, paid }: { id: st
 
   const items: RowMenuItem[] = [
     ...(status !== "canceled"
-      ? [{ label: trackingUrl ? "Edit tracking" : "Add tracking", icon: "tracking" as const, onSelect: () => { setLink(trackingUrl ?? ""); setProblem(""); setStep("enter"); } }]
+      ? [{ label: trackingUrl ? "Edit tracking" : "Add tracking", icon: "tracking" as const, onSelect: () => { setLink(trackingUrl ?? ""); setReady(readyOn ?? today); setProblem(""); setStep("enter"); } }]
       : []),
     { label: "Delete order", icon: "delete" as const, onSelect: () => setStep("delete") },
   ];
@@ -85,7 +87,13 @@ export function OrderRowMenu({ id, number, status, trackingUrl, paid }: { id: st
             secondaryLabel={beforeShipped ? (replaces ? "Replace only" : "Save tracking only") : undefined}
             onSecondary={() => save(false)}>
             {replaces && <p>{number} already has a tracking link: <span className="mono" style={{ wordBreak: "break-all" }}>{trackingUrl}</span></p>}
-            {beforeShipped && <p>{number} is not marked shipped yet.</p>}
+            {beforeShipped && (
+              <>
+                <p>{number} is not marked shipped yet. To mark it shipped, confirm when it was ready.</p>
+                <label className="field"><span>Ready to ship date</span><DatePicker value={ready} onChange={setReady} today={today} ariaLabel="Ready to ship date" /></label>
+                {ready < earliestReady && ready !== readyOn && <p className="small due" role="alert">This is before production started.</p>}
+              </>
+            )}
           </ConfirmDialog>
           <ConfirmDialog open={step === "remove"} busy={busy} onCancel={close} danger heading="Remove tracking?" confirmLabel="Remove tracking" onConfirm={unlink}>
             <p>The tracking link will be taken off {number}. Its status stays the same.</p>
