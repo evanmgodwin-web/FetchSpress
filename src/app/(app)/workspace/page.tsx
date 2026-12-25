@@ -1,3 +1,4 @@
+import { FeatureSwitch } from "@/components/FeatureSwitch";
 import { LookToggle } from "@/components/LookToggle";
 import { headers } from "next/headers";
 import { Chip } from "@/components/Chip";
@@ -73,15 +74,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
                       <b>{FEATURES[s.key as FeatureKey].name}</b>
                       <span className="small muted" style={{ display: "block" }}>{FEATURES[s.key as FeatureKey].about}</span>
                     </span>
-                    <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                      {([["workspace", "My workspace", s.on_here], ["all", "Everyone", s.on_for_all]] as const).map(([scope, label, on]) => (
-                        <ActionForm key={scope} name="workspace.setFeature" success="Saved">
-                          <input type="hidden" name="key" value={s.key} />
-                          <input type="hidden" name="scope" value={scope} />
-                          <input type="hidden" name="on" value={on ? "0" : "1"} />
-                          <button type="submit" aria-pressed={on} className={on ? "primary" : undefined}>{label}: {on ? "On" : "Off"}</button>
-                        </ActionForm>
-                      ))}
+                    <span className="row" style={{ gap: 20, flexWrap: "wrap" }}>
+                      <FeatureSwitch featureKey={s.key} scope="workspace" label="My workspace" on={s.on_here} />
+                      <FeatureSwitch featureKey={s.key} scope="all" label="Everyone" on={s.on_for_all} />
                     </span>
                   </li>
                 ))}
