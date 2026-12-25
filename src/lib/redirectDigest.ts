@@ -6,7 +6,7 @@ export function redirectTarget(e: unknown): string | null {
   return parts.length >= 4 ? parts.slice(2, -1).join(";") : null;
 }
 
-export type InPlaceResult = { ok: true; message: string | null; redirectTo: string | null } | { ok: false; error: string; fields?: Record<string, string> };
+export type InPlaceResult = { ok: true; message: string | null; redirectTo: string | null } | { ok: false; error: string; fields?: Record<string, string>; ask?: import("@/lib/passedDates").Ask };
 
 /** The per-field problems carried in a redirect's "fields" value (decision 107), or undefined when there are none or it is not valid. */
 export function readFields(raw: string | null): Record<string, string> | undefined {

@@ -1,5 +1,6 @@
 "use server";
 
+import { passedOrders, passedQuestion, type Ask } from "@/lib/passedDates";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { importance } from "@/lib/noteFlag";
@@ -15,7 +16,7 @@ function readShipping(formData: FormData, c: Check): { default_ship_days: number
   return { default_ship_days: raw ? Number(raw) : null, use_actual_shipping: formData.get("use_actual_shipping") !== null };
 }
 
-export async function saveSupplier(formData: FormData): Promise<void> {
+export async function saveSupplier(formData: FormData): Promise<void | { ask: Ask }> {
   const id = text(formData, "id");
   const editing = id !== "";
   if (editing && !UUID_RE.test(id)) return redirect("/suppliers");
@@ -36,9 +37,14 @@ export async function saveSupplier(formData: FormData): Promise<void> {
     default_production_days: daysRaw ? Number(daysRaw) : null,
   };
   const { supabase, workspace } = await requireWorkspace();
+  // Changing the shipping time: should orders already past their arrival follow? (decision 301)
+  const passed = editing ? await passedOrders(supabase, workspace, id, shipping, true) : [];
+  const answer = text(formData, "passed_dates");
+  if (passed.length && !answer) return { ask: passedQuestion(passed.length) };
   if (editing) {
     const { error } = await supabase.from("suppliers").update(row).eq("id", id);
     if (error) return failTo(here, friendlyDbError(error, "This supplier"));
+    if (passed.length && answer === "update") await releaseDates(supabase, workspace.id, passed, here);
     revalidatePath("/suppliers");
     return redirect(`/suppliers/${id}`);
   }
@@ -69,8 +75,14 @@ export async function setSupplierDetail(formData: FormData): Promise<void> {
   return redirect(here);
 }
 
+/** Lets the kept shipping days go, so these orders follow the supplier's current figure. */
+async function releaseDates(supabase: Awaited<ReturnType<typeof createClient>>, ws: string, orderIds: string[], here: string): Promise<void> {
+  const { error } = await supabase.from("order_ship_freezes").delete().eq("workspace_id", ws).in("order_id", orderIds);
+  if (error) failTo(here, "The shipping time was saved, but the passed dates could not be updated. Please try again.");
+}
+
 /** Saves a supplier's shipping time from its profile (decision 297). Estimates are worked out when shown, so every open order follows. */
-export async function setSupplierShipping(formData: FormData): Promise<void> {
+export async function setSupplierShipping(formData: FormData): Promise<void | { ask: Ask }> {
   const id = text(formData, "id");
   if (!UUID_RE.test(id)) return redirect("/suppliers");
   const here = `/suppliers/${id}`;
@@ -78,8 +90,13 @@ export async function setSupplierShipping(formData: FormData): Promise<void> {
   const shipping = readShipping(formData, c);
   c.failIfAny(here);
   const { supabase, workspace } = await requireWorkspace();
+  // Saving from the profile asks even when nothing changed, so dates kept earlier can still be brought up to date.
+  const passed = await passedOrders(supabase, workspace, id, shipping, false);
+  const answer = text(formData, "passed_dates");
+  if (passed.length && !answer) return { ask: passedQuestion(passed.length) };
   const { error } = await supabase.from("suppliers").update(shipping).eq("workspace_id", workspace.id).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "This supplier"));
+  if (passed.length && answer === "update") await releaseDates(supabase, workspace.id, passed, here);
   revalidatePath("/", "layout");
   return redirect(here);
 }

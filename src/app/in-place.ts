@@ -15,6 +15,7 @@ import { clearProductImage } from "./(app)/catalogue/image-actions";
 import { setProductNotes } from "./(app)/catalogue/notes-actions";
 import { removeProductAttachment } from "./(app)/catalogue/attachment-actions";
 import { removeOrderDocument } from "./(app)/orders/document-actions";
+import type { Ask } from "@/lib/passedDates";
 import { readRedirect, redirectTarget, type InPlaceResult } from "@/lib/redirectDigest";
 
 type Act = (formData: FormData) => Promise<unknown>;
@@ -47,6 +48,7 @@ export async function runInPlace(key: string, from: string, formData: FormData):
   if (!act) return { ok: false, error: "That action is not available." };
   try {
     const out = await act(formData);
+    if (out && typeof out === "object" && "ask" in out) return { ok: false, error: "", ask: (out as { ask: Ask }).ask };
     if (typeof out === "string" && out) return { ok: false, error: out }; // some actions return their error text
     return { ok: true, message: null, redirectTo: null };
   } catch (e) {

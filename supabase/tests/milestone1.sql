@@ -401,6 +401,11 @@ select tap.affects($q$update public.orders set ready_set_on = date '2026-12-01' 
 select tap.affects($q$update public.suppliers set use_actual_shipping = false, default_ship_days = 3 where id = (select supplier_id from public.orders where id = current_setting('tap.hist')::uuid)$q$, 1, 'the supplier gets a default');
 select tap.affects($q$update public.suppliers set default_ship_days = 9 where id = (select supplier_id from public.orders where id = current_setting('tap.hist')::uuid)$q$, 1, 'and then changes it');
 select tap.ok((select days = 3 and ship_on = date '2026-12-01' from public.order_ship_freezes where order_id = current_setting('tap.hist')::uuid), 'the passed estimate keeps the days it had');
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.affects($q$delete from public.order_ship_freezes where order_id = current_setting('tap.hist')::uuid$q$, 0, 'another workspace cannot release it');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.affects($q$delete from public.order_ship_freezes where order_id = current_setting('tap.hist')::uuid$q$, 1, 'a member can release it, to follow the new figure');
 select tap.logout();
 
 select tap.throws($q$update public.audit_events set action = 'edited'$q$, '23001', 'audit events cannot be edited');
