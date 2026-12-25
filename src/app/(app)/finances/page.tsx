@@ -14,6 +14,7 @@ import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
 import { StatTile, StatTiles } from "@/components/StatTile";
 import { WorkingCapitalTab } from "./WorkingCapital";
+import { SalesTab } from "./SalesTab";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ const METHOD: Record<string, string> = { express: "Express", ocean_freight: "Oce
 
 async function FinancesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const tab = sp.tab === "history" ? "history" : sp.tab === "payments" ? "payments" : sp.tab === "capital" ? "capital" : "projection";
+  const tab = sp.tab === "history" ? "history" : sp.tab === "payments" ? "payments" : sp.tab === "capital" ? "capital" : sp.tab === "sales" ? "sales" : "projection";
   const group = sp.group === "month" ? "month" : "week";
   const { supabase, workspace } = await requireWorkspace();
   const cur = workspace.currency;
@@ -41,12 +42,13 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
 
   const head = (
     <>
-      <div className="pagehead"><div><h1>Finances</h1><p className="muted">Forecast what you owe and when it is due</p></div></div>
+      <div className="pagehead"><div><h1>Finances</h1><p className="muted">{tab === "sales" ? "What your listings sell, and which product each one is" : "Forecast what you owe and when it is due"}</p></div></div>
       <div className="chips scroll" role="group" aria-label="Finances view">
         <Link href="/finances" className={`chip${tab === "projection" ? " on" : ""}`}>Projection</Link>
         <Link href="/finances?tab=history" className={`chip${tab === "history" ? " on" : ""}`}>History</Link>
         <Link href="/finances?tab=payments" className={`chip${tab === "payments" ? " on" : ""}`}>Payments</Link>
         <Link href="/finances?tab=capital" className={`chip${tab === "capital" ? " on" : ""}`}>Working capital</Link>
+        <Link href="/finances?tab=sales" className={`chip${tab === "sales" ? " on" : ""}`}>Sales</Link>
       </div>
     </>
   );
@@ -61,6 +63,8 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
       {ranges.map(([k, v]) => <Link key={k} href={href({ range: k })} className={active === k ? "on" : undefined}>{v}</Link>)}
     </div>
   );
+
+  if (tab === "sales") return <>{head}<SalesTab /></>;
 
   // Payments tab: every recorded payment, newest first. A list screen (decision 128): the header stays put, only the rows scroll.
   if (tab === "payments") {
