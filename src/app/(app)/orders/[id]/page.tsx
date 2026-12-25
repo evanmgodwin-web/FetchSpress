@@ -115,9 +115,9 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const cycle = cycleDays({ order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status }, today);
   const dates = { order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status };
   const made = productionDays(dates, today);
-  const history = await loadCycleHistory(supabase, ws);
-  const typical = typicalCycles(history);
-  const transit = transitTimes(await loadShippingSettings(supabase, ws), history).get(order.supplier_id) ?? null;
+  const delivered = await loadCycleHistory(supabase, ws);
+  const typical = typicalCycles(delivered);
+  const transit = transitTimes(await loadShippingSettings(supabase, ws), delivered).get(order.supplier_id) ?? null;
   const pace = orderPace(order, today, typical.bySupplier.get(order.supplier_id) ?? null, transit);
   const arrival = pace.arrival;
   const moved = arrivalShift(pace, order.production_ends_on, fmtDate);
