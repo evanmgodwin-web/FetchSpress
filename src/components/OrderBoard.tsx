@@ -155,7 +155,7 @@ function Detail({ o, cur }: { o: BoardOrder; cur: string }) {
         <p className="kline">{paceLine(p)}</p>
         <dl className="kv">
           {p.elapsed !== null && <><dt>{open ? "So far" : "Total"}</dt><dd>{p.elapsed} day{p.elapsed === 1 ? "" : "s"}</dd></>}
-          {p.expected !== null && <><dt>{p.basis === "planned" ? "Estimated total" : "Typical total"}</dt><dd>{p.expected} days</dd></>}
+          {p.expected !== null && <><dt>{p.basis === "supplier" || p.basis === "workspace" ? "Typical total" : "Estimated total"}</dt><dd>{p.expected} days</dd></>}
           {open && p.projectedEnd && <><dt>Projected end</dt><dd>{fmtDate(p.projectedEnd)}</dd></>}
           {open && p.plannedEnd && <><dt>Supplier estimate</dt><dd>{fmtDate(p.plannedEnd)}</dd></>}
           {o.deliveredOn && <><dt>Delivered</dt><dd>{fmtDate(o.deliveredOn)}</dd></>}
