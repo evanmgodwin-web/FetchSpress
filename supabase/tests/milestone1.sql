@@ -1426,5 +1426,26 @@ select tap.count_is($q$select 1 from public.channel_sales$q$, 0, 'another worksp
 select tap.throws($q$select public.import_channel_sales(current_setting('tap.ws_a')::uuid, 'etsy', '[]'::jsonb)$q$, '42501', 'another workspace cannot import into this one');
 select tap.logout();
 
+-- ---- feature switches (decision 292) ----
+select tap.login('11111111-1111-4111-8111-111111111111');
+select tap.ok(not public.feature_enabled(current_setting('tap.ws_a')::uuid, 'sales'), 'a feature is off until switched on');
+select tap.throws($q$select public.set_feature(current_setting('tap.ws_a')::uuid, 'sales', false, true)$q$, '42501', 'an owner who is not a platform admin cannot switch features');
+select tap.throws($q$insert into public.platform_admins values (auth.uid())$q$, '42501', 'no one can make themselves a platform admin');
+select tap.count_is($q$select 1 from public.feature_switches(current_setting('tap.ws_a')::uuid)$q$, 0, 'the switches are not listed to others');
+select tap.logout();
+insert into public.platform_admins values ('11111111-1111-4111-8111-111111111111');
+select tap.login('11111111-1111-4111-8111-111111111111');
+select public.set_feature(current_setting('tap.ws_a')::uuid, 'sales', false, true);
+select tap.ok(public.feature_enabled(current_setting('tap.ws_a')::uuid, 'sales'), 'an admin can switch a feature on for their workspace');
+select tap.logout();
+select tap.login('33333333-3333-4333-8333-333333333333');
+select tap.ok(not public.feature_enabled(current_setting('tap.ws_a')::uuid, 'sales'), 'another workspace is told nothing about this one');
+select tap.logout();
+select tap.login('11111111-1111-4111-8111-111111111111');
+select public.set_feature(current_setting('tap.ws_a')::uuid, 'sales', false, false);
+select public.set_feature(current_setting('tap.ws_a')::uuid, 'sales', true, true);
+select tap.ok(public.feature_enabled(current_setting('tap.ws_a')::uuid, 'sales'), 'on for everyone covers a workspace without its own switch');
+select tap.logout();
+
 \echo 'ALL MILESTONE 1 DATABASE CHECKS PASSED'
 rollback;
