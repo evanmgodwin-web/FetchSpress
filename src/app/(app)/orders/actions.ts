@@ -41,12 +41,22 @@ export async function saveOrderTracking(id: string, url: string, markShipped: bo
   const order = await supabase.from("orders").select("status").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (order.error || !order.data) return { ok: false, error: "That order could not be found." };
   const status = order.data.status as string;
-  if (status === "delivered" || status === "canceled") return { ok: false, error: "Tracking cannot be added to a delivered or canceled order." };
+  if (status === "canceled") return { ok: false, error: "Tracking cannot be added to a canceled order." };
   const ship = markShipped && (status === "pending" || status === "in_production");
   const { error } = await supabase.from("orders").update(ship ? { tracking_url: link, status: "shipped" } : { tracking_url: link }).eq("id", id);
   if (error) return { ok: false, error: friendlyDbError(error, "This order") };
   revalidateOrder(id);
   if (ship) queueCapitalRefresh(supabase, workspace, "order_status");
+  return { ok: true };
+}
+
+/** Takes the tracking link off an order (decision 294). The status is left as it is. */
+export async function removeOrderTracking(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!UUID_RE.test(String(id))) return { ok: false, error: "That order could not be found." };
+  const { supabase, workspace } = await requireWorkspace();
+  const { error } = await supabase.from("orders").update({ tracking_url: null }).eq("workspace_id", workspace.id).eq("id", id);
+  if (error) return { ok: false, error: friendlyDbError(error, "This order") };
+  revalidateOrder(id);
   return { ok: true };
 }
 

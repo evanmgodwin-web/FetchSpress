@@ -3,15 +3,15 @@
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { deleteOrder, saveOrderTracking } from "@/app/(app)/orders/actions";
+import { deleteOrder, removeOrderTracking, saveOrderTracking } from "@/app/(app)/orders/actions";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ModalForm } from "@/components/FormDialog";
 import { RowMenu, type RowMenuItem } from "@/components/RowMenu";
 import { useToast } from "@/components/Toast";
 
-type Step = null | "enter" | "confirm" | "delete";
+type Step = null | "enter" | "confirm" | "remove" | "delete";
 
-/** The overflow menu for one order on the Orders list (decision 294): Add tracking, and Delete order. */
+/** The overflow menu for one order on the Orders list (decision 294): Add or Edit tracking, and Delete order. */
 export function OrderRowMenu({ id, number, status, trackingUrl, paid }: { id: string; number: string; status: string; trackingUrl: string | null; paid: string | null }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -30,6 +30,13 @@ export function OrderRowMenu({ id, number, status, trackingUrl, paid }: { id: st
     close();
     router.refresh();
   });
+  const unlink = () => start(async () => {
+    const res = await removeOrderTracking(id);
+    if (!res.ok) { toast(res.error, { kind: "error", persistent: true }); return; }
+    toast("Tracking removed");
+    close();
+    router.refresh();
+  });
   const remove = () => start(async () => {
     const res = await deleteOrder(id);
     if (!res.ok) { toast(res.error, { kind: "error", persistent: true }); close(); return; }
@@ -44,8 +51,8 @@ export function OrderRowMenu({ id, number, status, trackingUrl, paid }: { id: st
   };
 
   const items: RowMenuItem[] = [
-    ...(status !== "delivered" && status !== "canceled"
-      ? [{ label: "Add tracking", icon: "tracking" as const, onSelect: () => { setLink(trackingUrl ?? ""); setProblem(""); setStep("enter"); } }]
+    ...(status !== "canceled"
+      ? [{ label: trackingUrl ? "Edit tracking" : "Add tracking", icon: "tracking" as const, onSelect: () => { setLink(trackingUrl ?? ""); setProblem(""); setStep("enter"); } }]
       : []),
     { label: "Delete order", icon: "delete" as const, onSelect: () => setStep("delete") },
   ];
@@ -64,6 +71,7 @@ export function OrderRowMenu({ id, number, status, trackingUrl, paid }: { id: st
                 </label>
                 {problem && <p className="small due" role="alert">{problem}</p>}
                 <div className="row" style={{ justifyContent: "flex-end", marginTop: 14 }}>
+                  {trackingUrl && <button type="button" className="danger" style={{ marginRight: "auto" }} disabled={busy} onClick={() => setStep("remove")}>Remove tracking</button>}
                   <button type="button" disabled={busy} onClick={close}>Cancel</button>
                   <button type="submit" className="primary" disabled={busy}>{busy ? "Working…" : "Save"}</button>
                 </div>
@@ -78,6 +86,9 @@ export function OrderRowMenu({ id, number, status, trackingUrl, paid }: { id: st
             onSecondary={() => save(false)}>
             {replaces && <p>{number} already has a tracking link: <span className="mono" style={{ wordBreak: "break-all" }}>{trackingUrl}</span></p>}
             {beforeShipped && <p>{number} is not marked shipped yet.</p>}
+          </ConfirmDialog>
+          <ConfirmDialog open={step === "remove"} busy={busy} onCancel={close} danger heading="Remove tracking?" confirmLabel="Remove tracking" onConfirm={unlink}>
+            <p>The tracking link will be taken off {number}. Its status stays the same.</p>
           </ConfirmDialog>
           <ConfirmDialog open={step === "delete"} busy={busy} onCancel={close} danger heading={`Delete ${number}?`} confirmLabel="Delete order" onConfirm={remove}>
             <p>{number} will be removed from FetchSpress, along with its files and totals.</p>
