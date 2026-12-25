@@ -10,6 +10,7 @@ import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { StatusChip } from "@/components/Chip";
 import { ClampName } from "@/components/ClampName";
+import { ShiftMark } from "@/components/ShiftMark";
 import { OrderRowMenu } from "@/components/OrderRowMenu";
 import { OrderQuickView } from "@/components/OrderQuickView";
 import { FreightIcon } from "@/components/FreightIcon";
@@ -22,7 +23,7 @@ import { PageInfo, Pagination } from "@/components/Pagination";
 import { pagingHref, parsePaging } from "@/lib/paging";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
-import { orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
+import { arrivalShift, orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { daysLeft, orderTimeline, sortByEstimate } from "@/lib/orderTimeline";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
@@ -108,6 +109,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   ]);
   const typical = typicalCycles((history.data ?? []) as CycleSource[]);
   const pace = (o: OrderFinance) => orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace);
+  const moved = (o: OrderFinance) => arrivalShift(pace(o), o.production_ends_on, fmtDate);
   const timeline = (o: OrderFinance) => orderTimeline(o.status, pace(o), o.delivered_on);
   const { total } = loaded;
   const orders = byEstimate && sort ? sortByEstimate(loaded.orders, (o) => daysLeft(pace(o)), sort.dir).slice(offset, offset + pageSize) : loaded.orders;
@@ -182,7 +184,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                         <StatusChip status={o.status} />
                       </td>
                       <td><span className="cyc">{cycleLabel(cycleDays(o, today))}</span></td>
-                      <td><CompletionDate status={o.status} arrival={pace(o).arrival} deliveredOn={o.delivered_on} today={today} /></td>
+                      <td><CompletionDate status={o.status} arrival={pace(o).arrival} deliveredOn={o.delivered_on} today={today} shift={moved(o)} /></td>
                       <td className="num"><span className="amt">{money(t.grand, cur)}{t.basis === "unrecorded" && o.status !== "canceled" && (
                         <FreightIcon />
                       )}</span></td>
@@ -193,7 +195,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                       </td>
                       <td><Docs names={o.documents ?? []} /></td>
                       <td><Track url={o.tracking_url} number={o.order_number} /></td>
-                      <td className="num menucell" data-qv-ignore><OrderRowMenu id={o.id} number={o.order_number} status={o.status} trackingUrl={o.tracking_url} paid={t.paid > 0 ? money(t.paid, cur) : null} /></td>
+                      <td className="num menucell" data-qv-ignore><OrderRowMenu id={o.id} number={o.order_number} status={o.status} trackingUrl={o.tracking_url} paid={t.paid > 0 ? money(t.paid, cur) : null} readyOn={o.production_done_on} earliestReady={o.cycle_started_on ?? o.order_date} today={today} /></td>
                     </tr>
                   );
                 })}
@@ -214,7 +216,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                     <div className="osuprow"><div className="osup muted small">{o.supplier_name}</div><Docs names={o.documents ?? []} inCard /></div>
                     <div className="otl">
                       <span className="small muted">{tl.label}</span>
-                      <b className="otdate">{tl.date ? fmtDate(tl.date) : "—"}</b>
+                      <span><b className="otdate">{tl.date ? fmtDate(tl.date) : "—"}</b><ShiftMark shift={moved(o)} focusable={false} /></span>
                       {tl.tone !== "none" || tl.pct > 0 ? (
                         <div className={`otbar ${tl.tone}`} role="img" aria-label={`${tl.left}${tl.right ? ", " + tl.right : ""}`}><i style={{ width: `${tl.pct}%` }} />{tl.marker !== null && <u style={{ left: `${tl.marker}%` }} />}</div>
                       ) : <div className="otbar none" aria-hidden="true" />}
@@ -226,7 +228,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                         {o.status === "canceled" ? null : t.net < 0 ? <span className="small pass">{money(Math.abs(t.net), cur)} credit</span> : t.net === 0 ? <span className="small muted">paid in full</span> : <span className="small due">{money(t.net, cur)} due</span>}</div>
                     </div>
                   </Link>
-                  <div className="ocfoot"><Track url={o.tracking_url} number={o.order_number} /><OrderRowMenu id={o.id} number={o.order_number} status={o.status} trackingUrl={o.tracking_url} paid={t.paid > 0 ? money(t.paid, cur) : null} /></div>
+                  <div className="ocfoot"><Track url={o.tracking_url} number={o.order_number} /><OrderRowMenu id={o.id} number={o.order_number} status={o.status} trackingUrl={o.tracking_url} paid={t.paid > 0 ? money(t.paid, cur) : null} readyOn={o.production_done_on} earliestReady={o.cycle_started_on ?? o.order_date} today={today} /></div>
                 </div>
               );
             })}

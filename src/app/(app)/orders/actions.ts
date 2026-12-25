@@ -33,17 +33,29 @@ export async function changeOrderStatus(id: string, status: string): Promise<{ o
 }
 
 /** Saves a tracking link from the Orders list menu, and marks the order shipped when asked (decision 294). */
-export async function saveOrderTracking(id: string, url: string, markShipped: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function saveOrderTracking(id: string, url: string, markShipped: boolean, readyOn = ""): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!UUID_RE.test(String(id))) return { ok: false, error: "That order could not be found." };
   const link = String(url ?? "").trim();
   if (!/^https?:\/\/\S+$/i.test(link)) return { ok: false, error: "Enter a full web link starting with http:// or https://." };
   const { supabase, workspace } = await requireWorkspace();
-  const order = await supabase.from("orders").select("status").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const order = await supabase.from("orders").select("status, order_date, cycle_started_on, production_done_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (order.error || !order.data) return { ok: false, error: "That order could not be found." };
   const status = order.data.status as string;
   if (status === "canceled") return { ok: false, error: "Tracking cannot be added to a canceled order." };
   const ship = markShipped && (status === "pending" || status === "in_production");
-  const { error } = await supabase.from("orders").update(ship ? { tracking_url: link, status: "shipped" } : { tracking_url: link }).eq("id", id);
+  const change: { tracking_url: string; status?: string; ready_set_on?: string } = { tracking_url: link };
+  if (ship) {
+    change.status = "shipped";
+    // The ready to ship date asked for with "mark shipped" (decision 296); the same date as already worked out is not pinned.
+    const earliest = (order.data.cycle_started_on ?? order.data.order_date) as string;
+    if (!parseIso(readyOn)) return { ok: false, error: "Choose the ready to ship date." };
+    if (readyOn > todayIn(workspace.timezone)) return { ok: false, error: "The ready to ship date cannot be in the future." };
+    if (readyOn !== order.data.production_done_on) {
+      if (readyOn < earliest) return { ok: false, error: "The ready to ship date cannot be before production started." };
+      change.ready_set_on = readyOn;
+    }
+  }
+  const { error } = await supabase.from("orders").update(change).eq("id", id);
   if (error) return { ok: false, error: friendlyDbError(error, "This order") };
   revalidateOrder(id);
   if (ship) queueCapitalRefresh(supabase, workspace, "order_status");

@@ -5,8 +5,8 @@ import { OrderGantt } from "@/components/OrderGantt";
 import { OrderBoard, type BoardColumn, type BoardOrder } from "@/components/OrderBoard";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
 import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
-import { orderPace, sortForColumn, typicalCycles, type CycleSource } from "@/lib/orderBoard";
-import { STATUS_LABEL, type OrderStatus } from "@/lib/format";
+import { arrivalShift, orderPace, sortForColumn, typicalCycles, type CycleSource } from "@/lib/orderBoard";
+import { STATUS_LABEL, fmtDate, type OrderStatus } from "@/lib/format";
 import { searchText } from "@/lib/liveSearch";
 
 const OPEN_LIMIT = 200;
@@ -32,6 +32,7 @@ export async function OrdersBoardData({ supabase, workspace, today }: { supabase
     trackingUrl: o.tracking_url, docs: (o.documents ?? []).length, grand: o.totals.grand, paid: o.totals.paid, net: o.totals.net,
     freightUnrecorded: o.totals.basis === "unrecorded", items: o.items ?? [], thumbs: thumbs.get(o.id) ?? null,
     pace: orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace),
+    shift: arrivalShift(orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.production_ends_on, fmtDate),
     hay: searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status as OrderStatus], o.order_date, o.product_text, o.supplier_invoice_number),
   });
   const col = (key: string, label: string, list: OrderFinance[], extra?: Partial<BoardColumn>): BoardColumn => ({

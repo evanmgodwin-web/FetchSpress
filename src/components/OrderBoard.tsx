@@ -12,7 +12,8 @@ import { OrderStatusSelect } from "@/components/OrderStatusSelect";
 import { useToast } from "@/components/Toast";
 import { changeOrderStatus } from "@/app/(app)/orders/actions";
 import { searchAttrs } from "@/lib/liveSearch";
-import { basisNote, paceLine, type Pace } from "@/lib/orderBoard";
+import { basisNote, paceLine, type ArrivalShift, type Pace } from "@/lib/orderBoard";
+import { ShiftMark } from "@/components/ShiftMark";
 import { orderTimeline } from "@/lib/orderTimeline";
 import type { OrderThumbs } from "@/lib/orderThumbTypes";
 import type { OrderStatus } from "@/lib/format";
@@ -26,7 +27,7 @@ import type { OrderStatus } from "@/lib/format";
  */
 export type BoardOrder = {
   id: string; number: string; status: OrderStatus; supplier: string; orderDate: string; /** First day of the cycle clock (the order date, or when it left Pending). */ start: string; deliveredOn: string | null;
-  trackingUrl: string | null; docs: number; pace: Pace; grand: number; paid: number; net: number; freightUnrecorded: boolean;
+  trackingUrl: string | null; docs: number; pace: Pace; shift?: ArrivalShift | null; grand: number; paid: number; net: number; freightUnrecorded: boolean;
   items: { name: string; sku: string; qty: number; unit_cost: number }[]; thumbs: OrderThumbs | null;
   /** What the search box looks at (order number, supplier, status, date, products), lower case. */
   hay: string;
@@ -65,7 +66,7 @@ function Card({ o, selected, onSelect, onDragStart, onDragEnd, dragging, cur, q 
       <span className="ksup muted small">{o.supplier}</span>
       <span className="otl">
         <span className="small muted">{tl.label}</span>
-        <b className="otdate">{tl.date ? fmtDate(tl.date) : "—"}</b>
+        <span><b className="otdate">{tl.date ? fmtDate(tl.date) : "—"}</b><ShiftMark shift={o.shift ?? null} focusable={false} /></span>
         <span className={`otbar ${tl.tone}`} role="img" aria-label={`${tl.left}${tl.right ? ", " + tl.right : ""}`}>{tl.pct > 0 && <i style={{ width: `${tl.pct}%` }} />}{tl.marker !== null && <u style={{ left: `${tl.marker}%` }} />}</span>
         <span className="otnote small muted"><span>{tl.left}</span><span>{tl.right}</span></span>
       </span>

@@ -4,7 +4,7 @@ import ts from "typescript";
 import os from "os"; import path from "path"; import { pathToFileURL } from "url";
 const tmp = fs0();
 function fs0() { return fs.mkdtempSync(path.join(os.tmpdir(), "logic-")); }
-for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline","csv","etsySales","listingMatch","salesDraft","noteRefs","listingSimilar"]) {
+for (const f of ["totals","forecast","margin","trends","orderLineEdit","calendar","costInput","sort","timing","activity","duplicateProduct","tasks","chartLabels","aiSummary","stackOrder","orderTimeline","csv","etsySales","listingMatch","salesDraft","noteRefs","listingSimilar","orderBoard"]) {
   const out = ts.transpileModule(fs.readFileSync(`src/lib/${f}.ts`,"utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText;
   fs.writeFileSync(path.join(tmp, `${f}.mjs`), out);
 }
@@ -61,6 +61,22 @@ const dp = await import(pathToFileURL(path.join(tmp, "duplicateProduct.mjs")).hr
 
 const csvm = await import(pathToFileURL(path.join(tmp, "csv.mjs")).href); const sh = await import(pathToFileURL(path.join(tmp, "shopify.mjs")).href);
 const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL",m,a,b);process.exitCode=1} else console.log("ok",m)};
+// Estimated arrival follows the ready to ship date (decision 296)
+{
+  fs.writeFileSync(path.join(tmp, "orderBoard.mjs"), fs.readFileSync(path.join(tmp, "orderBoard.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
+  const ob = await import(pathToFileURL(path.join(tmp, "orderBoard.mjs")).href);
+  const typ = { days: 30, orders: 2, basis: "supplier" };
+  const o = { status: "in_production", order_date: "2026-11-30", cycle_started_on: "2026-12-01", delivered_on: null, production_ends_on: "2026-12-08", production_done_on: null };
+  const at = (over) => ob.orderPace({ ...o, ...over }, "2026-12-09", typ);
+  eq([at({}).arrival, at({}).shift], ["2026-12-31", null], "arrival: start plus typical before there is a ready date");
+  eq([at({ production_done_on: "2026-12-07" }).arrival, at({ production_done_on: "2026-12-07" }).shift], ["2026-12-30", -1], "arrival: a day early moves it a day earlier");
+  eq([at({ production_done_on: "2026-12-11" }).arrival, at({ production_done_on: "2026-12-11" }).basis], ["2027-01-03", "ready"], "arrival: ready late moves it later");
+  eq([at({ production_done_on: "2026-12-08" }).arrival, at({ production_done_on: "2026-12-08" }).shift], ["2026-12-31", 0], "arrival: on time leaves it");
+  eq([at({ production_done_on: "2026-12-07", arrival_set_on: "2027-01-15" }).arrival, at({ production_done_on: "2026-12-07", arrival_set_on: "2027-01-15" }).shift], ["2027-01-15", null], "arrival: a date the user set wins");
+  const note = ob.arrivalShift(at({ production_done_on: "2026-12-06" }), "2026-12-08", (x) => x);
+  eq([note.label, note.days], ["2 days early", -2], "arrival: the marker says how early");
+  eq(ob.arrivalShift(at({}), "2026-12-08", (x) => x), null, "arrival: no marker without a ready date");
+}
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
 eq(t.orderTotals([{quantity:100,unit_cost:"10"}],[{amount:120}],[{type:"deposit",amount:300}]).net,820,"example 820");
 eq(t.orderTotals([{quantity:100,unit_cost:"10"}],[{amount:120}],[{type:"deposit",amount:300},{type:"shipping",amount:120}]).net,700,"example 700");
