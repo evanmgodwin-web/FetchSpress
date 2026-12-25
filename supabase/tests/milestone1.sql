@@ -96,9 +96,9 @@ select tap.ok(not exists (
   'row level security is enabled on every public table');
 select tap.ok(not exists (
   select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-   where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'workspaces'
+   where n.nspname = 'public' and c.relkind = 'r' and c.relname not in ('workspaces', 'platform_admins', 'feature_flags') -- the last two belong to the app (decision 292)
      and not exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'workspace_id' and not a.attisdropped)),
-  'every public table except workspaces carries workspace_id');
+  'every public table except workspaces and the app''s own carries workspace_id');
 select tap.ok(not exists (select 1 from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public'),
   'anon holds no privileges on public tables');
 select tap.ok((select not public from storage.buckets where id = 'workspace-files'), 'workspace-files bucket exists and is private');
