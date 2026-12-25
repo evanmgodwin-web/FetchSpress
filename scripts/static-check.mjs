@@ -66,9 +66,12 @@ for (const t of tables) check(new RegExp(`alter table public\\.${t}\\s+enable ro
 
 // 4. business tables: workspace_id, (workspace_id,id) uniqueness, policies scoped to membership
 const body = (t) => { const m = new RegExp(`create table public\\.${t}\\s*\\(([\\s\\S]*?)\\n\\);`).exec(allRaw); return m ? m[1] : ''; };
-const noPolicyOk = new Set(['order_counters', 'inventory_counters', 'capture_links']);
+// Feature switches (decision 292) belong to the app, not to a workspace, and clients reach them only through functions.
+const appTables = new Set(['platform_admins', 'feature_flags', 'workspace_features']);
+const noPolicyOk = new Set(['order_counters', 'inventory_counters', 'capture_links', ...appTables]);
 for (const t of tables) {
   if (t === 'workspaces') continue;
+  if (appTables.has(t)) { check(new RegExp(`revoke all on [^;]*public\\.${t}\\b[^;]*from anon, authenticated`).test(all), `public.${t} is closed to clients`); continue; }
   const b = body(t);
   check(/workspace_id\s+uuid\s+(not null|primary key)/.test(b), `public.${t} has workspace_id uuid not null (or as primary key)`);
   if (['workspace_members', 'order_counters', 'inventory_counters', 'capture_links', 'shopify_connections', 'shopify_ignored', 'working_capital_settings'].includes(t)) continue;
