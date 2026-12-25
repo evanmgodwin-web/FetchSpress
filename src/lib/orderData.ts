@@ -189,17 +189,21 @@ export async function loadShippingSettings(supabase: SupabaseClient, ws: string)
 }
 
 /**
- * Adds the day each typed arrival date was entered (decision 298). Read on its own, so pages still open before the column exists.
+ * Adds what an estimate needs beyond the order list (decisions 298 and 299): the day a typed arrival date was entered, and the
+ * arrival saved when the order was delivered. Read on their own, so pages still open before the columns exist.
  */
-export async function addTypedDates(supabase: SupabaseClient, ws: string, orders: { id: string; arrival_set_on?: string | null; arrival_typed_on?: string | null }[]): Promise<void> {
-  const ids = orders.filter((o) => o.arrival_set_on).map((o) => o.id);
-  for (let i = 0; i < ids.length; i += 200) {
-    const res = await supabase.from("orders").select("id, arrival_typed_on").eq("workspace_id", ws).in("id", ids.slice(i, i + 200));
-    if (res.error) return;
-    const on = new Map(((res.data ?? []) as { id: string; arrival_typed_on: string | null }[]).map((r) => [r.id, r.arrival_typed_on]));
-    for (const o of orders) if (on.has(o.id)) o.arrival_typed_on = on.get(o.id) ?? null;
+export async function addEstimateDates(supabase: SupabaseClient, ws: string, orders: EstimateRow[]): Promise<void> {
+  for (const col of ["arrival_typed_on", "delivered_estimate_on"] as const) {
+    const ids = orders.filter((o) => (col === "arrival_typed_on" ? o.arrival_set_on : o.delivered_on)).map((o) => o.id);
+    for (let i = 0; i < ids.length; i += 200) {
+      const res = await supabase.from("orders").select(`id, ${col}`).eq("workspace_id", ws).in("id", ids.slice(i, i + 200));
+      if (res.error) break;
+      const found = new Map(((res.data ?? []) as unknown as ({ id: string } & Record<string, string | null>)[]).map((r) => [r.id, r[col]]));
+      for (const o of orders) if (found.has(o.id)) o[col] = found.get(o.id) ?? null;
+    }
   }
 }
+type EstimateRow = { id: string; arrival_set_on?: string | null; delivered_on?: string | null; arrival_typed_on?: string | null; delivered_estimate_on?: string | null };
 
 /** Delivered orders, for each supplier's typical cycle (decision 242): what an arrival estimate is worked out from. */
 export async function loadCycleHistory(supabase: SupabaseClient, ws: string): Promise<CycleSource[]> {

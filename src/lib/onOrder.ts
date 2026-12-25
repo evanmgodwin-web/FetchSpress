@@ -7,7 +7,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type OnOrder = { order_id: string; number: string; status: "in_production" | "shipped"; endsOn: string | null; late: boolean };
+export type OnOrder = { order_id: string; number: string; status: "in_production" | "shipped"; endsOn: string | null; late: boolean; ready?: boolean };
 export type PendingOrder = { order_id: string; number: string };
 export type OnOrderInfo = { covered: Map<string, OnOrder>; pending: Map<string, PendingOrder> };
 
@@ -27,17 +27,17 @@ export async function loadOnOrder(supabase: SupabaseClient, ws: string, productI
   }
   const orderIds = [...new Set(lines.map((l) => l.order_id))];
   if (orderIds.length === 0) return { covered, pending };
-  const orders = new Map<string, { id: string; order_number: string; status: string; production_ends_on: string | null }>();
-  for (const c of await Promise.all(chunks(orderIds, 100).map((c) => supabase.from("orders").select("id, order_number, status, production_ends_on").eq("workspace_id", ws).in("status", ["pending", "in_production", "shipped"]).in("id", c)))) {
-    if (!c.error) for (const o of (c.data ?? []) as { id: string; order_number: string; status: string; production_ends_on: string | null }[]) orders.set(o.id, o);
+  const orders = new Map<string, { id: string; order_number: string; status: string; production_ends_on: string | null; production_done_on: string | null }>();
+  for (const c of await Promise.all(chunks(orderIds, 100).map((c) => supabase.from("orders").select("id, order_number, status, production_ends_on, production_done_on").eq("workspace_id", ws).in("status", ["pending", "in_production", "shipped"]).in("id", c)))) {
+    if (!c.error) for (const o of (c.data ?? []) as { id: string; order_number: string; status: string; production_ends_on: string | null; production_done_on: string | null }[]) orders.set(o.id, o);
   }
   for (const l of lines) {
     const o = orders.get(l.order_id);
     if (!o) continue;
     if (o.status === "pending") { if (!pending.has(l.product_id)) pending.set(l.product_id, { order_id: o.id, number: o.order_number }); continue; }
     const next: OnOrder = {
-      order_id: o.id, number: o.order_number, status: o.status as OnOrder["status"], endsOn: o.production_ends_on,
-      late: o.status === "in_production" && !!o.production_ends_on && o.production_ends_on < today,
+      order_id: o.id, number: o.order_number, status: o.status as OnOrder["status"], endsOn: o.production_done_on ?? o.production_ends_on, ready: o.status === "in_production" && !!o.production_done_on,
+      late: o.status === "in_production" && !o.production_done_on && !!o.production_ends_on && o.production_ends_on < today,
     };
     const cur = covered.get(l.product_id);
     // The order that will arrive first wins: a shipped one, then a not-late one, then the earliest ready date.
@@ -50,6 +50,7 @@ export async function loadOnOrder(supabase: SupabaseClient, ws: string, productI
 /** "In production · ships Jan 5" style line for a product that is on order. */
 export function onOrderNote(o: OnOrder, fmtDate: (iso: string) => string): string {
   if (o.status === "shipped") return "Shipped, on its way";
+  if (o.ready) return "Ready to ship";
   if (o.late) return `Late, was due ${o.endsOn ? fmtDate(o.endsOn) : "earlier"}`;
   return o.endsOn ? `In production · ready ${fmtDate(o.endsOn)}` : "In production";
 }

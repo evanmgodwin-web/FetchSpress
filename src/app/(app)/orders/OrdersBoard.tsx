@@ -4,7 +4,7 @@ import { SearchRow } from "@/components/SearchRow";
 import { OrderGantt } from "@/components/OrderGantt";
 import { OrderBoard, type BoardColumn, type BoardOrder } from "@/components/OrderBoard";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
-import { addTypedDates, loadOrdersPage, loadShippingSettings, type OrderFinance } from "@/lib/orderData";
+import { addEstimateDates, loadOrdersPage, loadShippingSettings, type OrderFinance } from "@/lib/orderData";
 import { arrivalShift, orderPace, sortForColumn, transitTimes, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { STATUS_LABEL, fmtDate, type OrderStatus } from "@/lib/format";
 import { searchText } from "@/lib/liveSearch";
@@ -28,7 +28,7 @@ export async function OrdersBoardData({ supabase, workspace, today }: { supabase
   const thumbs = await loadOrderThumbs(supabase, workspace.id, shown.map((o) => o.id));
 
   const transit = transitTimes(await loadShippingSettings(supabase, workspace.id), (history.data ?? []) as CycleSource[]);
-  await addTypedDates(supabase, workspace.id, shown);
+  await addEstimateDates(supabase, workspace.id, shown);
   const pace = (o: OrderFinance) => orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? null, transit.get(o.supplier_id) ?? null);
 
   const toCard = (o: OrderFinance): BoardOrder => ({

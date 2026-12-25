@@ -27,7 +27,7 @@ export function orderTimeline(status: string, p: Pace, deliveredOn: string | nul
     return {
       label: "Delivered", date: deliveredOn, pct: 100, tone: "done",
       marker: p.expected && taken ? Math.min(100, Math.round((p.expected / Math.max(taken, 1)) * 100)) : null,
-      left: taken !== null ? d(taken) : "", right: p.expected ? `typical ${p.expected}` : "",
+      left: taken !== null ? d(taken) : "", right: p.expected ? `${p.basis === "saved" ? "estimate" : "typical"} ${p.expected}` : "",
     };
   }
   if (status === "pending" || p.state === "not_started") return { label: "Not started", date: null, pct: 0, marker: null, tone: "none", left: "Waiting to start", right: "" };

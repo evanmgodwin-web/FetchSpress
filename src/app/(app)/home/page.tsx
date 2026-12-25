@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Chip, StatusChip } from "@/components/Chip";
 import type { ReactNode } from "react";
 import { requireWorkspace } from "@/lib/workspace";
-import { addTypedDates, loadShippingSettings, loadOrders } from "@/lib/orderData";
+import { addEstimateDates, loadShippingSettings, loadOrders } from "@/lib/orderData";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleEnd, SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Projected } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
@@ -87,8 +87,8 @@ async function HomePage() {
   const onOrderNow = reorder.filter((l) => isCovered(oo.covered.get(l.product_id))).sort((a, b) => Number(!!oo.covered.get(b.product_id)?.late) - Number(!!oo.covered.get(a.product_id)?.late));
   const lateCount = onOrderNow.filter((l) => oo.covered.get(l.product_id)?.late).length;
   const soon = orders
-    .map((o) => ({ o, r: readyInfo(o.status, o.production_ends_on, today) }))
-    .filter((x) => x.r && (x.r.state === "soon" || x.r.state === "overdue"))
+    .map((o) => ({ o, r: readyInfo(o.status, o.production_ends_on, today, o.production_done_on) }))
+    .filter((x) => x.r && (x.r.state === "soon" || x.r.state === "overdue" || x.r.state === "ready"))
     .sort((a, b) => a.r!.end.localeCompare(b.r!.end));
   const link = (o: { id: string; order_number: string }) => <Link key={o.id} className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link>;
   const links = (os: { id: string; order_number: string }[]) => os.flatMap((o, i) => (i ? [", ", link(o)] : [link(o)]));
@@ -127,7 +127,7 @@ async function HomePage() {
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: workspace.timezone })) % 24;
   const period = hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
   // Arriving soon: everything that has shipped and not yet been delivered, counted in products (decision 190)
-  await addTypedDates(supabase, ws, orders);
+  await addEstimateDates(supabase, ws, orders);
   const shipped = orders.filter((o) => o.status === "shipped");
   const arriving = new Map<string, { products: number; units: number }>();
   const arrivingProducts = new Set<string>();
@@ -263,7 +263,7 @@ async function HomePage() {
       <CollapsibleCard id="home-finishing" heading="Finishing soon" hint={plural(soon.length, "order")} aside={pin("home-finishing", <Link href="/orders">Orders</Link>)}>
         {orderList(soon.map((x) => x.o), { head: "Ship date", cols: [SUPPLIER], empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
           const r = soon.find((x) => x.o.id === o.id)!.r!;
-          return { cells: [{ v: o.supplier_name }], figure: r.state === "overdue" ? `${plural(r.late, "day")} over` : r.left === 0 ? "Today" : fmtDate(r.end), low: r.state === "overdue" };
+          return { cells: [{ v: o.supplier_name }], figure: r.state === "ready" ? "Ready to ship" : r.state === "overdue" ? `${plural(r.late, "day")} over` : r.left === 0 ? "Today" : fmtDate(r.end), low: r.state === "overdue" };
         } })}
       </CollapsibleCard>
     ) },

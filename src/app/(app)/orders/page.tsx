@@ -18,7 +18,7 @@ import { CompletionDate } from "@/components/CompletionDate";
 import { OrderThumbStrip } from "@/components/OrderThumbStrip";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
 import { requireWorkspace } from "@/lib/workspace";
-import { addTypedDates, loadOrdersPage, loadShippingSettings, type OrderFinance } from "@/lib/orderData";
+import { addEstimateDates, loadOrdersPage, loadShippingSettings, type OrderFinance } from "@/lib/orderData";
 import { PageInfo, Pagination } from "@/components/Pagination";
 import { pagingHref, parsePaging } from "@/lib/paging";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
@@ -109,7 +109,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   ]);
   const typical = typicalCycles((history.data ?? []) as CycleSource[]);
   const transit = transitTimes(await loadShippingSettings(supabase, workspace.id), (history.data ?? []) as CycleSource[]);
-  await addTypedDates(supabase, workspace.id, loaded.orders);
+  await addEstimateDates(supabase, workspace.id, loaded.orders);
   const pace = (o: OrderFinance) => orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? null, transit.get(o.supplier_id) ?? null);
   const moved = (o: OrderFinance) => arrivalShift(pace(o), o.production_ends_on, fmtDate);
   const timeline = (o: OrderFinance) => orderTimeline(o.status, pace(o), o.delivered_on);

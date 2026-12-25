@@ -121,10 +121,10 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
 
   const [suppliersRes, ordersRes] = await Promise.all([
     supabase.from("suppliers").select("id, name").eq("workspace_id", workspace.id),
-    supabase.from("orders").select("id, order_number, supplier_id, order_date, production_days, status, production_ends_on").eq("workspace_id", workspace.id).limit(500),
+    supabase.from("orders").select("id, order_number, supplier_id, order_date, production_days, status, production_ends_on, production_done_on").eq("workspace_id", workspace.id).limit(500),
   ]);
   const suppliers = new Map<string, string>(((suppliersRes.data ?? []) as { id: string; name: string }[]).map((s): [string, string] => [s.id, s.name]));
-  type OrderRow = { id: string; order_number: string; supplier_id: string; order_date: string; production_days: number | null; status: string; production_ends_on: string | null };
+  type OrderRow = { id: string; order_number: string; supplier_id: string; order_date: string; production_days: number | null; status: string; production_ends_on: string | null; production_done_on: string | null };
   const orders = (ordersRes.data ?? []) as OrderRow[];
   const orderById = new Map<string, OrderRow>(orders.map((o): [string, OrderRow] => [o.id, o]));
 
@@ -133,8 +133,8 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
     if (error) throw new Error(`Could not load the forecast: ${error.message}`);
     const R = rollup((data ?? []) as Projected[], today);
     const soon = orders
-      .map((o) => ({ o, r: readyInfo(o.status, o.production_ends_on, today) }))
-      .filter((x) => x.r && (x.r.state === "soon" || x.r.state === "overdue"))
+      .map((o) => ({ o, r: readyInfo(o.status, o.production_ends_on, today, o.production_done_on) }))
+      .filter((x) => x.r && (x.r.state === "soon" || x.r.state === "overdue" || x.r.state === "ready"))
       .sort((a, b) => (a.r!.end).localeCompare(b.r!.end));
     const f = ["next", "past", "later", "all"].includes(sp.f ?? "") ? (sp.f as string) : "next";
     const rows = f === "past" ? R.past : f === "later" ? R.later : f === "all" ? R.list : R.n30;
@@ -198,7 +198,7 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
         </section>
 
         <section className="card">
-          <div className="cardhead"><h3>Completing soon</h3><span className="muted small">Production ends within {SOON_DAYS} business days, or is overdue</span></div>
+          <div className="cardhead"><h3>Completing soon</h3><span className="muted small">Ready to ship, ending production within {SOON_DAYS} business days, or overdue</span></div>
           {soon.length ? (
             <ul className="plain">
               {soon.map(({ o, r }) => (

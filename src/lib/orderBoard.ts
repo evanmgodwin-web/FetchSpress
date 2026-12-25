@@ -58,7 +58,7 @@ export type Pace = {
   elapsed: number | null;
   /** The typical total, in days, this order is judged against; null when there is nothing to compare with. */
   expected: number | null;
-  basis: Typical["basis"] | "actual" | "default" | "set" | null;
+  basis: Typical["basis"] | "actual" | "default" | "set" | "saved" | null;
   /** How many orders the typical figure is the average of (0 for the supplier's own estimate). */
   sample: number;
   /** 0 to 100: how far through the expected time the order is (100 when it has gone over). */
@@ -85,12 +85,12 @@ export type Pace = {
   delta: number | null;
 };
 
-type PaceOrder = { status: string; order_date: string; cycle_started_on: string | null; delivered_on: string | null; production_ends_on: string | null; production_done_on?: string | null; arrival_set_on?: string | null; arrival_typed_on?: string | null };
+type PaceOrder = { status: string; order_date: string; cycle_started_on: string | null; delivered_on: string | null; production_ends_on: string | null; production_done_on?: string | null; arrival_set_on?: string | null; arrival_typed_on?: string | null; delivered_estimate_on?: string | null };
 
 export function orderPace(o: PaceOrder, today: string, typical: Typical | null, transit: Transit | null = null): Pace {
   const start = o.cycle_started_on ?? o.order_date;
   const base: Pace = { state: "no_basis", elapsed: null, expected: null, basis: null, sample: 0, pct: 0, projectedEnd: null, arrival: null, shift: null, readyOn: o.production_done_on ?? null, originalArrival: null, overdue: 0, waiting: 0, plannedEnd: o.production_ends_on, delta: null };
-  // Delivered and Pending orders are compared with this supplier's real average cycle. A typical of zero days says nothing.
+  // A delivered order with no saved estimate is compared with this supplier's real average cycle. A typical of zero days says nothing.
   const usable = typical && typical.days > 0 ? typical : null;
   let expected: number | null = usable ? usable.days : null;
   let basis: Pace["basis"] = usable ? usable.basis : null;
@@ -130,12 +130,15 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null, 
     if (arrival && arrival < today) overdue = daysBetween(arrival, today);
     if (originalArrival) expected = Math.max(0, daysBetween(start, originalArrival));
   }
+  // Delivered: judged against the arrival estimated while it was open, saved on delivery (decision 299).
+  if (o.delivered_on && o.delivered_estimate_on) { expected = Math.max(0, daysBetween(start, o.delivered_estimate_on)); basis = "saved"; sample = 0; }
   if (o.delivered_on) {
     const taken = Math.max(0, daysBetween(start, o.delivered_on));
     const delta = expected === null ? null : taken - expected;
     return { ...base, state: expected === null ? "no_basis" : taken <= expected ? "done_fast" : "done_slow", elapsed: taken, expected, basis, sample, pct: 100, delta };
   }
-  if (o.status === "pending") return { ...base, state: "not_started", expected, basis, sample };
+  // Pending is a draft: nothing is estimated until it starts (decision 299).
+  if (o.status === "pending") return { ...base, state: "not_started" };
   const elapsed = Math.max(0, daysBetween(start, today));
   if (expected === null || expected <= 0) return { ...base, state: "no_basis", elapsed, arrival, originalArrival, shift, overdue, waiting };
   return {
@@ -145,7 +148,7 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null, 
 }
 
 const d = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
-const word = (p: Pace) => (p.basis === "actual" || p.basis === "default" || p.basis === "set" ? "estimated" : "typical");
+const word = (p: Pace) => (p.basis === "actual" || p.basis === "default" || p.basis === "set" || p.basis === "saved" ? "estimated" : "typical");
 
 /** The one line under the bar: what the pace means in words. */
 export function paceLine(p: Pace): string {
@@ -163,7 +166,8 @@ export const basisNote = (p: Pace): string =>
   p.basis === "supplier" ? `Typical = this supplier's average over ${p.sample} delivered order${p.sample === 1 ? "" : "s"}`
     : p.basis === "actual" ? `Ship date plus this supplier's average shipping time over ${p.sample} delivered order${p.sample === 1 ? "" : "s"}`
       : p.basis === "default" ? "Ship date plus this supplier's default shipping time"
-        : p.basis === "set" ? "Measured against the arrival date you set" : "";
+        : p.basis === "set" ? "Measured against the arrival date you set"
+          : p.basis === "saved" ? "Measured against the arrival estimated before it was delivered" : "";
 
 export type ArrivalShift = { days: number; label: string; tip: string };
 

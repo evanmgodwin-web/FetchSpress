@@ -4,7 +4,7 @@ import { todayIn } from "@/lib/forecast";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { UUID_RE, isStatus } from "@/lib/format";
+import { UUID_RE, isStatus , fmtDate } from "@/lib/format";
 import { Check, failFields, failTo, friendlyDbError, parseMoney, text, textOrNull } from "@/lib/forms";
 import { importance } from "@/lib/noteFlag";
 import { requireWorkspace } from "@/lib/workspace";
@@ -348,11 +348,21 @@ export async function setDeliveredDate(formData: FormData): Promise<void> {
   const date = text(formData, "delivered_on");
   if (!parseIso(date)) return failFields(here, { delivered_on: "Choose the delivery date." });
   const { supabase, workspace } = await requireWorkspace();
-  const { data: order } = await supabase.from("orders").select("order_date, status").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("order_date, status, delivered_on, cycle_started_on, production_done_on, ready_set_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
   if (order.status !== "delivered") return failTo(here, "Mark the order Delivered first.");
   if (date > todayIn(workspace.timezone)) return failFields(here, { delivered_on: "The delivery date cannot be in the future." });
   if (date < order.order_date) return failFields(here, { delivered_on: "The delivery date cannot be before the order date." });
+  // A delivery cannot come before the goods were ready, or before production started (decision 299). A ready date that only
+  // stands at the delivery date because the shipping payment came later does not hold the delivery date there.
+  const done = order.production_done_on;
+  if (done && date < done) {
+    const paid = order.ready_set_on ? null : await supabase.from("payments").select("payment_date").eq("order_id", id).eq("type", "shipping").is("voided_at", null).order("payment_date").limit(1);
+    const paidOn = (paid?.data?.[0] as { payment_date: string } | undefined)?.payment_date;
+    const standIn = !!paidOn && !!order.delivered_on && paidOn > order.delivered_on;
+    if (!standIn) return failFields(here, { delivered_on: `The order was ready to ship on ${fmtDate(done)}. ${paidOn ? "Check the date of the shipping payment." : "Check the Ready to ship date."}` });
+  }
+  if (order.cycle_started_on && date < order.cycle_started_on) return failFields(here, { delivered_on: `Production started on ${fmtDate(order.cycle_started_on)}. Check that date.` });
   const { error } = await supabase.from("orders").update({ delivered_on: date }).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "The delivery date"));
   revalidateOrder(id);

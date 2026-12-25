@@ -32,7 +32,7 @@ import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
 import { addOrderDocument } from "../document-actions";
 import { NotesSection } from "@/components/NotesSection";
 import { loadNoteExtras } from "@/lib/noteData";
-import { addTypedDates, loadCycleHistory, loadShippingSettings } from "@/lib/orderData";
+import { addEstimateDates, loadCycleHistory, loadShippingSettings } from "@/lib/orderData";
 import { arrivalShift, balanceDueOn, orderPace, transitTimes, typicalCycles } from "@/lib/orderBoard";
 import { cycleDays, cycleLabel, productionDays, readyInfo, readyText, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
@@ -111,14 +111,14 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const notes = (notesRes.data as { notes: string | null } | null)?.notes ?? null;
   const noteExtras = await loadNoteExtras(supabase, ws, "orders", order.id, notes);
   const today = todayIn(workspace.timezone);
-  const ready = readyInfo(order.status, order.production_ends_on, today);
+  const ready = readyInfo(order.status, order.production_ends_on, today, order.production_done_on);
   const cycle = cycleDays({ order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status }, today);
   const dates = { order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status };
   const made = productionDays(dates, today);
   const delivered = await loadCycleHistory(supabase, ws);
   const typical = typicalCycles(delivered);
   const transit = transitTimes(await loadShippingSettings(supabase, ws), delivered).get(order.supplier_id) ?? null;
-  await addTypedDates(supabase, ws, [order]);
+  await addEstimateDates(supabase, ws, [order]);
   const pace = orderPace(order, today, typical.bySupplier.get(order.supplier_id) ?? null, transit);
   const arrival = pace.arrival;
   const moved = arrivalShift(pace, order.production_ends_on, fmtDate);
@@ -194,7 +194,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
       <PaneStats stats={model.stats ?? []} />
       <SectionTabs kind="order" tabs={TABS} />
       <div className="sp-body">
-        <PageSection kind="order" id="details" anchor="sec-details" heading="Details" summary={ready?.state === "overdue" || ready?.state === "soon" ? readyText(ready) : "Dates, invoice, tracking"}>
+        <PageSection kind="order" id="details" anchor="sec-details" heading="Details" summary={ready?.state === "overdue" || ready?.state === "soon" || ready?.state === "ready" ? readyText(ready) : "Dates, invoice, tracking"}>
           <dl className="factgrid ie-kv">
             <div><InlineEdit label="Order date" action="orders.setOrderDate" success="Order date saved" hidden={{ order_id: order.id }} field={<DatePicker name="order_date" defaultValue={order.order_date} today={today} />}>{fmtDate(order.order_date)}</InlineEdit></div>
             {cycleDate("Production started", "started", started ? order.cycle_started_on : null, order.started_set_on)}
@@ -202,7 +202,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
             <div>
               <dt>Estimated ship date</dt>
               <dd>{order.status === "pending" ? <span className="muted">Set when the order leaves Pending</span> : fmtDate(order.production_ends_on)}
-                {ready && !order.production_done_on && <div>{ready.state === "overdue" ? <Chip tone="bad">{readyText(ready)}</Chip> : ready.state === "soon" ? <Chip tone="warn">{readyText(ready)}</Chip> : ready.state === "ok" ? <Chip tone="info">{ready.left} business days left</Chip> : null}</div>}
+                {ready && (ready.state === "ready" || !order.production_done_on) && <div>{ready.state === "ready" ? <Chip tone="info">Ready to ship</Chip> : ready.state === "overdue" ? <Chip tone="bad">{readyText(ready)}</Chip> : ready.state === "soon" ? <Chip tone="warn">{readyText(ready)}</Chip> : ready.state === "ok" ? <Chip tone="info">{ready.left} business days left</Chip> : null}</div>}
               </dd>
             </div>
             {cycleDate("Ready to ship", "ready", started ? order.production_done_on : null, order.ready_set_on)}

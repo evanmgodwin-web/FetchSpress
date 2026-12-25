@@ -385,6 +385,14 @@ select tap.ok((select production_done_on is null and shipped_marked_on is null f
 select tap.affects($q$update public.orders set arrival_set_on = date '2027-01-05' where id = current_setting('tap.hist')::uuid$q$, 1, 'an arrival date is typed');
 select tap.ok((select arrival_typed_on = (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date from public.orders where id = current_setting('tap.hist')::uuid), 'the day it was typed is kept');
 select tap.affects($q$update public.orders set arrival_set_on = null, status = 'shipped' where id = current_setting('tap.hist')::uuid$q$, 1, 'and it ships again');
+select tap.affects($q$update public.orders set arrival_set_on = date '2027-01-09' where id = current_setting('tap.hist')::uuid$q$, 1, 'with a typed arrival');
+select tap.affects($q$update public.orders set status = 'delivered' where id = current_setting('tap.hist')::uuid$q$, 1, 'it is delivered');
+select tap.ok((select delivered_estimate_on = date '2027-01-09' from public.orders where id = current_setting('tap.hist')::uuid), 'the estimate it was judged against is saved');
+select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (current_setting('tap.ws_a')::uuid, current_setting('tap.hist')::uuid, 'shipping', 5, (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date + 1, 'express')$q$, 1, 'shipping is recorded with a later date');
+select tap.ok((select production_done_on = delivered_on from public.orders where id = current_setting('tap.hist')::uuid), 'the ready date does not pass the delivery');
+select tap.affects($q$update public.orders set status = 'pending' where id = current_setting('tap.hist')::uuid$q$, 1, 'it is moved back to Pending');
+select tap.ok((select cycle_started_on is null and production_done_on is null and delivered_estimate_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'a draft has no dates');
+select tap.affects($q$update public.orders set status = 'shipped', arrival_set_on = null where id = current_setting('tap.hist')::uuid$q$, 1, 'and ships once more');
 select tap.logout();
 
 select tap.throws($q$update public.audit_events set action = 'edited'$q$, '23001', 'audit events cannot be edited');
