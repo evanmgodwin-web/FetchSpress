@@ -11,7 +11,7 @@ const STOCK: Record<string, { label: string; tone: ChipTone }> = {
 export function stockChip(st: StockState): { label: string; tone: ChipTone; href?: string } {
   const base = STOCK[st.status] ?? STOCK.none;
   if (!st.onOrder) return base;
-  const word = st.onOrder.shipped ? "Arriving" : st.onOrder.late ? "On order, late" : "On order";
+  const word = st.onOrder.shipped ? (st.onOrder.late ? "Shipped, late" : "Arriving") : st.onOrder.late ? "On order, late" : "On order";
   const href = `/orders/${st.onOrder.orderId}`;
   return st.status === "out" ? { label: `Out of stock · ${word.toLowerCase()}`, tone: "bad", href } : { label: word, tone: st.onOrder.late ? "bad" : "info", href };
 }

@@ -712,6 +712,7 @@ button.datefield.invalid{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-
 .dweek span{text-align:center;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;padding:4px 0 6px}
 .dpop button.dday{min-height:0;height:36px;width:100%;padding:0;border:0;border-radius:8px;background:transparent;font-size:14px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
 .dpop button.dday.out{color:#a4aea7}
+.dpop button.dday[aria-disabled="true"],.dpop button.dday[aria-disabled="true"]:hover{opacity:.3;background:transparent;cursor:default}
 .dpop button.dday:hover{background:var(--accent-soft)}
 .dpop button.dday.today{box-shadow:inset 0 0 0 1.5px var(--sage);font-weight:700}
 .dpop button.dday.sel,.dpop button.dday.sel:hover{background:var(--accent);color:var(--accent-ink);box-shadow:none;font-weight:700}

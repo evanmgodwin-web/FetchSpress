@@ -210,6 +210,9 @@ export async function recordPayment(formData: FormData): Promise<void> {
   if (type === "shipping" && method !== "express" && method !== "ocean_freight") c.add("freight_method", "A shipping payment needs Express or Ocean freight.");
   c.failIfAny(here);
   const { supabase, workspace } = await requireWorkspace();
+  const { data: order } = await supabase.from("orders").select("order_date").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  if (!order) return failTo(here, "That order could not be found.");
+  if (date < (order.order_date as string)) return failFields(here, { payment_date: `The payment date cannot be before the order date, ${fmtDate(order.order_date as string)}.` });
   const { error } = await supabase.from("payments").insert({
     workspace_id: workspace.id, order_id: id, type, amount: amount.value, payment_date: date,
     confirmation_number: textOrNull(formData, "confirmation_number"), freight_method: type === "shipping" ? method : null,
@@ -319,6 +322,10 @@ export async function setOrderDate(formData: FormData): Promise<void> {
   const { data: order } = await supabase.from("orders").select("delivered_on").eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
   if (order.delivered_on && date > order.delivered_on) return failFields(here, { order_date: "The order date cannot be after the delivery date." });
+  // The other side of "no payment before the order date" (decision 304).
+  const paid = await supabase.from("payments").select("payment_date").eq("order_id", id).is("voided_at", null).order("payment_date").limit(1);
+  const firstPaid = (paid.data?.[0] as { payment_date: string } | undefined)?.payment_date;
+  if (firstPaid && date > firstPaid) return failFields(here, { order_date: `The order date cannot be after the first payment, ${fmtDate(firstPaid)}.` });
   const { error } = await supabase.from("orders").update({ order_date: date }).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "The order date"));
   revalidateOrder(id);

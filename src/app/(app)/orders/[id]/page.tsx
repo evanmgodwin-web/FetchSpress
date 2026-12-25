@@ -214,7 +214,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
             <div><InlineEdit label="Supplier invoice number" action="orders.saveInvoice" success="Invoice number saved" hidden={{ order_id: order.id }} field={<input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} aria-label="Supplier invoice number" />}>{order.supplier_invoice_number}</InlineEdit></div>
             <div><InlineEdit label="Tracking URL" action="orders.setTracking" success="Tracking link saved" hidden={{ order_id: order.id }} field={<input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" aria-label="Tracking URL" />}>{order.tracking_url ? <a href={order.tracking_url} target="_blank" rel="noopener noreferrer">{order.tracking_url}</a> : null}</InlineEdit></div>
           </dl>
-          <p className="muted small" style={{ margin: "10px 0 0" }}>Production time runs from the deposit (or the day the order went into production) until the order is ready to ship (the shipping payment). Cycle time runs from the same start to delivery. Weekends are skipped in business-day estimates; holidays are not. The balance due is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
+          <p className="muted small" style={{ margin: "10px 0 0" }}>Production time runs from the deposit (or the day the order went into production) until the order is ready to ship: the date you entered, otherwise the first shipping payment or the day it was marked Shipped. Cycle time runs from the same start to delivery. Estimated ship dates skip weekends (not holidays); shipping time and lateness count calendar days. The balance due is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
         </PageSection>
 
         <PageSection kind="order" id="products" anchor="sec-products" heading="Products" summary={plural(lines.length, "product")}
@@ -358,7 +358,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
                   <select name="type" defaultValue="deposit"><option value="deposit">Deposit</option><option value="balance">Balance</option><option value="shipping">Shipping</option></select>
                 </label>
                 <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
-                <label className="field"><span>Date</span><DatePicker name="payment_date" defaultValue={today} today={today} /></label>
+                <label className="field"><span>Date</span><DatePicker name="payment_date" defaultValue={today < order.order_date ? order.order_date : today} min={order.order_date} today={today} /></label>
                 <label className="field"><span>Confirmation number</span><input name="confirmation_number" /></label>
                 <label className="field"><span>Freight method (shipping only)</span>
                   <select name="freight_method" defaultValue=""><option value="">Not shipping</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>

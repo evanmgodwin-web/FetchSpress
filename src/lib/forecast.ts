@@ -29,13 +29,13 @@ export function readyInfo(status: string, end: string | null, today: string, don
   // Finished but not yet shipped (decision 299): it is ready, not late.
   if (doneOn && status === "in_production") return { end: doneOn, state: "ready", left: 0, late: 0 };
   if (status !== "pending" && status !== "in_production") return { end, state: "done", left: 0, late: 0 };
-  if (end < today) return { end, state: "overdue", left: 0, late: bizDaysUntil(end, today) };
+  if (end < today) return { end, state: "overdue", left: 0, late: daysBetween(end, today) }; // lateness is counted in calendar days (decision 303)
   const left = bizDaysUntil(today, end);
   return { end, state: left <= SOON_DAYS ? "soon" : "ok", left, late: 0 };
 }
 export function readyText(r: Ready): string {
   if (r.state === "ready") return "Ready to ship";
-  if (r.state === "overdue") return `Past estimated ship date by ${r.late} business day${r.late === 1 ? "" : "s"}`;
+  if (r.state === "overdue") return `Past estimated ship date by ${r.late} day${r.late === 1 ? "" : "s"}`;
   return r.left === 0 ? "Ships today" : `Ships in ${r.left} business day${r.left === 1 ? "" : "s"}`;
 }
 

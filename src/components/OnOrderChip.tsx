@@ -8,7 +8,7 @@ import type { OnOrder } from "@/lib/onOrder";
  * `bare` leaves the order number off (the product cards, decision 245; the number is in the quick view). Used on Catalogue and Inventory; Home's Reorder soon card shows the same wording.
  */
 export function OnOrderChip({ o, out = false, bare = false }: { o: OnOrder; out?: boolean; bare?: boolean }) {
-  const word = o.status === "shipped" ? "Arriving" : o.late ? "On order, late" : "On order";
+  const word = o.status === "shipped" ? (o.late ? "Shipped, late" : "Arriving") : o.late ? "On order, late" : "On order";
   return (
     <Link href={`/orders/${o.order_id}`} className="onorderchip">
       <Chip tone={out || o.late ? "bad" : "info"}>{out ? `Out of stock · ${word.toLowerCase()}` : word}{bare ? "" : ` · ${o.number}`}</Chip>
