@@ -136,7 +136,7 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
                 );
               })()}
               <div className="sfoot">
-                <div><span className="small muted">Avg. cycle time</span><b data-tip={cycles.get(s.id) ? `Average of ${cycles.get(s.id)!.orders} finished order${cycles.get(s.id)!.orders === 1 ? "" : "s"}, production start to shipping payment` : "No finished orders yet"} tabIndex={0}>{cycles.get(s.id) ? days(cycles.get(s.id)!.days) : "—"}</b></div>
+                <div><span className="small muted">Avg. cycle time</span><b data-tip={cycles.get(s.id) ? `Average of ${cycles.get(s.id)!.orders} finished order${cycles.get(s.id)!.orders === 1 ? "" : "s"}, production start to delivery` : "No finished orders yet"} tabIndex={0}>{cycles.get(s.id) ? days(cycles.get(s.id)!.days) : "—"}</b></div>
                 <div><span className="small muted">Default production</span><b data-tip="Business days from the order to the estimated ship date" tabIndex={0}>{s.default_production_days ? days(s.default_production_days) : "Not set"}</b></div>
               </div>
             </Link>

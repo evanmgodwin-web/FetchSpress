@@ -78,6 +78,8 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
   const photoUrl = photos.get(supplier.id) ?? null;
   const avgCycle = averageCycle((deliveredRes.data ?? []) as { order_date: string; cycle_started_on: string | null; production_done_on: string | null; delivered_on: string | null; status: string }[]);
   const transit = transitTimes([shipping], (deliveredRes.data ?? []) as CycleSource[]).get(supplier.id) ?? null;
+  // What its delivered orders have really taken to arrive, whether or not estimates use it (decision 302).
+  const avgShip = transitTimes([{ id: supplier.id, default_ship_days: null, use_actual_shipping: true }], (deliveredRes.data ?? []) as CycleSource[]).get(supplier.id) ?? null;
   const spent = spendRes.error ? null : Number(((spendRes.data ?? []) as { spend: number | string }[])[0]?.spend ?? 0);
 
   // The price book: this supplier's current prices, with each product, when it was last ordered from them and anyone cheaper.
@@ -237,6 +239,7 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
       { label: "Total spend", value: spent === null ? "—" : money(spent, cur) },
       { label: "Orders", value: history.total.toLocaleString("en-US") },
       { label: "Avg. cycle", value: averageCycleLabel(avgCycle) },
+      { label: "Avg. shipping", value: averageCycleLabel(avgShip) },
       { label: "Products", value: book.length.toLocaleString("en-US") },
     ],
     actions: <>

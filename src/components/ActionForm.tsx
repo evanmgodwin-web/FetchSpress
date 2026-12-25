@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { runInPlace } from "@/app/in-place";
 import { useToast } from "@/components/Toast";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import type { Ask } from "@/lib/passedDates";
 import { clearFieldErrors, showFieldErrors } from "@/lib/fieldErrorsDom";
 import { UnsavedGuard, navigateAfterSave } from "@/components/UnsavedGuard";
 import { useFormDirty } from "@/lib/useFormDirty";
@@ -37,6 +39,8 @@ export function ActionForm({ name, success, reset, onDone, onError, onSettled, g
   const from = usePathname();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
+  // A save that needs an answer first (decision 301): the question, and what was about to be saved.
+  const [asking, setAsking] = useState<{ ask: Ask; node: HTMLFormElement; data: FormData; key: string; done?: string } | null>(null);
   const own = useRef<HTMLFormElement | null>(null);
   const { dirty, markClean } = useFormDirty(own, !!guard);
 
@@ -47,12 +51,16 @@ export function ActionForm({ name, success, reset, onDone, onError, onSettled, g
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
     let data: FormData;
     try { data = new FormData(node, submitter); } catch { data = new FormData(node); }
+    // A button can run a different action (and say what to confirm) with data-action and data-success.
+    await save(node, data, submitter?.dataset?.action || name, submitter?.dataset?.success);
+  }
+
+  async function save(node: HTMLFormElement, data: FormData, key: string, done?: string) {
     setBusy(true);
     try {
-      // A button can run a different action (and say what to confirm) with data-action and data-success.
-      const key = submitter?.dataset?.action || name;
       const res = await runInPlace(key, from, data);
       clearFieldErrors(node);
+      if (!res.ok && res.ask) { setAsking({ ask: res.ask, node, data, key, done }); return; }
       if (!res.ok) {
         // Problems with fields are shown on the fields, all at once; anything else is a toast (decision 107).
         const leftover = res.fields ? showFieldErrors(node, res.fields) : [res.error];
@@ -60,7 +68,7 @@ export function ActionForm({ name, success, reset, onDone, onError, onSettled, g
         onError?.();
         return;
       }
-      const text = res.message ?? submitter?.dataset?.success ?? success;
+      const text = res.message ?? done ?? success;
       if (text) toast(text);
       if (res.redirectTo) { navigateAfterSave(router, res.redirectTo); return; }
       if (reset) node.reset();
@@ -82,10 +90,23 @@ export function ActionForm({ name, success, reset, onDone, onError, onSettled, g
     if (typeof innerRef === "function") innerRef(n);
     else if (innerRef) (innerRef as React.MutableRefObject<HTMLFormElement | null>).current = n;
   };
+  function answer(value: "update" | "keep") {
+    const a = asking;
+    setAsking(null);
+    if (!a) return;
+    a.data.set(a.ask.field, value);
+    void save(a.node, a.data, a.key, a.done);
+  }
+
   return (
     <>
       <form ref={setRef} id={id} className={className} style={style} onKeyDown={onKeyDown} onSubmit={submit} noValidate aria-busy={busy || undefined}>{children}</form>
       {guard && <UnsavedGuard dirty={dirty} />}
+      {asking && (
+        <ConfirmDialog open heading={asking.ask.heading} confirmLabel={asking.ask.yes} secondaryLabel={asking.ask.no} onConfirm={() => answer("update")} onSecondary={() => answer("keep")} onCancel={() => setAsking(null)}>
+          <p className="muted small">{asking.ask.body}</p>
+        </ConfirmDialog>
+      )}
     </>
   );
 }
