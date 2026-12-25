@@ -194,7 +194,7 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
                 </tbody>
               </DataTable>
           ) : <div className="empty">{R.list.length ? "Nothing in this range." : "No outstanding product balances, so there is nothing to forecast."}</div>}
-          <p className="muted small">Balance is the product subtotal minus deposits and balance payments. Freight is excluded. Due date is the order date plus production business days (weekends skipped, holidays not modeled).</p>
+          <p className="muted small">Balance is the product subtotal minus deposits and balance payments. Freight is excluded. Due date is the day the order was ready to ship. Until then it is the estimated ship date (order start plus production business days), or today once that has passed.</p>
         </section>
 
         <section className="card">

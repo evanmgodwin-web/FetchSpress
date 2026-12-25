@@ -32,8 +32,8 @@ import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
 import { addOrderDocument } from "../document-actions";
 import { NotesSection } from "@/components/NotesSection";
 import { loadNoteExtras } from "@/lib/noteData";
-import { loadCycleHistory, loadShippingSettings } from "@/lib/orderData";
-import { arrivalShift, orderPace, transitTimes, typicalCycles } from "@/lib/orderBoard";
+import { addTypedDates, loadCycleHistory, loadShippingSettings } from "@/lib/orderData";
+import { arrivalShift, balanceDueOn, orderPace, transitTimes, typicalCycles } from "@/lib/orderBoard";
 import { cycleDays, cycleLabel, productionDays, readyInfo, readyText, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { ArrowUpRight, Button } from "@/components/Button";
@@ -118,6 +118,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const delivered = await loadCycleHistory(supabase, ws);
   const typical = typicalCycles(delivered);
   const transit = transitTimes(await loadShippingSettings(supabase, ws), delivered).get(order.supplier_id) ?? null;
+  await addTypedDates(supabase, ws, [order]);
   const pace = orderPace(order, today, typical.bySupplier.get(order.supplier_id) ?? null, transit);
   const arrival = pace.arrival;
   const moved = arrivalShift(pace, order.production_ends_on, fmtDate);
@@ -205,10 +206,10 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
               </dd>
             </div>
             {cycleDate("Ready to ship", "ready", started ? order.production_done_on : null, order.ready_set_on)}
-            {cycleDate("Estimated arrival", "arrival", started ? (order.arrival_set_on ?? arrival) : null, order.arrival_set_on)}
+            {cycleDate("Estimated arrival", "arrival", started ? (arrival ?? order.arrival_set_on) : null, order.arrival_set_on)}
             {order.status === "delivered" && order.delivered_on && <div><InlineEdit label="Delivered on" action="orders.setDeliveredDate" success="Delivery date saved" hidden={{ order_id: order.id }} field={<DatePicker name="delivered_on" defaultValue={order.delivered_on} today={today} />}>{fmtDate(order.delivered_on)}</InlineEdit></div>}
             <div>
-              <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? (order.status === "pending" ? <><b>{money(dueLeft, cur0)}</b> <span className="muted">(date set when the order leaves Pending)</span></> : <><b>{money(dueLeft, cur0)}</b> on {fmtDate(order.production_ends_on)}</>) : "No product balance outstanding"}</dd>
+              <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? (order.status === "pending" ? <><b>{money(dueLeft, cur0)}</b> <span className="muted">(date set when the order leaves Pending)</span></> : <><b>{money(dueLeft, cur0)}</b> on {fmtDate(balanceDueOn(order, today))}</>) : "No product balance outstanding"}</dd>
             </div>
             <div><InlineEdit label="Supplier invoice number" action="orders.saveInvoice" success="Invoice number saved" hidden={{ order_id: order.id }} field={<input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} aria-label="Supplier invoice number" />}>{order.supplier_invoice_number}</InlineEdit></div>
             <div><InlineEdit label="Tracking URL" action="orders.setTracking" success="Tracking link saved" hidden={{ order_id: order.id }} field={<input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" aria-label="Tracking URL" />}>{order.tracking_url ? <a href={order.tracking_url} target="_blank" rel="noopener noreferrer">{order.tracking_url}</a> : null}</InlineEdit></div>

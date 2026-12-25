@@ -3,7 +3,7 @@
 import { todayIn } from "@/lib/forecast";
 import { UUID_RE } from "@/lib/format";
 import { orderPace, transitTimes, typicalCycles } from "@/lib/orderBoard";
-import { loadCycleHistory, loadShippingSettings } from "@/lib/orderData";
+import { addTypedDates, loadCycleHistory, loadShippingSettings } from "@/lib/orderData";
 import { orderTotals } from "@/lib/totals";
 import type { OrderQuickViewData } from "@/lib/orderQuickView";
 import { productImageUrls } from "@/lib/thumbs";
@@ -31,6 +31,7 @@ export async function quickViewOrder(id: string): Promise<{ ok: true; data: Orde
   const pays = (payRes.data ?? []) as { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null }[];
   const today = todayIn(workspace.timezone);
   const history = await loadCycleHistory(supabase, ws);
+  await addTypedDates(supabase, ws, [o]);
   const typical = typicalCycles(history);
   const transit = transitTimes(await loadShippingSettings(supabase, ws), history);
   const totals = orderTotals(lines, (freightRes.data ?? []) as { amount: number | string }[], pays);

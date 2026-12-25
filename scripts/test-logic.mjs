@@ -77,7 +77,7 @@ const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL"
   eq(times({ history: [] }), { days: 20, basis: "default", orders: 0 }, "shipping time: the default until there is data");
   eq(times({ history: [], default_ship_days: null }), null, "shipping time: none without a default or data");
   const o = { status: "in_production", order_date: "2026-11-30", cycle_started_on: "2026-12-01", delivered_on: null, production_ends_on: "2026-12-08", production_done_on: null };
-  const at = (over, transit = { days: 12, basis: "actual", orders: 2 }) => ob.orderPace({ ...o, ...over }, "2026-12-09", typ, transit);
+  const at = (over, transit = { days: 12, basis: "actual", orders: 2 }, today = "2026-12-08") => ob.orderPace({ ...o, ...over }, today, typ, transit);
   eq([at({}).arrival, at({}).shift], ["2026-12-20", null], "arrival: estimated ship date plus shipping time");
   eq([at({ production_done_on: "2026-12-07" }).arrival, at({ production_done_on: "2026-12-07" }).shift], ["2026-12-19", -1], "arrival: a day early moves it a day earlier");
   eq(at({ production_done_on: "2026-12-11" }).arrival, "2026-12-23", "arrival: ready late moves it later");
@@ -86,6 +86,20 @@ const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL"
   const note = ob.arrivalShift(at({ production_done_on: "2026-12-06" }), "2026-12-08", (x) => x);
   eq([note.label, note.days], ["2 days early", -2], "arrival: the marker says how early");
   eq(ob.arrivalShift(at({}), "2026-12-08", (x) => x), null, "arrival: no marker without a ready date");
+  const t12 = { days: 12, basis: "actual", orders: 2 };
+  const lateWait = at({}, t12, "2026-12-18");
+  eq([lateWait.arrival, lateWait.originalArrival, lateWait.shift, lateWait.waiting], ["2026-12-30", "2026-12-20", 10, 10], "late: not ready, arrival counts from today");
+  eq([lateWait.expected, lateWait.elapsed], [19, 17], "late: progress is judged against the original arrival");
+  eq([at({}, t12, "2026-12-22").state, at({}, t12, "2026-12-22").delta], ["over", 2], "late: over once the original arrival passes");
+  const typedLate = { arrival_set_on: "2027-01-15", arrival_typed_on: "2026-12-18" };
+  eq(at(typedLate, t12, "2026-12-20").arrival, "2027-01-17", "late: a typed date gains only the delay after it was typed");
+  eq(at({ arrival_set_on: "2027-01-15", arrival_typed_on: "2026-12-02", production_done_on: "2026-12-05" }, t12, "2026-12-08").arrival, "2027-01-12", "early: a typed date moves earlier");
+  const gone = at({ status: "shipped", production_done_on: "2026-12-08" }, t12, "2026-12-23");
+  eq([gone.arrival, gone.overdue, ob.arrivalShift(gone, "2026-12-08", (x) => x).label], ["2026-12-23", 3, "3 days late"], "late: a shipped order's arrival moves with today");
+  eq(at({ production_done_on: "2026-12-08" }, t12, "2026-12-23").arrival, "2026-12-23", "late: ready and waiting moves too");
+  eq(ob.balanceDueOn(o, "2026-12-18"), "2026-12-18", "balance: a late order is due today");
+  eq(ob.balanceDueOn(o, "2026-12-05"), "2026-12-08", "balance: otherwise on the estimated ship date");
+  eq(ob.balanceDueOn({ ...o, production_done_on: "2026-12-05" }, "2026-12-18"), "2026-12-05", "balance: on the ready date once there is one");
 }
 // requirements example: 1000 merch, 300 deposit, 120 freight charged -> 820; shipping payment -> 700
 eq(t.orderTotals([{quantity:100,unit_cost:"10"}],[{amount:120}],[{type:"deposit",amount:300}]).net,820,"example 820");

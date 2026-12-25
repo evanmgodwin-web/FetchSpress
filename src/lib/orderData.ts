@@ -188,6 +188,19 @@ export async function loadShippingSettings(supabase: SupabaseClient, ws: string)
   return ((ids.data ?? []) as { id: string }[]).map((s) => ({ id: s.id, default_ship_days: null, use_actual_shipping: true }));
 }
 
+/**
+ * Adds the day each typed arrival date was entered (decision 298). Read on its own, so pages still open before the column exists.
+ */
+export async function addTypedDates(supabase: SupabaseClient, ws: string, orders: { id: string; arrival_set_on?: string | null; arrival_typed_on?: string | null }[]): Promise<void> {
+  const ids = orders.filter((o) => o.arrival_set_on).map((o) => o.id);
+  for (let i = 0; i < ids.length; i += 200) {
+    const res = await supabase.from("orders").select("id, arrival_typed_on").eq("workspace_id", ws).in("id", ids.slice(i, i + 200));
+    if (res.error) return;
+    const on = new Map(((res.data ?? []) as { id: string; arrival_typed_on: string | null }[]).map((r) => [r.id, r.arrival_typed_on]));
+    for (const o of orders) if (on.has(o.id)) o.arrival_typed_on = on.get(o.id) ?? null;
+  }
+}
+
 /** Delivered orders, for each supplier's typical cycle (decision 242): what an arrival estimate is worked out from. */
 export async function loadCycleHistory(supabase: SupabaseClient, ws: string): Promise<CycleSource[]> {
   const res = await supabase.from("orders").select("supplier_id, order_date, cycle_started_on, production_done_on, delivered_on, status").eq("workspace_id", ws).eq("status", "delivered").not("delivered_on", "is", null).limit(2000);

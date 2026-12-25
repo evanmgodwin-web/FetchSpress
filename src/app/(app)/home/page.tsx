@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Chip, StatusChip } from "@/components/Chip";
 import type { ReactNode } from "react";
 import { requireWorkspace } from "@/lib/workspace";
-import { loadShippingSettings, loadOrders } from "@/lib/orderData";
+import { addTypedDates, loadShippingSettings, loadOrders } from "@/lib/orderData";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleEnd, SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Projected } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
@@ -127,6 +127,7 @@ async function HomePage() {
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: workspace.timezone })) % 24;
   const period = hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
   // Arriving soon: everything that has shipped and not yet been delivered, counted in products (decision 190)
+  await addTypedDates(supabase, ws, orders);
   const shipped = orders.filter((o) => o.status === "shipped");
   const arriving = new Map<string, { products: number; units: number }>();
   const arrivingProducts = new Set<string>();

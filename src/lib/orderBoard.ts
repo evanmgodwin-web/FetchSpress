@@ -73,37 +73,65 @@ export type Pace = {
    */
   shift: number | null;
   readyOn: string | null;
+  /** The arrival first estimated, before any delay: what progress is judged against (decision 298). */
+  originalArrival: string | null;
+  /** Days a shipped (or ready) order is past its expected arrival; its arrival has moved to today. */
+  overdue: number;
+  /** Days past the estimated ship date for an order that is still not ready. */
+  waiting: number;
   /** The supplier's own estimated production end, when entered. */
   plannedEnd: string | null;
   /** Days over (positive) or under (negative) the expected total. */
   delta: number | null;
 };
 
-type PaceOrder = { status: string; order_date: string; cycle_started_on: string | null; delivered_on: string | null; production_ends_on: string | null; production_done_on?: string | null; arrival_set_on?: string | null };
+type PaceOrder = { status: string; order_date: string; cycle_started_on: string | null; delivered_on: string | null; production_ends_on: string | null; production_done_on?: string | null; arrival_set_on?: string | null; arrival_typed_on?: string | null };
 
 export function orderPace(o: PaceOrder, today: string, typical: Typical | null, transit: Transit | null = null): Pace {
   const start = o.cycle_started_on ?? o.order_date;
-  const base: Pace = { state: "no_basis", elapsed: null, expected: null, basis: null, sample: 0, pct: 0, projectedEnd: null, arrival: null, shift: null, readyOn: o.production_done_on ?? null, plannedEnd: o.production_ends_on, delta: null };
+  const base: Pace = { state: "no_basis", elapsed: null, expected: null, basis: null, sample: 0, pct: 0, projectedEnd: null, arrival: null, shift: null, readyOn: o.production_done_on ?? null, originalArrival: null, overdue: 0, waiting: 0, plannedEnd: o.production_ends_on, delta: null };
   // Delivered and Pending orders are compared with this supplier's real average cycle. A typical of zero days says nothing.
   const usable = typical && typical.days > 0 ? typical : null;
   let expected: number | null = usable ? usable.days : null;
   let basis: Pace["basis"] = usable ? usable.basis : null;
   let sample = usable ? usable.orders : 0;
-  // An order in production or shipped is judged against its estimated arrival: the date the user set, else the day it was ready
-  // (or is estimated to ship) plus the shipping time. With neither there is no estimate and nothing to judge against.
+  // An order in production or shipped has an estimated arrival: the date the user typed, else the day it was ready (or is
+  // estimated to ship) plus the shipping time. A late order's arrival moves with the delay, but its progress is still judged
+  // against the arrival first estimated (decision 298). With neither there is no estimate and nothing to judge against.
   let arrival: string | null = null;
+  let originalArrival: string | null = null;
   let shift: number | null = null;
+  let overdue = 0;
+  let waiting = 0;
   if (o.status !== "pending" && !o.delivered_on) {
     const ready = o.production_done_on ?? null;
-    const shipOn = ready ?? o.production_ends_on;
+    const ends = o.production_ends_on;
+    // Not ready and past the estimated ship date: the delay runs up to today.
+    const late = !ready && o.status === "in_production" && !!ends && ends < today;
+    if (late) waiting = daysBetween(ends as string, today);
+    const shipOn = ready ?? (late ? today : ends);
+    const delay = ends && shipOn ? daysBetween(ends, shipOn) : 0;
     expected = null; basis = null; sample = 0;
-    if (o.arrival_set_on) { arrival = o.arrival_set_on; basis = "set"; }
-    else if (shipOn && transit) {
+    if (o.arrival_set_on) {
+      // Only delay after the day the date was typed moves it; running early always does.
+      const typedOn = o.arrival_typed_on ?? null;
+      const known = !typedOn || !ends ? delay : ready && ready <= typedOn ? delay : Math.max(0, daysBetween(ends, typedOn));
+      shift = delay - known || null;
+      originalArrival = o.arrival_set_on;
+      arrival = isoAdd(o.arrival_set_on, delay - known);
+      basis = "set";
+    } else if (shipOn && transit) {
+      originalArrival = isoAdd(ends ?? shipOn, transit.days);
       arrival = isoAdd(shipOn, transit.days);
       basis = transit.basis; sample = transit.orders;
-      if (ready && o.production_ends_on) shift = daysBetween(o.production_ends_on, ready);
+      if (ends && (ready || late)) shift = delay || null;
     }
-    if (arrival) expected = Math.max(0, daysBetween(start, arrival));
+    // On its way (shipped, or ready and waiting) and past the date: it is expected today at the earliest.
+    if (arrival && (ready || o.status === "shipped") && arrival < today) {
+      overdue = daysBetween(arrival, today);
+      arrival = today;
+    }
+    if (originalArrival) expected = Math.max(0, daysBetween(start, originalArrival));
   }
   if (o.delivered_on) {
     const taken = Math.max(0, daysBetween(start, o.delivered_on));
@@ -112,10 +140,10 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null, 
   }
   if (o.status === "pending") return { ...base, state: "not_started", expected, basis, sample };
   const elapsed = Math.max(0, daysBetween(start, today));
-  if (expected === null || expected <= 0) return { ...base, state: "no_basis", elapsed, arrival, shift };
+  if (expected === null || expected <= 0) return { ...base, state: "no_basis", elapsed, arrival, originalArrival, shift, overdue, waiting };
   return {
     ...base, state: elapsed > expected ? "over" : "on_track", elapsed, expected, basis, sample,
-    pct: Math.min(100, Math.round((elapsed / expected) * 100)), projectedEnd: isoAdd(start, expected), arrival, shift, delta: elapsed - expected,
+    pct: Math.min(100, Math.round((elapsed / expected) * 100)), projectedEnd: isoAdd(start, expected), arrival, originalArrival, shift, overdue, waiting, delta: elapsed - expected,
   };
 }
 
@@ -142,16 +170,34 @@ export const basisNote = (p: Pace): string =>
 
 export type ArrivalShift = { days: number; label: string; tip: string };
 
-/** "2 days early" beside an estimated arrival, with the reason (decision 296). Null when the estimate has not moved. */
+/** "2 days early" beside an estimated arrival, with the reason (decisions 296 and 298). Null when the estimate has not moved. */
 export function arrivalShift(p: Pace, estimatedShip: string | null, fmt: (iso: string) => string): ArrivalShift | null {
-  if (!p.shift || !p.readyOn || !estimatedShip || p.basis === "set") return null;
-  const n = Math.abs(p.shift);
-  const early = p.shift < 0;
+  const moved = (p.shift ?? 0) + p.overdue;
+  if (!moved || !p.arrival || !p.originalArrival) return null;
+  const n = Math.abs(moved);
+  const why: string[] = [];
+  if (p.shift && estimatedShip) {
+    const s = Math.abs(p.shift);
+    if (p.readyOn) why.push(`Ready to ship ${fmt(p.readyOn)}, ${p.shift < 0 ? "before" : "after"} the estimated ship date of ${fmt(estimatedShip)}.`);
+    else why.push(`Not ready yet, ${d(p.waiting || s)} past the estimated ship date of ${fmt(estimatedShip)}.`);
+  }
+  if (p.overdue) why.push(`Not delivered yet, ${d(p.overdue)} past the expected arrival.`);
   return {
-    days: p.shift,
-    label: `${d(n)} ${early ? "early" : "late"}`,
-    tip: `Ready to ship ${fmt(p.readyOn)}, ${d(n)} ${early ? "before" : "after"} the estimated ship date of ${fmt(estimatedShip)}, so estimated arrival is ${d(n)} ${early ? "earlier" : "later"}.`,
+    days: moved,
+    label: `${d(n)} ${moved < 0 ? "early" : "late"}`,
+    tip: `${why.join(" ")} Estimated arrival moved from ${fmt(p.originalArrival)} to ${fmt(p.arrival)}.`.trim(),
   };
+}
+
+/**
+ * When the product balance is due (decision 298): the day the order was ready; until then the estimated ship date, or today once
+ * that has passed. Matches the projected_payments view.
+ */
+export function balanceDueOn(o: { status: string; production_ends_on: string | null; production_done_on?: string | null; delivered_on?: string | null }, today: string): string | null {
+  if (o.production_done_on) return o.production_done_on;
+  if (o.status === "in_production") return o.production_ends_on && o.production_ends_on < today ? today : o.production_ends_on;
+  if (o.status === "delivered") return o.delivered_on ?? o.production_ends_on;
+  return o.production_ends_on;
 }
 
 /** The order cards in a column, most in need of a look first. */
