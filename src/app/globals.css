@@ -1969,3 +1969,6 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 .shiftmark.late{color:var(--bad)}
 td .shiftmark{display:block;width:max-content}
 .otdate+.shiftmark{margin-left:8px}
+/* Shipping time on a supplier (decision 297) */
+label.shipcheck{display:flex;flex-direction:row;align-items:flex-start;gap:10px;font-weight:400}
+label.shipcheck input{width:auto;flex:none;margin:3px 0 0}

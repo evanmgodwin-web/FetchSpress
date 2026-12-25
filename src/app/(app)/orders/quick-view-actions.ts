@@ -2,8 +2,8 @@
 
 import { todayIn } from "@/lib/forecast";
 import { UUID_RE } from "@/lib/format";
-import { orderPace, typicalCycles } from "@/lib/orderBoard";
-import { loadCycleHistory } from "@/lib/orderData";
+import { orderPace, transitTimes, typicalCycles } from "@/lib/orderBoard";
+import { loadCycleHistory, loadShippingSettings } from "@/lib/orderData";
 import { orderTotals } from "@/lib/totals";
 import type { OrderQuickViewData } from "@/lib/orderQuickView";
 import { productImageUrls } from "@/lib/thumbs";
@@ -30,7 +30,9 @@ export async function quickViewOrder(id: string): Promise<{ ok: true; data: Orde
   const lines = (lineRes.data ?? []) as { product_id: string; quantity: number; unit_cost: number | string }[];
   const pays = (payRes.data ?? []) as { id: string; type: string; amount: number | string; payment_date: string; voided_at: string | null }[];
   const today = todayIn(workspace.timezone);
-  const typical = typicalCycles(await loadCycleHistory(supabase, ws));
+  const history = await loadCycleHistory(supabase, ws);
+  const typical = typicalCycles(history);
+  const transit = transitTimes(await loadShippingSettings(supabase, ws), history);
   const totals = orderTotals(lines, (freightRes.data ?? []) as { amount: number | string }[], pays);
 
   const ids = [...new Set(lines.map((l) => l.product_id))].slice(0, 200);
@@ -45,7 +47,7 @@ export async function quickViewOrder(id: string): Promise<{ ok: true; data: Orde
       id: o.id, number: o.order_number, status: o.status, orderDate: o.order_date,
       supplierId: o.supplier_id, supplier: ((supRes.data as { name: string } | null)?.name) ?? "Supplier", currency: workspace.currency,
       total: totals.grand, paid: totals.paid, balance: totals.net, freight: totals.basis,
-      estimatedOn: orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace).arrival, deliveredOn: o.delivered_on, trackingUrl: o.tracking_url,
+      estimatedOn: orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? null, transit.get(o.supplier_id) ?? null).arrival, deliveredOn: o.delivered_on, trackingUrl: o.tracking_url,
       lines: shown.map((l) => { const p = products.get(l.product_id); return { productId: l.product_id, name: p?.name ?? "A product", sku: p?.sku ?? "", qty: l.quantity, unitCost: Number(l.unit_cost), imageUrl: images.get(l.product_id) ?? null }; }),
       lineCount: lines.length, units: lines.reduce((n, l) => n + l.quantity, 0),
       payments: pays.filter((p) => !p.voided_at).slice(0, 6).map((p) => ({ id: p.id, type: p.type, amount: Number(p.amount), date: p.payment_date })),

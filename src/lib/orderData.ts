@@ -1,4 +1,4 @@
-import type { CycleSource } from "@/lib/orderBoard";
+import type { CycleSource, ShippingSettings } from "@/lib/orderBoard";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { orderTotals, type OrderTotals } from "@/lib/totals";
 import { STATUS_LABEL, type OrderStatus } from "@/lib/format";
@@ -180,8 +180,16 @@ export async function loadOrders(supabase: SupabaseClient, ws: string): Promise<
   return (await loadOrdersPage(supabase, ws)).orders;
 }
 
+/** Each supplier's shipping-time settings (decision 297). Before that database update there are no defaults. */
+export async function loadShippingSettings(supabase: SupabaseClient, ws: string): Promise<ShippingSettings[]> {
+  const res = await supabase.from("suppliers").select("id, default_ship_days, use_actual_shipping").eq("workspace_id", ws).limit(2000);
+  if (!res.error) return (res.data ?? []) as ShippingSettings[];
+  const ids = await supabase.from("suppliers").select("id").eq("workspace_id", ws).limit(2000);
+  return ((ids.data ?? []) as { id: string }[]).map((s) => ({ id: s.id, default_ship_days: null, use_actual_shipping: true }));
+}
+
 /** Delivered orders, for each supplier's typical cycle (decision 242): what an arrival estimate is worked out from. */
 export async function loadCycleHistory(supabase: SupabaseClient, ws: string): Promise<CycleSource[]> {
-  const res = await supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", ws).eq("status", "delivered").not("delivered_on", "is", null).limit(2000);
+  const res = await supabase.from("orders").select("supplier_id, order_date, cycle_started_on, production_done_on, delivered_on, status").eq("workspace_id", ws).eq("status", "delivered").not("delivered_on", "is", null).limit(2000);
   return (res.data ?? []) as CycleSource[];
 }

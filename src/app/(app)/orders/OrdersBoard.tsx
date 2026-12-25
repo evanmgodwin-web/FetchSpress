@@ -4,8 +4,8 @@ import { SearchRow } from "@/components/SearchRow";
 import { OrderGantt } from "@/components/OrderGantt";
 import { OrderBoard, type BoardColumn, type BoardOrder } from "@/components/OrderBoard";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
-import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
-import { arrivalShift, orderPace, sortForColumn, typicalCycles, type CycleSource } from "@/lib/orderBoard";
+import { loadOrdersPage, loadShippingSettings, type OrderFinance } from "@/lib/orderData";
+import { arrivalShift, orderPace, sortForColumn, transitTimes, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { STATUS_LABEL, fmtDate, type OrderStatus } from "@/lib/format";
 import { searchText } from "@/lib/liveSearch";
 
@@ -19,7 +19,7 @@ export async function OrdersBoardData({ supabase, workspace, today }: { supabase
     loadOrdersPage(supabase, workspace.id, { status: "in_production", limit: OPEN_LIMIT, withProducts: true }),
     loadOrdersPage(supabase, workspace.id, { status: "shipped", limit: OPEN_LIMIT, withProducts: true }),
     loadOrdersPage(supabase, workspace.id, { status: "delivered", limit: DELIVERED_SHOWN, withProducts: true }),
-    supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", workspace.id).eq("status", "delivered").not("delivered_on", "is", null).limit(2000),
+    supabase.from("orders").select("supplier_id, order_date, cycle_started_on, production_done_on, delivered_on, status").eq("workspace_id", workspace.id).eq("status", "delivered").not("delivered_on", "is", null).limit(2000),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("status", "delivered"),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("status", "canceled"),
   ]);
@@ -27,12 +27,15 @@ export async function OrdersBoardData({ supabase, workspace, today }: { supabase
   const shown = [pending, production, shipped, delivered].flatMap((r) => r.orders);
   const thumbs = await loadOrderThumbs(supabase, workspace.id, shown.map((o) => o.id));
 
+  const transit = transitTimes(await loadShippingSettings(supabase, workspace.id), (history.data ?? []) as CycleSource[]);
+  const pace = (o: OrderFinance) => orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? null, transit.get(o.supplier_id) ?? null);
+
   const toCard = (o: OrderFinance): BoardOrder => ({
     id: o.id, number: o.order_number, status: o.status as OrderStatus, supplier: o.supplier_name, orderDate: o.order_date, start: o.cycle_started_on ?? o.order_date, deliveredOn: o.delivered_on,
     trackingUrl: o.tracking_url, docs: (o.documents ?? []).length, grand: o.totals.grand, paid: o.totals.paid, net: o.totals.net,
     freightUnrecorded: o.totals.basis === "unrecorded", items: o.items ?? [], thumbs: thumbs.get(o.id) ?? null,
-    pace: orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace),
-    shift: arrivalShift(orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace), o.production_ends_on, fmtDate),
+    pace: pace(o),
+    shift: arrivalShift(pace(o), o.production_ends_on, fmtDate),
     hay: searchText(o.order_number, o.supplier_name, STATUS_LABEL[o.status as OrderStatus], o.order_date, o.product_text, o.supplier_invoice_number),
   });
   const col = (key: string, label: string, list: OrderFinance[], extra?: Partial<BoardColumn>): BoardColumn => ({

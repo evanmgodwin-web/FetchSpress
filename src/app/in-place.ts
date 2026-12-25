@@ -29,7 +29,7 @@ const REGISTRY: Record<string, Act> = {
   "categories.addCategory": categories.addCategory, "categories.renameCategory": categories.renameCategory,
   "categories.deleteCategory": categories.deleteCategory, "categories.addSubcategory": categories.addSubcategory,
   "categories.renameSubcategory": categories.renameSubcategory, "categories.deleteSubcategory": categories.deleteSubcategory,
-  "suppliers.saveSupplier": suppliers.saveSupplier, "suppliers.setDetail": suppliers.setSupplierDetail, "suppliers.setSupplierArchived": suppliers.setSupplierArchived,
+  "suppliers.saveSupplier": suppliers.saveSupplier, "suppliers.setDetail": suppliers.setSupplierDetail, "suppliers.setShipping": suppliers.setSupplierShipping, "suppliers.setSupplierArchived": suppliers.setSupplierArchived,
   "workspace.saveWorkspace": workspace.saveWorkspace, "workspace.setFeature": workspace.setFeature, "workspace.inviteMember": workspace.inviteMember,
   "workspace.cancelInvite": workspace.cancelInvite, "workspace.changeRole": workspace.changeRole, "workspace.checkShopify": () => workspace.checkShopify(), "workspace.disconnectShopify": () => workspace.disconnectShopify(), "workspace.removeMember": workspace.removeMember,
   // Actions that take ids and return an error text (or nothing) are wrapped to read their ids from the form.

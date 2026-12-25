@@ -66,12 +66,22 @@ const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL"
   fs.writeFileSync(path.join(tmp, "orderBoard.mjs"), fs.readFileSync(path.join(tmp, "orderBoard.mjs"), "utf8").replace(/from "@\/lib\/forecast"/g, 'from "./forecast.mjs"'));
   const ob = await import(pathToFileURL(path.join(tmp, "orderBoard.mjs")).href);
   const typ = { days: 30, orders: 2, basis: "supplier" };
+  const hist = [
+    { supplier_id: "s", status: "delivered", order_date: "2026-10-01", production_done_on: "2026-10-10", delivered_on: "2026-10-20" },
+    { supplier_id: "s", status: "delivered", order_date: "2026-10-01", production_done_on: "2026-10-10", delivered_on: "2026-10-24" },
+    { supplier_id: "s", status: "delivered", order_date: "2026-10-01", production_done_on: "2026-10-10", delivered_on: "2026-10-10" },
+  ];
+  const times = (over) => ob.transitTimes([{ id: "s", default_ship_days: 20, use_actual_shipping: true, ...over }], over.history ?? hist).get("s") ?? null;
+  eq(times({}), { days: 12, basis: "actual", orders: 2 }, "shipping time: the supplier's real average, same-day entries left out");
+  eq(times({ use_actual_shipping: false }), { days: 20, basis: "default", orders: 0 }, "shipping time: the default when its own data is off");
+  eq(times({ history: [] }), { days: 20, basis: "default", orders: 0 }, "shipping time: the default until there is data");
+  eq(times({ history: [], default_ship_days: null }), null, "shipping time: none without a default or data");
   const o = { status: "in_production", order_date: "2026-11-30", cycle_started_on: "2026-12-01", delivered_on: null, production_ends_on: "2026-12-08", production_done_on: null };
-  const at = (over) => ob.orderPace({ ...o, ...over }, "2026-12-09", typ);
-  eq([at({}).arrival, at({}).shift], ["2026-12-31", null], "arrival: start plus typical before there is a ready date");
-  eq([at({ production_done_on: "2026-12-07" }).arrival, at({ production_done_on: "2026-12-07" }).shift], ["2026-12-30", -1], "arrival: a day early moves it a day earlier");
-  eq([at({ production_done_on: "2026-12-11" }).arrival, at({ production_done_on: "2026-12-11" }).basis], ["2027-01-03", "ready"], "arrival: ready late moves it later");
-  eq([at({ production_done_on: "2026-12-08" }).arrival, at({ production_done_on: "2026-12-08" }).shift], ["2026-12-31", 0], "arrival: on time leaves it");
+  const at = (over, transit = { days: 12, basis: "actual", orders: 2 }) => ob.orderPace({ ...o, ...over }, "2026-12-09", typ, transit);
+  eq([at({}).arrival, at({}).shift], ["2026-12-20", null], "arrival: estimated ship date plus shipping time");
+  eq([at({ production_done_on: "2026-12-07" }).arrival, at({ production_done_on: "2026-12-07" }).shift], ["2026-12-19", -1], "arrival: a day early moves it a day earlier");
+  eq(at({ production_done_on: "2026-12-11" }).arrival, "2026-12-23", "arrival: ready late moves it later");
+  eq([at({}, null).arrival, at({}, null).expected], [null, null], "arrival: no estimate without a shipping time");
   eq([at({ production_done_on: "2026-12-07", arrival_set_on: "2027-01-15" }).arrival, at({ production_done_on: "2026-12-07", arrival_set_on: "2027-01-15" }).shift], ["2027-01-15", null], "arrival: a date the user set wins");
   const note = ob.arrivalShift(at({ production_done_on: "2026-12-06" }), "2026-12-08", (x) => x);
   eq([note.label, note.days], ["2 days early", -2], "arrival: the marker says how early");

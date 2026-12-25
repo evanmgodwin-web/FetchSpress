@@ -32,7 +32,7 @@ export function orderTimeline(status: string, p: Pace, deliveredOn: string | nul
   }
   if (status === "pending" || p.state === "not_started") return { label: "Not started", date: null, pct: 0, marker: null, tone: "none", left: "Waiting to start", right: "" };
   const date = p.arrival;
-  const word = p.basis === "set" || p.basis === "ship" || p.basis === "planned" || p.basis === "ready" ? "estimate" : "typical";
+  const word = p.basis === "set" || p.basis === "actual" || p.basis === "default" ? "estimate" : "typical";
   const e = p.elapsed ?? 0;
   const over = p.state === "over" && p.expected !== null;
   return {

@@ -7,6 +7,7 @@ import { ImageUpload } from "@/components/ImageUpload";
 import { Avatar } from "@/components/Avatar";
 import { supplierPhotoUrls } from "@/lib/thumbs";
 import { setSupplierPhoto } from "../../photo-actions";
+import { loadShippingSettings } from "@/lib/orderData";
 import { requireWorkspace } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function EditSupplierPage({ params, searchParams }: { param
   const { data } = await supabase.from("suppliers").select("id, name, contact_name, email, phone, whatsapp, address, notes, default_production_days, archived_at, contact_photo_file_id").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   const supplier = data as (SupplierValues & { id: string; name: string; archived_at: string | null; contact_photo_file_id: string | null }) | null;
   if (!supplier) notFound();
+  const shipping = (await loadShippingSettings(supabase, workspace.id)).find((s) => s.id === id);
   const photoUrl = (await supplierPhotoUrls(supabase, workspace.id, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }])).get(supplier.id) ?? null;
   return (
     <>
@@ -34,7 +36,7 @@ export default async function EditSupplierPage({ params, searchParams }: { param
           {photoUrl && <ActionForm name="suppliers.removePhoto" success="Photo removed"><input type="hidden" name="id" value={id} /><button type="submit" className="linkbtn">Remove photo</button></ActionForm>}
         </div>
         <hr />
-        <SupplierForm name="suppliers.saveSupplier" supplier={supplier} submitLabel="Save changes" />
+        <SupplierForm name="suppliers.saveSupplier" supplier={{ ...supplier, default_ship_days: shipping?.default_ship_days ?? null, use_actual_shipping: shipping?.use_actual_shipping ?? true }} submitLabel="Save changes" />
         <hr />
         <ActionForm name="suppliers.setSupplierArchived" success="Saved" className="row spread">
           <input type="hidden" name="id" value={supplier.id} />

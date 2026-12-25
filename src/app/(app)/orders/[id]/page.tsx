@@ -25,14 +25,15 @@ import { randomUUID } from "node:crypto";
 import { DocumentUpload } from "@/components/DocumentUpload";
 import { ActionForm } from "@/components/ActionForm";
 import { OrderStatusSelect } from "@/components/OrderStatusSelect";
+import { ZERO_SHIP_NOTE } from "@/lib/shipping";
 import { ShiftMark } from "@/components/ShiftMark";
 import { RemoveDocumentButton } from "@/components/RemoveDocumentButton";
 import { documentTypeLabel, fileSizeLabel } from "@/lib/files";
 import { addOrderDocument } from "../document-actions";
 import { NotesSection } from "@/components/NotesSection";
 import { loadNoteExtras } from "@/lib/noteData";
-import { loadCycleHistory } from "@/lib/orderData";
-import { arrivalShift, orderPace, typicalCycles } from "@/lib/orderBoard";
+import { loadCycleHistory, loadShippingSettings } from "@/lib/orderData";
+import { arrivalShift, orderPace, transitTimes, typicalCycles } from "@/lib/orderBoard";
 import { cycleDays, cycleLabel, productionDays, readyInfo, readyText, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { ArrowUpRight, Button } from "@/components/Button";
@@ -114,15 +115,17 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const cycle = cycleDays({ order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status }, today);
   const dates = { order_date: order.order_date, cycle_started_on: order.cycle_started_on, production_done_on: order.production_done_on, delivered_on: order.delivered_on, status: order.status };
   const made = productionDays(dates, today);
-  const typical = typicalCycles(await loadCycleHistory(supabase, ws));
-  const pace = orderPace(order, today, typical.bySupplier.get(order.supplier_id) ?? typical.workspace);
+  const history = await loadCycleHistory(supabase, ws);
+  const typical = typicalCycles(history);
+  const transit = transitTimes(await loadShippingSettings(supabase, ws), history).get(order.supplier_id) ?? null;
+  const pace = orderPace(order, today, typical.bySupplier.get(order.supplier_id) ?? null, transit);
   const arrival = pace.arrival;
   const moved = arrivalShift(pace, order.production_ends_on, fmtDate);
   const started = !["pending", "canceled"].includes(order.status);
   /** A date the user can correct; clearing it goes back to the worked-out one (decision 287). */
   const cycleDate = (label: string, kind: "started" | "ready" | "arrival", value: string | null, entered: string | null) => (
     <div><InlineEdit label={label} action="orders.setCycleDate" success={`${label} saved`} hidden={{ order_id: order.id, kind, was: value ?? "" }} canEdit={started}
-      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}{kind === "arrival" && moved && <span style={{ display: "block" }}><ShiftMark shift={moved} /></span>}</> : null}</InlineEdit></div>
+      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}{kind === "arrival" && moved && <span style={{ display: "block" }}><ShiftMark shift={moved} /></span>}{kind === "arrival" && !entered && transit?.days === 0 && <span className="muted small" style={{ display: "block" }}>{ZERO_SHIP_NOTE}</span>}</> : null}</InlineEdit></div>
   );
   const locked = payments.some((p) => !p.voided_at);
 

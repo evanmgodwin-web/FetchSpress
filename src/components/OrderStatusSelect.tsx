@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { changeOrderStatus } from "@/app/(app)/orders/actions";
 import { useToast } from "@/components/Toast";
@@ -11,6 +11,8 @@ export function OrderStatusSelect({ orderId, status, options }: { orderId: strin
   const { toast } = useToast();
   const [value, setValue] = useState(status);
   const [pending, start] = useTransition();
+  // The status can also change elsewhere on the page (a payment, tracking), so the menu follows it.
+  useEffect(() => setValue(status), [status]);
 
   function choose(next: string) {
     const before = value;

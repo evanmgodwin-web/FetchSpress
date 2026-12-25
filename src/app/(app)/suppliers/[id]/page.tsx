@@ -9,6 +9,9 @@ import { CostInput } from "@/components/CostInput";
 import { FoldList, type FoldRow, type FoldSort } from "@/components/FoldList";
 import { FormDialog, OpenDialogButton, OpenDialogItem } from "@/components/FormDialog";
 import { InlineEdit } from "@/components/InlineEdit";
+import { ShippingTimeFields } from "@/components/ShippingTimeFields";
+import { ZERO_SHIP_NOTE } from "@/lib/shipping";
+import { transitTimes, type CycleSource } from "@/lib/orderBoard";
 import { MoreMenu } from "@/components/MoreMenu";
 import { PageSection } from "@/components/PageSection";
 import { PriceBookPicker } from "@/components/PriceBookPicker";
@@ -24,7 +27,7 @@ import { averageCycle, averageCycleLabel, daysBetween, ms, todayIn } from "@/lib
 import { UUID_RE, fmtDate, money } from "@/lib/format";
 import { searchText } from "@/lib/liveSearch";
 import { marginPct } from "@/lib/margin";
-import { loadOrdersPage } from "@/lib/orderData";
+import { loadOrdersPage, loadShippingSettings } from "@/lib/orderData";
 import { chunk } from "@/lib/paging";
 import { productImageUrls, supplierPhotoUrls } from "@/lib/thumbs";
 import { TREND_RANGES, orderValue, valueBuckets, trendWindow, unitBuckets } from "@/lib/trends";
@@ -62,16 +65,19 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
   const supplier = data as Supplier | null;
   if (!supplier) notFound();
   const today = todayIn(workspace.timezone);
+  // Read apart from the supplier itself, so the page still opens before the database update that adds it (decision 297).
+  const shipping = (await loadShippingSettings(supabase, ws)).find((s) => s.id === supplier.id) ?? { id: supplier.id, default_ship_days: null, use_actual_shipping: true };
 
   const [photos, history, deliveredRes, spendRes, pricesRes] = await Promise.all([
     supplierPhotoUrls(supabase, ws, [{ id: supplier.id, contact_photo_file_id: supplier.contact_photo_file_id }]),
     loadOrdersPage(supabase, ws, { supplierId: id, limit: ORDER_LIMIT }),
-    supabase.from("orders").select("order_date, cycle_started_on, production_done_on, delivered_on, status").eq("workspace_id", ws).eq("supplier_id", id).or("status.eq.delivered,production_done_on.not.is.null").limit(5000),
+    supabase.from("orders").select("supplier_id, order_date, cycle_started_on, production_done_on, delivered_on, status").eq("workspace_id", ws).eq("supplier_id", id).or("status.eq.delivered,production_done_on.not.is.null").limit(5000),
     supabase.rpc("supplier_spend", { p_workspace: ws, p_supplier_ids: [id] }),
     supabase.from("supplier_products").select("id, product_id, current_unit_cost").eq("workspace_id", ws).eq("supplier_id", id).is("archived_at", null).limit(1000),
   ]);
   const photoUrl = photos.get(supplier.id) ?? null;
   const avgCycle = averageCycle((deliveredRes.data ?? []) as { order_date: string; cycle_started_on: string | null; production_done_on: string | null; delivered_on: string | null; status: string }[]);
+  const transit = transitTimes([shipping], (deliveredRes.data ?? []) as CycleSource[]).get(supplier.id) ?? null;
   const spent = spendRes.error ? null : Number(((spendRes.data ?? []) as { spend: number | string }[])[0]?.spend ?? 0);
 
   // The price book: this supplier's current prices, with each product, when it was last ordered from them and anyone cheaper.
@@ -269,6 +275,9 @@ async function SupplierPage({ params, searchParams }: { params: Promise<{ id: st
             {detail("phone", "Phone", supplier.phone, textField("phone", "Phone", supplier.phone), supplier.phone ? <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`}>{supplier.phone}</a> : null)}
             {detail("whatsapp", "WhatsApp", supplier.whatsapp, textField("whatsapp", "WhatsApp", supplier.whatsapp))}
             {detail("default_production_days", "Default production days", supplier.default_production_days, <input name="default_production_days" inputMode="numeric" defaultValue={supplier.default_production_days ?? ""} aria-label="Default production days" />)}
+            <div><InlineEdit label="Shipping time" action="suppliers.setShipping" success="Shipping time saved" hidden={{ id }} field={<ShippingTimeFields days={shipping.default_ship_days} useActual={shipping.use_actual_shipping} />}>
+              {transit ? <>{plural(transit.days, "day")}<span className="muted small" style={{ display: "block" }}>{transit.basis === "actual" ? `Average of ${plural(transit.orders, "delivered order")}` : shipping.use_actual_shipping ? "Default, until there is delivery data" : "Default"}</span>{transit.days === 0 && <span className="muted small" style={{ display: "block" }}>{ZERO_SHIP_NOTE}</span>}</> : <span className="muted">Not set, so no estimated arrival</span>}
+            </InlineEdit></div>
             {detail("address", "Address", supplier.address, <textarea name="address" rows={3} defaultValue={supplier.address ?? ""} aria-label="Address" />, supplier.address ? <span className="notetext">{supplier.address}</span> : null)}
           </dl>
         </PageSection>

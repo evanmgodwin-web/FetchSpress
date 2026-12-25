@@ -18,12 +18,12 @@ import { CompletionDate } from "@/components/CompletionDate";
 import { OrderThumbStrip } from "@/components/OrderThumbStrip";
 import { loadOrderThumbs } from "@/lib/orderThumbs";
 import { requireWorkspace } from "@/lib/workspace";
-import { loadOrdersPage, type OrderFinance } from "@/lib/orderData";
+import { loadOrdersPage, loadShippingSettings, type OrderFinance } from "@/lib/orderData";
 import { PageInfo, Pagination } from "@/components/Pagination";
 import { pagingHref, parsePaging } from "@/lib/paging";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleLabel, todayIn } from "@/lib/forecast";
-import { arrivalShift, orderPace, typicalCycles, type CycleSource } from "@/lib/orderBoard";
+import { arrivalShift, orderPace, transitTimes, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { daysLeft, orderTimeline, sortByEstimate } from "@/lib/orderTimeline";
 import { timedPage } from "@/lib/timingPage";
 import { DataTable } from "@/components/DataTable";
@@ -101,14 +101,15 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
   const [loaded, history, ...counts] = await Promise.all([
     loadOrdersPage(supabase, workspace.id, { status, search: search.trim(), limit: byEstimate ? 1000 : pageSize, offset: byEstimate ? 0 : offset, sort: byEstimate ? null : sort, withProducts: true }),
     // Each supplier's real average cycle, for the progress line on every card (decision 242)
-    supabase.from("orders").select("supplier_id, order_date, cycle_started_on, delivered_on, status").eq("workspace_id", workspace.id).eq("status", "delivered").not("delivered_on", "is", null).limit(2000),
+    supabase.from("orders").select("supplier_id, order_date, cycle_started_on, production_done_on, delivered_on, status").eq("workspace_id", workspace.id).eq("status", "delivered").not("delivered_on", "is", null).limit(2000),
     ...filters.map(([k]) => {
       const c = supabase.from("orders").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id);
       return k === "all" ? c : c.eq("status", k);
     }),
   ]);
   const typical = typicalCycles((history.data ?? []) as CycleSource[]);
-  const pace = (o: OrderFinance) => orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? typical.workspace);
+  const transit = transitTimes(await loadShippingSettings(supabase, workspace.id), (history.data ?? []) as CycleSource[]);
+  const pace = (o: OrderFinance) => orderPace(o, today, typical.bySupplier.get(o.supplier_id) ?? null, transit.get(o.supplier_id) ?? null);
   const moved = (o: OrderFinance) => arrivalShift(pace(o), o.production_ends_on, fmtDate);
   const timeline = (o: OrderFinance) => orderTimeline(o.status, pace(o), o.delivered_on);
   const { total } = loaded;

@@ -4,7 +4,7 @@
  */
 import { daysBetween, isoAdd } from "@/lib/forecast";
 
-export type CycleSource = { supplier_id: string; order_date: string; cycle_started_on?: string | null; delivered_on: string | null; status: string };
+export type CycleSource = { supplier_id: string; order_date: string; cycle_started_on?: string | null; production_done_on?: string | null; delivered_on: string | null; status: string };
 export type Typical = { days: number; orders: number; basis: "supplier" | "workspace" };
 
 /** The average cycle of delivered orders per supplier, and across the whole workspace for suppliers with no delivered order yet. */
@@ -24,6 +24,33 @@ export function typicalCycles(history: CycleSource[]): { bySupplier: Map<string,
   return { bySupplier, workspace: all.length ? { days: avg(all), orders: all.length, basis: "workspace" } : null };
 }
 
+/** A supplier's shipping-time settings (decision 297). */
+export type ShippingSettings = { id: string; default_ship_days: number | null; use_actual_shipping: boolean };
+/** The days in transit an arrival estimate adds to the ship date, and where the figure came from. */
+export type Transit = { days: number; basis: "actual" | "default"; orders: number };
+
+/**
+ * Each supplier's shipping time: the average from ready to ship to delivery over its delivered orders when it uses its own data
+ * and has some, else its default. A supplier with neither has none, and so no estimated arrival. An order with no time between
+ * the two dates says nothing about shipping (usually entered afterwards), so it is not counted.
+ */
+export function transitTimes(suppliers: ShippingSettings[], history: CycleSource[]): Map<string, Transit> {
+  const per = new Map<string, number[]>();
+  for (const o of history) {
+    if (o.status !== "delivered" || !o.delivered_on || !o.production_done_on) continue;
+    const n = daysBetween(o.production_done_on, o.delivered_on);
+    if (n <= 0) continue;
+    per.set(o.supplier_id, [...(per.get(o.supplier_id) ?? []), n]);
+  }
+  const out = new Map<string, Transit>();
+  for (const s of suppliers) {
+    const real = s.use_actual_shipping ? per.get(s.id) : undefined;
+    if (real) out.set(s.id, { days: Math.round(real.reduce((a, b) => a + b, 0) / real.length), basis: "actual", orders: real.length });
+    else if (s.default_ship_days !== null) out.set(s.id, { days: s.default_ship_days, basis: "default", orders: 0 });
+  }
+  return out;
+}
+
 export type PaceState = "not_started" | "on_track" | "over" | "done_fast" | "done_slow" | "no_basis";
 export type Pace = {
   state: PaceState;
@@ -31,18 +58,18 @@ export type Pace = {
   elapsed: number | null;
   /** The typical total, in days, this order is judged against; null when there is nothing to compare with. */
   expected: number | null;
-  basis: Typical["basis"] | "planned" | "ship" | "set" | "ready" | null;
+  basis: Typical["basis"] | "actual" | "default" | "set" | null;
   /** How many orders the typical figure is the average of (0 for the supplier's own estimate). */
   sample: number;
   /** 0 to 100: how far through the expected time the order is (100 when it has gone over). */
   pct: number;
   /** The projected end date: start of the cycle plus the expected total. Null when unknown or already delivered. */
   projectedEnd: string | null;
-  /** Estimated arrival (decision 287): the date the user set, else start plus the typical time, never before the ship date. */
+  /** Estimated arrival (decision 297): the date the user set, else the ready (or estimated ship) date plus the shipping time. */
   arrival: string | null;
   /**
    * Days the estimated arrival moved because the order was ready before (negative) or after (positive) its estimated ship date
-   * (decision 296). Null until there is a ready date, or when the arrival does not come from the typical time.
+   * (decision 296). Null until there is a ready date, or when there is no worked-out arrival.
    */
   shift: number | null;
   readyOn: string | null;
@@ -54,36 +81,29 @@ export type Pace = {
 
 type PaceOrder = { status: string; order_date: string; cycle_started_on: string | null; delivered_on: string | null; production_ends_on: string | null; production_done_on?: string | null; arrival_set_on?: string | null };
 
-export function orderPace(o: PaceOrder, today: string, typical: Typical | null): Pace {
+export function orderPace(o: PaceOrder, today: string, typical: Typical | null, transit: Transit | null = null): Pace {
   const start = o.cycle_started_on ?? o.order_date;
   const base: Pace = { state: "no_basis", elapsed: null, expected: null, basis: null, sample: 0, pct: 0, projectedEnd: null, arrival: null, shift: null, readyOn: o.production_done_on ?? null, plannedEnd: o.production_ends_on, delta: null };
-  // The comparison: this supplier's real average, else the workspace's, else the supplier's own estimate (start to production end).
-  // A typical of zero days (orders delivered the day they were made) says nothing, so it is ignored.
+  // Delivered and Pending orders are compared with this supplier's real average cycle. A typical of zero days says nothing.
   const usable = typical && typical.days > 0 ? typical : null;
   let expected: number | null = usable ? usable.days : null;
   let basis: Pace["basis"] = usable ? usable.basis : null;
   let sample = usable ? usable.orders : 0;
-  if (expected === null && o.production_ends_on) {
-    const planned = daysBetween(start, o.production_ends_on);
-    if (planned > 0) { expected = planned; basis = "planned"; sample = 0; }
-  }
-  // The arrival estimate: the date the user set; else start plus the typical time, moved by as many days as the order was ready
-  // early or late against its estimated ship date (decision 296). With no ready date yet it is only pushed back, never past due to ship.
+  // An order in production or shipped is judged against its estimated arrival: the date the user set, else the day it was ready
+  // (or is estimated to ship) plus the shipping time. With neither there is no estimate and nothing to judge against.
   let arrival: string | null = null;
   let shift: number | null = null;
   if (o.status !== "pending" && !o.delivered_on) {
     const ready = o.production_done_on ?? null;
     const shipOn = ready ?? o.production_ends_on;
+    expected = null; basis = null; sample = 0;
     if (o.arrival_set_on) { arrival = o.arrival_set_on; basis = "set"; }
-    else if (usable) {
-      arrival = isoAdd(start, usable.days);
-      if (ready && o.production_ends_on) {
-        shift = daysBetween(o.production_ends_on, ready);
-        if (shift !== 0) { arrival = isoAdd(arrival, shift); basis = "ready"; }
-      }
-      if (shipOn && shipOn > arrival) { arrival = shipOn; basis = "ship"; } // it cannot arrive before it is ready
+    else if (shipOn && transit) {
+      arrival = isoAdd(shipOn, transit.days);
+      basis = transit.basis; sample = transit.orders;
+      if (ready && o.production_ends_on) shift = daysBetween(o.production_ends_on, ready);
     }
-    if (basis === "set" || basis === "ship" || basis === "ready") { expected = Math.max(0, daysBetween(start, arrival as string)); sample = 0; }
+    if (arrival) expected = Math.max(0, daysBetween(start, arrival));
   }
   if (o.delivered_on) {
     const taken = Math.max(0, daysBetween(start, o.delivered_on));
@@ -100,7 +120,7 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null):
 }
 
 const d = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
-const word = (p: Pace) => (p.basis === "planned" || p.basis === "ship" || p.basis === "set" || p.basis === "ready" ? "estimated" : "typical");
+const word = (p: Pace) => (p.basis === "actual" || p.basis === "default" || p.basis === "set" ? "estimated" : "typical");
 
 /** The one line under the bar: what the pace means in words. */
 export function paceLine(p: Pace): string {
@@ -116,10 +136,9 @@ export function paceLine(p: Pace): string {
 
 export const basisNote = (p: Pace): string =>
   p.basis === "supplier" ? `Typical = this supplier's average over ${p.sample} delivered order${p.sample === 1 ? "" : "s"}`
-    : p.basis === "workspace" ? `No delivered orders from this supplier yet, so the average of all ${p.sample} delivered orders is used`
-      : p.basis === "planned" ? "No delivered orders yet, so the supplier's own estimate is used"
-        : p.basis === "ship" ? "This order ships later than the typical time, so its ship date is used"
-          : p.basis === "set" ? "Measured against the arrival date you set" : p.basis === "ready" ? "Typical time, moved by how early or late the order was ready" : "";
+    : p.basis === "actual" ? `Ship date plus this supplier's average shipping time over ${p.sample} delivered order${p.sample === 1 ? "" : "s"}`
+      : p.basis === "default" ? "Ship date plus this supplier's default shipping time"
+        : p.basis === "set" ? "Measured against the arrival date you set" : "";
 
 export type ArrivalShift = { days: number; label: string; tip: string };
 
