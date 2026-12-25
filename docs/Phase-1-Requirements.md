@@ -558,3 +558,4 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 291. (Dec 24 2026) Pieces per sale is set before a link is confirmed, starting from the listing's wording ("Set of 5", "3x", "6 cases"). Choosing a product for a listing searches like the product lists do.
 
 292. (Dec 24 2026) Feature switches. DATABASE CHANGE. A platform admin (added by hand in the database) can turn a feature on for their workspace or for every workspace, from the Workspace page. Off is the default. Sales is the first: when off, the Sales view is hidden and its actions refuse; saved data is kept. Later sales features (product page, reports) sit behind the same switch.
+293. (Dec 25 2026) Orders can be searched by the supplier's invoice number, in every Orders view. Punctuation is ignored, so INV-2041 is found by typing inv2041. No database change.

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { orderTotals, type OrderTotals } from "@/lib/totals";
 import { STATUS_LABEL, type OrderStatus } from "@/lib/format";
 import { chunk, searchWords } from "@/lib/paging";
+import { matchesSearch } from "@/lib/liveSearch";
 
 export type OrderFinance = {
   id: string; order_number: string; order_date: string; status: OrderStatus; supplier_id: string; supplier_name: string;
@@ -11,6 +12,8 @@ export type OrderFinance = {
   documents?: string[];
   /** The names and SKUs of the products on the order, lower case, so the Orders list can filter by product as you type (decision 212). Only the Orders list loads it. */
   product_text?: string;
+  /** The supplier's own invoice number, when one is recorded, so the Orders list can be searched by it (decision 293). */
+  supplier_invoice_number?: string;
   /** The products on the order with quantity and cost, for the board's detail drawer (decision 214). Loaded with `withProducts`. */
   items?: { name: string; sku: string; qty: number; unit_cost: number }[];
 };
@@ -62,6 +65,22 @@ async function ordersWithProduct(supabase: SupabaseClient, ws: string, word: str
   return dated.sort((a, b) => b.order_date.localeCompare(a.order_date)).slice(0, PRODUCT_ORDER_CAP).map((o) => o.id);
 }
 
+/**
+ * Each order's supplier invoice number, newest order first (decision 293). Read from the orders table and matched here rather than
+ * in the filter: a sorted list reads a view that does not carry it, and this way "INV-2041" is also found by typing "inv2041".
+ */
+async function invoiceNumbers(supabase: SupabaseClient, ws: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from("orders").select("id, supplier_invoice_number").eq("workspace_id", ws).not("supplier_invoice_number", "is", null)
+      .order("order_date", { ascending: false }).order("id").range(from, from + 999);
+    if (error || !data) break;
+    for (const r of data as { id: string; supplier_invoice_number: string }[]) out.set(r.id, r.supplier_invoice_number);
+    if (data.length < 1000) break;
+  }
+  return out;
+}
+
 /** The name and SKU of every product on the given orders, joined into one lower-case string per order (decision 212). */
 async function productTexts(supabase: SupabaseClient, ws: string, lines: Map<string, { product_id?: string; quantity?: number; unit_cost?: number | string }[]>): Promise<{ text: Map<string, string>; items: Map<string, NonNullable<OrderFinance["items"]>> }> {
   const productIds = [...new Set([...lines.values()].flat().map((l) => l.product_id).filter((x): x is string => !!x))];
@@ -100,7 +119,7 @@ export const ORDER_SORT_COLUMN: Record<string, string> = {
 /**
  * Loads orders with money totals worked out by the shared rules in totals.ts. With no options it loads up to 500 of the
  * newest (for the home page). The Orders list asks for one page at a time (decision 100): `status` and `search` are applied
- * in the database, every typed word has to match the order number, supplier name, status or date, and the lines, freight
+ * in the database, every typed word has to match the order number, supplier invoice number, supplier name, product, status or date, and the lines, freight
  * and payments are fetched only for the orders on that page. `total` is the number of orders that match.
  */
 export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts: Opts = {}): Promise<{ orders: OrderFinance[]; total: number }> {
@@ -108,6 +127,8 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
   const suppliersRes = await supabase.from("suppliers").select("id, name").eq("workspace_id", ws);
   const suppliers = (suppliersRes.data ?? []) as { id: string; name: string }[];
   const names = new Map<string, string>(suppliers.map((s): [string, string] => [s.id, s.name]));
+
+  const invoices = await invoiceNumbers(supabase, ws);
 
   // A sorted list reads the orders_list view (it carries the supplier name, totals and cycle days to sort by); the normal order reads the table.
   const sortCol = opts.sort ? ORDER_SORT_COLUMN[opts.sort.key] : undefined;
@@ -122,7 +143,9 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
     if (sts.length) parts.push(`status.in.(${sts.join(",")})`);
     if (/^\d{4}-\d{2}-\d{2}$/.test(w)) parts.push(`order_date.eq.${w}`);
     const viaProduct = await ordersWithProduct(supabase, ws, w);
-    if (viaProduct.length) parts.push(`id.in.(${viaProduct.join(",")})`);
+    const viaInvoice = [...invoices].filter(([, n]) => matchesSearch(n.toLowerCase(), w)).slice(0, PRODUCT_ORDER_CAP).map(([id]) => id);
+    const viaIds = [...new Set([...viaProduct, ...viaInvoice])];
+    if (viaIds.length) parts.push(`id.in.(${viaIds.join(",")})`);
     query = query.or(parts.join(",")); // each .or() is ANDed with the others, so every word must match something
   }
   if (sortCol && opts.sort) query = query.order(sortCol, { ascending: opts.sort.dir === "asc", nullsFirst: false });
@@ -146,6 +169,7 @@ export async function loadOrdersPage(supabase: SupabaseClient, ws: string, opts:
       supplier_name: names.get(o.supplier_id) ?? "—",
       totals: orderTotals(lines.get(o.id) ?? [], freight.get(o.id) ?? [], pays.get(o.id) ?? []),
       documents: docs.get(o.id) ?? [],
+      supplier_invoice_number: invoices.get(o.id) ?? "",
       ...(prodText ? { product_text: prodText.text.get(o.id) ?? "", items: prodText.items.get(o.id) ?? [] } : {}),
     })),
   };
