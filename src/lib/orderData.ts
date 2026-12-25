@@ -202,8 +202,16 @@ export async function addEstimateDates(supabase: SupabaseClient, ws: string, ord
       for (const o of orders) if (found.has(o.id)) o[col] = found.get(o.id) ?? null;
     }
   }
+  // Shipping days kept for estimates that have already passed (decision 300).
+  const open = orders.filter((o) => !o.delivered_on).map((o) => o.id);
+  for (let i = 0; i < open.length; i += 200) {
+    const res = await supabase.from("order_ship_freezes").select("order_id, ship_on, days").eq("workspace_id", ws).in("order_id", open.slice(i, i + 200));
+    if (res.error) break;
+    const found = new Map(((res.data ?? []) as { order_id: string; ship_on: string; days: number }[]).map((r) => [r.order_id, r]));
+    for (const o of orders) { const f = found.get(o.id); if (f) { o.frozen_ship_on = f.ship_on; o.frozen_ship_days = f.days; } }
+  }
 }
-type EstimateRow = { id: string; arrival_set_on?: string | null; delivered_on?: string | null; arrival_typed_on?: string | null; delivered_estimate_on?: string | null };
+type EstimateRow = { id: string; arrival_set_on?: string | null; delivered_on?: string | null; arrival_typed_on?: string | null; delivered_estimate_on?: string | null; frozen_ship_on?: string | null; frozen_ship_days?: number | null };
 
 /** Delivered orders, for each supplier's typical cycle (decision 242): what an arrival estimate is worked out from. */
 export async function loadCycleHistory(supabase: SupabaseClient, ws: string): Promise<CycleSource[]> {

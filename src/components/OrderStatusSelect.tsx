@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { changeOrderStatus } from "@/app/(app)/orders/actions";
 import { useToast } from "@/components/Toast";
+import { ReadyPrompt } from "@/components/ReadyPrompt";
 
 /** The order's status menu: choosing a status saves it at once (decision 85). */
 export function OrderStatusSelect({ orderId, status, options }: { orderId: string; status: string; options: { value: string; label: string }[] }) {
@@ -13,13 +14,14 @@ export function OrderStatusSelect({ orderId, status, options }: { orderId: strin
   const [pending, start] = useTransition();
   // The status can also change elsewhere on the page (a payment, tracking), so the menu follows it.
   useEffect(() => setValue(status), [status]);
+  const [asking, setAsking] = useState<{ next: string; before: string } | null>(null);
 
-  function choose(next: string) {
-    const before = value;
+  function choose(next: string, before = value, stillReady?: boolean) {
     setValue(next);
     start(async () => {
-      const res = await changeOrderStatus(orderId, next);
+      const res = await changeOrderStatus(orderId, next, stillReady);
       if (!res.ok) {
+        if (res.askReady) { setAsking({ next, before }); return; }
         setValue(before);
         toast(res.error, { kind: "error", persistent: true });
         return;
@@ -30,10 +32,14 @@ export function OrderStatusSelect({ orderId, status, options }: { orderId: strin
   }
 
   return (
+    <>
     <label className="statuspick"><span className="sr">Status</span>
       <select value={value} disabled={pending} onChange={(e) => choose(e.target.value)} aria-label="Order status">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>
+    <ReadyPrompt open={!!asking} onCancel={() => { if (asking) setValue(asking.before); setAsking(null); }}
+      onAnswer={(still) => { const a = asking; setAsking(null); if (a) choose(a.next, a.before, still); }} />
+    </>
   );
 }

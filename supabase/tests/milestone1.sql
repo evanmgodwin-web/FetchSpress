@@ -393,6 +393,14 @@ select tap.ok((select production_done_on = delivered_on from public.orders where
 select tap.affects($q$update public.orders set status = 'pending' where id = current_setting('tap.hist')::uuid$q$, 1, 'it is moved back to Pending');
 select tap.ok((select delivered_estimate_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'the saved estimate is dropped');
 select tap.affects($q$update public.orders set status = 'shipped', arrival_set_on = null where id = current_setting('tap.hist')::uuid$q$, 1, 'and ships once more');
+-- ---- ready again, and passed arrivals stay (decision 300) ----
+select tap.affects($q$update public.orders set status = 'in_production', ready_set_on = null, ready_reset_at = clock_timestamp() where id = current_setting('tap.hist')::uuid$q$, 1, 'back to production, no longer ready');
+select tap.ok((select production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'the earlier shipping payment no longer makes it ready');
+select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.hist')::uuid$q$, 1, 'shipped once more');
+select tap.affects($q$update public.orders set ready_set_on = date '2026-12-01' where id = current_setting('tap.hist')::uuid$q$, 1, 'ready long enough ago for its arrival to have passed');
+select tap.affects($q$update public.suppliers set use_actual_shipping = false, default_ship_days = 3 where id = (select supplier_id from public.orders where id = current_setting('tap.hist')::uuid)$q$, 1, 'the supplier gets a default');
+select tap.affects($q$update public.suppliers set default_ship_days = 9 where id = (select supplier_id from public.orders where id = current_setting('tap.hist')::uuid)$q$, 1, 'and then changes it');
+select tap.ok((select days = 3 and ship_on = date '2026-12-01' from public.order_ship_freezes where order_id = current_setting('tap.hist')::uuid), 'the passed estimate keeps the days it had');
 select tap.logout();
 
 select tap.throws($q$update public.audit_events set action = 'edited'$q$, '23001', 'audit events cannot be edited');

@@ -85,7 +85,7 @@ export type Pace = {
   delta: number | null;
 };
 
-type PaceOrder = { status: string; order_date: string; cycle_started_on: string | null; delivered_on: string | null; production_ends_on: string | null; production_done_on?: string | null; arrival_set_on?: string | null; arrival_typed_on?: string | null; delivered_estimate_on?: string | null };
+type PaceOrder = { status: string; order_date: string; cycle_started_on: string | null; delivered_on: string | null; production_ends_on: string | null; production_done_on?: string | null; arrival_set_on?: string | null; arrival_typed_on?: string | null; delivered_estimate_on?: string | null; frozen_ship_on?: string | null; frozen_ship_days?: number | null };
 
 export function orderPace(o: PaceOrder, today: string, typical: Typical | null, transit: Transit | null = null): Pace {
   const start = o.cycle_started_on ?? o.order_date;
@@ -120,10 +120,12 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null, 
       originalArrival = o.arrival_set_on;
       arrival = isoAdd(o.arrival_set_on, delay - known);
       basis = "set";
-    } else if (shipOn && transit) {
-      originalArrival = isoAdd(ends ?? shipOn, transit.days);
-      arrival = isoAdd(shipOn, transit.days);
-      basis = transit.basis; sample = transit.orders;
+    } else if (shipOn && (transit || o.frozen_ship_on === shipOn)) {
+      // An estimate that had passed keeps the shipping days it had then (decision 300).
+      const days = o.frozen_ship_on === shipOn && typeof o.frozen_ship_days === "number" ? o.frozen_ship_days : (transit as Transit).days;
+      originalArrival = isoAdd(ends ?? shipOn, days);
+      arrival = isoAdd(shipOn, days);
+      basis = transit?.basis ?? "default"; sample = transit?.orders ?? 0;
       if (ends && (ready || late)) shift = delay || null;
     }
     // Past the date and not delivered: the estimate stays where it was, and the order shows as late.

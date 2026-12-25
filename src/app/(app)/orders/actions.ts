@@ -19,11 +19,27 @@ function orderId(formData: FormData): string {
 const fail = (id: string, message: string, page = ""): never => redirect(`/orders/${id}${page}?error=${encodeURIComponent(message)}`);
 
 /** Saves a new status straight from the status menu (decision 85); the screen shows a toast and refreshes. */
-export async function changeOrderStatus(id: string, status: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function changeOrderStatus(id: string, status: string, stillReady?: boolean): Promise<{ ok: true } | { ok: false; error: string; askReady?: boolean }> {
   if (!UUID_RE.test(String(id))) return { ok: false, error: "That order could not be found." };
   if (!isStatus(String(status))) return { ok: false, error: "Choose a valid status." };
   const { supabase, workspace } = await requireWorkspace();
-  const { error } = await supabase.from("orders").update({ status }).eq("id", id);
+  const change: { status: string; ready_set_on?: null; ready_reset_at?: string } = { status };
+  // Moving a shipped order back to production: the app cannot know whether the goods are still ready, so it asks (decision 300).
+  if (status === "in_production" && stillReady !== true) {
+    const now = await supabase.from("orders").select("status, ready_set_on, ready_reset_at").eq("id", id).maybeSingle();
+    const was = now.data as { status: string; ready_set_on: string | null; ready_reset_at: string | null } | null;
+    if (was && (was.status === "shipped" || was.status === "delivered")) {
+      let ready = !!was.ready_set_on;
+      if (!ready) {
+        let paid = supabase.from("payments").select("id").eq("order_id", id).eq("type", "shipping").is("voided_at", null);
+        if (was.ready_reset_at) paid = paid.gt("created_at", was.ready_reset_at);
+        ready = !!(await paid.limit(1)).data?.length;
+      }
+      if (ready && stillReady === undefined) return { ok: false, error: "Is this order still ready to ship?", askReady: true };
+      if (ready) { change.ready_set_on = null; change.ready_reset_at = new Date().toISOString(); }
+    }
+  }
+  const { error } = await supabase.from("orders").update(change).eq("id", id);
   if (error) return { ok: false, error: friendlyDbError(error, "This order") };
   revalidatePath(`/orders/${id}`);
   revalidatePath("/orders");

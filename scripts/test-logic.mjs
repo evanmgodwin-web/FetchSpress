@@ -101,6 +101,9 @@ const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL"
   eq([at({ status: "pending" }).expected, at({ status: "pending" }).arrival], [null, null], "pending: nothing is estimated");
   const judged = at({ status: "delivered", delivered_on: "2026-12-22", delivered_estimate_on: "2026-12-20" }, t12, "2026-12-28");
   eq([judged.basis, judged.expected, judged.delta, judged.state], ["saved", 19, 2, "done_slow"], "delivered: judged against its own saved estimate");
+  const kept = at({ status: "shipped", production_done_on: "2026-12-08", frozen_ship_on: "2026-12-08", frozen_ship_days: 5 }, t12, "2026-12-23");
+  eq([kept.arrival, kept.overdue], ["2026-12-13", 10], "frozen: a passed arrival does not follow the new average");
+  eq(at({ status: "shipped", production_done_on: "2026-12-09", frozen_ship_on: "2026-12-08", frozen_ship_days: 5 }, t12, "2026-12-10").arrival, "2026-12-21", "frozen: a new ready date estimates afresh");
   eq(ob.balanceDueOn(o, "2026-12-18"), "2026-12-18", "balance: a late order is due today");
   eq(ob.balanceDueOn(o, "2026-12-05"), "2026-12-08", "balance: otherwise on the estimated ship date");
   eq(ob.balanceDueOn({ ...o, production_done_on: "2026-12-05" }, "2026-12-18"), "2026-12-05", "balance: on the ready date once there is one");
