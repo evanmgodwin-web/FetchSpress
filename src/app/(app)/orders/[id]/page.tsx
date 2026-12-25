@@ -126,7 +126,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   /** A date the user can correct; clearing it goes back to the worked-out one (decision 287). */
   const cycleDate = (label: string, kind: "started" | "ready" | "arrival", value: string | null, entered: string | null) => (
     <div><InlineEdit label={label} action="orders.setCycleDate" success={`${label} saved`} hidden={{ order_id: order.id, kind, was: value ?? "" }} canEdit={started}
-      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}{kind === "arrival" && moved && <span style={{ display: "block" }}><ShiftMark shift={moved} /></span>}{kind === "arrival" && !entered && transit?.days === 0 && <span className="muted small" style={{ display: "block" }}>{ZERO_SHIP_NOTE}</span>}</> : null}</InlineEdit></div>
+      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} min={kind === "started" ? order.order_date : undefined} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}{kind === "arrival" && moved && <span style={{ display: "block" }}><ShiftMark shift={moved} /></span>}{kind === "arrival" && !entered && transit?.days === 0 && <span className="muted small" style={{ display: "block" }}>{ZERO_SHIP_NOTE}</span>}</> : null}</InlineEdit></div>
   );
   const locked = payments.some((p) => !p.voided_at);
 

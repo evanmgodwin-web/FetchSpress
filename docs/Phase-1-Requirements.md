@@ -572,3 +572,5 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 303. Anything "late" counts calendar days, including days past the estimated ship date (it counted business days). Production estimates and "soon" countdowns still use business days.
 304. A payment cannot be dated before the order date, and the order date cannot be moved after the first payment.
 305. An order past its estimated arrival counts as late on low stock too, including a shipped one.
+306. Pending is a draft. Moving an order back to Pending (after confirming) clears its production start, ready to ship date and typed arrival; payments recorded before stay on the order but no longer start production or make it ready. Production then starts the day it leaves Pending.
+307. A production start date the user types cannot be before the order date.

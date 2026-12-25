@@ -393,6 +393,12 @@ select tap.ok((select production_done_on = delivered_on from public.orders where
 select tap.affects($q$update public.orders set status = 'pending' where id = current_setting('tap.hist')::uuid$q$, 1, 'it is moved back to Pending');
 select tap.ok((select delivered_estimate_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'the saved estimate is dropped');
 select tap.affects($q$update public.orders set status = 'shipped', arrival_set_on = null where id = current_setting('tap.hist')::uuid$q$, 1, 'and ships once more');
+-- ---- Pending starts over (decision 306) ----
+select tap.affects($q$update public.orders set status = 'pending' where id = current_setting('tap.hist')::uuid$q$, 1, 'a shipped order goes back to the draft state');
+select tap.ok((select cycle_started_on is null and production_done_on is null and ready_set_on is null and arrival_set_on is null and restarted_at is not null from public.orders where id = current_setting('tap.hist')::uuid), 'its production dates are cleared');
+select tap.affects($q$update public.orders set status = 'in_production' where id = current_setting('tap.hist')::uuid$q$, 1, 'and goes into production again');
+select tap.ok((select cycle_started_on = (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date and production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'it starts that day, and the earlier payments do not move it');
+
 -- ---- ready again, and passed arrivals stay (decision 300) ----
 select tap.affects($q$update public.orders set status = 'in_production', ready_set_on = null, ready_reset_at = clock_timestamp() where id = current_setting('tap.hist')::uuid$q$, 1, 'back to production, no longer ready');
 select tap.ok((select production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'the earlier shipping payment no longer makes it ready');
@@ -1359,9 +1365,9 @@ select tap.ok((select cycle_started_on = (now() at time zone 'America/Chicago'):
 select tap.affects($q$update public.orders set order_date = date '2026-10-06' where id = current_setting('tap.cz')::uuid$q$, 1, 'the order date of an order that never was Pending is edited');
 select tap.ok((select cycle_started_on = date '2026-10-06' from public.orders where id = current_setting('tap.cz')::uuid), 'its cycle start follows the order date, as before');
 select tap.affects($q$update public.orders set status = 'pending' where id = current_setting('tap.cy')::uuid$q$, 1, 'an order goes back to Pending');
-select tap.ok((select cycle_days is null and cycle_started_on is not null from public.orders_list where id = current_setting('tap.cy')::uuid), 'while Pending again no cycle time shows, and the start is remembered');
+select tap.ok((select cycle_days is null and cycle_started_on is null from public.orders_list where id = current_setting('tap.cy')::uuid), 'back in Pending the order starts over: no cycle time and no start');
 select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.cy')::uuid$q$, 1, 'it leaves Pending again');
-select tap.ok((select cycle_started_on = (now() at time zone 'America/Chicago')::date from public.orders where id = current_setting('tap.cy')::uuid), 'the clock carries on from the original start');
+select tap.ok((select cycle_started_on = (now() at time zone 'America/Chicago')::date from public.orders where id = current_setting('tap.cy')::uuid), 'the clock starts again the day it leaves Pending');
 select tap.affects($q$update public.orders set status = 'delivered' where id = current_setting('tap.cy')::uuid$q$, 1, 'the order is delivered');
 select tap.ok((select cycle_time_days = delivered_on - cycle_started_on from public.orders where id = current_setting('tap.cy')::uuid), 'the delivered cycle time counts from the start day');
 select tap.logout();
