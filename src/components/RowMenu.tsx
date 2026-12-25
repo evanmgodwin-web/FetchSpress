@@ -6,11 +6,11 @@ import Link from "next/link";
 import { ButtonIcon, type ButtonIconName } from "@/components/ButtonIcon";
 import { OverflowDots } from "@/components/OverflowDots";
 
-export type RowMenuItem = { label: string; href: string; icon: ButtonIconName };
+export type RowMenuItem = { label: string; icon: ButtonIconName } & ({ href: string } | { onSelect: () => void });
 
 /**
  * The overflow menu at the end of a table row (decision 199): an ellipsis button (decision 272) that opens a short list of actions for that row.
- * Registered in docs/Design-System.md. Each action is a link. The list opens under the button (above it near the bottom of the window),
+ * Registered in docs/Design-System.md. Each action is a link, or a button that runs something on the page. The list opens under the button (above it near the bottom of the window),
  * closes on Escape, a click elsewhere, scrolling or choosing an item, and is drawn on the page itself so a row's own click (quick view, row link)
  * never sees its clicks. Arrow keys move through the items.
  */
@@ -66,7 +66,9 @@ export function RowMenu({ label, items }: { label: string; items: RowMenuItem[] 
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div ref={menu} id={id} role="menu" aria-label={label} className="rowmenu" style={{ right: pos?.right ?? 8, top: pos?.top ?? 0 }} onKeyDown={onKey}>
-          {items.map((it) => <Link key={it.label} role="menuitem" className="rmitem" href={it.href} onClick={() => setOpen(false)}><ButtonIcon name={it.icon} />{it.label}</Link>)}
+          {items.map((it) => "href" in it
+            ? <Link key={it.label} role="menuitem" className="rmitem" href={it.href} onClick={() => setOpen(false)}><ButtonIcon name={it.icon} />{it.label}</Link>
+            : <button key={it.label} type="button" role="menuitem" className="rmitem" onClick={() => { setOpen(false); it.onSelect(); }}><ButtonIcon name={it.icon} />{it.label}</button>)}
         </div>,
         document.body,
       )}

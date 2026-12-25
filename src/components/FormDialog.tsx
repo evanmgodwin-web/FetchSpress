@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button, type ButtonVariant } from "@/components/Button";
 
 /**
@@ -21,6 +21,20 @@ export function FormDialog({ id, heading, children }: { id: string; heading: str
       <h3 id={`${id}-title`} style={{ marginBottom: 12 }}>{heading}</h3>
       {children}
       <div style={{ marginTop: 10 }}><button type="button" className="linkbtn" onClick={close}>Cancel</button></div>
+    </dialog>
+  );
+}
+
+/** A pop-up opened and closed by the screen that owns it, for a form whose next step depends on what was typed (decision 294). */
+export function ModalForm({ heading, busy = false, onClose, children }: { heading: string; busy?: boolean; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
+  return (
+    <dialog ref={dialog} className="modal formdialog" aria-label={heading}
+      onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <h3 style={{ marginBottom: 12 }}>{heading}</h3>
+      {children}
     </dialog>
   );
 }

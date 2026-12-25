@@ -10,6 +10,7 @@ import { LiveSearch } from "@/components/LiveSearch";
 import { searchAttrs, searchText } from "@/lib/liveSearch";
 import { StatusChip } from "@/components/Chip";
 import { ClampName } from "@/components/ClampName";
+import { OrderRowMenu } from "@/components/OrderRowMenu";
 import { OrderQuickView } from "@/components/OrderQuickView";
 import { FreightIcon } from "@/components/FreightIcon";
 import { CompletionDate } from "@/components/CompletionDate";
@@ -166,7 +167,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
         <div id="viewroot" className={cardsOnly ? "cardsview" : undefined}>
           <DataTable kind="list" className="qvrows">
               <thead>
-                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Products", "products")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated arrival, or the delivery date once delivered. Green dot: delivered. Amber dot: due within 5 business days. Red dot: past the estimate." tabIndex={0}>Est. arrival</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th></tr>
+                <tr>{th("Order", "order")}{th("Supplier", "supplier")}{th("Products", "products")}{th("Status", "status")}{th("Cycle time", "cycle")}{th(<span data-tip="Estimated arrival, or the delivery date once delivered. Green dot: delivered. Amber dot: due within 5 business days. Red dot: past the estimate." tabIndex={0}>Est. arrival</span>, "est")}{th("Total", "total", "num")}{th("Balance", "balance", "num")}<th>Files</th><th>Tracking</th><th><span className="sr">More actions</span></th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => {
@@ -192,6 +193,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                       </td>
                       <td><Docs names={o.documents ?? []} /></td>
                       <td><Track url={o.tracking_url} number={o.order_number} /></td>
+                      <td className="num menucell" data-qv-ignore><OrderRowMenu id={o.id} number={o.order_number} status={o.status} trackingUrl={o.tracking_url} paid={t.paid > 0 ? money(t.paid, cur) : null} /></td>
                     </tr>
                   );
                 })}
@@ -224,7 +226,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                         {o.status === "canceled" ? null : t.net < 0 ? <span className="small pass">{money(Math.abs(t.net), cur)} credit</span> : t.net === 0 ? <span className="small muted">paid in full</span> : <span className="small due">{money(t.net, cur)} due</span>}</div>
                     </div>
                   </Link>
-                  <div className="ocfoot"><Track url={o.tracking_url} number={o.order_number} /></div>
+                  <div className="ocfoot"><Track url={o.tracking_url} number={o.order_number} /><OrderRowMenu id={o.id} number={o.order_number} status={o.status} trackingUrl={o.tracking_url} paid={t.paid > 0 ? money(t.paid, cur) : null} /></div>
                 </div>
               );
             })}

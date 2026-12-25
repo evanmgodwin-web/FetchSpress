@@ -1961,3 +1961,6 @@ button.ico.ovbtn:hover,button.ico.ovbtn[aria-expanded="true"]{background:var(--s
 .msimtop>span{min-width:0}.msimtop .linkbtn{flex:none;white-space:nowrap}
 .msimrow{cursor:default}.msimrow .mpieces{margin-top:6px}.mbulk .mpieces input{width:76px}
 .msimrow{cursor:default}.msimrow .mpieces{margin-top:6px}.mbulk .mpieces input{width:76px}
+/* The overflow menu beside Track on an order card (decision 294) */
+.ocwrap .ofoot{padding-right:184px}
+.rowmenu button.rmitem:hover,.rowmenu button.rmitem:active{transform:none}
