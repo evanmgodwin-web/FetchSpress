@@ -1,6 +1,5 @@
 -- Estimates and dates through an order's life (requirements decision 299, requested Dec 25 2026).
 --   * delivered_estimate_on: the arrival estimated while the order was open, saved when it is marked Delivered
---   * a Pending order is a draft: it has no start or ready date, also after being moved back
 --   * a shipping payment dated after delivery does not put the ready date after it
 -- Run after 20261231000100.
 
@@ -63,7 +62,7 @@ begin
   end if;
   new.cycle_started_on := null;
   new.production_done_on := null;
-  if new.cycle_status_on is not null and new.status <> 'pending' then
+  if new.cycle_status_on is not null then
     select min(p.payment_date) filter (where p.type = 'deposit'), min(p.payment_date) filter (where p.type = 'balance'),
            min(p.payment_date) filter (where p.type = 'shipping')
       into v_deposit, v_balance, v_done
@@ -80,8 +79,3 @@ begin
   end if;
   return new;
 end $$;
-
--- Orders already moved back to Pending.
-alter table public.orders disable trigger user;
-update public.orders set cycle_started_on = null, production_done_on = null where status = 'pending';
-alter table public.orders enable trigger user;
