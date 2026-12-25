@@ -144,7 +144,7 @@ The order page (decision 274) follows the same shape without a picture. Forms th
 
 Use `MoreMenu` (records and cards) or `RowMenu` (table rows). Do not build another.
 
-- The trigger is three horizontal dots (`OverflowDots`, class `ovbtn`): no outline, no fill until hovered or open.
+- The trigger is three vertical dots (`OverflowDots`, class `ovbtn`): no outline, no fill until hovered or open.
 - Every item is an icon (`ButtonIcon`) and a label, with no fill. A destructive item is red text and icon, still with no fill.
 - Supplier prices on the product page are the supplier card (`SupplierPriceCard`): unit cost large, margin and the margin choice below. Like that card, it lifts on hover and opens the supplier from anywhere outside its menu and button. The choice is always a secondary button: "Use for margin", or the same button disabled and labelled "Used for margin", never a chip.
 
