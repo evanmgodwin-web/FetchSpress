@@ -2,7 +2,7 @@ import { SortBar } from "@/components/SortTh";
 import { parseSort, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
-import { averageCycle } from "@/lib/forecast";
+import { supplierAverages } from "@/lib/forecast";
 import { Chip } from "@/components/Chip";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -80,8 +80,8 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
   ]);
   const spend = spendRes.error ? null : new Map(((spendRes.data ?? []) as { supplier_id: string; spend: number | string }[]).map((r) => [r.supplier_id, Number(r.spend)]));
   const activeCount = activeRes.count ?? 0;
-  const finished = (historyRes.data ?? []) as (Parameters<typeof averageCycle>[0][number] & { supplier_id: string })[];
-  const cycles = new Map(ids.flatMap((sid): [string, { days: number; orders: number }][] => { const a = averageCycle(finished.filter((o) => o.supplier_id === sid)); return a ? [[sid, a]] : []; }));
+  const finished = (historyRes.data ?? []) as (Parameters<typeof supplierAverages>[0][number] & { supplier_id: string })[];
+  const cycles = new Map(ids.flatMap((sid): [string, { days: number; orders: number }][] => { const a = supplierAverages(finished.filter((o) => o.supplier_id === sid)); return a ? [[sid, { days: a.cycle, orders: a.orders }]] : []; }));
   // Everything paid to every supplier, so each card can show its share of it
   let allSpend: number | null = null;
   if (spend && !everyoneRes.error) {
@@ -136,7 +136,7 @@ async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archive
                 );
               })()}
               <div className="sfoot">
-                <div><span className="small muted">Avg. cycle time</span><b data-tip={cycles.get(s.id) ? `Average of ${cycles.get(s.id)!.orders} finished order${cycles.get(s.id)!.orders === 1 ? "" : "s"}, production start to delivery` : "No finished orders yet"} tabIndex={0}>{cycles.get(s.id) ? days(cycles.get(s.id)!.days) : "—"}</b></div>
+                <div><span className="small muted">Avg. cycle time</span><b data-tip={cycles.get(s.id) ? `Average of ${cycles.get(s.id)!.orders} finished order${cycles.get(s.id)!.orders === 1 ? "" : "s"}, production start to delivery` : "No delivered orders with a ready date yet"} tabIndex={0}>{cycles.get(s.id) ? days(cycles.get(s.id)!.days) : "—"}</b></div>
                 <div><span className="small muted">Default production</span><b data-tip="Business days from the order to the estimated ship date" tabIndex={0}>{s.default_production_days ? days(s.default_production_days) : "Not set"}</b></div>
               </div>
             </Link>

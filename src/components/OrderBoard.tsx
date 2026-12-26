@@ -11,7 +11,7 @@ import { STATUSES, STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { OrderStatusSelect } from "@/components/OrderStatusSelect";
 import { useToast } from "@/components/Toast";
 import { changeOrderStatus } from "@/app/(app)/orders/actions";
-import { ReadyPrompt, StartOverPrompt } from "@/components/ReadyPrompt";
+import { StartOverPrompt } from "@/components/ReadyPrompt";
 import { searchAttrs } from "@/lib/liveSearch";
 import { basisNote, paceLine, type ArrivalShift, type Pace } from "@/lib/orderBoard";
 import { ShiftMark } from "@/components/ShiftMark";
@@ -91,19 +91,16 @@ export function OrderBoard({ columns, currency, query = "" }: { columns: BoardCo
   const all = cols.flatMap((c) => c.orders);
   const o = all.find((x) => x.id === sel) ?? null;
 
-  const [asking, setAsking] = useState<{ id: string; to: string } | null>(null);
-
   const [restarting, setRestarting] = useState<{ id: string; to: string } | null>(null);
-  function move(id: string, to: string, stillReady?: boolean, startOver?: boolean) {
+  function move(id: string, to: string, startOver?: boolean) {
     const before = cols;
     const from = before.find((c) => c.orders.some((x) => x.id === id));
     const order = from?.orders.find((x) => x.id === id);
     if (!from || !order || from.key === to || !before.some((c) => c.key === to)) return;
     setCols(before.map((c) => c.key === from.key ? { ...c, orders: c.orders.filter((x) => x.id !== id) } : c.key === to ? { ...c, orders: [{ ...order, status: to as BoardOrder["status"] }, ...c.orders] } : c));
     start(async () => {
-      let res: { ok: true } | { ok: false; error: string; askReady?: boolean; askStartOver?: boolean };
-      try { res = await changeOrderStatus(id, to, stillReady, startOver); } catch { res = { ok: false, error: "The status could not be changed. Check your connection and try again." }; }
-      if (!res.ok && res.askReady) { setCols(before); setAsking({ id, to }); return; }
+      let res: { ok: true } | { ok: false; error: string; askStartOver?: boolean };
+      try { res = await changeOrderStatus(id, to, startOver); } catch { res = { ok: false, error: "The status could not be changed. Check your connection and try again." }; }
       if (!res.ok && res.askStartOver) { setCols(before); setRestarting({ id, to }); return; }
       if (!res.ok) { setCols(before); toast(res.error, { kind: "error", persistent: true }); return; }
       toast(`${order.number} moved to ${STATUS_LABEL[to as BoardOrder["status"]]}`);
@@ -134,8 +131,7 @@ export function OrderBoard({ columns, currency, query = "" }: { columns: BoardCo
         ))}
       </div>
       <OrderDrawer o={o} cur={currency} onClose={() => setSel(null)} />
-      <StartOverPrompt open={!!restarting} onCancel={() => setRestarting(null)} onConfirm={() => { const a = restarting; setRestarting(null); if (a) move(a.id, a.to, undefined, true); }} />
-      <ReadyPrompt open={!!asking} onCancel={() => setAsking(null)} onAnswer={(still) => { const a = asking; setAsking(null); if (a) move(a.id, a.to, still); }} />
+      <StartOverPrompt open={!!restarting} onCancel={() => setRestarting(null)} onConfirm={() => { const a = restarting; setRestarting(null); if (a) move(a.id, a.to, true); }} />
     </>
   );
 }
