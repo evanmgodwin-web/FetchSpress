@@ -31,8 +31,8 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   // Who is connected is visible to every member; the access token is never readable by the browser (decision 148).
   const shopifyRes = await supabase.from("shopify_connections").select("shop_domain, connected_at, scopes").eq("workspace_id", workspace.id).maybeSingle();
   const shopify = (shopifyRes.error ? null : shopifyRes.data) as { shop_domain: string; connected_at: string; scopes: string } | null;
-  const salesOn = shopify && isOwner ? await featureOn("sales") : false;
-  const synced = salesOn ? await supabase.from("shopify_sync").select("shop_domain, sales_synced_at").eq("workspace_id", workspace.id).maybeSingle() : null;
+  const salesOn = isOwner ? await featureOn("shopify_sales") : false;
+  const synced = salesOn && shopify ? await supabase.from("shopify_sync").select("shop_domain, sales_synced_at").eq("workspace_id", workspace.id).maybeSingle() : null;
   const syncRow = synced?.data as { shop_domain: string; sales_synced_at: string | null } | null | undefined;
 
   // Only a platform admin gets any rows here (decision 292), so no one else sees the section.
@@ -151,6 +151,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
             ) : isOwner ? (
               <>
                 <p className="muted" style={{ marginTop: 0 }}>Connect your Shopify store so products can be brought in without a CSV. FetchSpress only gets permission to read products. It never changes anything in Shopify.</p>
+                {salesOn && <p className="muted small">Sales import appears here once your store is connected.</p>}
                 <ShopifyConnectForm />
               </>
             ) : <p className="muted" style={{ margin: 0 }}>Not connected. An Owner can connect a Shopify store here.</p>}

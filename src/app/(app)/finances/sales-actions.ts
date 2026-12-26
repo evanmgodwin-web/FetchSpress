@@ -10,6 +10,7 @@ import { requireWorkspace } from "@/lib/workspace";
 import { featureOn } from "@/lib/features";
 
 const OFF = "Sales is not switched on for this workspace.";
+const anySales = async () => (await featureOn("sales")) || (await featureOn("shopify_sales"));
 
 export type ImportSalesResult = { ok: true; added: number; updated: number; matched: number } | { ok: false; error: string };
 
@@ -33,7 +34,7 @@ export async function setListing(id: string, change: Change): Promise<{ ok: bool
 
 /** The same change for several listings at once (decision 290). */
 export async function setListings(ids: string[], change: Change): Promise<{ ok: boolean; error?: string }> {
-  if (!(await featureOn("sales"))) return { ok: false, error: OFF };
+  if (!(await anySales())) return { ok: false, error: OFF };
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 1000 || ids.some((id) => !UUID_RE.test(id)) || (change.productId && !UUID_RE.test(change.productId))) return { ok: false, error: "That listing could not be found." };
   const set: Record<string, unknown> = {};
   if (change.productId !== undefined) Object.assign(set, { product_id: change.productId, matched_by: "you", ignored: false });
@@ -80,7 +81,7 @@ export async function saveChoices(choices: (Choice & { key: string })[]): Promis
 
 /** The product lists' own fuzzy search (spelling slips, categories, barcodes), for choosing what a listing sells. */
 export async function searchSaleProducts(query: string): Promise<string[]> {
-  if (!(await featureOn("sales"))) return [];
+  if (!(await anySales())) return [];
   const q = String(query ?? "").trim().slice(0, 100);
   if (!q) return [];
   const { supabase, workspace } = await requireWorkspace();

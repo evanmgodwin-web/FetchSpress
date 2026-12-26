@@ -17,7 +17,7 @@ export async function ShopifyHome() {
   const [state, role, salesOn] = await Promise.all([
     supabase.from("shopify_sync").select("shop_domain, new_products, products_checked_at, sales_synced_at").eq("workspace_id", ws).maybeSingle(),
     supabase.from("workspace_members").select("role").eq("workspace_id", ws).eq("user_id", user.id).maybeSingle(),
-    featureOn("sales"),
+    featureOn("shopify_sales"),
   ]);
   if (state.error) return null; // the database change has not been run yet
   const found = state.data as { shop_domain: string; new_products: NewProduct[]; products_checked_at: string | null; sales_synced_at: string | null } | null;

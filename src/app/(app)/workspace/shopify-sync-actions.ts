@@ -66,7 +66,7 @@ export type SalesStep = { ok: true; added: number; updated: number; next: { curs
  * server's time limit. The first run reads 12 months; later runs read the orders changed since the last finished run.
  */
 export async function syncSales(from: { cursor: string; startedAt: string } | null): Promise<SalesStep> {
-  if (!(await featureOn("sales"))) return { ok: false, error: "Sales is not switched on for this workspace." };
+  if (!(await featureOn("shopify_sales"))) return { ok: false, error: "Shopify sales is not switched on for this workspace." };
   const { supabase, ws, shop, scopes } = await store();
   if (!shop) return { ok: false, error: "Shopify is not connected." };
   if (!scopes.includes("read_orders")) return { ok: false, error: "FetchSpress has not been allowed to read orders yet." };
