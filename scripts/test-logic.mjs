@@ -22,6 +22,8 @@ fs.writeFileSync(path.join(tmp, "files.mjs"), ts.transpileModule(fs.readFileSync
 const fl = await import(pathToFileURL(path.join(tmp, "files.mjs")).href);
 fs.writeFileSync(path.join(tmp, "qr.mjs"), ts.transpileModule(fs.readFileSync("src/lib/qr.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
 fs.writeFileSync(path.join(tmp, "thumbs.mjs"), ts.transpileModule(fs.readFileSync("src/lib/thumbs.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+fs.writeFileSync(path.join(tmp, "pictures.mjs"), ts.transpileModule(fs.readFileSync("src/lib/pictures.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+fs.writeFileSync(path.join(tmp, "thumbs.mjs"), fs.readFileSync(path.join(tmp, "thumbs.mjs"), "utf8").replace(/from "@\/lib\/pictures"/g, 'from "./pictures.mjs"'));
 const th = await import(pathToFileURL(path.join(tmp, "thumbs.mjs")).href);
 const qr = await import(pathToFileURL(path.join(tmp, "qr.mjs")).href);
 const cfg = await import(pathToFileURL(path.join(tmp, "config.mjs")).href);
@@ -238,16 +240,11 @@ eq(fl.safeFileName("../../etc/passwd"),"etc-passwd","path tricks are removed");
 eq(fl.safeFileName("日本語"),"file","an all-symbol name becomes 'file'");
 eq(fl.storagePath("w","f","a b.jpg"),"w/f/a-b.jpg","storage path layout");
 {
-  // 250 products with images: file lookups must be batched (100 ids at most) and signed addresses matched back to products
-  const prods = Array.from({ length: 250 }, (_, i) => ({ id: "p" + i, primary_image_file_id: i % 5 === 4 ? null : "f" + i }));
-  const lookups = []; const signCalls = [];
-  const stub = {
-    from: () => ({ select: () => ({ eq: () => ({ in: (_c, ids) => { lookups.push(ids.length); return Promise.resolve({ data: ids.map((id) => ({ id, storage_path: "ws/" + id + "/a.jpg" })) }); } }) }) }),
-    storage: { from: () => ({ createSignedUrls: (paths) => { signCalls.push(paths.length); return Promise.resolve({ data: paths.map((p) => ({ path: p, signedUrl: "https://x/" + p })) }); } }) },
-  };
-  const urls = await th.productImageUrls(stub, "ws", prods);
-  eq([urls.size, Math.max(...lookups), lookups.length, signCalls.length], [200, 100, 2, 1], "catalogue thumbnails: batched lookups, one signed address per product with an image");
-  eq([urls.get("p0"), urls.has("p4")], ["https://x/ws/f0/a.jpg", false], "thumbnail address matches its product; products without an image get none");
+  // Pictures have one lasting address each, so the browser keeps its copy; nothing is looked up or signed (decision 325).
+  const prods = Array.from({ length: 10 }, (_, i) => ({ id: "p" + i, primary_image_file_id: i % 5 === 4 ? null : "f" + i }));
+  const urls = await th.productImageUrls(null, "ws", prods);
+  eq([urls.size, urls.get("p0"), urls.has("p4")], [8, "/img/f0?s=thumb", false], "pictures: a small-size address per product with a picture");
+  eq((await th.productImageUrls(null, "ws", prods, "large")).get("p1"), "/img/f1?s=large", "pictures: the product page asks for the large size");
 }
 eq(fl.photoPath("w","r","p","image/jpeg"),"w/receipts/r/p.jpg","member photo path");
 eq(fl.photoPath("w","r","p","image/png","L"),"w/receipts/r/L/p.png","phone photo path carries the link id");

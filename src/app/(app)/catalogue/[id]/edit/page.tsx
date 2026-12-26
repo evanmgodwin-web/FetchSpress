@@ -28,7 +28,7 @@ export default async function EditProductPage({ params, searchParams }: { params
   const product = productRes.data as (ProductValues & { id: string; name: string }) | null;
   if (!product) notFound();
   const imageId = (productRes.data as { primary_image_file_id: string | null }).primary_image_file_id;
-  const imageUrl = (await productImageUrls(supabase, ws, [{ id, primary_image_file_id: imageId }])).get(id);
+  const imageUrl = (await productImageUrls(supabase, ws, [{ id, primary_image_file_id: imageId }], "large")).get(id);
   const mine = (await loadMemberships(supabase, ws, [id])).get(id) ?? [];
   const memberships = describe(mine, (categoriesRes.data ?? []) as Named[], (subcategoriesRes.data ?? []) as SubNamed[]).map((d) => d.key);
   return (
