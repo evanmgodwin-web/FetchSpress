@@ -127,8 +127,8 @@ export function cycleDays(o: CycleOrder, today: string): number | null {
 export const cycleLabel = (n: number | null): string => (n === null ? "—" : `${n} day${n === 1 ? "" : "s"}`);
 
 /**
- * Production time: days from the start of production until the order was ready to ship (the first shipping payment, or the date
- * entered). An order still in production counts up to today; one past that stage with no ready date has none.
+ * Production time: days from the start of production until the order was ready to ship (the date entered, or the day it was
+ * marked Shipped). An order still in production counts up to today; one past that stage with no ready date has none.
  */
 export function productionDays(o: CycleOrder, today: string): number | null {
   if (o.status === "canceled" || o.status === "pending") return null;
@@ -148,4 +148,19 @@ export function averageCycle(orders: CycleOrder[]): { days: number; orders: numb
   const total = done.reduce((sum, o) => sum + (cycleDays(o, o.delivered_on as string) ?? 0), 0);
   return { days: Math.round((total / done.length) * 10) / 10, orders: done.length };
 }
-export const averageCycleLabel = (a: { days: number; orders: number } | null): string => (a === null ? "—" : `${a.days} day${a.days === 1 ? "" : "s"}`);
+/**
+ * A supplier's average production, shipping and cycle time, all over the same orders (decision 321): delivered orders with a
+ * ready to ship date, 0-day ones included, so production plus shipping comes to the cycle. Null when there are none.
+ */
+export function supplierAverages(orders: CycleOrder[]): { production: number; shipping: number; cycle: number; orders: number } | null {
+  const done = orders.filter((o) => o.status === "delivered" && o.delivered_on && o.production_done_on);
+  if (done.length === 0) return null;
+  const mean = (of: (o: CycleOrder) => number) => Math.round((done.reduce((sum, o) => sum + of(o), 0) / done.length) * 10) / 10;
+  return {
+    production: mean((o) => productionDays(o, o.delivered_on as string) ?? 0),
+    shipping: mean((o) => Math.max(0, daysBetween(o.production_done_on as string, o.delivered_on as string))),
+    cycle: mean((o) => cycleDays(o, o.delivered_on as string) ?? 0),
+    orders: done.length,
+  };
+}
+export const averageCycleLabel = (days: number | null | undefined): string => (days === null || days === undefined ? "—" : `${days} day${days === 1 ? "" : "s"}`);

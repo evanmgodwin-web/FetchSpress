@@ -202,7 +202,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
       <div className="sp-body">
         <PageSection kind="order" id="details" anchor="sec-details" heading="Details" summary={ready?.state === "overdue" || ready?.state === "soon" || ready?.state === "ready" ? readyText(ready) : "Dates, invoice, tracking"}>
           <dl className="factgrid ie-kv">
-            <div><InlineEdit label="Order date" action="orders.setOrderDate" success="Order date saved" hidden={{ order_id: order.id }} field={<DatePicker name="order_date" defaultValue={order.order_date} today={today} />}>{fmtDate(order.order_date)}</InlineEdit></div>
+            <div><InlineEdit label="Order date" action="orders.setOrderDate" success="Order date saved" hidden={{ order_id: order.id }} field={<DatePicker name="order_date" defaultValue={order.order_date} today={today} max={started ? today : undefined} />}>{fmtDate(order.order_date)}</InlineEdit></div>
             {cycleDate("Production started", "started", started ? order.cycle_started_on : null, order.started_set_on)}
             <div><InlineEdit label="Production days" action="orders.setProductionDays" success="Production days saved" hidden={{ order_id: order.id }} canEdit={editable} field={<input name="production_days" inputMode="numeric" defaultValue={order.production_days} aria-label="Production days" />}>{order.production_days}</InlineEdit></div>
             <div>
@@ -220,7 +220,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
             <div><InlineEdit label="Supplier invoice number" action="orders.saveInvoice" success="Invoice number saved" hidden={{ order_id: order.id }} field={<input name="invoice" defaultValue={order.supplier_invoice_number ?? ""} aria-label="Supplier invoice number" />}>{order.supplier_invoice_number}</InlineEdit></div>
             <div><InlineEdit label="Tracking URL" action="orders.setTracking" success="Tracking link saved" hidden={{ order_id: order.id }} field={<input name="tracking_url" type="url" defaultValue={order.tracking_url ?? ""} placeholder="https://www.carrier.com/track?id=123" aria-label="Tracking URL" />}>{order.tracking_url ? <a href={order.tracking_url} target="_blank" rel="noopener noreferrer">{order.tracking_url}</a> : null}</InlineEdit></div>
           </dl>
-          <p className="muted small" style={{ margin: "10px 0 0" }}>Production time runs from the deposit (or the day the order went into production) until the order is ready to ship: the date you entered, otherwise the first shipping payment or the day it was marked Shipped. Cycle time runs from the same start to delivery. Estimated ship dates skip weekends (not holidays); shipping time and lateness count calendar days. The balance due is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
+          <p className="muted small" style={{ margin: "10px 0 0" }}>Production time runs from the deposit (or the day the order went into production) until the order is ready to ship: the date you entered, otherwise the day it was marked Shipped. Cycle time runs from the same start to delivery. Estimated ship dates skip weekends (not holidays); shipping time and lateness count calendar days. The balance due is the product subtotal minus deposits and balance payments, so freight is excluded.</p>
         </PageSection>
 
         <PageSection kind="order" id="products" anchor="sec-products" heading="Products" summary={plural(lines.length, "product")}
@@ -359,7 +359,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
       <RecordPaymentForm dialogId="pay" orderId={order.id} orderNumber={order.order_number} status={order.status} readyEntered={order.ready_set_on}>
         <input type="hidden" name="order_id" value={order.id} />
         <input type="hidden" name="idempotency_key" value={randomUUID()} />
-        <PaymentFields today={today} orderDate={order.order_date} askShippingDate={order.status === "shipped" || order.status === "delivered"} blocked={payBlocked} method={chargeMethods.length === 1 ? chargeMethods[0] ?? "" : ""} />
+        <PaymentFields today={today} orderDate={order.order_date} readyQuestion={order.ready_set_on ? "" : order.status === "in_production" ? "ask" : order.status === "shipped" || order.status === "delivered" ? "date" : ""} readyMin={order.started_set_on ?? order.order_date} readyMax={order.delivered_on ?? today} blocked={payBlocked} method={chargeMethods.length === 1 ? chargeMethods[0] ?? "" : ""} />
               <div className="row"><button type="submit" className="primary">Record payment</button><span className="muted small">Retrying the same submission never creates a second record.</span></div>
       </RecordPaymentForm>
       <FormDialog id="freight-add" heading="Add a freight charge">

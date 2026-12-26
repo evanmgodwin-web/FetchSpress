@@ -370,16 +370,19 @@ select tap.ok((select cycle_started_on is null and production_done_on is null fr
 select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.hist')::uuid$q$, 1, 'the historic order is marked shipped');
 select tap.ok((select cycle_started_on = date '2026-11-29' from public.orders where id = current_setting('tap.hist')::uuid), 'production starts on the first payment, not the day it was typed in');
 select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (current_setting('tap.ws_a')::uuid, current_setting('tap.hist')::uuid, 'shipping', 5, date '2026-12-13', 'express')$q$, 1, 'shipping paid');
-select tap.ok((select production_done_on = date '2026-12-13' and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'the shipping payment ends production, not the cycle');
+select tap.ok((select production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid) is false, 'marked Shipped, it already has a ready date');
+select tap.ok((select production_done_on <> date '2026-12-13' from public.orders where id = current_setting('tap.hist')::uuid), 'a shipping payment alone does not set the ready date (decision 319)');
+select tap.affects($q$update public.orders set ready_set_on = date '2026-12-13' where id = current_setting('tap.hist')::uuid$q$, 1, 'the person says when it was ready');
+select tap.ok((select production_done_on = date '2026-12-13' and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'the ready date ends production, not the cycle');
 select tap.ok((select cycle_days = current_date - date '2026-11-29' from public.orders_list where id = current_setting('tap.hist')::uuid), 'the Orders list keeps counting until delivery');
 select tap.affects($q$update public.orders set started_set_on = date '2026-11-30', ready_set_on = date '2026-12-10', arrival_set_on = date '2027-01-05' where id = current_setting('tap.hist')::uuid$q$, 1, 'the dates are corrected by hand');
 select tap.ok((select cycle_started_on = date '2026-11-30' and production_done_on = date '2026-12-10' from public.orders where id = current_setting('tap.hist')::uuid), 'entered dates win over the payments');
 select tap.ok((select arrival_set_on = date '2027-01-05' from public.orders_list where id = current_setting('tap.hist')::uuid), 'the Orders list carries the arrival date');
-select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.hist')::uuid and action = 'cycle_dates_change'), 'the date correction is audited');
+select tap.ok((select count(*) = 2 from public.audit_events where record_id = current_setting('tap.hist')::uuid and action = 'cycle_dates_change'), 'the date corrections are audited');
 select tap.affects($q$update public.orders set started_set_on = null, ready_set_on = null, arrival_set_on = null where id = current_setting('tap.hist')::uuid$q$, 1, 'the entered dates are cleared');
-select tap.ok((select cycle_started_on = date '2026-11-29' and production_done_on = date '2026-12-13' from public.orders where id = current_setting('tap.hist')::uuid), 'the worked-out dates return');
+select tap.ok((select cycle_started_on = date '2026-11-29' and production_done_on = shipped_marked_on from public.orders where id = current_setting('tap.hist')::uuid), 'the worked-out dates return');
 select tap.affects($q$update public.payments set void_reason = 'typo' where order_id = current_setting('tap.hist')::uuid and type = 'shipping'$q$, 1, 'the shipping payment is voided');
-select tap.ok((select production_done_on = (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'with the payment voided, the day it was marked Shipped is the ready date');
+select tap.ok((select production_done_on = (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date and cycle_time_days is null from public.orders where id = current_setting('tap.hist')::uuid), 'with no date entered, the day it was marked Shipped is the ready date');
 select tap.affects($q$update public.orders set status = 'in_production' where id = current_setting('tap.hist')::uuid$q$, 1, 'the order goes back to production');
 select tap.ok((select production_done_on is null and shipped_marked_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'which reopens production');
 select tap.affects($q$update public.orders set arrival_set_on = date '2027-01-05' where id = current_setting('tap.hist')::uuid$q$, 1, 'an arrival date is typed');
@@ -389,7 +392,7 @@ select tap.affects($q$update public.orders set arrival_set_on = date '2027-01-09
 select tap.affects($q$update public.orders set status = 'delivered' where id = current_setting('tap.hist')::uuid$q$, 1, 'it is delivered');
 select tap.ok((select delivered_estimate_on = date '2027-01-09' from public.orders where id = current_setting('tap.hist')::uuid), 'the estimate it was judged against is saved');
 select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (current_setting('tap.ws_a')::uuid, current_setting('tap.hist')::uuid, 'shipping', 5, (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date + 1, 'express')$q$, 1, 'shipping is recorded with a later date');
-select tap.ok((select production_done_on = delivered_on from public.orders where id = current_setting('tap.hist')::uuid), 'the ready date does not pass the delivery');
+select tap.ok((select production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid) is false and (select production_done_on <= delivered_on from public.orders where id = current_setting('tap.hist')::uuid), 'the ready date does not pass the delivery');
 select tap.affects($q$update public.orders set status = 'pending' where id = current_setting('tap.hist')::uuid$q$, 1, 'it is moved back to Pending');
 select tap.ok((select delivered_estimate_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'the saved estimate is dropped');
 select tap.affects($q$update public.orders set status = 'shipped', arrival_set_on = null where id = current_setting('tap.hist')::uuid$q$, 1, 'and ships once more');
@@ -399,9 +402,20 @@ select tap.ok((select cycle_started_on is null and production_done_on is null an
 select tap.affects($q$update public.orders set status = 'in_production' where id = current_setting('tap.hist')::uuid$q$, 1, 'and goes into production again');
 select tap.ok((select cycle_started_on = (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date and production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'it starts that day, and the earlier payments do not move it');
 
+-- ---- ready is answered, not assumed (decisions 319-320) ----
+select tap.affects($q$update public.orders set status = 'shipped', ready_set_on = date '2026-12-01' where id = current_setting('tap.hist')::uuid$q$, 1, 'shipped with a ready date');
+select tap.affects($q$update public.orders set status = 'in_production' where id = current_setting('tap.hist')::uuid$q$, 1, 'back to production');
+select tap.ok((select ready_set_on is null and production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'going back to production clears the ready date');
+select set_config('tap.late', public.create_order((select supplier_id from public.orders where id = current_setting('tap.a_order')::uuid), date '2026-11-02', 10,
+  jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.a_p_gen'), 'quantity', 1, 'unit_cost', '8.00')), '[]'::jsonb, null, null, 'in_production')::text, false);
+select tap.affects($q$update public.orders set status = 'delivered' where id = current_setting('tap.late')::uuid$q$, 1, 'delivered straight from production');
+select tap.affects($q$update public.orders set delivered_on = date '2026-11-20' where id = current_setting('tap.late')::uuid$q$, 1, 'on an earlier day');
+select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (current_setting('tap.ws_a')::uuid, current_setting('tap.late')::uuid, 'deposit', 8, date '2026-11-30')$q$, 1, 'the deposit is paid after delivery');
+select tap.ok((select cycle_started_on = date '2026-11-02' and cycle_time_days = 18 from public.orders where id = current_setting('tap.late')::uuid), 'a deposit paid after the fact does not start production');
+
 -- ---- ready again, and passed arrivals stay (decision 300) ----
 select tap.affects($q$update public.orders set status = 'in_production', ready_set_on = null, ready_reset_at = clock_timestamp() where id = current_setting('tap.hist')::uuid$q$, 1, 'back to production, no longer ready');
-select tap.ok((select production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'the earlier shipping payment no longer makes it ready');
+select tap.ok((select production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'no payment makes it ready again');
 select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.hist')::uuid$q$, 1, 'shipped once more');
 select tap.affects($q$update public.orders set ready_set_on = date '2026-12-01' where id = current_setting('tap.hist')::uuid$q$, 1, 'ready long enough ago for its arrival to have passed');
 select tap.affects($q$update public.suppliers set use_actual_shipping = false, default_ship_days = 3 where id = (select supplier_id from public.orders where id = current_setting('tap.hist')::uuid)$q$, 1, 'the supplier gets a default');
@@ -468,6 +482,7 @@ begin
   values (ws, o, current_setting('tap.a_p_hdmi')::uuid, 100, 10.0000);                       -- subtotal 1,000.00
   insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (ws, o, 'deposit', 250.00, date '2026-11-13');
   insert into public.payments (workspace_id, order_id, type, amount, payment_date, freight_method) values (ws, o, 'shipping', 40.00, date '2026-11-14', 'express');
+  update public.orders set ready_set_on = date '2026-11-14' where id = o;
   perform set_config('tap.proj_order', o::text, false);
 end $$;
 select tap.ok((select production_ends_on = date '2026-12-11' from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date is counted in production days from the deposit (decision 287)');
@@ -477,7 +492,7 @@ select tap.affects($q$update public.orders set production_days = 25 where id = c
 select tap.ok((select production_ends_on = public.add_business_days(date '2026-11-13', 25) from public.orders where id = current_setting('tap.proj_order')::uuid), 'estimated ready date follows the new production days');
 select tap.ok((select count(*) = 1 from public.audit_events where record_id = current_setting('tap.proj_order')::uuid and action = 'production_days_change'), 'production day change is audited');
 select tap.ok((select due_on = date '2026-11-14' from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'a ready order stays due on its ready date');
-select tap.affects($q$update public.payments set void_reason = 'typo' where order_id = current_setting('tap.proj_order')::uuid and type = 'shipping'$q$, 1, 'the shipping payment is voided');
+select tap.affects($q$update public.orders set ready_set_on = null where id = current_setting('tap.proj_order')::uuid$q$, 1, 'the ready date is cleared');
 select tap.ok((select due_on = greatest(public.add_business_days(date '2026-11-13', 25), (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date) from public.projected_payments where order_id = current_setting('tap.proj_order')::uuid), 'not ready: due on the estimated ship date, or today once that has passed');
 -- Order date changes are audited (backlog 50, decision 143). The date is put back afterwards so the checks below see what they expect.
 select set_config('tap.proj_odate', (select order_date::text from public.orders where id = current_setting('tap.proj_order')::uuid), false);

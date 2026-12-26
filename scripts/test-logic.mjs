@@ -670,6 +670,12 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   eq(f.productionDays({ ...shipped, production_done_on: null }, "2026-12-24"), null, "production time: unknown once shipped with no ready date");
   eq(f.cycleDays({ ...shipped, delivered_on: "2026-12-20", status: "delivered" }, "2026-12-24"), 34, "cycle: ends at delivery");
   eq(f.averageCycle([shipped, { ...shipped, delivered_on: "2026-12-20", status: "delivered" }]), { days: 34, orders: 1 }, "cycle: the average takes delivered orders only");
+{
+  const base = { order_date: "2026-11-01", cycle_started_on: "2026-11-01", delivered_on: "2026-11-21", status: "delivered" };
+  eq(f.supplierAverages([{ ...base, production_done_on: "2026-11-11" }, { ...base, production_done_on: "2026-11-01" }, { ...base, production_done_on: null }]),
+    { production: 5, shipping: 15, cycle: 20, orders: 2 }, "averages: same orders for all three, 0-day production included, no ready date left out");
+  eq(f.supplierAverages([{ ...base, production_done_on: null }]), null, "averages: nothing to average");
+}
 }
 
 // ---- no estimated completion while Pending (decision 178) ----
