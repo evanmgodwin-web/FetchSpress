@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 type Search = { tab?: string; f?: string; range?: string; group?: string; page?: string; pp?: string; sort?: string; dir?: string };
 const FORECAST_RANGES: [string, string][] = [["30", "30 days"], ["60", "60 days"], ["90", "90 days"], ["180", "6 months"], ["all", "All upcoming"]];
 const HISTORY_RANGES: [string, string][] = [["30", "30 days"], ["60", "60 days"], ["90", "90 days"], ["180", "6 months"], ["365", "12 months"], ["ytd", "Year to date"], ["all", "All time"]];
-const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
+const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping/Freight" };
 const METHOD: Record<string, string> = { express: "Express", ocean_freight: "Ocean freight" };
 
 async function FinancesPage({ searchParams }: { searchParams: Promise<Search> }) {

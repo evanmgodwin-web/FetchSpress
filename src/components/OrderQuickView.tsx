@@ -10,7 +10,7 @@ import { fmtDate, money } from "@/lib/format";
 import { orderHeader } from "@/components/orderHeader";
 import type { OrderQuickViewData } from "@/lib/orderQuickView";
 
-const PAY_LABEL: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
+const PAY_LABEL: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping/Freight" };
 
 /** The Orders preview (decision 258): describes an order to the shared side pane. */
 function buildOrder(d: OrderQuickViewData, id: string): PaneModel {

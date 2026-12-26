@@ -38,6 +38,19 @@ export function orderTotals(lines: LineIn[], freight: FreightIn[], payments: Pay
   };
 }
 
+/**
+ * What can still be paid on each side of an order (decision 317): Deposit and Balance payments count only against the products,
+ * Shipping/Freight payments only against the entered freight charges. Never below zero.
+ */
+export function stillOwed(lines: LineIn[], freight: FreightIn[], payments: PaymentIn[]): { product: number; freight: number } {
+  const active = payments.filter((p) => !p.voided_at);
+  const paid = (shipping: boolean) => active.filter((p) => (p.type === "shipping") === shipping).reduce((n, p) => n + cents(p.amount), 0);
+  return {
+    product: Math.max(0, subtotalCents(lines) - paid(false)) / 100,
+    freight: Math.max(0, freight.reduce((n, f) => n + cents(f.amount), 0) - paid(true)) / 100,
+  };
+}
+
 export type RevenueLine = LineIn & { msrp: number | string | null };
 export type OrderRevenue = {
   revenue: number;      // sum of quantity x MSRP over the lines whose product has an MSRP

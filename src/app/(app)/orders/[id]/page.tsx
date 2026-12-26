@@ -19,7 +19,7 @@ import { QvList, QvRow, type RowCol } from "@/components/QvList";
 import { FormDialog, OpenDialogButton, OpenDialogItem } from "@/components/FormDialog";
 import { EditLinesButton, EditableLines } from "@/components/EditableLines";
 import { STATUSES, STATUS_LABEL, UUID_RE, fmtDate, money, type OrderStatus } from "@/lib/format";
-import { orderRevenue, orderTotals, subtotalCents } from "@/lib/totals";
+import { orderRevenue, orderTotals, stillOwed, subtotalCents } from "@/lib/totals";
 import { randomUUID } from "node:crypto";
 
 import { DocumentUpload } from "@/components/DocumentUpload";
@@ -37,6 +37,7 @@ import { arrivalShift, balanceDueOn, orderPace, transitTimes, typicalCycles } fr
 import { cycleDays, cycleLabel, productionDays, readyInfo, readyText, todayIn } from "@/lib/forecast";
 import { timedPage } from "@/lib/timingPage";
 import { ArrowUpRight, Button } from "@/components/Button";
+import { PaymentFields } from "@/components/PaymentFields";
 import { RecordPaymentForm } from "./RecordPaymentForm";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +55,7 @@ const AUDIT_LABEL: Record<string, string> = {
   production_days_change: "Production days changed", order_date_change: "Order date changed", delivery_date_change: "Delivery date changed", cycle_dates_change: "Order dates changed", freight_charge_added: "Freight charge added", freight_charge_removed: "Freight charge removed",
   order_line_changed: "Line changed", freight_adjustment: "Freight adjusted", payment_void: "Payment voided", order_line_added: "Line added", order_line_removed: "Line removed",
 };
-const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping" };
+const PAY_TYPE: Record<string, string> = { deposit: "Deposit", balance: "Balance", shipping: "Shipping/Freight" };
 
 async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const { id } = await params;
@@ -139,8 +140,13 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   const paidPct = totals.grand > 0 ? Math.max(0, Math.min(100, Math.round((totals.paid / totals.grand) * 100))) : 0;
   const editable = ["pending", "in_production", "shipped"].includes(order.status);
   const dueLeft = projectedLeft(lines, payments);
-  const basisTxt = { entered: `Entered charges (${freight.length})`, inferred: "Inferred from shipping payments", unrecorded: "Not recorded" }[totals.basis];
   const methodLabel = (m: string | null) => (m === "express" ? "Express" : m === "ocean_freight" ? "Ocean freight" : "Freight");
+  const chargeMethods = [...new Set(freight.map((f) => f.method))];
+  const basisTxt = { entered: chargeMethods.map((m) => (m ? methodLabel(m) : "Method not specified")).join(", "), inferred: "Inferred from shipping payments", unrecorded: "Not recorded" }[totals.basis];
+  const owed = stillOwed(lines, freight, payments);
+  const productBlocked = owed.product > 0 ? "" : "products paid";
+  const payBlocked = { deposit: productBlocked, balance: productBlocked, shipping: freight.length === 0 ? "add a freight charge first" : owed.freight > 0 ? "" : "freight paid" };
+  const canPay = owed.product > 0 || owed.freight > 0;
 
   const head = orderHeader({
     number: order.order_number, status: order.status, currency: cur0, total: totals.grand, balance: totals.net,
@@ -157,7 +163,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
       { label: "Cycle time", value: <span style={{ fontSize: 17 }}>{cycleLabel(cycle)}</span> }],
     actions: <>
       {toReceive ? <Link className="btn primary" href={`/orders/${order.id}/receive`}><ButtonIcon name="receive" />Receive Inventory</Link>
-        : owes ? <OpenDialogButton dialog="pay" variant="primary">Record payment</OpenDialogButton> : null}
+        : owes && canPay ? <OpenDialogButton dialog="pay" variant="primary">Record payment</OpenDialogButton> : null}
       {receipt && <Link className="btn" href={`/inventory/receipts/${receipt.id}`}><ButtonIcon name="receipt" />View receipt</Link>}
       {order.tracking_url
         ? <Button href={order.tracking_url} external icon={<ArrowUpRight />}>Track</Button>
@@ -261,7 +267,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
           {totals.discrepancy > 0 && <div className="note">Shipping payments exceed the entered freight charges by {money(totals.discrepancy, cur0)}. Add the missing charge with Add freight.</div>}
         </PageSection>
 
-        <PageSection kind="order" id="payments" anchor="sec-payments" heading="Payments" summary={totals.net <= 0 && totals.grand > 0 ? "Paid in full" : plural(activePays, "payment")} aside={<OpenDialogButton dialog="pay">Record payment</OpenDialogButton>}>
+        <PageSection kind="order" id="payments" anchor="sec-payments" heading="Payments" summary={totals.net <= 0 && totals.grand > 0 ? "Paid in full" : plural(activePays, "payment")} aside={<OpenDialogButton dialog="pay" disabled={!canPay} tip={canPay ? undefined : "Nothing is owed. Add a freight charge to record a freight payment."}>Record payment</OpenDialogButton>}>
           <div className="meterlabel"><span>{totals.grand > 0 && totals.net <= 0 ? <span className="pass">Paid in full ✓</span> : `Paid ${money(totals.paid, cur0)}`}</span><span>{paidPct}% of {money(totals.grand, cur0)}</span></div>
             <div className="meter"><i style={{ width: `${paidPct}%` }} /></div>
             <dl className="sum">
@@ -353,17 +359,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
       <RecordPaymentForm dialogId="pay" orderId={order.id} orderNumber={order.order_number} status={order.status} readyEntered={order.ready_set_on}>
         <input type="hidden" name="order_id" value={order.id} />
         <input type="hidden" name="idempotency_key" value={randomUUID()} />
-        <div className="grid3">
-                <label className="field"><span>Type</span>
-                  <select name="type" defaultValue="deposit"><option value="deposit">Deposit</option><option value="balance">Balance</option><option value="shipping">Shipping</option></select>
-                </label>
-                <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
-                <label className="field"><span>Date</span><DatePicker name="payment_date" defaultValue={today} min={order.order_date} max={today} today={today} /></label>
-                <label className="field"><span>Confirmation number</span><input name="confirmation_number" /></label>
-                <label className="field"><span>Freight method (shipping only)</span>
-                  <select name="freight_method" defaultValue=""><option value="">Not shipping</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
-                </label>
-              </div>
+        <PaymentFields today={today} orderDate={order.order_date} askShippingDate={order.status === "shipped" || order.status === "delivered"} blocked={payBlocked} method={chargeMethods.length === 1 ? chargeMethods[0] ?? "" : ""} />
               <div className="row"><button type="submit" className="primary">Record payment</button><span className="muted small">Retrying the same submission never creates a second record.</span></div>
       </RecordPaymentForm>
       <FormDialog id="freight-add" heading="Add a freight charge">

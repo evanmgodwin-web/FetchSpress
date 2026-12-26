@@ -39,8 +39,8 @@ export function ModalForm({ heading, busy = false, onClose, children }: { headin
   );
 }
 
-export function OpenDialogButton({ dialog, variant, children }: { dialog: string; variant?: ButtonVariant; children: ReactNode }) {
-  return <Button variant={variant} onClick={() => (document.getElementById(dialog) as HTMLDialogElement | null)?.showModal()}>{children}</Button>;
+export function OpenDialogButton({ dialog, variant, disabled, tip, children }: { dialog: string; variant?: ButtonVariant; disabled?: boolean; tip?: string; children: ReactNode }) {
+  return <Button variant={variant} disabled={disabled} tip={tip} onClick={() => (document.getElementById(dialog) as HTMLDialogElement | null)?.showModal()}>{children}</Button>;
 }
 
 /** The same, as an item in an overflow menu. */
