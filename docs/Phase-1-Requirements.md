@@ -577,3 +577,4 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 308. The order date cannot be moved past the ready to ship date.
 309. A typed arrival date cannot be before the ready to ship date.
 310. A payment cannot be dated in the future.
+311. Home: Finishing soon has the same Order view / Product view toggle as Arriving soon.
