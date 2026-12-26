@@ -48,7 +48,7 @@ export async function saveOrderTracking(id: string, url: string, markShipped: bo
   const link = String(url ?? "").trim();
   if (!/^https?:\/\/\S+$/i.test(link)) return { ok: false, error: "Enter a full web link starting with http:// or https://." };
   const { supabase, workspace } = await requireWorkspace();
-  const order = await supabase.from("orders").select("status, order_date, cycle_started_on, production_done_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const order = await supabase.from("orders").select("status, order_date, started_set_on, production_done_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (order.error || !order.data) return { ok: false, error: "That order could not be found." };
   const status = order.data.status as string;
   if (status === "canceled") return { ok: false, error: "Tracking cannot be added to a canceled order." };
@@ -58,11 +58,11 @@ export async function saveOrderTracking(id: string, url: string, markShipped: bo
   if (ship) {
     change.status = "shipped";
     // The ready to ship date asked for with "mark shipped" (decision 296); the same date as already worked out is not pinned.
-    const earliest = (order.data.cycle_started_on ?? order.data.order_date) as string;
+    const earliest = (order.data.started_set_on ?? order.data.order_date) as string;
     if (!parseIso(readyOn)) return { ok: false, error: "Choose the ready to ship date." };
     if (readyOn > todayIn(workspace.timezone)) return { ok: false, error: "The ready to ship date cannot be in the future." };
     if (readyOn !== order.data.production_done_on) {
-      if (readyOn < earliest) return { ok: false, error: "The ready to ship date cannot be before production started." };
+      if (readyOn < earliest) return { ok: false, error: "The ready to ship date cannot be before the order date or the production start you entered." };
       change.ready_set_on = readyOn;
     }
   }
@@ -366,11 +366,12 @@ export async function setOrderDate(formData: FormData): Promise<void> {
   const date = text(formData, "order_date");
   if (!parseIso(date)) return failFields(here, { order_date: "Choose the order date." });
   const { supabase, workspace } = await requireWorkspace();
-  const { data: order } = await supabase.from("orders").select("status, delivered_on, started_set_on, ready_set_on, production_done_on").eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("status, delivered_on, started_set_on, ready_set_on, production_done_on, arrival_set_on").eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
   if (startsProduction(order.status as string) && date > todayIn(workspace.timezone)) return failFields(here, { order_date: "Production has started, so the order date cannot be in the future." });
   if (order.started_set_on && date > order.started_set_on) return failFields(here, { order_date: `The order date cannot be after the production start you entered, ${fmtDate(order.started_set_on as string)}.` });
   if (order.delivered_on && date > order.delivered_on) return failFields(here, { order_date: "The order date cannot be after the delivery date." });
+  if (order.arrival_set_on && date > order.arrival_set_on) return failFields(here, { order_date: `The order date cannot be after the arrival date you entered, ${fmtDate(order.arrival_set_on as string)}.` });
   // Nor after the goods were ready, however that date came about (decision 308).
   const ready = (order.ready_set_on ?? order.production_done_on) as string | null;
   if (ready && date > ready) return failFields(here, { order_date: `The order date cannot be after the ready to ship date, ${fmtDate(ready)}.` });
@@ -400,7 +401,7 @@ export async function setCycleDate(formData: FormData): Promise<void> {
   // Saving the date already shown, without changing it, must not pin it.
   if (date && date === text(formData, "was")) return redirect(here);
   const { supabase, workspace } = await requireWorkspace();
-  const { data: order } = await supabase.from("orders").select("status, order_date, cycle_started_on, production_done_on, delivered_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("status, order_date, started_set_on, production_done_on, delivered_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
   if (order.status === "pending" || order.status === "canceled") return failTo(here, "Move the order into production first.");
   if (date) {
@@ -410,7 +411,9 @@ export async function setCycleDate(formData: FormData): Promise<void> {
     if (kind === "started" && order.production_done_on && date > order.production_done_on) return failFields(here, { date: "Production cannot start after the order was ready to ship." });
     if (kind !== "arrival" && order.delivered_on && date > order.delivered_on) return failFields(here, { date: "This date cannot be after the delivery date." });
     if (kind === "arrival" && order.production_done_on && date < order.production_done_on) return failFields(here, { date: `The order was ready to ship on ${fmtDate(order.production_done_on as string)}, so it cannot arrive before then.` });
-    if (kind !== "started" && order.cycle_started_on && date < order.cycle_started_on) return failFields(here, { date: "This date cannot be before production started." });
+    // One floor everywhere (decision 322): the order date, or the production start the user typed.
+    if (kind !== "started" && date < order.order_date) return failFields(here, { date: `This date cannot be before the order date, ${fmtDate(order.order_date as string)}.` });
+    if (kind !== "started" && order.started_set_on && date < order.started_set_on) return failFields(here, { date: `This date cannot be before the production start you entered, ${fmtDate(order.started_set_on as string)}.` });
   }
   const { error } = await supabase.from("orders").update({ [DATE_FIELDS[kind]]: date || null }).eq("workspace_id", workspace.id).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "The date"));
@@ -425,7 +428,7 @@ export async function setDeliveredDate(formData: FormData): Promise<void> {
   const date = text(formData, "delivered_on");
   if (!parseIso(date)) return failFields(here, { delivered_on: "Choose the delivery date." });
   const { supabase, workspace } = await requireWorkspace();
-  const { data: order } = await supabase.from("orders").select("order_date, status, delivered_on, cycle_started_on, production_done_on, ready_set_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("order_date, status, delivered_on, started_set_on, production_done_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
   if (order.status !== "delivered") return failTo(here, "Mark the order Delivered first.");
   if (date > todayIn(workspace.timezone)) return failFields(here, { delivered_on: "The delivery date cannot be in the future." });
@@ -433,7 +436,7 @@ export async function setDeliveredDate(formData: FormData): Promise<void> {
   // A delivery cannot come before the goods were ready, or before production started (decision 299).
   const done = order.production_done_on;
   if (done && date < done) return failFields(here, { delivered_on: `The order was ready to ship on ${fmtDate(done)}. Check the Ready to ship date.` });
-  if (order.cycle_started_on && date < order.cycle_started_on) return failFields(here, { delivered_on: `Production started on ${fmtDate(order.cycle_started_on)}. Check that date.` });
+  if (order.started_set_on && date < order.started_set_on) return failFields(here, { delivered_on: `The delivery date cannot be before the production start you entered, ${fmtDate(order.started_set_on as string)}.` });
   const { error } = await supabase.from("orders").update({ delivered_on: date }).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "The delivery date"));
   revalidateOrder(id);

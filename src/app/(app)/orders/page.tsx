@@ -197,7 +197,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                       </td>
                       <td><Docs names={o.documents ?? []} /></td>
                       <td><Track url={o.tracking_url} number={o.order_number} /></td>
-                      <td className="num menucell" data-qv-ignore><OrderRowMenu id={o.id} number={o.order_number} status={o.status} trackingUrl={o.tracking_url} paid={t.paid > 0 ? money(t.paid, cur) : null} readyOn={o.production_done_on} earliestReady={o.cycle_started_on ?? o.order_date} today={today} /></td>
+                      <td className="num menucell" data-qv-ignore><OrderRowMenu id={o.id} number={o.order_number} status={o.status} trackingUrl={o.tracking_url} paid={t.paid > 0 ? money(t.paid, cur) : null} readyOn={o.production_done_on} earliestReady={o.order_date} today={today} /></td>
                     </tr>
                   );
                 })}
@@ -230,7 +230,7 @@ async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: s
                         {o.status === "canceled" ? null : t.net < 0 ? <span className="small pass">{money(Math.abs(t.net), cur)} credit</span> : t.net === 0 ? <span className="small muted">paid in full</span> : <span className="small due">{money(t.net, cur)} due</span>}</div>
                     </div>
                   </Link>
-                  <div className="ocfoot"><Track url={o.tracking_url} number={o.order_number} /><OrderRowMenu id={o.id} number={o.order_number} status={o.status} trackingUrl={o.tracking_url} paid={t.paid > 0 ? money(t.paid, cur) : null} readyOn={o.production_done_on} earliestReady={o.cycle_started_on ?? o.order_date} today={today} /></div>
+                  <div className="ocfoot"><Track url={o.tracking_url} number={o.order_number} /><OrderRowMenu id={o.id} number={o.order_number} status={o.status} trackingUrl={o.tracking_url} paid={t.paid > 0 ? money(t.paid, cur) : null} readyOn={o.production_done_on} earliestReady={o.order_date} today={today} /></div>
                 </div>
               );
             })}

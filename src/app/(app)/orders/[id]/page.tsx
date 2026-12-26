@@ -127,7 +127,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   /** A date the user can correct; clearing it goes back to the worked-out one (decision 287). */
   const cycleDate = (label: string, kind: "started" | "ready" | "arrival", value: string | null, entered: string | null) => (
     <div><InlineEdit label={label} action="orders.setCycleDate" success={`${label} saved`} hidden={{ order_id: order.id, kind, was: value ?? "" }} canEdit={started}
-      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} min={kind === "started" ? order.order_date : kind === "arrival" ? order.production_done_on ?? undefined : undefined} max={kind === "arrival" ? undefined : today} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}{kind === "arrival" && moved && <span style={{ display: "block" }}><ShiftMark shift={moved} /></span>}{kind === "arrival" && !entered && transit?.days === 0 && <span className="muted small" style={{ display: "block" }}>{ZERO_SHIP_NOTE}</span>}</> : null}</InlineEdit></div>
+      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} min={kind === "started" ? order.order_date : kind === "arrival" ? order.production_done_on ?? order.started_set_on ?? order.order_date : order.started_set_on ?? order.order_date} max={kind === "arrival" ? undefined : today} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}{kind === "arrival" && moved && <span style={{ display: "block" }}><ShiftMark shift={moved} /></span>}{kind === "arrival" && !entered && transit?.days === 0 && <span className="muted small" style={{ display: "block" }}>{ZERO_SHIP_NOTE}</span>}</> : null}</InlineEdit></div>
   );
   const locked = payments.some((p) => !p.voided_at);
 
@@ -213,7 +213,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
             </div>
             {cycleDate("Ready to ship", "ready", started ? order.production_done_on : null, order.ready_set_on)}
             {cycleDate("Estimated arrival", "arrival", started ? (arrival ?? order.arrival_set_on) : null, pace.replaced ? null : order.arrival_set_on)}
-            {order.status === "delivered" && order.delivered_on && <div><InlineEdit label="Delivered on" action="orders.setDeliveredDate" success="Delivery date saved" hidden={{ order_id: order.id }} field={<DatePicker name="delivered_on" defaultValue={order.delivered_on} today={today} />}>{fmtDate(order.delivered_on)}</InlineEdit></div>}
+            {order.status === "delivered" && order.delivered_on && <div><InlineEdit label="Delivered on" action="orders.setDeliveredDate" success="Delivery date saved" hidden={{ order_id: order.id }} field={<DatePicker name="delivered_on" defaultValue={order.delivered_on} today={today} min={order.production_done_on ?? order.started_set_on ?? order.order_date} />}>{fmtDate(order.delivered_on)}</InlineEdit></div>}
             <div>
               <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? (order.status === "pending" ? <><b>{money(dueLeft, cur0)}</b> <span className="muted">(date set when the order leaves Pending)</span></> : <><b>{money(dueLeft, cur0)}</b> on {fmtDate(balanceDueOn(order, today))}</>) : "No product balance outstanding"}</dd>
             </div>
