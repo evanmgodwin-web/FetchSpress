@@ -17,7 +17,7 @@ import { loadSnoozes, snoozeActive } from "@/lib/snooze";
 import { SnoozeButton } from "@/components/SnoozeButton";
 import { stockLabel } from "@/lib/stock";
 import { Greeting } from "@/components/Greeting";
-import { ArrivingCard } from "@/components/ArrivingCard";
+import { ViewCard } from "@/components/ViewCard";
 import { orderPace, transitTimes, typicalCycles, type CycleSource } from "@/lib/orderBoard";
 import { orderTimeline, type OrderTimeline } from "@/lib/orderTimeline";
 import { CollapsibleCard } from "@/components/CollapsibleCard";
@@ -90,6 +90,12 @@ async function HomePage() {
     .map((o) => ({ o, r: readyInfo(o.status, o.production_ends_on, today, o.production_done_on) }))
     .filter((x) => x.r && (x.r.state === "soon" || x.r.state === "overdue" || x.r.state === "ready"))
     .sort((a, b) => a.r!.end.localeCompare(b.r!.end));
+  // The same orders by product, for the card's Product view (decision 311).
+  const soonLines: { order_id: string; product_id: string; quantity: number }[] = [];
+  if (soon.length) {
+    const { data } = await supabase.from("order_lines").select("order_id, product_id, quantity").eq("workspace_id", ws).in("order_id", soon.slice(0, 200).map((x) => x.o.id)).limit(5000);
+    soonLines.push(...((data ?? []) as typeof soonLines));
+  }
   const link = (o: { id: string; order_number: string }) => <Link key={o.id} className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link>;
   const links = (os: { id: string; order_number: string }[]) => os.flatMap((o, i) => (i ? [", ", link(o)] : [link(o)]));
 
@@ -139,7 +145,7 @@ async function HomePage() {
   // Product pictures for the Reorder soon rows (decision 192)
   const fileOf = new Map(((productsRes.data ?? []) as { id: string; primary_image_file_id: string | null }[]).map((p) => [p.id, p.primary_image_file_id]));
   const reorderIds = reorder.map((l) => l.product_id);
-  const wantImages = [...new Set([...reorderIds, ...shippedLines.map((l) => l.product_id)])].slice(0, 400);
+  const wantImages = [...new Set([...reorderIds, ...shippedLines.map((l) => l.product_id), ...soonLines.map((l) => l.product_id)])].slice(0, 400);
   const images = await productImageUrls(supabase, ws, wantImages.map((id) => ({ id, primary_image_file_id: fileOf.get(id) ?? null })));
   // Estimated arrival of each shipped order: the "Typical end" the Orders Gantt draws (start of the cycle plus the supplier's typical cycle).
   const typical = typicalCycles((historyRes.data ?? []) as CycleSource[]);
@@ -149,6 +155,8 @@ async function HomePage() {
   const orderById = new Map<string, (typeof shipped)[number]>(shipped.map((o): [string, (typeof shipped)[number]] => [o.id, o]));
   const arrivalLines = shippedLines.filter((l) => orderById.has(l.order_id)).sort((a, b) => (arrivalOf.get(a.order_id) ?? "9999").localeCompare(arrivalOf.get(b.order_id) ?? "9999") || (productName.get(a.product_id) ?? "").localeCompare(productName.get(b.product_id) ?? ""));
   const sku = new Map(((productsRes.data ?? []) as { id: string; sku: string | null }[]).map((p): [string, string] => [p.id, p.sku ?? ""]));
+  const soonById = new Map(soon.map((x) => [x.o.id, x]));
+  const soonProducts = soonLines.filter((l) => soonById.has(l.order_id)).sort((a, b) => soonById.get(a.order_id)!.r!.end.localeCompare(soonById.get(b.order_id)!.r!.end) || (productName.get(a.product_id) ?? "").localeCompare(productName.get(b.product_id) ?? ""));
   // The suppliers of the low products, for the Supplier column of Reorder soon
   const supplierOf = new Map<string, string[]>();
   if (reorderIds.length) {
@@ -163,12 +171,13 @@ async function HomePage() {
       if (n && !list.includes(n)) supplierOf.set(r.product_id, [...list, n]);
     }
   }
+  const finishingProducts = new Set(soonProducts.map((l) => l.product_id)).size;
   const supplierText = (id: string) => { const [first, ...more] = supplierOf.get(id) ?? []; return first ? (more.length ? `${first} +${more.length}` : first) : "—"; };
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const tiles: BoardTile[] = [
     { id: "open", label: "Open orders", value: open.length, sub: "pending, in production or shipped", tone: "info", panel: "home-open" },
     { id: "reorder", label: "Reorder soon", value: needs.length, sub: `products down to their last carton or out${onOrderNow.length ? ` · +${onOrderNow.length} on order${lateCount ? ` (${lateCount} late)` : ""}` : ""}${snoozedNow.length ? ` · ${snoozedNow.length} snoozed` : ""}`, tone: needs.length ? "alert" : "warn", panel: "home-reorder" },
-    { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the estimated ship date`, tone: "warn", panel: "home-finishing" },
+    { id: "finishing", label: "Finishing soon", value: finishingProducts, sub: soon.length ? `${plural(soon.length, "order")} within ${SOON_DAYS} business days of the estimated ship date` : "nothing finishing soon", tone: "warn", panel: "home-finishing" },
     { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving" },
     { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "warn", panel: "home-freight" },
     { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: finished.length ? `${finished.length} finished (running orders excluded)` : "none finished yet", tone: "good", panel: "home-cycle" },
@@ -195,6 +204,7 @@ async function HomePage() {
     </>
   ) : <p className="muted">{empty}</p>;
   const balance = (o: Order) => o.totals.net < 0 ? `${fmt(-o.totals.net)} credit` : o.totals.grand > 0 ? fmt(o.totals.net) : "—";
+  const shipFigure = (r: NonNullable<ReturnType<typeof readyInfo>>) => r.state === "ready" ? "Ready to ship" : r.state === "overdue" ? `${plural(r.late, "day")} over` : r.left === 0 ? "Today" : fmtDate(r.end);
   const picture = (id: string, name: string) => images.get(id) ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="thumb" src={images.get(id)} alt="" loading="lazy" decoding="async" /> : <Avatar name={name} />;
   const stock = (cartons: number) => stockLabel(cartons);
   const pin = (id: string, extra?: ReactNode) => <span className="cc-actions">{extra}<PanelActions id={id} /></span>;
@@ -260,15 +270,31 @@ async function HomePage() {
       </CollapsibleCard>
     ) },
     { id: "home-finishing", label: "Finishing soon", node: (
-      <CollapsibleCard id="home-finishing" heading="Finishing soon" hint={plural(soon.length, "order")} aside={pin("home-finishing", <Link href="/orders">Orders</Link>)}>
-        {orderList(soon.map((x) => x.o), { head: "Ship date", cols: [SUPPLIER], empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
-          const r = soon.find((x) => x.o.id === o.id)!.r!;
-          return { cells: [{ v: o.supplier_name }], figure: r.state === "ready" ? "Ready to ship" : r.state === "overdue" ? `${plural(r.late, "day")} over` : r.left === 0 ? "Today" : fmtDate(r.end), low: r.state === "overdue" };
-        } })}
-      </CollapsibleCard>
+      <ViewCard id="home-finishing" heading="Finishing soon" hint={plural(finishingProducts, "product")} aside={pin("home-finishing", <Link href="/orders">Orders</Link>)}
+          orders={orderList(soon.map((x) => x.o), { head: "Ship date", cols: [SUPPLIER], empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
+            const r = soonById.get(o.id)!.r!;
+            return { cells: [{ v: o.supplier_name }], figure: shipFigure(r), low: r.state === "overdue" };
+          } })}
+          products={soonProducts.length ? (
+            <QvList label="Finishing products" head={["Product", "Ship date"]} fit={{ cols: [{ head: "Order", w: 100 }, { head: "Pieces", w: 80 }], action: true }}>
+              {soonProducts.map((l) => {
+                const name = productName.get(l.product_id) ?? "A product";
+                const { o, r } = soonById.get(l.order_id)!;
+                const late = r!.state === "overdue";
+                return (
+                  <QvRow key={`${l.order_id}:${l.product_id}`} fit id={l.product_id} label={name} href={`/catalogue/${l.product_id}`} leading={picture(l.product_id, name)} name={name}
+                    sub={<><Link className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link> · {plural(l.quantity, "piece")}</>} fullSub={sku.get(l.product_id)}
+                    cols={[{ head: "Order", w: 100 }, { head: "Pieces", w: 80 }]} cells={[{ v: <Link className="mono" href={`/orders/${o.id}`}>{o.order_number}</Link> }, { v: l.quantity, num: true }]}
+                    figure={shipFigure(r!)} low={late} chip={<Chip tone={late ? "bad" : r!.state === "ready" ? "info" : "warn"}>{late ? "Late" : r!.state === "ready" ? "Ready" : "Finishing"}</Chip>}
+                    action={<Button href={`/orders/${o.id}`}>View Order</Button>} />
+                );
+              })}
+            </QvList>
+          ) : <p className="muted">Nothing finishing in the next {SOON_DAYS} business days.</p>}
+      />
     ) },
     { id: "home-arriving", label: "Arriving soon", node: (
-      <ArrivingCard hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Orders</Link>)}
+      <ViewCard id="home-arriving" heading="Arriving soon" hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Orders</Link>)}
           orders={orderList(shipped, { head: "Est. arrival", cols: [SUPPLIER, { head: "Pieces", w: 80 }], empty: "Nothing has shipped yet.", line: (o) => {
             const a = arriving.get(o.id) ?? { products: 0, units: 0 };
             const tl = timelineOf.get(o.id);
