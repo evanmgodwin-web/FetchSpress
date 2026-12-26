@@ -271,9 +271,11 @@ async function HomePage() {
     ) },
     { id: "home-finishing", label: "Finishing soon", node: (
       <ViewCard id="home-finishing" heading="Finishing soon" hint={plural(finishingProducts, "product")} aside={pin("home-finishing", <Link href="/orders">Orders</Link>)}
-          orders={orderList(soon.map((x) => x.o), { head: "Ship date", cols: [SUPPLIER], empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
+          orders={orderList(soon.map((x) => x.o), { head: "Ship date", cols: [SUPPLIER, { head: "Pieces", w: 80 }], empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
             const r = soonById.get(o.id)!.r!;
-            return { cells: [{ v: o.supplier_name }], figure: shipFigure(r), low: r.state === "overdue" };
+            const pieces = soonLines.filter((l) => l.order_id === o.id).reduce((n, l) => n + l.quantity, 0);
+            const track = o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : null;
+            return { sub: <>{o.supplier_name}{track}</>, cells: [{ v: <>{o.supplier_name}{track}</> }, { v: pieces, num: true }], figure: shipFigure(r), low: r.state === "overdue" };
           } })}
           products={soonProducts.length ? (
             <QvList label="Finishing products" head={["Product", "Ship date"]} fit={{ cols: [{ head: "Order", w: 100 }, { head: "Pieces", w: 80 }], action: true }}>
