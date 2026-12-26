@@ -98,7 +98,7 @@ export async function WorkingCapitalTab({ supabase, workspace }: { supabase: Sup
             ? `from ${f.typical_margin.products_it_comes_from} product${f.typical_margin.products_it_comes_from === 1 ? "" : "s"}; fills ${f.skus_cost_estimated_from_msrp_less_typical_margin ?? 0} missing cost${f.skus_cost_estimated_from_msrp_less_typical_margin === 1 ? "" : "s"}`
             : "default until products have an MSRP and a cost"} />
         )}
-        <StatTile label="Supplier cycle" value={`${f.supplier_cycle_days_order_to_delivery ?? "—"} days`} sub="order to delivered" />
+        <StatTile label="Supplier cycle" value={`${f.supplier_cycle_days_order_to_delivery ?? "—"} days`} sub="production start to delivered" />
         <StatTile label="Confidence" value={latest.narrative.confidence[0].toUpperCase() + latest.narrative.confidence.slice(1)} sub={latest.narrative.confidence === "high" ? "plenty of history" : "sharpens with more orders"} />
       </StatTiles>
 

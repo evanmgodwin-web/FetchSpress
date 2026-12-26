@@ -19,6 +19,8 @@ type Props = {
   clearable?: boolean;
   placeholder?: string;
   ariaLabel?: string;
+  /** Earliest day that can be picked, YYYY-MM-DD. */
+  min?: string;
 };
 
 const W = 300;
@@ -29,7 +31,7 @@ const W = 300;
  * Keyboard: arrows move by day or week, Page Up/Down by month (Shift: year), Home/End to the week's ends, Enter picks, Esc closes.
  * Problems are shown by the form (ActionForm finds the field by its name; New order passes className="invalid").
  */
-export function DatePicker({ name, value, defaultValue = "", onChange, today, className, clearable, placeholder = "Choose a date", ariaLabel }: Props) {
+export function DatePicker({ name, value, defaultValue = "", onChange, today, className, clearable, placeholder = "Choose a date", ariaLabel, min }: Props) {
   const [inner, setInner] = useState(defaultValue);
   const cur = value ?? inner;
   const valid = parseIso(cur) ? cur : "";
@@ -145,7 +147,8 @@ export function DatePicker({ name, value, defaultValue = "", onChange, today, cl
                     key={c.iso} type="button" role="gridcell" data-iso={c.iso} tabIndex={c.iso === focus ? 0 : -1} aria-selected={c.iso === valid} aria-label={longDate(c.iso)}
                     aria-current={c.iso === today ? "date" : undefined}
                     className={`dday${c.inMonth ? "" : " out"}${c.iso === today ? " today" : ""}${c.iso === valid ? " sel" : ""}`}
-                    onClick={() => pick(c.iso)}
+                    aria-disabled={min && c.iso < min ? true : undefined}
+                    onClick={() => { if (!min || c.iso >= min) pick(c.iso); }}
                   >{c.day}</button>
                 ))}
               </div>
@@ -158,7 +161,7 @@ export function DatePicker({ name, value, defaultValue = "", onChange, today, cl
             </div>
           )}
           <div className="dfoot">
-            <button type="button" className="dlink" onClick={() => pick(today)}>Today</button>
+            {(!min || today >= min) && <button type="button" className="dlink" onClick={() => pick(today)}>Today</button>}
             {clearable && valid && <button type="button" className="dlink muted" onClick={() => { commit(""); close(); }}>Clear</button>}
           </div>
         </div>,

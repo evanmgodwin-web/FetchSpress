@@ -569,3 +569,8 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 300. **Passed arrivals and reopening (Dec 25 2026).** Once an estimated arrival has passed, changes to the supplier's average or shipping settings no longer move it. Moving a shipped or delivered order back to In production asks whether it is still ready to ship; No clears the ready date, and earlier shipping payments stay recorded but no longer make it ready.
 301. **Editing shipping settings (Dec 25 2026).** When a change would give another date to orders already past their estimated arrival, saving asks whether to update them. The profile's Shipping time editor asks whenever their dates differ from the current figure; the full edit form only when the shipping settings changed. New deliveries never move a passed date.
 302. **Average shipping time (Dec 25 2026).** The supplier profile shows the average days from ready to ship to delivery over its delivered orders, whether or not estimates use it.
+303. Anything "late" counts calendar days, including days past the estimated ship date (it counted business days). Production estimates and "soon" countdowns still use business days.
+304. A payment cannot be dated before the order date, and the order date cannot be moved after the first payment.
+305. An order past its estimated arrival counts as late on low stock too, including a shipped one.
+306. Pending is a draft. Moving an order back to Pending (after confirming) clears its production start, ready to ship date and typed arrival; payments recorded before stay on the order but no longer start production or make it ready. Production then starts the day it leaves Pending.
+307. A production start date the user types cannot be before the order date.

@@ -19,11 +19,17 @@ function orderId(formData: FormData): string {
 const fail = (id: string, message: string, page = ""): never => redirect(`/orders/${id}${page}?error=${encodeURIComponent(message)}`);
 
 /** Saves a new status straight from the status menu (decision 85); the screen shows a toast and refreshes. */
-export async function changeOrderStatus(id: string, status: string, stillReady?: boolean): Promise<{ ok: true } | { ok: false; error: string; askReady?: boolean }> {
+export async function changeOrderStatus(id: string, status: string, stillReady?: boolean, startOver?: boolean): Promise<{ ok: true } | { ok: false; error: string; askReady?: boolean; askStartOver?: boolean }> {
   if (!UUID_RE.test(String(id))) return { ok: false, error: "That order could not be found." };
   if (!isStatus(String(status))) return { ok: false, error: "Choose a valid status." };
   const { supabase, workspace } = await requireWorkspace();
   const change: { status: string; ready_set_on?: null; ready_reset_at?: string } = { status };
+  // Pending is a draft: going back to it clears the production dates, so it is confirmed first (decision 306).
+  if (status === "pending" && !startOver) {
+    const now = await supabase.from("orders").select("status").eq("id", id).maybeSingle();
+    const was = (now.data as { status: string } | null)?.status;
+    if (was && was !== "pending") return { ok: false, error: "Moving to Pending starts this order over.", askStartOver: true };
+  }
   // Moving a shipped order back to production: the app cannot know whether the goods are still ready, so it asks (decision 300).
   if (status === "in_production" && stillReady !== true) {
     const now = await supabase.from("orders").select("status, ready_set_on, ready_reset_at").eq("id", id).maybeSingle();
@@ -210,6 +216,9 @@ export async function recordPayment(formData: FormData): Promise<void> {
   if (type === "shipping" && method !== "express" && method !== "ocean_freight") c.add("freight_method", "A shipping payment needs Express or Ocean freight.");
   c.failIfAny(here);
   const { supabase, workspace } = await requireWorkspace();
+  const { data: order } = await supabase.from("orders").select("order_date").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  if (!order) return failTo(here, "That order could not be found.");
+  if (date < (order.order_date as string)) return failFields(here, { payment_date: `The payment date cannot be before the order date, ${fmtDate(order.order_date as string)}.` });
   const { error } = await supabase.from("payments").insert({
     workspace_id: workspace.id, order_id: id, type, amount: amount.value, payment_date: date,
     confirmation_number: textOrNull(formData, "confirmation_number"), freight_method: type === "shipping" ? method : null,
@@ -316,9 +325,14 @@ export async function setOrderDate(formData: FormData): Promise<void> {
   const date = text(formData, "order_date");
   if (!parseIso(date)) return failFields(here, { order_date: "Choose the order date." });
   const supabase = await createClient();
-  const { data: order } = await supabase.from("orders").select("delivered_on").eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("delivered_on, started_set_on").eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
+  if (order.started_set_on && date > order.started_set_on) return failFields(here, { order_date: `The order date cannot be after the production start you entered, ${fmtDate(order.started_set_on as string)}.` });
   if (order.delivered_on && date > order.delivered_on) return failFields(here, { order_date: "The order date cannot be after the delivery date." });
+  // The other side of "no payment before the order date" (decision 304).
+  const paid = await supabase.from("payments").select("payment_date").eq("order_id", id).is("voided_at", null).order("payment_date").limit(1);
+  const firstPaid = (paid.data?.[0] as { payment_date: string } | undefined)?.payment_date;
+  if (firstPaid && date > firstPaid) return failFields(here, { order_date: `The order date cannot be after the first payment, ${fmtDate(firstPaid)}.` });
   const { error } = await supabase.from("orders").update({ order_date: date }).eq("id", id);
   if (error) return failTo(here, friendlyDbError(error, "The order date"));
   revalidateOrder(id);
@@ -341,12 +355,13 @@ export async function setCycleDate(formData: FormData): Promise<void> {
   // Saving the date already shown, without changing it, must not pin it.
   if (date && date === text(formData, "was")) return redirect(here);
   const { supabase, workspace } = await requireWorkspace();
-  const { data: order } = await supabase.from("orders").select("status, cycle_started_on, production_done_on, delivered_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("status, order_date, cycle_started_on, production_done_on, delivered_on").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
   if (order.status === "pending" || order.status === "canceled") return failTo(here, "Move the order into production first.");
   if (date) {
     const today = todayIn(workspace.timezone);
     if (kind !== "arrival" && date > today) return failFields(here, { date: "This date cannot be in the future." });
+    if (kind === "started" && date < order.order_date) return failFields(here, { date: `Production cannot start before the order date, ${fmtDate(order.order_date as string)}.` });
     if (kind === "started" && order.production_done_on && date > order.production_done_on) return failFields(here, { date: "Production cannot start after the order was ready to ship." });
     if (kind !== "arrival" && order.delivered_on && date > order.delivered_on) return failFields(here, { date: "This date cannot be after the delivery date." });
     if (kind !== "started" && order.cycle_started_on && date < order.cycle_started_on) return failFields(here, { date: "This date cannot be before production started." });
