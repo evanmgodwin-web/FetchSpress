@@ -9,7 +9,7 @@ import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
 import { QvList, QvRow, type RowCell, type RowCol } from "@/components/QvList";
-import { Button } from "@/components/Button";
+import { ArrowUpRight, Button } from "@/components/Button";
 import { Avatar } from "@/components/Avatar";
 import { productImageUrls } from "@/lib/thumbs";
 import { isCovered, loadOnOrder, onOrderNote } from "@/lib/onOrder";
@@ -271,9 +271,10 @@ async function HomePage() {
     ) },
     { id: "home-finishing", label: "Finishing soon", node: (
       <ViewCard id="home-finishing" heading="Finishing soon" hint={plural(finishingProducts, "product")} aside={pin("home-finishing", <Link href="/orders">Orders</Link>)}
-          orders={orderList(soon.map((x) => x.o), { head: "Ship date", cols: [SUPPLIER], empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
+          orders={orderList(soon.map((x) => x.o), { head: "Ship date", cols: [SUPPLIER, { head: "Pieces", w: 80 }], action: true, empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
             const r = soonById.get(o.id)!.r!;
-            return { cells: [{ v: o.supplier_name }], figure: shipFigure(r), low: r.state === "overdue" };
+            const pieces = soonLines.filter((l) => l.order_id === o.id).reduce((n, l) => n + l.quantity, 0);
+            return { cells: [{ v: o.supplier_name }, { v: pieces, num: true }], figure: shipFigure(r), low: r.state === "overdue", action: <Button href={`/orders/${o.id}`}>View Order</Button> };
           } })}
           products={soonProducts.length ? (
             <QvList label="Finishing products" head={["Product", "Ship date"]} fit={{ cols: [{ head: "Order", w: 100 }, { head: "Pieces", w: 80 }], action: true }}>
@@ -295,12 +296,11 @@ async function HomePage() {
     ) },
     { id: "home-arriving", label: "Arriving soon", node: (
       <ViewCard id="home-arriving" heading="Arriving soon" hint={plural(arrivingProducts.size, "product")} aside={pin("home-arriving", <Link href="/orders">Orders</Link>)}
-          orders={orderList(shipped, { head: "Est. arrival", cols: [SUPPLIER, { head: "Pieces", w: 80 }], empty: "Nothing has shipped yet.", line: (o) => {
+          orders={orderList(shipped, { head: "Est. arrival", cols: [SUPPLIER, { head: "Pieces", w: 80 }], action: true, empty: "Nothing has shipped yet.", line: (o) => {
             const a = arriving.get(o.id) ?? { products: 0, units: 0 };
             const tl = timelineOf.get(o.id);
             const late = !!tl?.date && (daysBetween(today, tl.date) < 0 || tl.tone === "over");
-            const track = o.tracking_url ? <> · <a href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track</a></> : null;
-            return { sub: <>{o.supplier_name}{track}</>, cells: [{ v: <>{o.supplier_name}{track}</> }, { v: a.units, num: true }], figure: tl?.date ? fmtDate(tl.date) : "—", low: late };
+            return { cells: [{ v: o.supplier_name }, { v: a.units, num: true }], figure: tl?.date ? fmtDate(tl.date) : "—", low: late, action: <Button href={o.tracking_url ?? `/orders/${o.id}`} external disabled={!o.tracking_url} tip={o.tracking_url ? undefined : "Add tracking on the order page"} icon={<ArrowUpRight />}>Track</Button> };
           } })}
           products={arrivalLines.length ? (
             <QvList label="Arriving products" head={["Product", "Est. arrival"]} fit={{ cols: [{ head: "Order", w: 100 }, { head: "Pieces", w: 80 }], action: true }}>
