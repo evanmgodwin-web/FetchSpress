@@ -580,3 +580,4 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 311. Home: Finishing soon has the same Order view / Product view toggle as Arriving soon.
 312. Finishing soon counts products (tile and card header), like Arriving soon.
 313. If an order is not ready until after the typed arrival date, the estimated arrival becomes the ready date plus the supplier's shipping time (the ready date itself with no shipping time).
+314. Dialogs wrap their text and grow in height; they never scroll sideways, wherever on the page they are opened from.

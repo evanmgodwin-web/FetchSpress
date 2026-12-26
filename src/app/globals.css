@@ -276,7 +276,7 @@ button.primary:hover{background:var(--accent-dk)}
 }
 /* tertiary pink: used for the one tile that asks for attention */
 .stat.t-violet,.stat.t-alert{background:var(--blush)}.stat.t-violet span,.stat.t-violet small,.stat.t-alert span,.stat.t-alert small{color:#7a4339}
-dialog.modal{border:0;border-radius:14px;padding:20px;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(36,48,42,.25)}
+dialog.modal{white-space:normal;text-align:left;font-weight:400;text-transform:none;letter-spacing:normal;overflow-wrap:anywhere;border:0;border-radius:14px;padding:20px;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(36,48,42,.25)}
 .tip{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;font-style:italic;font-family:Georgia,serif;cursor:help;flex:none;line-height:1}
 .tip:hover,.tip:focus{color:var(--accent);border-color:var(--accent)}
 dialog.modal::backdrop{background:rgba(31,42,35,.4)}
