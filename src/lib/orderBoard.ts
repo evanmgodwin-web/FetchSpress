@@ -77,6 +77,8 @@ export type Pace = {
   originalArrival: string | null;
   /** Days an undelivered order is past its estimated arrival. */
   overdue: number;
+  /** The arrival the user typed, when the order was not ready until after it and the estimate replaced it (decision 313). */
+  replaced?: string;
   /** Days past the estimated ship date for an order that is still not ready. */
   waiting: number;
   /** The supplier's own estimated production end, when entered. */
@@ -103,6 +105,7 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null, 
   let shift: number | null = null;
   let overdue = 0;
   let waiting = 0;
+  let replaced: string | undefined;
   if (o.status !== "pending" && !o.delivered_on) {
     const ready = o.production_done_on ?? null;
     const ends = o.production_ends_on;
@@ -120,6 +123,14 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null, 
       originalArrival = o.arrival_set_on;
       arrival = isoAdd(o.arrival_set_on, delay - known);
       basis = "set";
+      // An order cannot arrive before it is ready: the estimate is then the ready date plus the shipping time (decision 313).
+      if (ready && (o.arrival_set_on < ready || arrival < ready)) {
+        const frozen = o.frozen_ship_on === ready && typeof o.frozen_ship_days === "number" ? o.frozen_ship_days : null;
+        arrival = isoAdd(ready, frozen ?? transit?.days ?? 0);
+        basis = transit?.basis ?? null; sample = transit?.orders ?? 0;
+        shift = daysBetween(o.arrival_set_on, arrival) || null;
+        replaced = o.arrival_set_on;
+      }
     } else if (shipOn && (transit || o.frozen_ship_on === shipOn)) {
       // An estimate that had passed keeps the shipping days it had then (decision 300).
       const days = o.frozen_ship_on === shipOn && typeof o.frozen_ship_days === "number" ? o.frozen_ship_days : (transit as Transit).days;
@@ -142,10 +153,10 @@ export function orderPace(o: PaceOrder, today: string, typical: Typical | null, 
   // Pending is a draft: nothing is estimated until it starts (decision 299).
   if (o.status === "pending") return { ...base, state: "not_started" };
   const elapsed = Math.max(0, daysBetween(start, today));
-  if (expected === null || expected <= 0) return { ...base, state: "no_basis", elapsed, arrival, originalArrival, shift, overdue, waiting };
+  if (expected === null || expected <= 0) return { ...base, state: "no_basis", elapsed, arrival, originalArrival, shift, overdue, waiting, replaced };
   return {
     ...base, state: elapsed > expected ? "over" : "on_track", elapsed, expected, basis, sample,
-    pct: Math.min(100, Math.round((elapsed / expected) * 100)), projectedEnd: isoAdd(start, expected), arrival, originalArrival, shift, overdue, waiting, delta: elapsed - expected,
+    pct: Math.min(100, Math.round((elapsed / expected) * 100)), projectedEnd: isoAdd(start, expected), arrival, originalArrival, shift, overdue, waiting, replaced, delta: elapsed - expected,
   };
 }
 
@@ -184,7 +195,8 @@ export function arrivalShift(p: Pace, estimatedShip: string | null, fmt: (iso: s
   const n = Math.abs(days);
   const why: string[] = [];
   if (p.overdue) why.push(`Not delivered yet, ${d(p.overdue)} past the estimated arrival of ${fmt(p.arrival)}.`);
-  if (moved && estimatedShip) {
+  if (p.replaced && p.readyOn) why.push(`Ready to ship ${fmt(p.readyOn)}, too late for the arrival of ${fmt(p.replaced)} you entered.`);
+  else if (moved && estimatedShip) {
     if (p.readyOn) why.push(`Ready to ship ${fmt(p.readyOn)}, ${moved < 0 ? "before" : "after"} the estimated ship date of ${fmt(estimatedShip)}.`);
     else why.push(`Not ready yet, ${d(p.waiting || Math.abs(moved))} past the estimated ship date of ${fmt(estimatedShip)}.`);
   }

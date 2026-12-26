@@ -83,6 +83,9 @@ const eq=(a,b,m)=>{ if(JSON.stringify(a)!==JSON.stringify(b)){console.log("FAIL"
   eq(at({ production_done_on: "2026-12-11" }).arrival, "2026-12-23", "arrival: ready late moves it later");
   eq([at({}, null).arrival, at({}, null).expected], [null, null], "arrival: no estimate without a shipping time");
   eq([at({ production_done_on: "2026-12-07", arrival_set_on: "2027-01-15" }).arrival, at({ production_done_on: "2026-12-07", arrival_set_on: "2027-01-15" }).shift], ["2027-01-15", null], "arrival: a date the user set wins");
+  const swap = at({ production_done_on: "2026-12-08", arrival_set_on: "2026-12-05", arrival_typed_on: "2026-12-01" }, { days: 20, basis: "default", orders: 0 });
+  eq([swap.arrival, swap.replaced, swap.basis], ["2026-12-28", "2026-12-05", "default"], "arrival: ready after the typed date gives ready plus shipping time");
+  eq(at({ production_done_on: "2026-12-08", arrival_set_on: "2026-12-05", arrival_typed_on: "2026-12-01" }, null).arrival, "2026-12-08", "arrival: with no shipping time it is the ready date");
   const note = ob.arrivalShift(at({ production_done_on: "2026-12-06" }), "2026-12-08", (x) => x);
   eq([note.label, note.days], ["2 days early", -2], "arrival: the marker says how early");
   eq(ob.arrivalShift(at({}), "2026-12-08", (x) => x), null, "arrival: no marker without a ready date");

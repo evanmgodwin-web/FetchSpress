@@ -578,3 +578,5 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 309. A typed arrival date cannot be before the ready to ship date.
 310. A payment cannot be dated in the future.
 311. Home: Finishing soon has the same Order view / Product view toggle as Arriving soon.
+312. Finishing soon counts products (tile and card header), like Arriving soon.
+313. If an order is not ready until after the typed arrival date, the estimated arrival becomes the ready date plus the supplier's shipping time (the ready date itself with no shipping time).

@@ -206,7 +206,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
               </dd>
             </div>
             {cycleDate("Ready to ship", "ready", started ? order.production_done_on : null, order.ready_set_on)}
-            {cycleDate("Estimated arrival", "arrival", started ? (arrival ?? order.arrival_set_on) : null, order.arrival_set_on)}
+            {cycleDate("Estimated arrival", "arrival", started ? (arrival ?? order.arrival_set_on) : null, pace.replaced ? null : order.arrival_set_on)}
             {order.status === "delivered" && order.delivered_on && <div><InlineEdit label="Delivered on" action="orders.setDeliveredDate" success="Delivery date saved" hidden={{ order_id: order.id }} field={<DatePicker name="delivered_on" defaultValue={order.delivered_on} today={today} />}>{fmtDate(order.delivered_on)}</InlineEdit></div>}
             <div>
               <dt>Balance due</dt><dd>{order.status === "canceled" ? "Canceled" : dueLeft > 0 ? (order.status === "pending" ? <><b>{money(dueLeft, cur0)}</b> <span className="muted">(date set when the order leaves Pending)</span></> : <><b>{money(dueLeft, cur0)}</b> on {fmtDate(balanceDueOn(order, today))}</>) : "No product balance outstanding"}</dd>

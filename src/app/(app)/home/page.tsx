@@ -171,12 +171,13 @@ async function HomePage() {
       if (n && !list.includes(n)) supplierOf.set(r.product_id, [...list, n]);
     }
   }
+  const finishingProducts = new Set(soonProducts.map((l) => l.product_id)).size;
   const supplierText = (id: string) => { const [first, ...more] = supplierOf.get(id) ?? []; return first ? (more.length ? `${first} +${more.length}` : first) : "—"; };
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const tiles: BoardTile[] = [
     { id: "open", label: "Open orders", value: open.length, sub: "pending, in production or shipped", tone: "info", panel: "home-open" },
     { id: "reorder", label: "Reorder soon", value: needs.length, sub: `products down to their last carton or out${onOrderNow.length ? ` · +${onOrderNow.length} on order${lateCount ? ` (${lateCount} late)` : ""}` : ""}${snoozedNow.length ? ` · ${snoozedNow.length} snoozed` : ""}`, tone: needs.length ? "alert" : "warn", panel: "home-reorder" },
-    { id: "finishing", label: "Finishing soon", value: soon.length, sub: `within ${SOON_DAYS} business days of the estimated ship date`, tone: "warn", panel: "home-finishing" },
+    { id: "finishing", label: "Finishing soon", value: finishingProducts, sub: soon.length ? `${plural(soon.length, "order")} within ${SOON_DAYS} business days of the estimated ship date` : "nothing finishing soon", tone: "warn", panel: "home-finishing" },
     { id: "arriving", label: "Arriving soon", value: arrivingProducts.size, sub: shipped.length ? `${plural(shipped.length, "shipped order")}, not yet delivered` : "nothing has shipped", tone: "info", panel: "home-arriving" },
     { id: "freight", label: "Freight to record", value: noFreight.length, sub: "active orders without freight", tone: "warn", panel: "home-freight" },
     { id: "cycle", label: "Average cycle time", value: avgCycle === null ? "—" : `${avgCycle} day${avgCycle === 1 ? "" : "s"}`, sub: finished.length ? `${finished.length} finished (running orders excluded)` : "none finished yet", tone: "good", panel: "home-cycle" },
@@ -269,7 +270,7 @@ async function HomePage() {
       </CollapsibleCard>
     ) },
     { id: "home-finishing", label: "Finishing soon", node: (
-      <ViewCard id="home-finishing" heading="Finishing soon" hint={plural(soon.length, "order")} aside={pin("home-finishing", <Link href="/orders">Orders</Link>)}
+      <ViewCard id="home-finishing" heading="Finishing soon" hint={plural(finishingProducts, "product")} aside={pin("home-finishing", <Link href="/orders">Orders</Link>)}
           orders={orderList(soon.map((x) => x.o), { head: "Ship date", cols: [SUPPLIER], empty: `Nothing finishing in the next ${SOON_DAYS} business days.`, line: (o) => {
             const r = soonById.get(o.id)!.r!;
             return { cells: [{ v: o.supplier_name }], figure: shipFigure(r), low: r.state === "overdue" };
