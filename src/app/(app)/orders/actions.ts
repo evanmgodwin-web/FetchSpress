@@ -366,9 +366,10 @@ export async function setOrderDate(formData: FormData): Promise<void> {
   const date = text(formData, "order_date");
   if (!parseIso(date)) return failFields(here, { order_date: "Choose the order date." });
   const { supabase, workspace } = await requireWorkspace();
-  const { data: order } = await supabase.from("orders").select("status, delivered_on, started_set_on, ready_set_on, production_done_on, arrival_set_on").eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("status, cycle_started_on, delivered_on, started_set_on, ready_set_on, production_done_on, arrival_set_on").eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
-  if (startsProduction(order.status as string) && date > todayIn(workspace.timezone)) return failFields(here, { order_date: "Production has started, so the order date cannot be in the future." });
+  // A canceled order that had started keeps its start, so the same applies to it.
+  if ((startsProduction(order.status as string) || order.cycle_started_on) && date > todayIn(workspace.timezone)) return failFields(here, { order_date: "Production has started, so the order date cannot be in the future." });
   if (order.started_set_on && date > order.started_set_on) return failFields(here, { order_date: `The order date cannot be after the production start you entered, ${fmtDate(order.started_set_on as string)}.` });
   if (order.delivered_on && date > order.delivered_on) return failFields(here, { order_date: "The order date cannot be after the delivery date." });
   if (order.arrival_set_on && date > order.arrival_set_on) return failFields(here, { order_date: `The order date cannot be after the arrival date you entered, ${fmtDate(order.arrival_set_on as string)}.` });

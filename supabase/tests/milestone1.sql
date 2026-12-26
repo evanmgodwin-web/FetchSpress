@@ -426,6 +426,14 @@ select tap.affects($q$update public.orders set status = 'delivered' where id = c
 select tap.affects($q$update public.orders set delivered_on = date '2026-11-20' where id = current_setting('tap.late')::uuid$q$, 1, 'delivery corrected to before the deposit');
 select tap.ok((select cycle_time_days = 18 and production_done_on = delivered_on from public.orders where id = current_setting('tap.late')::uuid), 'the deposit no longer starts production');
 
+-- ---- a canceled draft never started (decision 324) ----
+select set_config('tap.draft', public.create_order((select supplier_id from public.orders where id = current_setting('tap.a_order')::uuid), date '2026-11-02', 10,
+  jsonb_build_array(jsonb_build_object('product_id', current_setting('tap.a_p_gen'), 'quantity', 1, 'unit_cost', '8.00')), '[]'::jsonb, null, null, 'pending')::text, false);
+select tap.affects($q$update public.orders set status = 'canceled' where id = current_setting('tap.draft')::uuid$q$, 1, 'a draft is canceled');
+select tap.ok((select cycle_started_on is null from public.orders where id = current_setting('tap.draft')::uuid), 'it has no production start');
+select tap.affects($q$update public.orders set status = 'in_production' where id = current_setting('tap.draft')::uuid$q$, 1, 'and is reopened');
+select tap.ok((select cycle_started_on = (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date from public.orders where id = current_setting('tap.draft')::uuid), 'production starts the day it is reopened');
+
 -- ---- ready again, and passed arrivals stay (decision 300) ----
 select tap.affects($q$update public.orders set status = 'in_production', ready_set_on = null, ready_reset_at = clock_timestamp() where id = current_setting('tap.hist')::uuid$q$, 1, 'back to production, no longer ready');
 select tap.ok((select production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'no payment makes it ready again');

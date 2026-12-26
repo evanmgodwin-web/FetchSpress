@@ -590,3 +590,4 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 321. A supplier's average production, shipping and cycle time use the same orders: delivered with a ready to ship date, 0-day ones included. Shipping time used for arrival estimates still leaves 0-day orders out.
 322. The earliest ready to ship or delivery date is the order date, or a production start the user typed, on every screen; a deposit date does not limit them. The order date cannot move past a typed arrival date.
 323. Reopening a canceled order into production clears its ready to ship date. Delivered moved back to Shipped, never marked Shipped before, counts as marked Shipped that day.
+324. Canceling a Pending order does not start production; reopening it starts that day. A canceled order that had started cannot have its order date moved into the future.
