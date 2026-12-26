@@ -4,6 +4,7 @@ import { todayIn } from "@/lib/forecast";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { stillOwed } from "@/lib/totals";
 import { UUID_RE, isStatus , fmtDate } from "@/lib/format";
 import { Check, failFields, failTo, friendlyDbError, parseMoney, text, textOrNull } from "@/lib/forms";
 import { importance } from "@/lib/noteFlag";
@@ -220,6 +221,20 @@ export async function recordPayment(formData: FormData): Promise<void> {
   if (!order) return failTo(here, "That order could not be found.");
   if (date > todayIn(workspace.timezone)) return failFields(here, { payment_date: "The payment date cannot be in the future." });
   if (date < (order.order_date as string)) return failFields(here, { payment_date: `The payment date cannot be before the order date, ${fmtDate(order.order_date as string)}.` });
+  // Each kind of payment counts against its own side, and cannot pay more than is still owed there (decision 317).
+  const [linesRes, freightRes, paidRes] = await Promise.all([
+    supabase.from("order_lines").select("quantity, unit_cost").eq("workspace_id", workspace.id).eq("order_id", id),
+    supabase.from("order_freight_charges").select("amount").eq("workspace_id", workspace.id).eq("order_id", id),
+    supabase.from("payments").select("type, amount, voided_at, idempotency_key").eq("workspace_id", workspace.id).eq("order_id", id),
+  ]);
+  if (linesRes.error || freightRes.error || paidRes.error) return failTo(here, "The payment could not be checked. Please try again.");
+  const key = textOrNull(formData, "idempotency_key");
+  if (key && paidRes.data.some((p) => p.idempotency_key === key)) return failTo(here, "That payment was already recorded.");
+  if (type === "shipping" && freightRes.data.length === 0) return failFields(here, { type: "Add a freight charge first." });
+  const owed = stillOwed(linesRes.data, freightRes.data, paidRes.data);
+  const left = type === "shipping" ? owed.freight : owed.product;
+  const side = type === "shipping" ? "freight" : "products";
+  if ((amount.value as number) > left) return failFields(here, { amount: left > 0 ? `Only ${left.toFixed(2)} is still owed on ${side}.` : `Nothing is still owed on ${side}.` });
   const { error } = await supabase.from("payments").insert({
     workspace_id: workspace.id, order_id: id, type, amount: amount.value, payment_date: date,
     confirmation_number: textOrNull(formData, "confirmation_number"), freight_method: type === "shipping" ? method : null,
@@ -285,6 +300,21 @@ export async function setProductionDays(formData: FormData): Promise<void> {
 }
 
 
+/** A freight charge cannot be removed or lowered below what has already been paid on freight (decision 318). */
+async function underPaidFreight(supabase: Awaited<ReturnType<typeof createClient>>, orderIdValue: string, chargeId: string, next: number): Promise<string | null> {
+  const [charges, paid] = await Promise.all([
+    supabase.from("order_freight_charges").select("id, amount").eq("order_id", orderIdValue),
+    supabase.from("payments").select("amount").eq("order_id", orderIdValue).eq("type", "shipping").is("voided_at", null),
+  ]);
+  if (charges.error || paid.error) return "The freight payments could not be checked. Please try again.";
+  const sum = (a: { amount: number | string }[]) => a.reduce((n, x) => n + Math.round(Number(x.amount) * 100), 0);
+  const before = sum(charges.data);
+  const after = sum(charges.data.filter((c) => c.id !== chargeId)) + Math.round(next * 100);
+  const spent = sum(paid.data);
+  if (after >= before || after >= spent) return null;
+  return `${(spent / 100).toFixed(2)} has already been paid on freight. Void that payment first.`;
+}
+
 export async function saveCharge(formData: FormData): Promise<void> {
   const id = orderId(formData);
   const here = `/orders/${id}`;
@@ -298,6 +328,8 @@ export async function saveCharge(formData: FormData): Promise<void> {
   if (method !== "" && method !== "express" && method !== "ocean_freight") c.add("freight_method", "Choose Express or Ocean freight.");
   c.failIfAny(here);
   const supabase = await createClient();
+  const short = await underPaidFreight(supabase, id, chargeId, amount.value as number);
+  if (short) return failFields(here, { amount: short });
   const { error } = await supabase.from("order_freight_charges").update({ amount: amount.value, method: method || null }).eq("id", chargeId).eq("order_id", id);
   if (error) return failTo(here, friendlyDbError(error, "This freight charge"));
   revalidateOrder(id);
@@ -310,6 +342,8 @@ export async function removeCharge(formData: FormData): Promise<void> {
   const chargeId = text(formData, "charge_id");
   if (!UUID_RE.test(chargeId)) return redirect(here);
   const supabase = await createClient();
+  const short = await underPaidFreight(supabase, id, chargeId, 0);
+  if (short) return failTo(here, short);
   const { error } = await supabase.from("order_freight_charges").delete().eq("id", chargeId).eq("order_id", id);
   if (error) return failTo(here, friendlyDbError(error, "This freight charge"));
   revalidateOrder(id);

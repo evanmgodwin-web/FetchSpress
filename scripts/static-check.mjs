@@ -222,7 +222,8 @@ for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !x.endsWith('LiveSear
 for (const f of srcFiles.filter((x) => /\.tsx?$/.test(x) && !/FieldError\.tsx$|fieldErrorsDom\.ts$/.test(x))) {
   check(!/className=\{?["'`][^"'`]*\bferr\b/.test(readFileSync(f, 'utf8')), `${rel(f)} uses the shared FieldError component instead of building its own field message`);
 }
-for (const f of srcFiles.filter((x) => /\.tsx$/.test(x))) {
+// PaymentFields is only the fields: its form is the ActionForm in RecordPaymentForm.
+for (const f of srcFiles.filter((x) => /\.tsx$/.test(x) && !/PaymentFields\.tsx$/.test(x))) {
   const t = readFileSync(f, 'utf8');
   if (/<(input|select|textarea)\b[^>]*\srequired\b/.test(t)) check(/noValidate|<ActionForm\b/.test(t), `${rel(f)} has required fields, so its form turns off the browser's own validation (noValidate or ActionForm)`);
 }
