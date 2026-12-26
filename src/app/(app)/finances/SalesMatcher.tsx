@@ -31,7 +31,7 @@ type View = "review" | "linked" | "ignored";
 type Prompt = { source: Listing; before: Choice; product: PickProduct; at: number; items: Similar<Listing>[]; ticked: Set<string>; pieces: Record<string, string> };
 const viewOf = (l: Listing): View => (l.ignored ? "ignored" : l.product_id ? "linked" : "review");
 
-export function SalesMatcher({ listings: saved, products, currency }: { listings: Listing[]; products: PickProduct[]; currency: string }) {
+export function SalesMatcher({ listings: saved, products, currency, etsy }: { listings: Listing[]; products: PickProduct[]; currency: string; etsy: boolean }) {
   const router = useRouter();
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -215,13 +215,16 @@ export function SalesMatcher({ listings: saved, products, currency }: { listings
   return (
     <div className="stack">
       <UnsavedGuard dirty={!!draft} />
-      <div className="card stack">
-        <h2>Add Etsy sales</h2>
-        <p className="muted small">In Etsy&apos;s Shop Manager open Settings, Options, Download Data, then choose Order Items. Buyer names and addresses stay on your device. Refunds are not marked in this file.</p>
-        <FileDrop accept=".csv,text/csv" label="Choose CSV files" hint="Etsy Order Items CSV" onFiles={upload}
-          busy={progress ? <FunLoader kind="work" label="Saving sales" done={progress.done} total={progress.total} compact /> : undefined} />
-        {message && <p className="small" role={message.bad ? "alert" : "status"} style={message.bad ? { color: "var(--bad)" } : undefined}>{message.text}</p>}
-      </div>
+      {etsy && (
+        <div className="card stack">
+          <h2>Add Etsy sales</h2>
+          <p className="muted small">In Etsy&apos;s Shop Manager open Settings, Options, Download Data, then choose Order Items. Buyer names and addresses stay on your device. Refunds are not marked in this file.</p>
+          <FileDrop accept=".csv,text/csv" label="Choose CSV files" hint="Etsy Order Items CSV" onFiles={upload}
+            busy={progress ? <FunLoader kind="work" label="Saving sales" done={progress.done} total={progress.total} compact /> : undefined} />
+          {message && <p className="small" role={message.bad ? "alert" : "status"} style={message.bad ? { color: "var(--bad)" } : undefined}>{message.text}</p>}
+        </div>
+      )}
+      {!etsy && listings.length === 0 && <div className="card"><p className="muted" style={{ margin: 0 }}>No Shopify sales yet. Import them from the Shopify card on the Workspace page.</p></div>}
       {draft && selected.length === 0 && (
         <div className="card salesbar">
           <div>
@@ -388,7 +391,7 @@ function Row({ listing: l, onChange, locked, currency, products, linked, recomme
       <div className="mhead">
         <div className="mtext">
           <b>{l.title || "Untitled listing"}</b>
-          <span className="small muted">{[l.variation, l.sku ? `SKU ${l.sku}` : "No SKU"].filter(Boolean).join(" · ")}</span>
+          <span className="small muted"><Chip>{l.channel === "shopify" ? "Shopify" : "Etsy"}</Chip> {[l.variation, l.sku ? `SKU ${l.sku}` : "No SKU"].filter(Boolean).join(" · ")}</span>
         </div>
         <div className="mfig"><b>{money(Number(l.revenue), currency)}</b><span className="small muted">{l.sold.toLocaleString("en-US")} sold</span></div>
       </div>

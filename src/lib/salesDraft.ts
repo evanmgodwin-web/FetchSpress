@@ -2,7 +2,7 @@
 import type { SaleRow } from "@/lib/etsySales";
 import { skuMatch } from "@/lib/listingMatch";
 
-export type Listing = { id: string; listing_id: string; title: string; variation: string; sku: string; product_id: string | null; pieces_per_sale: number; ignored: boolean; matched_by: "sku" | "you" | null; sold: number; revenue: number | string };
+export type Listing = { id: string; channel?: "etsy" | "shopify"; listing_id: string; title: string; variation: string; sku: string; product_id: string | null; pieces_per_sale: number; ignored: boolean; matched_by: "sku" | "you" | null; sold: number; revenue: number | string };
 export type Choice = { product_id: string | null; pieces_per_sale: number; ignored: boolean; matched_by: "sku" | "you" | null };
 export type ListingChange = { productId?: string | null; pieces?: number; ignored?: boolean };
 

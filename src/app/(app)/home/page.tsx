@@ -5,6 +5,7 @@ import { requireWorkspace } from "@/lib/workspace";
 import { addEstimateDates, loadShippingSettings, loadOrders } from "@/lib/orderData";
 import { STATUS_LABEL, fmtDate, money } from "@/lib/format";
 import { cycleDays, cycleEnd, SOON_DAYS, daysBetween, readyInfo, readyText, rollup, todayIn, type Projected } from "@/lib/forecast";
+import { ShopifyHome } from "@/components/ShopifyHome";
 import { timedPage } from "@/lib/timingPage";
 import { TodoList } from "@/components/TodoList";
 import { AiSummary } from "@/components/AiSummary";
@@ -378,6 +379,7 @@ async function HomePage() {
           <p className="muted">{open.length ? `${open.length} order${open.length === 1 ? " is" : "s are"} still on the move.` : "Nothing in the pipeline. Enjoy the quiet."}</p>
         </div>
       </div>
+      <ShopifyHome />
       <HomeBoard tiles={tiles} panels={panels} fixed={fixed} />
     </>
   );

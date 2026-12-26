@@ -2,7 +2,10 @@ import { cache } from "react";
 import { requireWorkspace } from "@/lib/workspace";
 
 /** Parts of the app that can be switched off (decision 292), with the words the switches screen uses. */
-export const FEATURES = { sales: { name: "Sales", about: "The Sales view in Finances: Etsy sales files and listing matching." } } as const;
+export const FEATURES = {
+  sales: { name: "Etsy sales", about: "Etsy sales files, and Etsy listings in Finances, Sales." },
+  shopify_sales: { name: "Shopify sales", about: "Sales import from a connected Shopify store, and Shopify items in Finances, Sales." },
+} as const;
 export type FeatureKey = keyof typeof FEATURES;
 
 /** Whether this workspace has a feature. Anything that goes wrong, including a database without switches yet, reads as off. */

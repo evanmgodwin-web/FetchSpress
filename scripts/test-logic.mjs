@@ -746,3 +746,24 @@ eq(tm.callLabel("GET","/odd/path/that/is/long"),"GET odd/path/that","timing: an 
   eq([wc.asApproach("aggressive"), wc.asApproach("nonsense"), wc.asApproach(null)], ["aggressive", "moderate", "moderate"], "capital approach: unknown values mean Moderate");
   eq(wc.buildCapitalFacts({ ...base, skus: [] }, ap("conservative")).chosen_approach.name, "Conservative", "capital facts: the AI is told the approach chosen");
 }
+
+// Shopify sales counting (decision 326).
+fs.writeFileSync(path.join(tmp, "shopifySales.mjs"), ts.transpileModule(fs.readFileSync("src/lib/shopifySales.ts","utf8"),{compilerOptions:{module:"ES2022",target:"ES2022"}}).outputText);
+const ss = await import(pathToFileURL(path.join(tmp, "shopifySales.mjs")).href);
+{
+  const usd = (a) => ({ shopMoney: { amount: String(a), currencyCode: "USD" } });
+  const line = (id, price, q, cur = q, extra = {}) => ({ id, title: id, variantTitle: "Default Title", sku: id, quantity: q, currentQuantity: cur, variant: { id: "v" + id }, discountedUnitPriceAfterAllDiscountsSet: usd(price), taxLines: [], ...extra });
+  const order = (lines, extra = {}) => ({ id: "o", name: "#1", createdAt: "2026-03-01T03:00:00Z", displayFinancialStatus: "PAID", totalRefundedSet: usd(0), totalRefundedShippingSet: usd(0), refunds: [], lineItems: { nodes: lines }, ...extra });
+  const run = (o) => ss.saleRows([o], "America/Chicago").map((r) => [r.quantity, r.revenue]);
+  eq(ss.saleRows([order([line("a", 10, 2)])], "America/Chicago")[0].sold_on, "2026-02-28", "the store's clock decides the day");
+  eq(run(order([line("a", 10, 2)])), [[2, 20]], "price after discounts times units");
+  eq(run(order([line("a", 10, 2)], { displayFinancialStatus: "PENDING" })), [], "unpaid orders wait");
+  eq(run(order([line("a", 10, 2)], { test: true })), [], "test orders are left out");
+  eq(run(order([line("a", 10, 2)], { cancelledAt: "2026-03-02T00:00:00Z", displayFinancialStatus: "VOIDED" })), [[0, 0]], "canceled counts nothing");
+  eq(run(order([line("g", 50, 1, 1, { isGiftCard: true }), line("a", 10, 1)])), [[1, 10]], "gift cards are left out");
+  eq(run(order([line("a", 10, 2, 1)], { totalRefundedSet: usd(11), displayFinancialStatus: "PARTIALLY_REFUNDED", refunds: [{ refundLineItems: { nodes: [{ quantity: 1, lineItem: { id: "a" }, subtotalSet: usd(10), totalTaxSet: usd(1) }] } }] })), [[1, 10]], "a returned unit is taken off once");
+  eq(run(order([line("a", 30, 1), line("b", 10, 1)], { totalRefundedSet: usd(8), totalRefundedShippingSet: usd(3) })), [[1, 26.25], [1, 8.75]], "money back with no item comes off revenue only; shipping refunds do not");
+  eq(run(order([line("a", 10, 3, 2)], { totalRefundedSet: usd(10) })), [[2, 20]], "money back for an item edited off is not taken twice");
+  eq(run(order([line("a", 11, 1, 1, { taxLines: [{ priceSet: usd(1) }] })], { taxesIncluded: true })), [[1, 10]], "tax inside the price is taken out");
+  eq(ss.newProducts([{ shopifyId: "p", title: "P", image: "", status: "active", variants: [{ shopifyId: "1", sku: "A", price: "1" }, { shopifyId: "2", sku: "b", price: "1" }, { shopifyId: "3", sku: "", price: "1" }] }], new Set(["1"]), new Set(["b"]), new Set()).map((p) => p.variants.map((v) => v.id)), [["3"]], "only variants the catalogue does not have are new");
+}

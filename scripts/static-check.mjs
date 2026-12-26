@@ -156,7 +156,10 @@ for (const f of srcFiles) {
   check(readFileSync(join(root, 'src', 'components', 'TodoList.tsx'), 'utf8').includes('<LocalPager') && /TODO_PAGE_SIZE = 6/.test(readFileSync(join(root, 'src', 'components', 'TodoList.tsx'), 'utf8')), 'the To-do list pages, 6 rows by default');
   const cat = readFileSync(join(root, 'src', 'app', '(app)', 'catalogue', 'page.tsx'), 'utf8');
   const inv = readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8');
-  check(cat.includes('<RowMenu') && inv.includes('<RowMenu') && cat.includes('/edit`') && cat.includes('stockLabel('), 'Catalogue and Inventory rows have the overflow menu and show stock as "N ctn"');
+  // The Catalogue's row menu lives in its own component, used by both the table rows and the cards (decision 328).
+  const catMenu = readFileSync(join(root, 'src', 'components', 'ProductRowMenu.tsx'), 'utf8');
+  check(cat.split('<ProductRowMenu').length === 3 && /"Restore"/.test(catMenu), 'Catalogue rows and cards share one menu, with Restore for archived products (decision 328)');
+  check(catMenu.includes('<RowMenu') && inv.includes('<RowMenu') && catMenu.includes('/edit`') && cat.includes('stockLabel('), 'Catalogue and Inventory rows have the overflow menu and show stock as "N ctn"');
   check(!/carton left<\/Chip>/.test(cat + inv), 'Reorder status says just Reorder');
   check(/<DataTable kind="list" selectable/.test(cat) && /SelectionBar/.test(readFileSync(join(root, 'src', 'components', 'ProductSelection.tsx'), 'utf8')) && /export function (RowSelect|SelectAll|SelectionBar)/.test(readFileSync(join(root, 'src', 'components', 'TableSelection.tsx'), 'utf8')), 'Catalogue selection uses the shared DataTable selectable pattern');
   const cssAll = readFileSync(join(root, 'src', 'app', 'globals.css'), 'utf8');
@@ -166,7 +169,7 @@ for (const f of srcFiles) {
   check(supPage.indexOf('<PaneStats') > supPage.indexOf('<PaneHero') && ['id="details" anchor=', 'id="orders" anchor=', 'id="prices" anchor=', '<NotesSection'].map((k) => supPage.indexOf(k)).every((at, n, all) => at > (n ? all[n - 1] : supPage.indexOf('<SectionTabs'))), 'supplier record page: header, stats, tabs, then Details, Orders, Price book, Notes');
   check(!/Balance owed/.test(supPage), 'the supplier header has no balance owed');
   check(readFileSync(join(root, 'src', 'components', 'Carousel.tsx'), 'utf8').includes('<CarouselNav'), 'the carousel uses the shared CarouselNav');
-  check(cat.includes('loadMarginPcts') && cat.includes('className="ptitlelink pnm"') && cat.includes('View details') && readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8').includes('View details'), 'product cards show margin, link the title, and the row menus include View details');
+  check(cat.includes('loadMarginPcts') && cat.includes('className="ptitlelink pnm"') && catMenu.includes('View details') && readFileSync(join(root, 'src', 'app', '(app)', 'inventory', 'page.tsx'), 'utf8').includes('View details'), 'product cards show margin, link the title, and the row menus include View details');
   check(!cat.includes('className="rowacts"><Link className="pcardopen"'), 'product cards have no footer links (the row menu has them)');
   { const wc = readFileSync(join(root, 'src', 'lib', 'workingCapital.ts'), 'utf8'); const wcp = readFileSync(join(root, 'src', 'app', '(app)', 'finances', 'WorkingCapital.tsx'), 'utf8'); check(wc.includes('AI_BAND') && wcp.includes('Not financial advice') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'actions.ts'), 'utf8').split('queueCapitalRefresh(').length >= 5, 'working capital: the AI is held to a band, the disclaimer is shown and order events refresh it'); }
   check(readFileSync(join(root, 'src', 'lib', 'orderData.ts'), 'utf8').includes('ordersWithProduct') && readFileSync(join(root, 'src', 'app', '(app)', 'orders', 'page.tsx'), 'utf8').includes('product_text'), 'the Orders search matches products');
@@ -314,8 +317,8 @@ for (const f of ["src/components/OrderLinesEditor.tsx", "src/components/NewOrder
 }
 
 // Start an order from a product (decision 137): the Catalogue rows and cards, the quick-view drawer and the product page each link to New order with the product.
-for (const f of ['catalogue/page.tsx', 'catalogue/[id]/page.tsx']) {
-  check(/orders\/new\?product=/.test(readFileSync(join(root, 'src', 'app', '(app)', f), 'utf8')), `${f} links to New order with the product`);
+for (const f of ['components/ProductRowMenu.tsx', 'app/(app)/catalogue/[id]/page.tsx']) {
+  check(/orders\/new\?product=/.test(readFileSync(join(root, 'src', f), 'utf8')), `${f} links to New order with the product`);
 }
 check(/orders\/new\?product=/.test(readFileSync(join(root, 'src', 'components', 'ProductQuickView.tsx'), 'utf8')), 'the product quick-view drawer links to New order with the product');
 

@@ -6,7 +6,7 @@ import { activityLabel, fmtActivityDate, fmtActivityFull, fmtActivityShort } fro
 import { parseSort, sortChoicesFor, sortHref, sortParams } from "@/lib/sort";
 import { SearchRow } from "@/components/SearchRow";
 import Link from "next/link";
-import { RowMenu } from "@/components/RowMenu";
+import { ProductRowMenu } from "@/components/ProductRowMenu";
 import { stockLabel } from "@/lib/stock";
 import { stockLine } from "@/lib/stockLine";
 import { loadMarginPcts } from "@/lib/marginData";
@@ -112,7 +112,6 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
   const subList = ((subcategoriesRes.data ?? []) as { id: string; name: string; category_id: string }[]);
   const labelsOf = (id: string) => describe(memberOf.get(id) ?? [], catList, subList);
   /** The overflow menu of a row or card, in one order everywhere (decision 208). */
-  const rowMenuItems = (id: string) => [{ label: "Edit product", icon: "edit" as const, href: `/catalogue/${id}/edit` }, { label: "New order", icon: "neworder" as const, href: `/orders/new?product=${id}` }, { label: "View details", icon: "view" as const, href: `/catalogue/${id}` }];
   // inventory_levels comes from the inventory migration; if it is not applied yet the column just shows a dash.
   const levelRows: Level[] = levelChunks.flatMap((r) => (r.error ? [] : ((r.data ?? []) as Level[])));
   const levels = new Map<string, Level>(levelRows.map((l): [string, Level] => [l.product_id, l]));
@@ -203,7 +202,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                       <td className="num stockcol">{lv ? stockLabel(lv.cartons_on_hand) : "—"}</td>
                       <td><StockTag lv={lv} on={oo.covered.get(p.id)} /></td>
                       <td className="sup c-act">{(() => { const la = lastCell(p.id); return la ? <span tabIndex={0} data-tip={la.tip}>{la.date}<span className="muted small"> · {la.what}</span></span> : "—"; })()}</td>
-                      <td className="num menucell"><RowMenu label={`More actions for ${p.name}`} items={rowMenuItems(p.id)} /></td>
+                      <td className="num menucell"><ProductRowMenu id={p.id} name={p.name} archived={!!p.archived_at} /></td>
                     </tr>
                   );
                 })}
@@ -234,7 +233,7 @@ async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: str
                     )}
                     <div className="pcfoot">
                       <span className="pprice"><b>{p.msrp == null ? "—" : money.format(Number(p.msrp))}</b><span className="small muted">{marginPcts.get(p.id) == null ? "no margin yet" : `${(marginPcts.get(p.id) as number).toFixed(1)}% margin`}</span></span>
-                      <span className="pcardmenu" data-qv-ignore><RowMenu label={`More actions for ${p.name}`} items={rowMenuItems(p.id)} /></span>
+                      <span className="pcardmenu" data-qv-ignore><ProductRowMenu id={p.id} name={p.name} archived={!!p.archived_at} /></span>
                     </div>
                   </div>
                 </div>

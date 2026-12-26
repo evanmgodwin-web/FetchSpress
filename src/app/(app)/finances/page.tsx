@@ -27,7 +27,8 @@ const METHOD: Record<string, string> = { express: "Express", ocean_freight: "Oce
 
 async function FinancesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const salesOn = await featureOn("sales");
+  const [etsyOn, shopifyOn] = await Promise.all([featureOn("sales"), featureOn("shopify_sales")]);
+  const salesOn = etsyOn || shopifyOn;
   const tab = sp.tab === "history" ? "history" : sp.tab === "payments" ? "payments" : sp.tab === "capital" ? "capital" : sp.tab === "sales" && salesOn ? "sales" : "projection";
   const group = sp.group === "month" ? "month" : "week";
   const { supabase, workspace } = await requireWorkspace();
@@ -66,7 +67,7 @@ async function FinancesPage({ searchParams }: { searchParams: Promise<Search> })
     </div>
   );
 
-  if (tab === "sales") return <>{head}<SalesTab /></>;
+  if (tab === "sales") return <>{head}<SalesTab etsy={etsyOn} shopify={shopifyOn} /></>;
 
   // Payments tab: every recorded payment, newest first. A list screen (decision 128): the header stays put, only the rows scroll.
   if (tab === "payments") {

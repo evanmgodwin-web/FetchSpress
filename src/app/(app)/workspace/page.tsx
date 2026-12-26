@@ -7,9 +7,12 @@ import { ActionForm } from "@/components/ActionForm";
 import { DisconnectShopifyButton, ShopifyConnectForm } from "@/components/ShopifyConnect";
 import { fmtDate } from "@/lib/format";
 import { requireWorkspace } from "@/lib/workspace";
-import { FEATURES, type FeatureKey } from "@/lib/features";
+import { FEATURES, featureOn, type FeatureKey } from "@/lib/features";
+import { ShopifySales } from "@/components/ShopifySync";
 
 export const dynamic = "force-dynamic";
+// The Shopify sales import runs in server actions called from this page.
+export const maxDuration = 60;
 
 type Member = { user_id: string; email: string; role: "owner" | "member"; joined_at: string };
 type Invite = { id: string; email: string; role: "owner" | "member"; expires_at: string };
@@ -26,8 +29,11 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const invites = (invitesRes && !invitesRes.error ? (invitesRes.data ?? []) : []) as Invite[];
   const owners = members.filter((m) => m.role === "owner").length;
   // Who is connected is visible to every member; the access token is never readable by the browser (decision 148).
-  const shopifyRes = await supabase.from("shopify_connections").select("shop_domain, connected_at").eq("workspace_id", workspace.id).maybeSingle();
-  const shopify = (shopifyRes.error ? null : shopifyRes.data) as { shop_domain: string; connected_at: string } | null;
+  const shopifyRes = await supabase.from("shopify_connections").select("shop_domain, connected_at, scopes").eq("workspace_id", workspace.id).maybeSingle();
+  const shopify = (shopifyRes.error ? null : shopifyRes.data) as { shop_domain: string; connected_at: string; scopes: string } | null;
+  const salesOn = isOwner ? await featureOn("shopify_sales") : false;
+  const synced = salesOn && shopify ? await supabase.from("shopify_sync").select("shop_domain, sales_synced_at").eq("workspace_id", workspace.id).maybeSingle() : null;
+  const syncRow = synced?.data as { shop_domain: string; sales_synced_at: string | null } | null | undefined;
 
   // Only a platform admin gets any rows here (decision 292), so no one else sees the section.
   const switchRes = await supabase.rpc("feature_switches", { p_workspace_id: workspace.id });
@@ -133,17 +139,19 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
             <header><h3>Shopify</h3>{shopify && <Chip tone="good">Connected</Chip>}</header>
             {shopify ? (
               <>
-                <p style={{ marginTop: 0 }}><b>{shopify.shop_domain}</b><span className="small muted" style={{ display: "block" }}>Connected {fmtDate(new Date(shopify.connected_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))} · read-only access to products</span></p>
+                <p style={{ marginTop: 0 }}><b>{shopify.shop_domain}</b><span className="small muted" style={{ display: "block" }}>Connected {fmtDate(new Date(shopify.connected_at).toLocaleDateString("en-CA", { timeZone: workspace.timezone }))} · read-only access to products{shopify.scopes.split(",").includes("read_orders") ? " and orders" : ""}</span></p>
                 {isOwner ? (
                   <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                     <ActionForm name="workspace.checkShopify"><button type="submit">Check connection</button></ActionForm>
                     <DisconnectShopifyButton shop={shopify.shop_domain} />
                   </div>
                 ) : <p className="muted small" style={{ marginBottom: 0 }}>Only an Owner can check or change the connection.</p>}
+                {salesOn && synced && !synced.error && <ShopifySales shop={shopify.shop_domain} allowed={shopify.scopes.split(",").includes("read_orders")} imported={syncRow?.shop_domain === shopify.shop_domain && !!syncRow.sales_synced_at} />}
               </>
             ) : isOwner ? (
               <>
                 <p className="muted" style={{ marginTop: 0 }}>Connect your Shopify store so products can be brought in without a CSV. FetchSpress only gets permission to read products. It never changes anything in Shopify.</p>
+                {salesOn && <p className="muted small">Sales import appears here once your store is connected.</p>}
                 <ShopifyConnectForm />
               </>
             ) : <p className="muted" style={{ margin: 0 }}>Not connected. An Owner can connect a Shopify store here.</p>}
