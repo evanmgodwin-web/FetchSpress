@@ -34,8 +34,12 @@ export function verifyShopifyHmac(params: URLSearchParams, secret: string): bool
   return same(given.toLowerCase(), expected);
 }
 
-export function authorizeUrl(shop: string, clientId: string, redirectUri: string, state: string): string {
-  const q = new URLSearchParams({ client_id: clientId, scope: SHOPIFY_SCOPES, redirect_uri: redirectUri, state });
+/** Order access is asked for only when sales import is wanted (decision 326). read_all_orders reaches past 60 days, and is only
+ *  asked for once the Shopify app itself declares it (SHOPIFY_ALL_ORDERS=1), because asking for an undeclared scope fails. */
+export const salesScopes = (allOrders: boolean) => `${SHOPIFY_SCOPES},read_orders${allOrders ? ",read_all_orders" : ""}`;
+
+export function authorizeUrl(shop: string, clientId: string, redirectUri: string, state: string, scope: string = SHOPIFY_SCOPES): string {
+  const q = new URLSearchParams({ client_id: clientId, scope, redirect_uri: redirectUri, state });
   return `https://${shop}/admin/oauth/authorize?${q.toString()}`;
 }
 
