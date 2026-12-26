@@ -218,6 +218,7 @@ export async function recordPayment(formData: FormData): Promise<void> {
   const { supabase, workspace } = await requireWorkspace();
   const { data: order } = await supabase.from("orders").select("order_date").eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
+  if (date > todayIn(workspace.timezone)) return failFields(here, { payment_date: "The payment date cannot be in the future." });
   if (date < (order.order_date as string)) return failFields(here, { payment_date: `The payment date cannot be before the order date, ${fmtDate(order.order_date as string)}.` });
   const { error } = await supabase.from("payments").insert({
     workspace_id: workspace.id, order_id: id, type, amount: amount.value, payment_date: date,
@@ -325,10 +326,13 @@ export async function setOrderDate(formData: FormData): Promise<void> {
   const date = text(formData, "order_date");
   if (!parseIso(date)) return failFields(here, { order_date: "Choose the order date." });
   const supabase = await createClient();
-  const { data: order } = await supabase.from("orders").select("delivered_on, started_set_on").eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("delivered_on, started_set_on, ready_set_on, production_done_on").eq("id", id).maybeSingle();
   if (!order) return failTo(here, "That order could not be found.");
   if (order.started_set_on && date > order.started_set_on) return failFields(here, { order_date: `The order date cannot be after the production start you entered, ${fmtDate(order.started_set_on as string)}.` });
   if (order.delivered_on && date > order.delivered_on) return failFields(here, { order_date: "The order date cannot be after the delivery date." });
+  // Nor after the goods were ready, however that date came about (decision 308).
+  const ready = (order.ready_set_on ?? order.production_done_on) as string | null;
+  if (ready && date > ready) return failFields(here, { order_date: `The order date cannot be after the ready to ship date, ${fmtDate(ready)}.` });
   // The other side of "no payment before the order date" (decision 304).
   const paid = await supabase.from("payments").select("payment_date").eq("order_id", id).is("voided_at", null).order("payment_date").limit(1);
   const firstPaid = (paid.data?.[0] as { payment_date: string } | undefined)?.payment_date;
@@ -364,6 +368,7 @@ export async function setCycleDate(formData: FormData): Promise<void> {
     if (kind === "started" && date < order.order_date) return failFields(here, { date: `Production cannot start before the order date, ${fmtDate(order.order_date as string)}.` });
     if (kind === "started" && order.production_done_on && date > order.production_done_on) return failFields(here, { date: "Production cannot start after the order was ready to ship." });
     if (kind !== "arrival" && order.delivered_on && date > order.delivered_on) return failFields(here, { date: "This date cannot be after the delivery date." });
+    if (kind === "arrival" && order.production_done_on && date < order.production_done_on) return failFields(here, { date: `The order was ready to ship on ${fmtDate(order.production_done_on as string)}, so it cannot arrive before then.` });
     if (kind !== "started" && order.cycle_started_on && date < order.cycle_started_on) return failFields(here, { date: "This date cannot be before production started." });
   }
   const { error } = await supabase.from("orders").update({ [DATE_FIELDS[kind]]: date || null }).eq("workspace_id", workspace.id).eq("id", id);

@@ -126,7 +126,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
   /** A date the user can correct; clearing it goes back to the worked-out one (decision 287). */
   const cycleDate = (label: string, kind: "started" | "ready" | "arrival", value: string | null, entered: string | null) => (
     <div><InlineEdit label={label} action="orders.setCycleDate" success={`${label} saved`} hidden={{ order_id: order.id, kind, was: value ?? "" }} canEdit={started}
-      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} min={kind === "started" ? order.order_date : undefined} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}{kind === "arrival" && moved && <span style={{ display: "block" }}><ShiftMark shift={moved} /></span>}{kind === "arrival" && !entered && transit?.days === 0 && <span className="muted small" style={{ display: "block" }}>{ZERO_SHIP_NOTE}</span>}</> : null}</InlineEdit></div>
+      field={<DatePicker name="date" defaultValue={value ?? ""} today={today} min={kind === "started" ? order.order_date : kind === "arrival" ? order.production_done_on ?? undefined : undefined} max={kind === "arrival" ? undefined : today} clearable />}>{value ? <>{fmtDate(value)}{entered && <span className="muted small" style={{ display: "block" }}>Entered by you</span>}{kind === "arrival" && moved && <span style={{ display: "block" }}><ShiftMark shift={moved} /></span>}{kind === "arrival" && !entered && transit?.days === 0 && <span className="muted small" style={{ display: "block" }}>{ZERO_SHIP_NOTE}</span>}</> : null}</InlineEdit></div>
   );
   const locked = payments.some((p) => !p.voided_at);
 
@@ -358,7 +358,7 @@ async function OrderPage({ params, searchParams }: { params: Promise<{ id: strin
                   <select name="type" defaultValue="deposit"><option value="deposit">Deposit</option><option value="balance">Balance</option><option value="shipping">Shipping</option></select>
                 </label>
                 <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" placeholder="0.00" required /></label>
-                <label className="field"><span>Date</span><DatePicker name="payment_date" defaultValue={today < order.order_date ? order.order_date : today} min={order.order_date} today={today} /></label>
+                <label className="field"><span>Date</span><DatePicker name="payment_date" defaultValue={today} min={order.order_date} max={today} today={today} /></label>
                 <label className="field"><span>Confirmation number</span><input name="confirmation_number" /></label>
                 <label className="field"><span>Freight method (shipping only)</span>
                   <select name="freight_method" defaultValue=""><option value="">Not shipping</option><option value="express">Express</option><option value="ocean_freight">Ocean freight</option></select>
