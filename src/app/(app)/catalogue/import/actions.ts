@@ -1,5 +1,7 @@
 "use server";
 
+import { PICTURE_SIZES } from "@/lib/pictures";
+import { resizePicture } from "@/lib/resize";
 import { revalidatePath } from "next/cache";
 import { friendlyDbError } from "@/lib/forms";
 import { IMAGE_TYPES, storagePath } from "@/lib/files";
@@ -190,16 +192,20 @@ export async function importImages(input: { items: { productId: string; sku: str
       if (declared > MAX_IMAGE_BYTES) { out.failed.push({ sku, message: "The image is larger than 10 MB." }); return; }
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) { out.failed.push({ sku, message: "The image is empty or larger than 10 MB." }); return; }
+      // Kept no larger than the biggest size the app shows (decision 325); one that cannot be resized is stored as it came.
+      const small = await resizePicture(bytes, PICTURE_SIZES.large);
+      const body = small ?? bytes;
+      const storedType = small ? "image/webp" : type;
       const fileId = crypto.randomUUID();
       const base = decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "") || "image";
       const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : type === "image/heic" ? "heic" : "jpg";
-      const name = /\.(jpe?g|png|webp|heic)$/i.test(base) ? base : `${base}.${ext}`;
+      const name = small ? `${base.replace(/\.(jpe?g|png|webp|heic)$/i, "")}.webp` : /\.(jpe?g|png|webp|heic)$/i.test(base) ? base : `${base}.${ext}`;
       const path = storagePath(ws, fileId, name);
-      const up = await supabase.storage.from("workspace-files").upload(path, bytes, { contentType: type, upsert: false });
+      const up = await supabase.storage.from("workspace-files").upload(path, body, { contentType: storedType, upsert: false });
       if (up.error) { out.failed.push({ sku, message: "The image could not be stored." }); return; }
       const ins = await supabase.from("files").insert({
         id: fileId, workspace_id: ws, purpose: "product_image", storage_path: path,
-        original_name: name.slice(-120), content_type: type, size_bytes: bytes.length, product_id: product.id,
+        original_name: name.slice(-120), content_type: storedType, size_bytes: body.length, product_id: product.id,
       });
       if (ins.error) { out.failed.push({ sku, message: friendlyDbError(ins.error, "This image") }); return; }
       const upd = await supabase.from("products").update({ primary_image_file_id: fileId }).eq("workspace_id", ws).eq("id", product.id).is("primary_image_file_id", null).select("row_version").single();

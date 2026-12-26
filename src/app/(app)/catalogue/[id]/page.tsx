@@ -1,3 +1,4 @@
+import { pictureUrl } from "@/lib/pictures";
 import { loadMemberships } from "@/lib/productMemberships";
 import { describe, type Named, type SubNamed } from "@/lib/memberships";
 import { fmtCost } from "@/lib/costInput";
@@ -83,15 +84,7 @@ async function ProductPage({ params, searchParams }: {
   // A low product that an In production or Shipped order covers shows as On order (decision 218).
   const lowOnOrder = level && (level.stock_status === "reorder" || level.stock_status === "out") ? (await loadOnOrder(supabase, ws, [id], todayIn(workspace.timezone))).covered.get(id) : undefined;
   const msrp = num(product.msrp);
-  let imageUrl: string | null = null;
-  if (product.primary_image_file_id) {
-    const f = await supabase.from("files").select("storage_path").eq("workspace_id", ws).eq("id", product.primary_image_file_id).maybeSingle();
-    const path = (f.data as { storage_path: string } | null)?.storage_path;
-    if (path) {
-      const signed = await supabase.storage.from("workspace-files").createSignedUrl(path, 3600);
-      imageUrl = signed.data?.signedUrl ?? null;
-    }
-  }
+  const imageUrl = product.primary_image_file_id ? pictureUrl(product.primary_image_file_id, "large") : null;
   // Attachments (files with purpose product_attachment that have not been removed).
   const attRes = await supabase.from("files").select("id, storage_path, original_name, size_bytes, created_at")
     .eq("workspace_id", ws).eq("product_id", id).eq("purpose", "product_attachment").is("removed_at", null).order("created_at", { ascending: false });
