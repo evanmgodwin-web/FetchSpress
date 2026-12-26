@@ -413,6 +413,19 @@ select tap.affects($q$update public.orders set delivered_on = date '2026-11-20' 
 select tap.affects($q$insert into public.payments (workspace_id, order_id, type, amount, payment_date) values (current_setting('tap.ws_a')::uuid, current_setting('tap.late')::uuid, 'deposit', 8, date '2026-11-30')$q$, 1, 'the deposit is paid after delivery');
 select tap.ok((select cycle_started_on = date '2026-11-02' and cycle_time_days = 18 from public.orders where id = current_setting('tap.late')::uuid), 'a deposit paid after the fact does not start production');
 
+-- ---- reopen and reship (decisions 322-323) ----
+select tap.affects($q$update public.orders set status = 'in_production' where id = current_setting('tap.late')::uuid$q$, 1, 'back to production');
+select tap.affects($q$update public.orders set ready_set_on = date '2026-11-10' where id = current_setting('tap.late')::uuid$q$, 1, 'a ready date');
+select tap.affects($q$update public.orders set status = 'canceled' where id = current_setting('tap.late')::uuid$q$, 1, 'canceled');
+select tap.affects($q$update public.orders set status = 'in_production' where id = current_setting('tap.late')::uuid$q$, 1, 'reopened');
+select tap.ok((select ready_set_on is null and production_done_on is null from public.orders where id = current_setting('tap.late')::uuid), 'reopening into production clears the ready date');
+select tap.affects($q$update public.orders set status = 'delivered' where id = current_setting('tap.late')::uuid$q$, 1, 'delivered without ever shipping');
+select tap.affects($q$update public.orders set status = 'shipped' where id = current_setting('tap.late')::uuid$q$, 1, 'back to Shipped');
+select tap.ok((select shipped_marked_on = (now() at time zone (select timezone from public.workspaces where id = current_setting('tap.ws_a')::uuid))::date and production_done_on = shipped_marked_on from public.orders where id = current_setting('tap.late')::uuid), 'it has a ready date');
+select tap.affects($q$update public.orders set status = 'delivered' where id = current_setting('tap.late')::uuid$q$, 1, 'delivered again');
+select tap.affects($q$update public.orders set delivered_on = date '2026-11-20' where id = current_setting('tap.late')::uuid$q$, 1, 'delivery corrected to before the deposit');
+select tap.ok((select cycle_time_days = 18 and production_done_on = delivered_on from public.orders where id = current_setting('tap.late')::uuid), 'the deposit no longer starts production');
+
 -- ---- ready again, and passed arrivals stay (decision 300) ----
 select tap.affects($q$update public.orders set status = 'in_production', ready_set_on = null, ready_reset_at = clock_timestamp() where id = current_setting('tap.hist')::uuid$q$, 1, 'back to production, no longer ready');
 select tap.ok((select production_done_on is null from public.orders where id = current_setting('tap.hist')::uuid), 'no payment makes it ready again');

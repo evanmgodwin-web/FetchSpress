@@ -91,7 +91,7 @@ export function OrderRowMenu({ id, number, status, trackingUrl, paid, readyOn, e
               <>
                 <p>{number} is not marked shipped yet. To mark it shipped, confirm when it was ready.</p>
                 <label className="field"><span>Ready to ship date</span><DatePicker value={ready} onChange={setReady} today={today} ariaLabel="Ready to ship date" /></label>
-                {ready < earliestReady && ready !== readyOn && <p className="small due" role="alert">This is before production started.</p>}
+                {ready < earliestReady && ready !== readyOn && <p className="small due" role="alert">This is before the order date.</p>}
               </>
             )}
           </ConfirmDialog>
