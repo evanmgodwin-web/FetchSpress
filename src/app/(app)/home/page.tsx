@@ -300,7 +300,7 @@ async function HomePage() {
             const a = arriving.get(o.id) ?? { products: 0, units: 0 };
             const tl = timelineOf.get(o.id);
             const late = !!tl?.date && (daysBetween(today, tl.date) < 0 || tl.tone === "over");
-            return { cells: [{ v: o.supplier_name }, { v: a.units, num: true }], figure: tl?.date ? fmtDate(tl.date) : "—", low: late, action: o.tracking_url ? <Button href={o.tracking_url} external icon={<ArrowUpRight />}>Track</Button> : undefined };
+            return { cells: [{ v: o.supplier_name }, { v: a.units, num: true }], figure: tl?.date ? fmtDate(tl.date) : "—", low: late, action: <Button href={o.tracking_url ?? `/orders/${o.id}`} external disabled={!o.tracking_url} tip={o.tracking_url ? undefined : "Add tracking on the order page"} icon={<ArrowUpRight />}>Track</Button> };
           } })}
           products={arrivalLines.length ? (
             <QvList label="Arriving products" head={["Product", "Est. arrival"]} fit={{ cols: [{ head: "Order", w: 100 }, { head: "Pieces", w: 80 }], action: true }}>

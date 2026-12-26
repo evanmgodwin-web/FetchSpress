@@ -582,4 +582,4 @@ Contact on top, supplier name in serif, total spend as the headline with a share
 313. If an order is not ready until after the typed arrival date, the estimated arrival becomes the ready date plus the supplier's shipping time (the ready date itself with no shipping time).
 314. Dialogs wrap their text and grow in height; they never scroll sideways, wherever on the page they are opened from.
 315. Finishing soon order rows match Arriving soon, including a Pieces column.
-316. Home rows: Arriving soon has Track as a secondary button (when there is tracking) instead of an inline link; Finishing soon has View Order.
+316. Home rows: Arriving soon has Track as a secondary button (disabled when there is no tracking) instead of an inline link; Finishing soon has View Order.
