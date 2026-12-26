@@ -73,7 +73,7 @@ button.link{background:none;border:0;min-height:0;padding:2px 4px;color:var(--ac
 .card>header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .pagehead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin:4px 0 16px}
 .pagehead .muted{margin-top:4px}
-.errs{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px;font-weight:600}.errs:empty{display:none}.errs ul{margin:0;padding-left:18px}
+.errs{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px;font-weight:600;overflow-wrap:anywhere}.errs:empty{display:none}.errs ul{margin:0;padding-left:18px}
 .note{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 14px;font-size:14px;margin:10px 0;font-weight:600}
 .ok{background:var(--good-bg);color:var(--good);border-radius:8px;padding:10px 14px;font-size:14px;margin:10px 0;font-weight:600}
 details.more{margin:12px 0}details.more summary{cursor:pointer;font-weight:600;color:var(--accent);padding:6px 2px;list-style:none}details.more summary::-webkit-details-marker{display:none}
